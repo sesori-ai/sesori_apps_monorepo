@@ -227,6 +227,80 @@ void main() {
     expect(await stored(), 0);
   });
 
+  group("a held notice", () {
+    Future<String> hold({required String text}) async {
+      final key = await service.hold(
+        sessionId: "ses-a",
+        kind: KeptNoticeKind.secretRun,
+        notice: SessionNotice(summary: text, guidance: "About $text", reference: null, detail: null),
+      );
+      return key ?? fail("not stored");
+    }
+
+    Future<int> held() async =>
+        (await SesoriToolRecordDao(database: db).listSessionRecords(groupId: "kept_notices_held")).length;
+
+    Future<void> restart() async {
+      service = start();
+      await service.resumePending();
+      await pumpEventQueue();
+    }
+
+    test("goes unsent while its bridge runs, before later ones after a restart, and once", () async {
+      await hold(text: "stopped");
+      notices.mode = ScriptedNoticeMode.drop;
+      await tell(text: "later");
+      await service.resumePending();
+      await pumpEventQueue();
+      expect(told(), isEmpty);
+      expect(await held(), 1);
+
+      await restart();
+      expect(told(), ["stopped", "later"]);
+      expect((await stored(), await held()), (0, 0));
+
+      await restart();
+      expect(told(), isEmpty);
+    });
+
+    test("gives way to the result, or to nothing", () async {
+      await service.deliverResult(
+        sessionId: "ses-a",
+        timing: SessionNoticeTiming.derived,
+        kind: KeptNoticeKind.secretRun,
+        notice: const SessionNotice(summary: "result", guidance: "About it", reference: null, detail: null),
+        secretId: null,
+        held: await hold(text: "stopped"),
+      );
+      await service.dropHeld(key: await hold(text: "stopped too"));
+      await pumpEventQueue();
+      expect(told(), ["result"]);
+      expect(await held(), 0);
+
+      await restart();
+      expect(told(), isEmpty);
+    });
+
+    test("follows its agent to a new session", () async {
+      await hold(text: "stopped");
+      await moveAgent();
+      await restart();
+      expect(notices.sent.single.sessionId, "ses-b");
+    });
+
+    test("goes with a retired agent, and with a deleted chat", () async {
+      await hold(text: "stopped");
+      await service.removeOfSession(sessionId: "ses-a");
+      expect(await held(), 0);
+
+      await hold(text: "stopped");
+      await db.sessionDao.deleteSession(sessionId: "ses-a");
+      expect(await held(), 0);
+      await restart();
+      expect(told(), isEmpty);
+    });
+  });
+
   test("notices of both timings go out in the order they came", () async {
     notices.mode = ScriptedNoticeMode.drop;
     await tell(text: "first", timing: SessionNoticeTiming.afterTurn);

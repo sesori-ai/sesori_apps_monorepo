@@ -28,6 +28,7 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/kept_notice_service.dart";
 import "package:sesori_bridge/src/services/secret_label.dart";
 import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
@@ -1094,6 +1095,195 @@ void main() {
     expect(notices.sent.single.sessionId, "ses-a");
   });
 
+  group("a bridge restart while a command runs", () {
+    /// Ends every command still running.
+    late Completer<void> commandEnds;
+    late List<KeptNoticeService> bridges;
+
+    /// Ends the bridge, in order or not, and starts the next one.
+    Future<void> restart({required bool crash}) async {
+      if (!crash) {
+        service.dispose();
+        commandEnds.complete();
+        await pumpEventQueue();
+      }
+      // After a crash the old service hears nothing more: its command never ends.
+      commandEnds = Completer<void>();
+      final kept = testKeptNotices(notices: notices, database: database);
+      bridges.add(kept);
+      service = SecretRunService(
+        secrets: secrets.service,
+        commands: commands,
+        inbox: inbox,
+        agents: agents,
+        sessions: sessions,
+        notices: kept,
+      );
+      await service.start();
+      await kept.resumePending();
+      await pumpEventQueue();
+    }
+
+    Future<void> startRun() async {
+      await service.run(
+        caller: _receiver,
+        secretId: "sec-1",
+        command: "deploy prod",
+        allowForMinutes: null,
+        reason: null,
+      );
+      service.approvalAnswered(todoId: inbox.filed.last.id, answer: const ApprovalApproved());
+      await pumpEventQueue();
+      expect(commands.ran, ["deploy prod"]);
+    }
+
+    Future<void> startSave() async {
+      await service.saveFromCommand(
+        note: null,
+        caller: _receiver,
+        command: "mint token",
+        title: "Prod token",
+        retention: PageSecretRetention.ephemeral,
+      );
+      service.approvalAnswered(todoId: inbox.filed.last.id, answer: const ApprovalApproved());
+      await pumpEventQueue();
+      expect(commands.ran, ["mint token"]);
+    }
+
+    setUp(() async {
+      for (final sessionId in ["ses-a", "ses-b"]) {
+        await insertTestSession(
+          db: database,
+          sessionId: sessionId,
+          backendSessionId: "backend-$sessionId",
+          pluginId: "codex",
+          projectId: "/work",
+          isDedicated: false,
+          createdAt: 1,
+          worktreePath: null,
+          baseBranch: null,
+          baseCommit: null,
+          agent: null,
+          agentModel: null,
+        );
+      }
+      commandEnds = Completer<void>();
+      bridges = [];
+      commands.meanwhile = () => commandEnds.future;
+      commands.result = const SecretCommandExited(
+        exitCode: 0,
+        stdout: CapturedOutput(text: _key, cut: false, malformed: false),
+        stderr: CapturedOutput(text: "", cut: false, malformed: false),
+      );
+    });
+
+    for (final (:name, :start, :summary, :command) in [
+      (
+        name: "run",
+        start: startRun,
+        summary: "Your command with “API key” was stopped by a bridge restart.",
+        command: "deploy prod",
+      ),
+      (
+        name: "save",
+        start: startSave,
+        summary: "Saving your command's output as “Prod token” was stopped by a bridge restart.",
+        command: "mint token",
+      ),
+    ]) {
+      for (final crash in [false, true]) {
+        test("a $name stopped by a ${crash ? "crash" : "shutdown"} is told once, and never run again", () async {
+          await start();
+          expect(notices.sent, isEmpty);
+
+          await restart(crash: crash);
+          final told = notices.sent.single;
+          expect(told.sessionId, "ses-a");
+          expect(told.notice.summary, summary);
+          expect(
+            told.notice.guidance,
+            allOf(contains(command), contains("may have done part of its work"), contains("was not run again")),
+          );
+
+          await restart(crash: crash);
+          await bridges.last.resumePending();
+          await pumpEventQueue();
+          expect(notices.sent, hasLength(1));
+          expect(commands.ran, [command]);
+          expect(await _databaseText(database: database), isNot(contains(command)));
+        });
+      }
+    }
+
+    test("what is stored for it holds neither the secret nor the output", () async {
+      await startRun();
+      expect(await _databaseText(database: database), allOf(contains("deploy prod"), isNot(contains(_key))));
+
+      await restart(crash: false);
+      expect(
+        "${notices.sent.single.notice.guidance} ${await _databaseText(database: database)}",
+        isNot(contains(_key)),
+      );
+    });
+
+    test("a restart before its harness is ready tells it later, once", () async {
+      await startRun();
+      notices.refuses = true;
+      await restart(crash: true);
+      expect(notices.sent, isEmpty);
+
+      notices.refuses = false;
+      await restart(crash: true);
+      await bridges.last.resumePending();
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(1));
+    });
+
+    for (final (:name, :end) in [
+      (name: "exited", end: () => commandEnds.complete()),
+      (name: "failed inside the bridge", end: () => commandEnds.completeError(StateError("boom"))),
+    ]) {
+      test("one that $name before it is told only its result", () async {
+        await startRun();
+        end();
+        await pumpEventQueue();
+        final result = notices.sent.single.notice.summary;
+        expect(result, isNot(contains("restart")));
+
+        await restart(crash: true);
+        expect([for (final sent in notices.sent) sent.notice.summary], [result]);
+      });
+    }
+
+    test("a result its harness did not take yet replaces it", () async {
+      await startRun();
+      notices.refuses = true;
+      commandEnds.complete();
+      await pumpEventQueue();
+
+      notices.refuses = false;
+      await restart(crash: true);
+      expect(notices.sent.single.notice.summary, contains("exited 0"));
+    });
+
+    test("a save whose agent retired before it ran leaves nothing to tell", () async {
+      await service.saveFromCommand(
+        note: null,
+        caller: _receiver,
+        command: "mint token",
+        title: "Prod token",
+        retention: PageSecretRetention.ephemeral,
+      );
+      agents.retired.add("agent-ses-a");
+      service.approvalAnswered(todoId: inbox.filed.last.id, answer: const ApprovalApproved());
+      await pumpEventQueue();
+
+      await restart(crash: true);
+      expect(commands.ran, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+  });
+
   group("save_secret_from_command", () {
     const saved = "FAKE-saved-9d2c71-DO-NOT-LEAK";
     late SecretToolGroup tools;
@@ -1888,6 +2078,7 @@ class _FakeNotices() with StoredAsPlainNotices implements SessionNoticeService {
     final notice = await build();
     if (refuses) return SessionNoticeOutcome.dropped;
     if (notice != null) sent.add((sessionId: sessionId, notice: notice));
+    await onSent?.call();
     return SessionNoticeOutcome.sent;
   }
 

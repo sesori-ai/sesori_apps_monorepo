@@ -19,6 +19,9 @@ import "models/session_notice.dart";
 ///
 /// Each waits until [give] takes it for its send. From then on nobody knows
 /// whether its agent read it, until [confirm] or [giveBack].
+///
+/// A held one says what its session is to hear should the bridge end before
+/// its work does: it waits from the next bridge's [releaseHeld] on.
 class KeptNoticeRepository({
   required final SesoriToolRecordDao _dao,
   required final Clock _clock,
@@ -26,6 +29,8 @@ class KeptNoticeRepository({
 }) {
   static const String _waitingGroupId = "kept_notices";
   static const String _givenGroupId = "kept_notices_given";
+  static const String _heldGroupId = "kept_notices_held";
+  static const List<String> _groupIds = [_waitingGroupId, _givenGroupId, _heldGroupId];
 
   int _lastOrder = 0;
 
@@ -34,22 +39,72 @@ class KeptNoticeRepository({
       error is SqliteException ? "SqliteException ${error.extendedResultCode}" : "${error.runtimeType}";
 
   /// Stores [notice] behind every other one. [afterTurn] says whether it
-  /// starts a turn of its own instead of joining a running one.
+  /// starts a turn of its own instead of joining a running one. It takes the
+  /// place of the held one [replaces], if any: no crash leaves both or neither.
   Future<void> add({
     required String sessionId,
     required bool afterTurn,
     required KeptNoticeKind kind,
     required SessionNotice notice,
     required String? secretId,
+    required String? replaces,
+  }) => _store(
+    groupId: _waitingGroupId,
+    sessionId: sessionId,
+    afterTurn: afterTurn,
+    kind: kind,
+    notice: notice,
+    secretId: secretId,
+    replaces: replaces,
+  );
+
+  /// Stores [notice] for [releaseHeld] alone. Returns its key.
+  Future<String> hold({
+    required String sessionId,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
+  }) => _store(
+    groupId: _heldGroupId,
+    sessionId: sessionId,
+    afterTurn: false,
+    kind: kind,
+    notice: notice,
+    secretId: null,
+    replaces: null,
+  );
+
+  /// Deletes the held notice [key]: its work ended with nothing to tell.
+  Future<void> dropHeld({required String key}) => _dao.deleteSessionRecordByKey(groupId: _heldGroupId, recordKey: key);
+
+  /// Lets every held notice wait for its send.
+  Future<void> releaseHeld() async {
+    for (final row in await _dao.listSessionRecords(groupId: _heldGroupId)) {
+      await _dao.regroupSessionRecord(
+        groupId: _heldGroupId,
+        sessionId: null,
+        recordKey: row.recordKey,
+        to: _waitingGroupId,
+      );
+    }
+  }
+
+  Future<String> _store({
+    required String groupId,
+    required String sessionId,
+    required bool afterTurn,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
+    required String? secretId,
+    required String? replaces,
   }) async {
     final stored = [
-      for (final groupId in [_waitingGroupId, _givenGroupId])
+      for (final groupId in _groupIds)
         for (final row in await _dao.listSessionRecords(groupId: groupId)) int.parse(row.recordKey.split(":").first),
     ];
     // One started meanwhile may not be stored yet.
     _lastOrder = stored.fold(_lastOrder, max) + 1;
     final row = SesoriToolSessionRecordDto(
-      groupId: _waitingGroupId,
+      groupId: groupId,
       sessionId: sessionId,
       recordKey: "${"$_lastOrder".padLeft(20, "0")}:${kind.name}",
       valueJson: jsonEncode(
@@ -71,7 +126,15 @@ class KeptNoticeRepository({
       updatedAt: _clock.now().millisecondsSinceEpoch,
     );
     try {
-      await _dao.upsertSessionRecord(row: row);
+      if (replaces == null) {
+        await _dao.upsertSessionRecord(row: row);
+      } else {
+        await _dao.transaction(() async {
+          await _dao.upsertSessionRecord(row: row);
+          await dropHeld(key: replaces);
+        });
+      }
+      return row.recordKey;
     } on Object catch (error, stackTrace) {
       // Its text can quote what is stored, and whoever settles the page logs it.
       Error.throwWithStackTrace(
@@ -132,10 +195,10 @@ class KeptNoticeRepository({
           (key: row.recordKey, sessionId: row.sessionId, notice: _toNotice(key: row.recordKey, kept: kept)),
   ];
 
-  // Both in a transaction, so none slips from one group into the other
+  // Each in a transaction, so none slips from one group into the other
   // between the two.
   Future<void> removeOfSession({required String sessionId}) => _dao.transaction(() async {
-    for (final groupId in [_waitingGroupId, _givenGroupId]) {
+    for (final groupId in _groupIds) {
       await _dao.deleteSessionRecords(groupId: groupId, sessionId: sessionId);
     }
   });

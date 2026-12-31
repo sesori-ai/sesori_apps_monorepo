@@ -17,6 +17,8 @@ import "unreachable_agent_service.dart";
 /// None goes out twice. One its harness may have, but never confirmed before
 /// the bridge ended or the send failed, is not sent again: Sesori is told of
 /// it instead. It stays stored until then, so a restart in between tells it.
+///
+/// Work that a bridge restart kills [hold]s what its session is then to hear.
 class KeptNoticeService({
   required final SessionNoticeService _notices,
   required final KeptNoticeRepository _kept,
@@ -31,7 +33,7 @@ class KeptNoticeService({
   final Set<_Delivery> _underWay = {};
 
   /// Done before the first send, so what it finds is from an earlier bridge.
-  late final Future<void> _leftoversFound = _endUnclear(key: null);
+  late final Future<void> _leftoversFound = _findLeftovers();
 
   /// Stores [notice] and starts sending it into [sessionId]. Completes once it
   /// is stored. [secretId] names the secret it can tell something about:
@@ -42,9 +44,60 @@ class KeptNoticeService({
     required KeptNoticeKind kind,
     required SessionNotice notice,
     required String? secretId,
+  }) => deliverResult(
+    sessionId: sessionId,
+    timing: timing,
+    kind: kind,
+    notice: notice,
+    secretId: secretId,
+    held: null,
+  );
+
+  /// Keeps [notice] for [sessionId], which hears it only if this bridge ends
+  /// before [deliverResult] or [dropHeld] gets the returned key: the next one
+  /// sends it. Null when it could not be stored. Never throws.
+  Future<String?> hold({
+    required String sessionId,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
   }) async {
     try {
-      await store(sessionId: sessionId, timing: timing, kind: kind, notice: notice, secretId: secretId);
+      // Else it would pass for one an earlier bridge left.
+      await _leftoversFound;
+      return await _kept.hold(sessionId: sessionId, kind: kind, notice: notice);
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "hold a ${kind.name} notice for session $sessionId", error: error, stackTrace: stackTrace);
+      return null;
+    }
+  }
+
+  /// Forgets the held notice [key]. Never throws.
+  Future<void> dropHeld({required String key}) async {
+    try {
+      await _kept.dropHeld(key: key);
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "delete the held notice $key", error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// [deliver]s [notice] in place of the [held] one, if any.
+  Future<void> deliverResult({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required KeptNoticeKind kind,
+    required SessionNotice notice,
+    required String? secretId,
+    required String? held,
+  }) async {
+    try {
+      await _kept.add(
+        sessionId: sessionId,
+        afterTurn: timing == SessionNoticeTiming.afterTurn,
+        kind: kind,
+        notice: notice,
+        secretId: secretId,
+        replaces: held,
+      );
     } on Object catch (error, stackTrace) {
       _logFailure(what: "store a ${kind.name} notice for session $sessionId", error: error, stackTrace: stackTrace);
       // Not stored, it still goes out when its harness can take it now.
@@ -69,6 +122,7 @@ class KeptNoticeService({
     kind: kind,
     notice: notice,
     secretId: secretId,
+    replaces: null,
   );
 
   /// Sends what is stored and not under way, and tries again what a harness
@@ -199,6 +253,15 @@ class KeptNoticeService({
       _open.remove(line);
     } else {
       _open[line] = open;
+    }
+  }
+
+  Future<void> _findLeftovers() async {
+    await _endUnclear(key: null);
+    try {
+      await _kept.releaseHeld();
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "release the held notices", error: error, stackTrace: stackTrace);
     }
   }
 

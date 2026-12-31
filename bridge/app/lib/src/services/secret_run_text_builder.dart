@@ -89,6 +89,15 @@ class const SecretRunTextBuilder() {
     guidance: "Your run_with_secret command ${_fenced(text: command)}\ncould not start: $error",
   );
 
+  /// The bridge ended while the command ran.
+  SessionNotice stoppedByRestart({required String secretTitle, required String command}) => _notice(
+    summary: "Your command with “$secretTitle” was stopped by a bridge restart.",
+    guidance:
+        "Your run_with_secret command ${_fenced(text: command)}\nwas running when the bridge restarted, which stopped "
+        "it. It may have done part of its work, and its output is lost. It was not run again: check what it did before "
+        "you call run_with_secret again. A secret kept for 1 day only went with the restart.",
+  );
+
   SessionNotice denied({required String secretTitle, required String command}) => _notice(
     summary: "The user denied your command with “$secretTitle”.",
     guidance:
@@ -155,6 +164,15 @@ class const SecretRunTextBuilder() {
   SessionNotice notSaved({required String secretTitle, required String command, required String reason}) => _notice(
     summary: "Your command's output was not saved as “$secretTitle”.",
     guidance: "Your save_secret_from_command command ${_fenced(text: command)}\nsaved nothing: $reason",
+  );
+
+  /// The bridge ended while the save ran.
+  SessionNotice saveStoppedByRestart({required String secretTitle, required String command}) => _notice(
+    summary: "Saving your command's output as “$secretTitle” was stopped by a bridge restart.",
+    guidance:
+        "Your save_secret_from_command command ${_fenced(text: command)}\nwas running when the bridge restarted, which "
+        "stopped it. It may have done part of its work. It was not run again: see with list_secrets whether "
+        "“$secretTitle” was saved, and check what the command did before you call save_secret_from_command again.",
   );
 
   /// Why a save whose command exited [exitCode] saved nothing, with the
