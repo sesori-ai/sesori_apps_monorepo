@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$HostRestart {
 
- String get bridgeId;
+ String get bridgeId; String get version;
 /// Create a copy of HostRestart
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $HostRestartCopyWith<HostRestart> get copyWith => _$HostRestartCopyWithImpl<Host
 @override
 bool operator ==(Object other) {
   final _this = this as HostRestart;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HostRestart&&(identical(other.bridgeId, _this.bridgeId) || other.bridgeId == _this.bridgeId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HostRestart&&(identical(other.bridgeId, _this.bridgeId) || other.bridgeId == _this.bridgeId)&&(identical(other.version, _this.version) || other.version == _this.version));
 }
 
 
 @override
 int get hashCode {
   final _this = this as HostRestart;
-  return Object.hash(runtimeType,_this.bridgeId);
+  return Object.hash(runtimeType,_this.bridgeId,_this.version);
 }
 
 @override
 String toString() {
   final _this = this as HostRestart;
-  return 'HostRestart(bridgeId: ${_this.bridgeId})';
+  return 'HostRestart(bridgeId: ${_this.bridgeId}, version: ${_this.version})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $HostRestartCopyWith<$Res>  {
   factory $HostRestartCopyWith(HostRestart value, $Res Function(HostRestart) _then) = _$HostRestartCopyWithImpl;
 @useResult
 $Res call({
- String bridgeId
+ String bridgeId, String version
 });
 
 
@@ -68,9 +68,10 @@ class _$HostRestartCopyWithImpl<$Res>
 
 /// Create a copy of HostRestart
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? bridgeId = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? bridgeId = null,Object? version = null,}) {
   return _then(_self.copyWith(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -87,7 +88,7 @@ class HostRestartRunning implements HostRestart {
   
 
 @override final  String bridgeId;
- final  String version;
+@override final  String version;
  final  HostRestartStage stage;
 
 /// Create a copy of HostRestart
@@ -159,7 +160,7 @@ class HostRestartUpdated implements HostRestart {
   
 
 @override final  String bridgeId;
- final  String version;
+@override final  String version;
 
 /// Create a copy of HostRestart
 /// with the given fields replaced by the non-null parameter values.
@@ -225,10 +226,11 @@ as String,
 
 
 class HostRestartNotRestarted implements HostRestart {
-  const HostRestartNotRestarted({required this.bridgeId});
+  const HostRestartNotRestarted({required this.bridgeId, required this.version});
   
 
 @override final  String bridgeId;
+@override final  String version;
 
 /// Create a copy of HostRestart
 /// with the given fields replaced by the non-null parameter values.
@@ -240,18 +242,18 @@ $HostRestartNotRestartedCopyWith<HostRestartNotRestarted> get copyWith => _$Host
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostRestartNotRestarted&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostRestartNotRestarted&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.version, version) || other.version == version));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bridgeId);
+    return Object.hash(runtimeType,bridgeId,version);
 }
 
 @override
 String toString() {
-    return 'HostRestart.notRestarted(bridgeId: $bridgeId)';
+    return 'HostRestart.notRestarted(bridgeId: $bridgeId, version: $version)';
 }
 
 
@@ -262,7 +264,7 @@ abstract mixin class $HostRestartNotRestartedCopyWith<$Res> implements $HostRest
   factory $HostRestartNotRestartedCopyWith(HostRestartNotRestarted value, $Res Function(HostRestartNotRestarted) _then) = _$HostRestartNotRestartedCopyWithImpl;
 @override @useResult
 $Res call({
- String bridgeId
+ String bridgeId, String version
 });
 
 
@@ -279,9 +281,10 @@ class _$HostRestartNotRestartedCopyWithImpl<$Res>
 
 /// Create a copy of HostRestart
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? version = null,}) {
   return _then(HostRestartNotRestarted(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
+as String,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

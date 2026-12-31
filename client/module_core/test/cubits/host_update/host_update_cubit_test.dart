@@ -486,6 +486,38 @@ void main() {
         });
       });
 
+      test("a bridge replaced without going offline after a restart it never started leaves no trace", () {
+        fakeAsync((async) {
+          final cubit = create();
+          async.flushMicrotasks();
+          cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
+          async.flushMicrotasks();
+          async.elapse(HostRestartService.stoppingTimeout);
+          expect(cubit.state, _shown(installed, notRestarted: true));
+
+          // A plain reconnect that still offers the update changes nothing.
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(installed, notRestarted: true));
+
+          when(() => repository.load())
+              .thenAnswer((_) async => const HostUpdateLoaded(status: HostUpdateStatus.upToDate()));
+          statuses.add(_reconnecting());
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(const HostUpdateStatus.upToDate()));
+
+          const next = HostUpdateStatus.installed(version: "2.0.2", restartable: true);
+          when(() => repository.load()).thenAnswer((_) async => const HostUpdateLoaded(status: next));
+          unawaited(cubit.reload());
+          async.flushMicrotasks();
+          expect(cubit.state, _shown(next));
+        });
+      });
+
       test("a refused restart shows no stage", () async {
         when(() => repository.requestRestart(computer: any(named: "computer")))
             .thenAnswer((_) async => HostRestartResult.failed);

@@ -158,7 +158,7 @@ void main() {
 
         async.elapse(HostRestartService.stoppingTimeout);
 
-        const notRestarted = HostRestart.notRestarted(bridgeId: "bridge");
+        const notRestarted = HostRestart.notRestarted(bridgeId: "bridge", version: "2.0.1");
         expect(service.restart.value, notRestarted);
         expect(tracker.restart.value, isNull);
 

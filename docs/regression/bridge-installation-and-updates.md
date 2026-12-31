@@ -159,7 +159,8 @@ client's update steps shown wherever a feature needs a newer bridge.
       locked Mac), the row gives up stopping after 60 seconds, or at once when the offer
       changes to anything but the update it restarts into, and offers the update again. It
       then says "Sesori Desktop didn't restart. Try again, or restart it on <computer>."
-      until the next try or until that computer's bridge goes offline.
+      until the next try, until that computer's bridge goes offline or until Desktop no longer
+      offers that update. A later update never shows it.
     - While that restart keeps the bridge offline, and while the app reconnects to it, the
       connection banner says "<computer> is restarting to update" (loading) instead of
       "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
@@ -278,8 +279,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     the row shows the bridge's status again.
   - A bridge that accepted the restart but stays connected for 60 seconds is taken to have
     never restarted: the row offers the update again, saying "The bridge didn't restart. Try
-    again, or restart it on <computer>." until the next try or until the bridge goes offline,
-    and the banner clears.
+    again, or restart it on <computer>." until the next try, until the bridge goes offline or until it
+    no longer offers that update, and the banner clears. A later update never shows it.
   - The row keeps its height through every stage, including at large text sizes. Screen
     readers hear only the visible line, and selecting the row on desktop copies only that
     line. The Desktop restart row behaves the same.

@@ -70,8 +70,9 @@ class DesktopRestartOfferCubit({
   /// came back; none otherwise.
   _Restart? _restart;
 
-  /// Whether the last accepted restart never happened.
-  bool _notRestarted = false;
+  /// The update the last accepted restart never went into. Desktop can also be
+  /// replaced without going offline, so it says nothing about other updates.
+  DesktopUpdateVersion? _notRestarted;
   Timer? _updatedTimer;
   Timer? _stoppingTimer;
 
@@ -97,7 +98,7 @@ class DesktopRestartOfferCubit({
     required OnlyComputer computer,
     required DesktopRestartTiming timing,
   }) {
-    _notRestarted = false;
+    _notRestarted = null;
     return _request(
       send: () => _repository.requestRestart(timing: timing, computer: computer),
       onAccepted: () {
@@ -188,10 +189,11 @@ class DesktopRestartOfferCubit({
   /// Desktop never went after the restart was accepted: the update is offered
   /// again, saying so, so it can be retried.
   void _abandonRestart() {
-    if (isClosed || _restart is! _Restarting) return;
+    final restart = _restart;
+    if (isClosed || restart is! _Restarting) return;
     _stoppingTimer?.cancel();
     _restart = null;
-    _notRestarted = true;
+    _notRestarted = restart.update;
     if (_connectionService.currentStatus.targetBridgeId case final bridgeId?) {
       _bridgeRestartTracker.markAbandoned(bridgeId: bridgeId);
     }
@@ -226,7 +228,7 @@ class DesktopRestartOfferCubit({
       // A reset on a switch leaves no restart to advance.
       case ConnectionBridgeOffline():
         if (targetChanged) _reset();
-        _notRestarted = false;
+        _notRestarted = null;
         _advance(stage: _Stage.installing);
         _emitState();
       case ConnectionReconnecting():
@@ -322,7 +324,7 @@ class DesktopRestartOfferCubit({
     _offersRestart = false;
     _busy = false;
     _restart = null;
-    _notRestarted = false;
+    _notRestarted = null;
     _updatedTimer?.cancel();
     _stoppingTimer?.cancel();
     _emitState();
@@ -347,7 +349,7 @@ class DesktopRestartOfferCubit({
           update: update,
           runningSessionCount: _runningSessionCount,
           busy: _busy,
-          notRestarted: _notRestarted,
+          notRestarted: _notRestarted == update,
         ),
         DesktopUpdateOfferRestartWhenIdle(:final update) => DesktopRestartOfferState.scheduled(
           update: update,

@@ -248,7 +248,11 @@ class HostUpdateCubit({
         final status => HostUpdateState.shown(
           status: status,
           requesting: _requesting,
-          notRestarted: restart is HostRestartNotRestarted && restart.bridgeId == target,
+          notRestarted:
+              restart is HostRestartNotRestarted &&
+              restart.bridgeId == target &&
+              status is HostUpdateInstalled &&
+              status.version == restart.version,
         ),
       },
     });

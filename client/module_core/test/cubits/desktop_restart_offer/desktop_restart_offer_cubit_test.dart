@@ -557,6 +557,40 @@ void main() {
         });
       });
 
+      test("a Desktop replaced without going offline after a restart it never started leaves no trace", () {
+        fakeAsync((async) {
+          final cubit = started(async);
+          async.elapse(DesktopRestartOfferCubit.stoppingTimeout);
+          expect(cubit.state, notRestartedState);
+
+          when(
+            () => repository.load(),
+          ).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: DesktopUpdateOffer.none()));
+          statuses.add(ConnectionStatus.reconnecting(config: _config(bridgeId: "bridge")));
+          async.flushMicrotasks();
+          statuses.add(_connected());
+          async.flushMicrotasks();
+          expect(cubit.state, const DesktopRestartOfferState.hidden());
+
+          const newer = DesktopUpdateVersion(version: "1.12.0", internalBuildNumber: null);
+          events.add(
+            SseEvent(
+              data: const SesoriSseEvent.desktopUpdateChanged(offer: DesktopUpdateOffer.ready(update: newer)),
+            ),
+          );
+          async.flushMicrotasks();
+          expect(
+            cubit.state,
+            const DesktopRestartOfferState.ready(
+              update: newer,
+              runningSessionCount: 0,
+              busy: false,
+              notRestarted: false,
+            ),
+          );
+        });
+      });
+
       test("a fresh offer while stopping brings the offer back at once", () {
         fakeAsync((async) {
           final cubit = started(async);
@@ -579,7 +613,7 @@ void main() {
               update: newer,
               runningSessionCount: 0,
               busy: false,
-              notRestarted: true,
+              notRestarted: false,
             ),
           );
           expect(restartService.restart.value, isNull);

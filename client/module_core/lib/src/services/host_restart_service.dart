@@ -148,9 +148,9 @@ class HostRestartService({
 
   /// The bridge never went after it accepted the restart.
   void _abandon() {
-    if (_restart.value case HostRestartRunning(:final bridgeId)) {
+    if (_restart.value case HostRestartRunning(:final bridgeId, :final version)) {
       _bridgeRestartTracker.markAbandoned(bridgeId: bridgeId);
-      _restart.add(HostRestart.notRestarted(bridgeId: bridgeId));
+      _restart.add(HostRestart.notRestarted(bridgeId: bridgeId, version: version));
     }
   }
 
