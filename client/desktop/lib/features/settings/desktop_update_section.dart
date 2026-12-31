@@ -314,8 +314,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
       child: PregoGroupedRow(
         iconDot: null,
         icon: TablerRegular.rotate_clockwise,
-        busy:
-            activity == BridgeControlActivity.restartingToUpdate || activity == BridgeControlActivity.checkingRestart,
+        busy: activity == BridgeControlActivity.restartingToUpdate || activity == BridgeControlActivity.checkingRestart,
         title: Text(title),
         minHeight: _updateRowMinHeight(context: context),
         subtitle: Text(subtitle),

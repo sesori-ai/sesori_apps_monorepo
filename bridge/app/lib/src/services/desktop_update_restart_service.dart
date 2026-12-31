@@ -154,7 +154,9 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
       Log.w("Could not work out what a restart stops", error, stackTrace);
     }
     try {
-      _client.send(frame: jsonEncode(ControlMessage.restartImpactResponse(id: id, impact: impact).toJson()));
+      _client.send(
+        frame: jsonEncode(ControlMessage.restartImpactResponse(id: id, impact: impact).toJson()),
+      );
     } on ControlChannelNotConnectedException catch (error, stackTrace) {
       Log.w("Sesori Desktop is gone before it heard what a restart stops", error, stackTrace);
     }
