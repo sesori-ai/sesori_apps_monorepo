@@ -98,8 +98,8 @@ enum SecretTool({
     description:
         "Change a secret's name or note, for example when the name doesn't say what it is for. An agent changes its "
         "own secrets, Sesori those of every agent. The user reads the name when approving a run, so it must say what "
-        "the secret really is, and no other secret may have it. The value and the user's Always allow stay as they "
-        "are. Sesori and its agents only.",
+        "the secret really is, and no other secret may have or have had it. The value and the user's permission stay as "
+        "they are. Sesori and its agents only.",
     inputSchema: {
       "type": "object",
       "properties": {

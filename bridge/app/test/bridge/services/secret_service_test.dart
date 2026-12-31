@@ -1,8 +1,11 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
@@ -253,7 +256,8 @@ void main() {
           retention: PageSecretRetention.ephemeral,
           receiverSessionIds: {"ses-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: true,
+          permission: const SecretAlwaysAllowed(),
+          formerNames: const {},
           lastUsedAt: DateTime.utc(2026, 1, 1, 2),
         ),
       );
@@ -266,12 +270,17 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-b"},
           receivedAt: DateTime.utc(2026, 1, 1, 1),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
 
-      final summaries = seeded.service.summaries(askedBy: {"old": "Builder"});
+      final summaries = seeded.service.summaries(
+        users: {
+          "old": [_agent(id: "agent-a", name: "Builder")],
+        },
+      );
 
       expect(summaries, [
         SesoriSecretSummary(
@@ -281,10 +290,12 @@ void main() {
           form: PageSecretForm.usernamePassword,
           retention: PageSecretRetention.persistent,
           askedBy: null,
+          usableBy: const [],
           receivedAt: DateTime.utc(2026, 1, 1, 1).millisecondsSinceEpoch,
           expiresAt: null,
           lastUsedAt: null,
           alwaysAllowed: false,
+          permission: const SesoriSecretPermission.ask(endedAt: null),
         ),
         SesoriSecretSummary(
           note: null,
@@ -293,10 +304,12 @@ void main() {
           form: PageSecretForm.key,
           retention: PageSecretRetention.ephemeral,
           askedBy: "Builder",
+          usableBy: const ["Builder"],
           receivedAt: DateTime.utc(2026).millisecondsSinceEpoch,
           expiresAt: DateTime.utc(2026, 1, 2).millisecondsSinceEpoch,
           lastUsedAt: DateTime.utc(2026, 1, 1, 2).millisecondsSinceEpoch,
           alwaysAllowed: true,
+          permission: const SesoriSecretPermission.always(),
         ),
       ]);
       expect(summaries.map((summary) => summary.toJson().toString()).join(), isNot(contains("hunter2")));
@@ -314,7 +327,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
@@ -330,5 +344,220 @@ void main() {
       expect(next.findLockedTitled(title: "GitHub token", sessionId: "ses-a")?.id, "key");
       expect(next.findLockedTitled(title: "GitHub token", sessionId: "ses-b"), isNull);
     });
+
+    group("allowed for a time", () {
+      final start = DateTime.utc(2026, 5, 4, 10);
+      late DateTime now;
+      late TestSecrets seeded;
+
+      Future<void> save({required String id, required PageSecretRetention retention}) => seeded.save(
+        secret: StoredSecret(
+          note: null,
+          id: id,
+          value: const SecretKeyValue(key: _fakeKey),
+          title: "Shop key",
+          retention: retention,
+          receiverSessionIds: {"ses-a", "ses-b"},
+          receivedAt: start.subtract(const Duration(hours: 20)),
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
+          lastUsedAt: null,
+        ),
+      );
+
+      Future<T> at<T>({required DateTime time, required Future<T> Function() action}) async {
+        now = time;
+        return await withClock(Clock(() => now), action);
+      }
+
+      Future<void> allow({required String id, required Set<String> agentIds, required Duration duration}) => at(
+        time: start,
+        action: () => seeded.service.allowForTime(id: id, agentIds: agentIds, duration: duration),
+      );
+
+      Future<bool> runs({required String agentId, required DateTime time, String id = "key"}) => at(
+        time: time,
+        action: () => seeded.service.runsWithoutAsking(id: id, agentId: agentId),
+      );
+
+      setUp(() async {
+        seeded = await loadTestSecrets(database: database, storage: storage);
+        addTearDown(seeded.service.dispose);
+        await save(id: "key", retention: PageSecretRetention.persistent);
+      });
+
+      test("covers only that secret and agent, and ends by itself", () async {
+        await save(id: "other", retention: PageSecretRetention.persistent);
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 2));
+
+        expect(await runs(agentId: "a", time: start), isTrue);
+        expect(await runs(agentId: "b", time: start), isFalse);
+        expect(await runs(agentId: "a", time: start, id: "other"), isFalse);
+        expect(await runs(agentId: "a", time: start.add(const Duration(minutes: 119))), isTrue);
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 2))), isFalse);
+      });
+
+      test("once seen as over, it stays over after the clock moves back", () async {
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 2));
+
+        expect(await runs(agentId: "a", time: start.add(const Duration(days: 1))), isFalse);
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isFalse);
+      });
+
+      test("ends when the clock moves back before it began or before the secret's last use", () async {
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 9));
+        expect(await runs(agentId: "a", time: start.subtract(const Duration(seconds: 30))), isTrue);
+        expect(await runs(agentId: "a", time: start.subtract(const Duration(minutes: 2))), isFalse);
+        expect(await runs(agentId: "a", time: start), isFalse);
+
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 9));
+        await seeded.service.markUsed(id: "key", at: start.add(const Duration(hours: 8)));
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isFalse);
+      });
+
+      test("survives a restart until its end, and follows the agent to a new session", () async {
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 2));
+        await seeded.service.moveReceiver(from: "ses-a", to: "ses-c");
+
+        seeded = await loadTestSecrets(database: database, storage: storage);
+        addTearDown(seeded.service.dispose);
+
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isTrue);
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 3))), isFalse);
+      });
+
+      test("is cut to the life of a secret deleted after a day", () async {
+        await save(id: "day", retention: PageSecretRetention.ephemeral);
+        await allow(id: "day", agentIds: {"a"}, duration: const Duration(days: 7));
+
+        expect(seeded.service.find(id: "day")?.permission, _until(start.add(const Duration(hours: 4))));
+      });
+
+      test("a second agent's time leaves the first one's, and asking each time ends both for good", () async {
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+        await allow(id: "key", agentIds: {"b"}, duration: const Duration(hours: 2));
+        expect(await runs(agentId: "a", time: start), isTrue);
+        expect(await runs(agentId: "b", time: start), isTrue);
+
+        await seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: false);
+        seeded = await loadTestSecrets(database: database, storage: storage);
+        addTearDown(seeded.service.dispose);
+        expect(await runs(agentId: "a", time: start), isFalse);
+        expect(await runs(agentId: "b", time: start), isFalse);
+      });
+
+      test("a time takes the place of always allow", () async {
+        await seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: true);
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+
+        expect(await runs(agentId: "a", time: start), isTrue);
+        expect(await runs(agentId: "b", time: start), isFalse);
+        expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isFalse);
+      });
+
+      for (final revokeFirst in [true, false]) {
+        test("a revoke ${revokeFirst ? "just before" : "just after"} an over time is marked stays, "
+            "though another agent's time runs", () async {
+          await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+          await allow(id: "key", agentIds: {"b"}, duration: const Duration(hours: 9));
+
+          await at(
+            time: start.add(const Duration(hours: 2)),
+            action: () {
+              Future<void> revoke() => seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: false);
+              Future<void> mark() => seeded.service.endOverTimes(id: "key");
+              return Future.wait(revokeFirst ? [revoke(), mark()] : [mark(), revoke()]);
+            },
+          );
+
+          expect(await runs(agentId: "b", time: start.add(const Duration(hours: 2))), isFalse);
+          seeded = await loadTestSecrets(database: database, storage: storage);
+          addTearDown(seeded.service.dispose);
+          expect(await runs(agentId: "b", time: start.add(const Duration(hours: 2))), isFalse);
+        });
+      }
+
+      test("times given to two agents at once both hold", () async {
+        await Future.wait([
+          allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1)),
+          allow(id: "key", agentIds: {"b"}, duration: const Duration(hours: 1)),
+        ]);
+        expect(await runs(agentId: "a", time: start), isTrue);
+        expect(await runs(agentId: "b", time: start), isTrue);
+      });
+
+      test("asks when the permission can't be read", () async {
+        await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+        await database.customStatement("UPDATE persistent_secrets SET time_permissions_json = '{\"byAgentId\": 1}'");
+        seeded = await loadTestSecrets(database: database, storage: storage);
+        addTearDown(seeded.service.dispose);
+        expect(await runs(agentId: "a", time: start), isFalse);
+      });
+
+      group("while the database refuses writes", () {
+        Future<void> refuseWrites() => database.customStatement(
+          "CREATE TRIGGER fail BEFORE UPDATE ON persistent_secrets BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        );
+
+        test("a revoke fails and changes nothing, before and after a restart", () async {
+          for (final alwaysAllowed in [true, false]) {
+            await database.customStatement("DROP TRIGGER IF EXISTS fail");
+            if (alwaysAllowed) {
+              await seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: true);
+            } else {
+              await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+            }
+            await refuseWrites();
+
+            await expectLater(
+              seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: false),
+              throwsA(anything),
+            );
+            expect(await runs(agentId: "a", time: start), isTrue);
+            final restarted = await loadTestSecrets(database: database, storage: storage);
+            addTearDown(restarted.service.dispose);
+            for (final service in [seeded.service, restarted.service]) {
+              expect(
+                service
+                    .summaries(
+                      users: {
+                        "key": [_agent(id: "a", name: "Orders")],
+                      },
+                    )
+                    .single
+                    .permission,
+                alwaysAllowed ? isA<SesoriSecretAlwaysAllowed>() : isA<SesoriSecretAllowedForTime>(),
+              );
+            }
+          }
+        });
+
+        test("a time that is over still runs nothing", () async {
+          await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+          await refuseWrites();
+          expect(await runs(agentId: "a", time: start.add(const Duration(hours: 2))), isFalse);
+        });
+      });
+    });
   });
 }
+
+Matcher _until(DateTime end) => isA<SecretAsks>().having(
+  (permission) => [for (final time in permission.times.values) time.until],
+  "ends",
+  [end.millisecondsSinceEpoch],
+);
+
+SesoriAgent _agent({required String id, required String name}) => SesoriAgent(
+  id: id,
+  profileId: "profile-1",
+  role: SesoriAgentRole.agent,
+  name: name,
+  label: null,
+  sessionId: "ses-$id",
+  sessionNumber: 1,
+  pluginId: "codex",
+  pause: null,
+  createdAt: DateTime.utc(2026),
+  retiredAt: null,
+);

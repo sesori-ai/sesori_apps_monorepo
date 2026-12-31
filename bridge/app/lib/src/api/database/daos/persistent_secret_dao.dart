@@ -13,6 +13,9 @@ class PersistentSecretDao({required AppDatabase database})
 
   Future<List<PersistentSecretDto>> getSecrets() => select(persistentSecretsTable).get();
 
+  Future<PersistentSecretDto?> getSecret({required String id}) =>
+      (select(persistentSecretsTable)..where((table) => table.id.equals(id))).getSingleOrNull();
+
   /// Inserts [secret], or replaces the row of its id.
   Future<void> upsertSecret({required PersistentSecretDto secret}) async {
     await into(persistentSecretsTable).insertOnConflictUpdate(secret);
@@ -26,17 +29,29 @@ class PersistentSecretDao({required AppDatabase database})
     );
   }
 
-  /// Sets only whether runs with the secret [id] go ahead without asking.
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+  /// Sets only which runs with the secret [id] go ahead without asking.
+  Future<void> setPermission({
+    required String id,
+    required bool alwaysAllowed,
+    required String? timePermissionsJson,
+  }) async {
     await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
-      PersistentSecretsTableCompanion(alwaysAllowed: Value(alwaysAllowed)),
+      PersistentSecretsTableCompanion(
+        alwaysAllowed: Value(alwaysAllowed),
+        timePermissionsJson: Value(timePermissionsJson),
+      ),
     );
   }
 
-  /// Sets only the name and note of the secret [id].
-  Future<void> setLabel({required String id, required String title, required String? note}) async {
+  /// Sets only the name, note and former names of the secret [id].
+  Future<void> setLabel({
+    required String id,
+    required String title,
+    required String? note,
+    required Set<String> formerNames,
+  }) async {
     await (update(persistentSecretsTable)..where((table) => table.id.equals(id))).write(
-      PersistentSecretsTableCompanion(title: Value(title), note: Value(note)),
+      PersistentSecretsTableCompanion(title: Value(title), note: Value(note), formerNames: Value(formerNames)),
     );
   }
 

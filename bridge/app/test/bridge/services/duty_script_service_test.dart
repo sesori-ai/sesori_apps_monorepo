@@ -18,6 +18,7 @@ import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
@@ -844,7 +845,8 @@ void main() {
         retention: retention,
         receiverSessionIds: {"seo"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: alwaysAllowed,
+        permission: alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );
@@ -985,7 +987,7 @@ void main() {
       expect(scripts.runs.single.environment["SESORI_SECRET"], key);
       expect(await work.itemsOf(sessionId: "seo"), hasLength(1));
       expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
-      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-key")?.permission, isA<SecretAsks>());
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(inbox.filed, hasLength(2), reason: "the next run asks again");
@@ -1005,7 +1007,7 @@ void main() {
       scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
       await answer(todoId: "todo-1", decision: SesoriApprovalDecision.alwaysAllow);
       expect(scripts.runs, hasLength(1));
-      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-key")?.permission, isA<SecretAlwaysAllowed>());
 
       scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
       await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -1095,7 +1097,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"seo", "orchestrator-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
@@ -1194,6 +1197,35 @@ void main() {
       expect(inbox.filed, hasLength(1));
     });
 
+    test("a secret allowed for a time runs the script until the time is up, then the run asks", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      final start = DateTime.utc(2026, 5, 4, 10);
+      await withClock(Clock.fixed(start), () async {
+        await secrets.service.allowForTime(
+          id: "sec-key",
+          agentIds: {seo.id},
+          duration: const Duration(minutes: 30),
+        );
+        scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+        await runDueAt(at: now);
+      });
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect(inbox.filed, isEmpty);
+
+      await withClock(
+        Clock.fixed(start.add(const Duration(minutes: 30))),
+        () => runDueAt(at: now.add(const Duration(minutes: 1))),
+      );
+      expect(scripts.runs, hasLength(1));
+      expect(inbox.filed, hasLength(1));
+    });
+
     test("a run whose owner is retired as it starts never runs with the secret", () async {
       await saveSecret(
         id: "sec-key",
@@ -1248,6 +1280,52 @@ void main() {
       expect(scripts.runs, isEmpty);
       expect(inbox.filed, hasLength(1));
     });
+
+    for (final (name, end) in [
+      ("time runs out", (void Function() expire) async => expire()),
+      (
+        "Always allow is taken back",
+        (void Function() _) => secrets.service.setAlwaysAllowed(id: "sec-key", alwaysAllowed: false),
+      ),
+      ("owner is retired", (void Function() _) => agents.retire(agentId: seo.id)),
+    ]) {
+      test("a run whose $name while its output folder is made starts nothing and leaves no folder", () async {
+        final isTimed = name == "time runs out";
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: !isTimed,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        final start = DateTime.utc(2026, 5, 4, 10);
+        var time = start;
+        final reserved = <String>[];
+        await withClock(Clock(() => time), () async {
+          if (isTimed) {
+            await secrets.service.allowForTime(
+              id: "sec-key",
+              agentIds: {seo.id},
+              duration: const Duration(hours: 1),
+            );
+          }
+          scripts.whileReserving = () async {
+            reserved.addAll(scripts.reserved);
+            await end(() => time = start.add(const Duration(hours: 1)));
+          };
+          await runDueAt(at: now);
+        });
+
+        expect(reserved, ["duty-script-${duty.id}"]);
+        expect(scripts.runs, isEmpty);
+        expect(scripts.reserved, isEmpty);
+        expect(
+          inbox.filed,
+          hasLength(name == "owner is retired" ? 0 : 1),
+          reason: "asks again while its owner is there",
+        );
+      });
+    }
 
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
@@ -1645,9 +1723,24 @@ class _ScriptCommands() implements ScheduledCommandService {
   final List<OutputRedactor?> redactors = [];
   Future<void>? hold;
 
+  /// The output folders made and not deleted yet, by their keys.
+  final Set<String> reserved = {};
+  Future<void> Function() whileReserving = () async {};
+
+  @override
+  Future<String> reserveOutput({required String outputKey}) async {
+    reserved.add(outputKey);
+    await whileReserving();
+    return "/output/$outputKey";
+  }
+
+  @override
+  Future<void> deleteOutput({required String outputKey}) async => reserved.remove(outputKey);
+
   @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -1678,8 +1771,15 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
   Duration? shortTimeout;
 
   @override
+  Future<String> reserveOutput({required String outputKey}) => _commands.reserveOutput(outputKey: outputKey);
+
+  @override
+  Future<void> deleteOutput({required String outputKey}) => _commands.deleteOutput(outputKey: outputKey);
+
+  @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -1688,6 +1788,7 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
   }) {
     final run = _commands.runForResult(
       outputKey: outputKey,
+      folder: folder,
       command: command,
       workingDirectory: workingDirectory,
       timeout: shortTimeout ?? timeout,

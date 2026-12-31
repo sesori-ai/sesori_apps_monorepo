@@ -31,6 +31,10 @@ sealed class SesoriSecretSummary with _$SesoriSecretSummary {
     /// The name of the agent that asked for it; null when that agent is gone.
     required String? askedBy,
 
+    /// The names of the agents that may use it, the one that asked first.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): null from bridges up to 2.0.3; make it non-null once they are unsupported.
+    required List<String>? usableBy,
+
     /// UTC milliseconds.
     required int receivedAt,
 
@@ -42,11 +46,45 @@ sealed class SesoriSecretSummary with _$SesoriSecretSummary {
     /// first.
     required int? lastUsedAt,
 
-    /// Whether its runs go ahead without asking the user.
+    /// Whether its runs always go ahead without asking the user; false while
+    /// they do so only for a time.
     required bool alwaysAllowed,
+
+    /// Which of its runs go ahead without asking.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): null from bridges up to 2.0.3, which know only [alwaysAllowed] and no
+    // `POST /secrets/allow-for-time`; make it non-null and drop [alwaysAllowed] once they are unsupported.
+    required SesoriSecretPermission? permission,
   }) = _SesoriSecretSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriSecretSummaryFromJson(json);
+}
+
+/// Which runs with a secret go ahead without asking the user.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriSecretPermission with _$SesoriSecretPermission {
+  /// A permission this build does not know. Never shown as allowed.
+  const factory unknown() = SesoriSecretPermissionUnknown;
+
+  /// None: the user approves each. [endedAt] is when the last time they were
+  /// allowed for ended, in UTC milliseconds; null when there was none.
+  const factory ask({required int? endedAt}) = SesoriSecretAsks;
+
+  /// Those of the agents in [times], never empty, until their time is up.
+  const factory forTime({required List<SesoriSecretTime> times}) = SesoriSecretAllowedForTime;
+
+  /// All of them.
+  const factory always() = SesoriSecretAlwaysAllowed;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriSecretPermissionFromJson(json);
+}
+
+/// The agent named [agentName] may use a secret without asking [until] then,
+/// in UTC milliseconds.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriSecretTime with _$SesoriSecretTime {
+  const factory({required String agentName, required int until}) = _SesoriSecretTime;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriSecretTimeFromJson(json);
 }
 
 /// `POST /secrets/remove`: deletes the secret [secretId] now and withdraws
@@ -84,10 +122,25 @@ sealed class UpdateSecretRequest with _$UpdateSecretRequest {
 }
 
 /// `POST /secrets/always-allow`: sets whether runs with the secret [secretId]
-/// go ahead without asking. Succeeds when it is already gone.
+/// go ahead without asking; when not, a time they were allowed for ends too.
+/// Succeeds when it is already gone.
 @Freezed(fromJson: true, toJson: true)
 sealed class SetSecretAlwaysAllowedRequest with _$SetSecretAlwaysAllowedRequest {
   const factory({required String secretId, required bool alwaysAllowed}) = _SetSecretAlwaysAllowedRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SetSecretAlwaysAllowedRequestFromJson(json);
+}
+
+/// `POST /secrets/allow-for-time`: lets every agent that may use the secret
+/// [secretId] do so without asking for [seconds] from now, at most
+/// [maxSeconds] and never past the secret's own end. Succeeds when it is
+/// already gone.
+@Freezed(fromJson: true, toJson: true)
+sealed class AllowSecretForTimeRequest with _$AllowSecretForTimeRequest {
+  /// 30 days.
+  static const maxSeconds = 30 * 24 * 60 * 60;
+
+  const factory({required String secretId, required int seconds}) = _AllowSecretForTimeRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$AllowSecretForTimeRequestFromJson(json);
 }

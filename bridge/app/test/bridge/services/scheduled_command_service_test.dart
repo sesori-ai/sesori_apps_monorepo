@@ -43,15 +43,17 @@ void main() {
       clock: const Clock(),
     );
 
+    final folder = await service.reserveOutput(outputKey: "duty-script-1");
     final result = service.runForResult(
       outputKey: "duty-script-1",
+      folder: folder,
       command: "check",
       workingDirectory: root.path,
       timeout: const Duration(seconds: 60),
       environment: const {"SESORI_DUTY_ID": "duty-1"},
       redactor: null,
     );
-    await commands.started.future;
+    expect(commands.started.isCompleted, isTrue, reason: "nothing is awaited before the start");
     expect(Directory(p.join(root.path, "output", "duty-script-1")).existsSync(), isTrue);
     await service.dispose();
 

@@ -3,10 +3,13 @@ import "dart:convert";
 import "dart:math";
 
 import "package:clock/clock.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/ephemeral_secret_repository.dart";
 import "../repositories/mappers/stored_secret_mapper.dart";
+import "../repositories/models/secret_permission.dart";
+import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/stored_secret.dart";
 import "../repositories/persistent_secret_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
@@ -27,6 +30,10 @@ class SecretService({
 }) {
   static const String _idPrefix = "sec_";
   static const int _idBytes = 16;
+
+  /// How far the clock may step back, as when it is set by the network,
+  /// before time permissions end.
+  static const Duration _clockTolerance = Duration(minutes: 1);
 
   /// Whether pages may ask for persistent secrets on this start.
   bool get canPersist => _persistent.available;
@@ -121,7 +128,8 @@ class SecretService({
       retention: retention,
       receiverSessionIds: receiverSessionIds,
       receivedAt: clock.now(),
-      alwaysAllowed: false,
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
       lastUsedAt: null,
     );
     switch (retention) {
@@ -177,8 +185,8 @@ class SecretService({
   /// What is wrong with [title] or [note] for the secret [id], null for a new
   /// one, when the session [sessionId] picks them: as [secretLabelProblem]
   /// with an agent's note limit,
-  /// or a name another secret of the same profile has, usable or locked, told
-  /// apart by neither case, spacing nor an emoji's invisible parts.
+  /// or a name another secret of the same profile has or had, usable or
+  /// locked, compared as [comparableSecretName].
   Future<SecretLabelProblem?> labelProblem({
     required String? id,
     required String title,
@@ -187,13 +195,16 @@ class SecretService({
   }) async {
     final problem = secretLabelProblem(name: title, note: note, maxNoteLength: maxAgentSecretNoteLength);
     if (problem != null) return problem;
-    String plain(String name) =>
-        name.replaceAll(RegExp("[\u200D\uFE0F]"), "").trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
+    final wanted = comparableSecretName(name: title);
+    bool taken({required String title, required Set<String> formerNames}) =>
+        comparableSecretName(name: title) == wanted || formerNames.contains(wanted);
     final receivers = {
       for (final secret in all())
-        if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,
+        if (secret.id != id && taken(title: secret.title, formerNames: secret.formerNames))
+          ...secret.receiverSessionIds,
       for (final secret in _persistent.locked())
-        if (secret.id != id && plain(secret.title) == plain(title)) ...secret.receiverSessionIds,
+        if (secret.id != id && taken(title: secret.title, formerNames: secret.formerNames))
+          ...secret.receiverSessionIds,
     };
     if (receivers.isEmpty) return null;
     final asker = await _agents.agentForSession(sessionId: sessionId);
@@ -208,11 +219,114 @@ class SecretService({
   /// The persistent secrets kept but unusable on this start.
   Iterable<LockedSecret> locked() => _persistent.locked();
 
-  /// Sets whether runs with the secret [id] go ahead without asking. Only
-  /// that is written. Does nothing once it is gone.
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
-    await _ephemeral.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
-    await _persistent.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+  /// Whether a command of the agent [agentId], which received the secret
+  /// [id], may run with it now without asking the user.
+  Future<bool> runsWithoutAsking({required String id, required String agentId}) async {
+    await endOverTimes(id: id);
+    return isAllowedNow(id: id, agentId: agentId);
+  }
+
+  /// [runsWithoutAsking] with nothing awaited, for a last look right before a
+  /// start. It does not keep that a time is over; [endOverTimes] does.
+  bool isAllowedNow({required String id, required String agentId}) {
+    final secret = find(id: id);
+    return switch (secret?.permission) {
+      null => false,
+      SecretAlwaysAllowed() => true,
+      SecretAsks(:final times) => switch (times[agentId]) {
+        null => false,
+        // Asked again here, as the end may not have been saved.
+        final time => time.endedAt == null && !_isOver(time: time, lastUsedAt: secret?.lastUsedAt),
+      },
+    };
+  }
+
+  /// Marks the time permissions of the secret [id] that are over as ended, so
+  /// a clock moved back later starts none again. A failed write is logged, as
+  /// an over time runs nothing either way.
+  Future<void> endOverTimes({required String id}) async {
+    final secret = find(id: id);
+    if (secret == null) return;
+    bool endsNow({required SecretTimePermission time}) =>
+        time.endedAt == null && _isOver(time: time, lastUsedAt: secret.lastUsedAt);
+    if (!_timesOf(permission: secret.permission).values.any((time) => endsNow(time: time))) return;
+    final now = clock.now().millisecondsSinceEpoch;
+    try {
+      await _changePermission(
+        id: id,
+        change: ({required current}) => switch (current) {
+          SecretAlwaysAllowed() => current,
+          SecretAsks(:final times) => SecretAsks(
+            times: {
+              for (final MapEntry(key: agentId, value: time) in times.entries)
+                agentId: endsNow(time: time) ? time.copyWith(endedAt: min(now, time.until)) : time,
+            },
+          ),
+        },
+      );
+      Log.i("A time permission for secret $id ended");
+    } on Object catch (error, stackTrace) {
+      Log.w("Storing that a time permission of secret $id ended failed", error, stackTrace);
+    }
+  }
+
+  static Map<String, SecretTimePermission> _timesOf({required SecretPermission permission}) => switch (permission) {
+    SecretAlwaysAllowed() => const {},
+    SecretAsks(:final times) => times,
+  };
+
+  /// Whether the computer's clock says [time] is over: past its end, or so far
+  /// before its start or the secret's last use, [lastUsedAt], that the clock
+  /// moved back and the time left can't be told.
+  static bool _isOver({required SecretTimePermission time, required DateTime? lastUsedAt}) {
+    final now = clock.now().millisecondsSinceEpoch;
+    final latest = now + _clockTolerance.inMilliseconds;
+    return now >= time.until ||
+        time.from > latest ||
+        (lastUsedAt != null && lastUsedAt.millisecondsSinceEpoch > latest);
+  }
+
+  /// Lets the agents [agentIds] use the secret [id] without asking for
+  /// [duration] from now, or until the secret is deleted if that comes first.
+  /// Other agents keep the time they have. Does nothing once it is gone.
+  Future<void> allowForTime({required String id, required Set<String> agentIds, required Duration duration}) async {
+    final secret = find(id: id);
+    if (secret == null) return;
+    final now = clock.now();
+    final wanted = now.add(duration);
+    final until = switch (secret.expiresAt) {
+      final expiresAt? when expiresAt.isBefore(wanted) => expiresAt,
+      _ => wanted,
+    };
+    final time = SecretTimePermission(
+      from: now.millisecondsSinceEpoch,
+      until: until.millisecondsSinceEpoch,
+      endedAt: null,
+    );
+    await _changePermission(
+      id: id,
+      change: ({required current}) => SecretAsks(
+        times: {
+          ..._timesOf(permission: current),
+          for (final agentId in agentIds) agentId: time,
+        },
+      ),
+    );
+  }
+
+  /// Always allows runs with the secret [id], or asks for each again, which
+  /// also ends every time permission. Does nothing once it is gone.
+  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) => _changePermission(
+    id: id,
+    change: ({required current}) => alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
+  );
+
+  Future<void> _changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) async {
+    _ephemeral.changePermission(id: id, change: change);
+    await _persistent.changePermission(id: id, change: change);
     _changed();
   }
 
@@ -238,11 +352,11 @@ class SecretService({
   }
 
   /// Every usable secret, newest first, as Settings › Secrets lists it: no
-  /// value, only what the user needs to recognise it. [askedBy] holds the
-  /// name of each secret's asker by secret id.
-  List<SesoriSecretSummary> summaries({required Map<String, String?> askedBy}) => [
+  /// value, only what the user needs to recognise it. [users] holds the agents
+  /// that may use each secret by its id, the one that asked for it first.
+  List<SesoriSecretSummary> summaries({required Map<String, List<SesoriAgent>> users}) => [
     for (final secret in all()..sort((a, b) => b.receivedAt.compareTo(a.receivedAt)))
-      secret.toSummary(askedBy: askedBy[secret.id]),
+      secret.toSummary(users: users[secret.id] ?? const []),
   ];
 
   /// Drops the ephemeral secrets; persistent ones stay in their store.

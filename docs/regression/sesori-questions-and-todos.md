@@ -420,10 +420,19 @@ provided" instead of the fields. The key field, on phone and desktop:
   open page picks up a new name, note, last use or removal by itself.
 - Settings › Secrets reads `GET /secrets`: the kept secrets newest first with title, form, retention (`ephemeral`,
   or `persistent` on Windows and macOS signed releases), the asking agent's name (the agent among the secret's receivers, else Sesori's name, else none),
-  received, expiry (received + 1 day; none for a persistent one) and last-used times, and whether it is always allowed. The response never holds
-  a value. `POST /secrets/remove` deletes a secret, withdraws its waiting approval To-dos and tells each asking session
+  received, expiry (received + 1 day; none for a persistent one) and last-used times, whether it is always allowed, the
+  names of the agents that may use it (`usableBy`), and its `permission`: asks (with the end of the last allowed time),
+  allowed for a time (each agent with its end) or always. `alwaysAllowed` is false for a time, so an older app shows such
+  a secret as asking. The response never holds a value. `POST /secrets/remove` deletes a secret, withdraws its waiting approval To-dos and tells each asking session
   its run was cancelled because the user removed the secret; `POST /secrets/always-allow` sets or clears always
-  allow, so the next run asks again. Both succeed when the secret is already gone.
+  allow, so the next run asks again; `POST /secrets/allow-for-time` (`secretId`, `seconds`, up to 30 days) lets every agent
+  that may use it do so without asking until the time is up. All three succeed when the secret is already gone.
+- A secret allowed for a time asks again once the time is up; a command already running goes on. The time is cut to the
+  life of a secret deleted after a day, runs on while the computer sleeps, survives a bridge restart for a persistent
+  secret, follows its agent to a new conversation, and covers script duties. Clearing always allow ends it early. A
+  time the bridge saw as over, at a command or in the list, stays over when the computer's clock is set back; a time
+  also ends when the clock is more than a minute before its start or the secret's last use. A permission that can't be
+  read asks. A change that can't be saved fails and changes nothing.
 - A persistent secret (Windows, and macOS signed releases) keeps its value in the OS secret store and the rest in the
   bridge database. On macOS that is the login keychain (generic password, service `sesori-secrets:<scope>`, label
   "Sesori secret"); on Windows, Credential Manager (generic credential `sesori-secret:<scope>:<id>`, comment "Sesori

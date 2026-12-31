@@ -36,6 +36,7 @@ import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/session_abort_result.dart";
@@ -1621,7 +1622,8 @@ void main() {
             retention: retention,
             receiverSessionIds: {agent.sessionId, "orchestrator-a"},
             receivedAt: DateTime.utc(2026),
-            alwaysAllowed: alwaysAllowed,
+            permission: alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
+            formerNames: const {},
             lastUsedAt: null,
           );
 

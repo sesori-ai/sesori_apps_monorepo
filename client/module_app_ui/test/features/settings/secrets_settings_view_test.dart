@@ -35,6 +35,8 @@ final _token = SesoriSecretSummary(
   expiresAt: _now + const Duration(hours: 14, minutes: 30).inMilliseconds,
   lastUsedAt: null,
   alwaysAllowed: true,
+  usableBy: null,
+  permission: null,
 );
 
 final _login = SesoriSecretSummary(
@@ -48,6 +50,8 @@ final _login = SesoriSecretSummary(
   expiresAt: _now + const Duration(hours: 3, minutes: 10).inMilliseconds,
   lastUsedAt: _now - const Duration(hours: 3).inMilliseconds,
   alwaysAllowed: false,
+  usableBy: null,
+  permission: null,
 );
 
 void main() {

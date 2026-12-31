@@ -32,4 +32,33 @@ void main() {
     final row = await database.customSelect("SELECT title, note FROM persistent_secrets").getSingle();
     expect(row.data, {"title": "API key", "note": null});
   });
+
+  test("v68 to v69 keeps each secret's permission, without times or former names", () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final schema = await verifier.schemaAt(68);
+    for (final (id, alwaysAllowed) in [("sec-1", 1), ("sec-2", 0)]) {
+      schema.rawDatabase.execute(
+        "INSERT INTO persistent_secrets (id, title, form, receiver_session_ids, received_at, always_allowed) "
+        "VALUES (?, 'API key', 'key', 'ses-a', 1, ?)",
+        [id, alwaysAllowed],
+      );
+    }
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 69, options: const ValidationOptions(validateDropped: true));
+
+    final rows = await database
+        .customSelect(
+          "SELECT id, always_allowed, time_permissions_json, former_names FROM persistent_secrets ORDER BY id",
+        )
+        .get();
+    expect(
+      [for (final row in rows) row.data],
+      [
+        {"id": "sec-1", "always_allowed": 1, "time_permissions_json": null, "former_names": ""},
+        {"id": "sec-2", "always_allowed": 0, "time_permissions_json": null, "former_names": ""},
+      ],
+    );
+  });
 }

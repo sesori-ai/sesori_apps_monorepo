@@ -198,6 +198,8 @@ void main() {
         expiresAt: null,
         lastUsedAt: null,
         alwaysAllowed: false,
+        usableBy: null,
+        permission: null,
       );
       computers.answers["GET /secrets"] = () => (status: 200, body: const SesoriSecretList(secrets: [secret]).toJson());
       await pump(

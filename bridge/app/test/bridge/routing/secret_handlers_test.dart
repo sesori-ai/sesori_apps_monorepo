@@ -1,6 +1,8 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:clock/clock.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
@@ -9,6 +11,7 @@ import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/secret_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/routing/allow_secret_for_time_handler.dart";
 import "package:sesori_bridge/src/routing/get_secrets_handler.dart";
 import "package:sesori_bridge/src/routing/remove_secret_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
@@ -53,7 +56,8 @@ void main() {
       retention: PageSecretRetention.ephemeral,
       receiverSessionIds: receivers,
       receivedAt: receivedAt,
-      alwaysAllowed: false,
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
       lastUsedAt: null,
     ),
   );
@@ -179,15 +183,97 @@ void main() {
 
     test("sets and clears always allow", () async {
       expect((await set(secretId: "sec-old", alwaysAllowed: true)).status, 200);
-      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-old")?.permission, isA<SecretAlwaysAllowed>());
 
       expect((await set(secretId: "sec-old", alwaysAllowed: false)).status, 200);
-      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-old")?.permission, isA<SecretAsks>());
     });
 
     test("succeeds when the secret is already gone", () async {
       expect((await set(secretId: "sec-missing", alwaysAllowed: false)).status, 200);
       expect(secrets.service.find(id: "sec-missing"), isNull);
+    });
+  });
+
+  group("POST /secrets/allow-for-time", () {
+    Future<RelayResponse> allow({required String secretId, required int seconds}) =>
+        AllowSecretForTimeHandler(runs: runs).routeForTest(
+          makeRequest(
+            "POST",
+            "/secrets/allow-for-time",
+            body: jsonEncode(AllowSecretForTimeRequest(secretId: secretId, seconds: seconds)),
+          ),
+        );
+    Future<SesoriSecretSummary> shown() async => (await runs.list()).secrets.last;
+
+    setUp(
+      () => save(
+        id: "sec-old",
+        value: const SecretKeyValue(key: _key),
+        receivers: {"ses-sesori", "ses-builder"},
+        receivedAt: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+      ),
+    );
+
+    test("covers everyone who may use it, and the list names them, until the user ends it", () async {
+      await secrets.service.delete(id: "sec-new");
+      expect((await allow(secretId: "sec-old", seconds: 3600)).status, 200);
+
+      final secret = await shown();
+      expect(secret.usableBy, ["Builder", "Sesori"]);
+      expect(secret.alwaysAllowed, isFalse, reason: "an older app must not show it as always allowed");
+      expect(
+        secret.permission,
+        isA<SesoriSecretAllowedForTime>().having(
+          (permission) => [for (final time in permission.times) time.agentName],
+          "agents",
+          ["Builder", "Sesori"],
+        ),
+      );
+      expect(
+        await runs.run(
+          caller: const SesoriToolCaller(sessionId: "ses-builder"),
+          secretId: "sec-old",
+          command: "curl x",
+        ),
+        isA<SecretRunStarted>(),
+      );
+
+      await runs.setAlwaysAllowed(secretId: "sec-old", alwaysAllowed: false);
+      expect((await shown()).permission, const SesoriSecretPermission.ask(endedAt: null));
+      expect(
+        await runs.run(
+          caller: const SesoriToolCaller(sessionId: "ses-builder"),
+          secretId: "sec-old",
+          command: "curl x",
+        ),
+        isA<SecretRunWaiting>(),
+      );
+    });
+
+    test("the list says when the time ended", () async {
+      await secrets.service.delete(id: "sec-new");
+      final start = DateTime.now().toUtc();
+      await withClock(
+        Clock.fixed(start),
+        () => runs.allowForTime(secretId: "sec-old", duration: const Duration(hours: 1)),
+      );
+
+      final end = start.add(const Duration(hours: 1));
+      await withClock(Clock.fixed(end.add(const Duration(hours: 1))), () async {
+        expect((await shown()).permission, SesoriSecretPermission.ask(endedAt: end.millisecondsSinceEpoch));
+      });
+    });
+
+    test("refuses a time outside 1 second to 30 days, and succeeds when the secret is gone", () async {
+      for (final seconds in [0, -5, AllowSecretForTimeRequest.maxSeconds + 1]) {
+        expect((await allow(secretId: "sec-old", seconds: seconds)).status, 400);
+      }
+      expect(
+        secrets.service.find(id: "sec-old")?.permission,
+        isA<SecretAsks>().having((p) => p.times, "times", isEmpty),
+      );
+      expect((await allow(secretId: "sec-missing", seconds: 60)).status, 200);
     });
   });
 
@@ -298,7 +384,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-builder"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
@@ -367,6 +454,18 @@ void main() {
       expect(await rename(sessionId: "ses-builder", name: "Prod\u200Bkey"), fails("name must be one line"));
       expect(secrets.service.find(id: "sec-old")?.title, "Title sec-old");
       expect(await rename(sessionId: "ses-sesori", name: "Prod API"), isA<SesoriToolSuccess>());
+
+      // The name a secret had stays taken for the others, not for itself.
+      expect(await rename(sessionId: "ses-builder", name: "Title sec-old"), isA<SesoriToolSuccess>());
+      expect(await rename(sessionId: "ses-builder", name: "Prod API"), isA<SesoriToolSuccess>());
+      expect(
+        await call(
+          tool: SecretTool.updateSecret,
+          sessionId: "ses-sesori",
+          arguments: {"secret_id": "sec-new", "name": "title sec-old"},
+        ),
+        fails("had it before"),
+      );
 
       // Another profile's name isn't taken, so a refusal never tells of it.
       await save(

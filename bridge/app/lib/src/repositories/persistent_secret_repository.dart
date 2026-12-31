@@ -2,11 +2,12 @@ import "dart:convert";
 import "dart:typed_data";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention;
+import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention, jsonDecodeMap;
 
 import "../api/database/daos/persistent_secret_dao.dart";
 import "../api/database/database.dart";
 import "../api/os_secret_storage_api.dart";
+import "models/secret_permission.dart";
 import "models/stored_secret.dart";
 
 /// The persistent secrets users gave on secret questions: each value in the
@@ -130,25 +131,40 @@ class PersistentSecretRepository._({
     await _dao.setLastUsedAt(id: id, lastUsedAt: at.millisecondsSinceEpoch);
     // The secret as it is now: a permission change may have landed meanwhile.
     if (_secrets[id] case final secret?) {
-      _secrets[id] = secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: at);
+      _secrets[id] = secret.usedAt(at: at);
     }
   }
 
-  /// Sets whether runs with the secret [id] go ahead without asking, changing
-  /// nothing else. Does nothing once that secret is gone.
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+  /// Makes [change] of the stored permission of the secret [id], changing
+  /// nothing else. Does nothing once that secret is gone. When the write
+  /// fails, nothing changes.
+  ///
+  /// One transaction reads and writes it, so no change undoes another that
+  /// came between. The next transaction waits for this one, so memory takes
+  /// the results over in the same order.
+  Future<void> changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) async {
     if (!_secrets.containsKey(id)) return;
-    await _dao.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
-    if (_secrets[id] case final secret?) {
-      _secrets[id] = secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt);
-    }
+    final changed = await _dao.transaction(() async {
+      final row = await _dao.getSecret(id: id);
+      if (row == null) return null;
+      final permission = change(current: _permission(row: row));
+      final (:alwaysAllowed, :timePermissionsJson) = _permissionRow(permission: permission);
+      await _dao.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
+      return permission;
+    });
+    if (changed == null) return;
+    if (_secrets[id] case final secret?) _secrets[id] = secret.withPermission(permission: changed);
   }
 
   /// Names the secret [id] [title] and sets its [note], changing nothing
   /// else. Does nothing once that secret is gone.
   Future<void> setLabel({required String id, required String title, required String? note}) async {
-    if (!_secrets.containsKey(id)) return;
-    await _dao.setLabel(id: id, title: title, note: note);
+    final renamed = _secrets[id]?.withLabel(title: title, note: note);
+    if (renamed == null) return;
+    await _dao.setLabel(id: id, title: title, note: note, formerNames: renamed.formerNames);
     if (_secrets[id] case final secret?) _secrets[id] = secret.withLabel(title: title, note: note);
   }
 
@@ -200,8 +216,12 @@ class PersistentSecretRepository._({
     }
   }
 
-  static LockedSecret _lockedOf({required PersistentSecretDto row}) =>
-      LockedSecret(id: row.id, title: row.title, receiverSessionIds: row.receiverSessionIds);
+  static LockedSecret _lockedOf({required PersistentSecretDto row}) => LockedSecret(
+    id: row.id,
+    title: row.title,
+    formerNames: row.formerNames,
+    receiverSessionIds: row.receiverSessionIds,
+  );
 
   static StoredSecret _secret({required PersistentSecretDto row, required SecretValue value}) => StoredSecret(
     id: row.id,
@@ -211,12 +231,35 @@ class PersistentSecretRepository._({
     retention: PageSecretRetention.persistent,
     receiverSessionIds: row.receiverSessionIds,
     receivedAt: DateTime.fromMillisecondsSinceEpoch(row.receivedAt, isUtc: true),
-    alwaysAllowed: row.alwaysAllowed,
+    permission: _permission(row: row),
+    formerNames: row.formerNames,
     lastUsedAt: switch (row.lastUsedAt) {
       final millis? => DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true),
       null => null,
     },
   );
+
+  /// Times that can't be read count as none, so the secret asks.
+  static SecretPermission _permission({required PersistentSecretDto row}) {
+    if (row.alwaysAllowed) return const SecretAlwaysAllowed();
+    final json = row.timePermissionsJson;
+    if (json == null) return const SecretAsks(times: {});
+    try {
+      return SecretAsks(times: SecretTimePermissions.fromJson(jsonDecodeMap(json)).byAgentId);
+    } on Object catch (error, stackTrace) {
+      Log.e("The time permissions of persistent secret ${row.id} are malformed; it asks again", error, stackTrace);
+      return const SecretAsks(times: {});
+    }
+  }
+
+  static ({bool alwaysAllowed, String? timePermissionsJson}) _permissionRow({required SecretPermission permission}) =>
+      switch (permission) {
+        SecretAlwaysAllowed() => (alwaysAllowed: true, timePermissionsJson: null),
+        SecretAsks(:final times) => (
+          alwaysAllowed: false,
+          timePermissionsJson: times.isEmpty ? null : jsonEncode(SecretTimePermissions(byAgentId: times).toJson()),
+        ),
+      };
 
   static PersistentSecretDto _row({required StoredSecret secret}) => PersistentSecretDto(
     id: secret.id,
@@ -225,7 +268,9 @@ class PersistentSecretRepository._({
     form: secret.value.form.name,
     receiverSessionIds: secret.receiverSessionIds,
     receivedAt: secret.receivedAt.millisecondsSinceEpoch,
-    alwaysAllowed: secret.alwaysAllowed,
+    alwaysAllowed: _permissionRow(permission: secret.permission).alwaysAllowed,
+    timePermissionsJson: _permissionRow(permission: secret.permission).timePermissionsJson,
+    formerNames: secret.formerNames,
     lastUsedAt: secret.lastUsedAt?.millisecondsSinceEpoch,
   );
 

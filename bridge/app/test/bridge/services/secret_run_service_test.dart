@@ -14,6 +14,7 @@ import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
@@ -86,7 +87,8 @@ void main() {
       retention: retention,
       receiverSessionIds: {"ses-a"},
       receivedAt: DateTime.utc(2026),
-      alwaysAllowed: false,
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
       lastUsedAt: null,
     ),
   );
@@ -133,7 +135,10 @@ void main() {
     await service.update(secretId: "sec-p", title: "Prod API: acme", note: (text: "Replace in May"));
 
     final kept = (await loadSecrets()).service.find(id: "sec-p");
-    expect((kept?.title, kept?.note, kept?.alwaysAllowed), ("Prod API: acme", "Replace in May", true));
+    expect(
+      (kept?.title, kept?.note, kept?.permission),
+      ("Prod API: acme", "Replace in May", const SecretAlwaysAllowed()),
+    );
     expect(kept?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _key));
   });
 
@@ -262,7 +267,7 @@ void main() {
     await service.run(caller: _receiver, secretId: "sec-1", command: "first");
     service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
     await pumpEventQueue();
-    expect(secrets.service.find(id: "sec-1")?.alwaysAllowed, isTrue);
+    expect(secrets.service.find(id: "sec-1")?.permission, isA<SecretAlwaysAllowed>());
 
     expect(await service.run(caller: _receiver, secretId: "sec-1", command: "second"), isA<SecretRunStarted>());
     await pumpEventQueue();
@@ -271,7 +276,7 @@ void main() {
 
     expect(await service.run(caller: _receiver, secretId: "sec-2", command: "third"), isA<SecretRunWaiting>());
     expect(inbox.filed, hasLength(2));
-    expect(secrets.service.find(id: "sec-2")?.alwaysAllowed, isFalse);
+    expect(secrets.service.find(id: "sec-2")?.permission, isA<SecretAsks>());
   });
 
   test("always allowing a persistent secret sticks after its run and across a restart", () async {
@@ -281,13 +286,13 @@ void main() {
     await pumpEventQueue();
 
     expect(commands.environments, hasLength(1));
-    expect(secrets.service.find(id: "sec-p")?.alwaysAllowed, isTrue);
+    expect(secrets.service.find(id: "sec-p")?.permission, isA<SecretAlwaysAllowed>());
     expect(await service.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
     await pumpEventQueue();
 
     final restarted = await loadSecrets();
     addTearDown(restarted.service.dispose);
-    expect(restarted.service.find(id: "sec-p")?.alwaysAllowed, isTrue);
+    expect(restarted.service.find(id: "sec-p")?.permission, isA<SecretAlwaysAllowed>());
     expect(inbox.filed, hasLength(1));
   });
 
@@ -333,7 +338,8 @@ void main() {
         retention: PageSecretRetention.persistent,
         receiverSessionIds: {"ses-a"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: false,
+        permission: const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );
@@ -581,7 +587,8 @@ void main() {
         retention: PageSecretRetention.ephemeral,
         receiverSessionIds: {"ses-a", "ses-b"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: false,
+        permission: const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );
@@ -782,7 +789,7 @@ void main() {
       service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
       await pumpEventQueue();
 
-      expect(savedSecret()?.alwaysAllowed, isFalse);
+      expect(savedSecret()?.permission, isA<SecretAsks>());
       await call(title: "Prod token 2");
       expect(inbox.filed, hasLength(2), reason: "the next save asks again");
       expect(commands.folders, hasLength(1));
@@ -1340,9 +1347,13 @@ Todo _todo({
 final class _GatedPermissionDao({required super.database, required final Future<void> gate})
     extends PersistentSecretDao {
   @override
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+  Future<void> setPermission({
+    required String id,
+    required bool alwaysAllowed,
+    required String? timePermissionsJson,
+  }) async {
     await gate;
-    await super.setAlwaysAllowed(id: id, alwaysAllowed: alwaysAllowed);
+    await super.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
   }
 }
 

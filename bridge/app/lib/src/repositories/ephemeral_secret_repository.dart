@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "models/secret_permission.dart";
 import "models/stored_secret.dart";
 
 /// The ephemeral secrets users gave on secret questions, held only in this
@@ -34,16 +35,17 @@ class EphemeralSecretRepository() {
 
   /// Records that the secret [id] ran at [at], changing nothing else.
   Future<void> markUsed({required String id, required DateTime at}) async {
-    if (_secrets[id] case final secret?) {
-      _secrets[id] = secret.copyWith(alwaysAllowed: secret.alwaysAllowed, lastUsedAt: at);
-    }
+    if (_secrets[id] case final secret?) _secrets[id] = secret.usedAt(at: at);
   }
 
-  /// Sets whether runs with the secret [id] go ahead without asking, changing
-  /// nothing else.
-  Future<void> setAlwaysAllowed({required String id, required bool alwaysAllowed}) async {
+  /// Makes [change] of the permission of the secret [id], changing nothing
+  /// else.
+  void changePermission({
+    required String id,
+    required SecretPermission Function({required SecretPermission current}) change,
+  }) {
     if (_secrets[id] case final secret?) {
-      _secrets[id] = secret.copyWith(alwaysAllowed: alwaysAllowed, lastUsedAt: secret.lastUsedAt);
+      _secrets[id] = secret.withPermission(permission: change(current: secret.permission));
     }
   }
 

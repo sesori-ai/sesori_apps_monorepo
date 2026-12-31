@@ -1,6 +1,7 @@
 import "dart:io";
 
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_draft_arguments_mapper.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
@@ -71,7 +72,8 @@ void main() {
         retention: PageSecretRetention.persistent,
         receiverSessionIds: {"ses-a"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: false,
+        permission: const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );
@@ -119,7 +121,8 @@ void main() {
         retention: PageSecretRetention.ephemeral,
         receiverSessionIds: {"ses-a"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: false,
+        permission: const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );

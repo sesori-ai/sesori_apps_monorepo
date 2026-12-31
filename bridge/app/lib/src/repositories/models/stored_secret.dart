@@ -1,5 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart" show PageSecretForm, PageSecretRetention;
 
+import "secret_permission.dart";
+
 /// What the user typed on a secret question. Never serialized, logged or
 /// printed: it has no `toJson`, and its `toString` is [Object]'s.
 sealed class const SecretValue() {
@@ -45,50 +47,80 @@ final class const StoredSecret({
   required final Set<String> receiverSessionIds,
   required final DateTime receivedAt,
 
-  /// Whether the user always allows its receivers' runs with it, so they
-  /// skip approval. Kept with the secret, so it ends with it.
-  required final bool alwaysAllowed,
+  /// Which of its receivers' runs with it skip approval. Kept with the
+  /// secret, so it ends with it.
+  required final SecretPermission permission,
+
+  /// The names it had before, as [comparableSecretName] gives them.
+  required final Set<String> formerNames,
 
   /// When a run with it last started; null before the first.
   required final DateTime? lastUsedAt,
 }) {
-  StoredSecret copyWith({required bool alwaysAllowed, required DateTime? lastUsedAt}) => StoredSecret(
-    id: id,
-    value: value,
+  StoredSecret usedAt({required DateTime at}) => _copyWith(
     title: title,
     note: note,
-    retention: retention,
     receiverSessionIds: receiverSessionIds,
-    receivedAt: receivedAt,
-    alwaysAllowed: alwaysAllowed,
+    permission: permission,
+    formerNames: formerNames,
+    lastUsedAt: at,
+  );
+
+  StoredSecret withPermission({required SecretPermission permission}) => _copyWith(
+    title: title,
+    note: note,
+    receiverSessionIds: receiverSessionIds,
+    permission: permission,
+    formerNames: formerNames,
     lastUsedAt: lastUsedAt,
   );
 
-  StoredSecret withLabel({required String title, required String? note}) => StoredSecret(
-    id: id,
-    value: value,
+  /// This secret named [title] with [note]; the name it had joins
+  /// [formerNames].
+  StoredSecret withLabel({required String title, required String? note}) => _copyWith(
     title: title,
     note: note,
-    retention: retention,
     receiverSessionIds: receiverSessionIds,
-    receivedAt: receivedAt,
-    alwaysAllowed: alwaysAllowed,
+    permission: permission,
+    formerNames: title == this.title ? formerNames : {...formerNames, comparableSecretName(name: this.title)},
     lastUsedAt: lastUsedAt,
   );
 
   /// This secret with the session [from] among its receivers replaced by [to].
-  StoredSecret withReceiverMoved({required String from, required String to}) => StoredSecret(
+  StoredSecret withReceiverMoved({required String from, required String to}) => _copyWith(
+    title: title,
+    note: note,
+    receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
+    permission: permission,
+    formerNames: formerNames,
+    lastUsedAt: lastUsedAt,
+  );
+
+  StoredSecret _copyWith({
+    required String title,
+    required String? note,
+    required Set<String> receiverSessionIds,
+    required SecretPermission permission,
+    required Set<String> formerNames,
+    required DateTime? lastUsedAt,
+  }) => StoredSecret(
     id: id,
     value: value,
     title: title,
     note: note,
     retention: retention,
-    receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
+    receiverSessionIds: receiverSessionIds,
     receivedAt: receivedAt,
-    alwaysAllowed: alwaysAllowed,
+    permission: permission,
+    formerNames: formerNames,
     lastUsedAt: lastUsedAt,
   );
 }
+
+/// [name] as two secret names are compared: the same for names told apart by
+/// neither case, spacing nor an emoji's invisible parts.
+String comparableSecretName({required String name}) =>
+    name.replaceAll(RegExp("[\u200D\uFE0F]"), "").trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
 
 /// A persistent secret this computer's secret store could not give back on
 /// this start, as when the keychain is locked: kept, but unusable until a
@@ -96,12 +128,14 @@ final class const StoredSecret({
 final class const LockedSecret({
   required final String id,
   required final String title,
+  required final Set<String> formerNames,
   required final Set<String> receiverSessionIds,
 }) {
   /// This secret with the session [from] among its receivers replaced by [to].
   LockedSecret withReceiverMoved({required String from, required String to}) => LockedSecret(
     id: id,
     title: title,
+    formerNames: formerNames,
     receiverSessionIds: movedReceivers(receivers: receiverSessionIds, from: from, to: to),
   );
 }
