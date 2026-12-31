@@ -13,7 +13,7 @@ void main() {
 
   Future<void> open({required bool offered}) async {
     when(service.isOffered).thenAnswer((_) async => offered);
-    cubit = DeleteAccountCubit(service: service, onDeleted: () async => hostCleanups++);
+    cubit = DeleteAccountCubit(service: service, onDeleted: ({required userId}) async => hostCleanups++);
     addTearDown(() => cubit.close());
     await pumpEventQueue();
   }
@@ -54,7 +54,7 @@ void main() {
     expect(cubit.state, const DeleteAccountState.deleting());
 
     await cubit.close();
-    deleted.complete(AccountDeletionOutcome.deleted);
+    deleted.complete(const AccountDeleted(userId: "user-1"));
     await done;
     expect(hostCleanups, 1);
   });
@@ -112,11 +112,11 @@ void main() {
     await open(offered: true);
     cubit.confirm();
     answerPassword(proof: const AccountProofPassed(deletionPass: "pass-1"));
-    answerDelete(outcome: AccountDeletionOutcome.failed);
+    answerDelete(outcome: const AccountDeletionFailed());
     await cubit.proveWithPassword(password: "secret");
     expect(cubit.state, const DeleteAccountState.failed());
 
-    answerDelete(outcome: AccountDeletionOutcome.passInvalid);
+    answerDelete(outcome: const AccountDeletionNeedsProof());
     await cubit.retry();
     expect(cubit.state, const DeleteAccountState.failed());
     verify(() => service.deleteAccount(deletionPass: "pass-1")).called(2);

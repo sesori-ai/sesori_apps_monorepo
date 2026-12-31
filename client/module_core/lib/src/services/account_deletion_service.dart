@@ -15,19 +15,20 @@ import "../repositories/product_analytics_preference_repository.dart";
 const _browserPollDelay = Duration(seconds: 1);
 const _retryDelay = Duration(seconds: 2);
 const _maxDeleteRequests = 4;
+const _refreshDeadline = Duration(seconds: 20);
 
 /// The delete request and its retries must not start with a token about to expire.
 const _minTokenTtl = Duration(minutes: 2);
 
-enum AccountDeletionOutcome() {
-  deleted,
+sealed class const AccountDeletionOutcome();
 
-  /// Trying again needs a new proof.
-  passInvalid,
+final class const AccountDeleted({required final String userId}) extends AccountDeletionOutcome;
 
-  /// Trying again may send the same pass.
-  failed,
-}
+/// Trying again needs a new proof.
+final class const AccountDeletionNeedsProof() extends AccountDeletionOutcome;
+
+/// Trying again may send the same pass.
+final class const AccountDeletionFailed() extends AccountDeletionOutcome;
 
 /// Deletes the signed-in account: proves it's the owner, asks the server, then
 /// removes what the account left on this device.
@@ -46,6 +47,9 @@ class AccountDeletionService({
   /// "Account deleted" meanwhile. The value says what became of the account's
   /// Apple access.
   ValueStream<AppleAccess?> get deleted => _deleted.stream;
+
+  /// The account a delete request got no answer for, so it may be deleted.
+  String? _unansweredUserId;
 
   void dismissDeleted() => _deleted.add(null);
 
@@ -82,44 +86,59 @@ class AccountDeletionService({
   /// answer is sent again.
   Future<AccountDeletionOutcome> deleteAccount({required String deletionPass}) async {
     final authState = _authSession.currentState;
-    if (authState is! AuthAuthenticated) return AccountDeletionOutcome.failed;
+    if (authState is! AuthAuthenticated) return const AccountDeletionFailed();
     final userId = authState.user.id;
-    await _authTokenProvider.getFreshAccessToken(minTtl: _minTokenTtl);
+    try {
+      final token = await _authTokenProvider.getFreshAccessToken(minTtl: _minTokenTtl).timeout(_refreshDeadline);
+      if (token == null && _authSession.currentState is AuthAuthenticated) return const AccountDeletionFailed();
+    } on TimeoutException catch (error, stackTrace) {
+      logw("Failed to get a token for deleting the account", error, stackTrace);
+      return const AccountDeletionFailed();
+    }
 
-    var unanswered = false;
     for (var request = 1; request <= _maxDeleteRequests; request++) {
       final answer = await _repository.deleteAccount(deletionPass: deletionPass);
       switch (answer) {
         case AccountDeletionDone(:final appleAccess):
           await _finish(userId: userId, appleAccess: appleAccess);
-          return AccountDeletionOutcome.deleted;
+          return AccountDeleted(userId: userId);
         case AccountDeletionPassInvalid():
-          return AccountDeletionOutcome.passInvalid;
+          _unansweredUserId = null;
+          return const AccountDeletionNeedsProof();
         case AccountDeletionRefused():
-          return AccountDeletionOutcome.failed;
+          _unansweredUserId = null;
+          return const AccountDeletionFailed();
         case AccountDeletionUnanswered():
-          unanswered = true;
+          _unansweredUserId = userId;
         case AccountDeletionNotAuthenticated():
           if (_authSession.currentState case AuthUnauthenticated(:final sessionEnded)) {
             // An earlier request arrived: the deletion ended this session.
-            if (sessionEnded && unanswered) {
+            if (sessionEnded && _unansweredUserId == userId) {
               await _finish(userId: userId, appleAccess: AppleAccess.unknown);
-              return AccountDeletionOutcome.deleted;
+              return AccountDeleted(userId: userId);
             }
-            return AccountDeletionOutcome.failed;
+            return const AccountDeletionFailed();
           }
       }
       if (request < _maxDeleteRequests) await Future<void>.delayed(_retryDelay);
     }
-    return AccountDeletionOutcome.failed;
+    return const AccountDeletionFailed();
   }
 
   Future<void> _finish({required String userId, required AppleAccess appleAccess}) async {
-    // Before signing out, so the sign-in screen has it from its first frame.
-    _deleted.add(appleAccess);
-    // Signing out also deletes what the user left unsent.
-    await _authSession.clearDeletedAccount(userId: userId);
-    await _attempt(what: "device key", action: _deviceSigner.forgetDeviceKey);
+    _unansweredUserId = null;
+    // Another account can have signed in while the answer was on its way.
+    final isReplaced = switch (_authSession.currentState) {
+      AuthAuthenticated(:final user) => user.id != userId,
+      AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthFailed() => false,
+    };
+    if (!isReplaced) {
+      // Before signing out, so the sign-in screen has it from its first frame.
+      _deleted.add(appleAccess);
+      // Signing out also deletes what the user left unsent.
+      await _authSession.clearDeletedAccount(userId: userId);
+      await _attempt(what: "device key", action: _deviceSigner.forgetDeviceKey);
+    }
     await _attempt(
       what: "analytics choice",
       action: () => _analyticsPreferenceRepository.deleteLocal(userId: userId),

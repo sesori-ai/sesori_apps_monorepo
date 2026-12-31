@@ -116,7 +116,7 @@ void main() {
         when(() => processService.requestStopForLogout()).thenThrow(StateError("helper remained alive"));
       }
 
-      final finished = orchestrator.finishAccountDeletion();
+      final finished = orchestrator.finishAccountDeletion(userId: _userA.id);
       expect(logoutTracker.status, DesktopLogoutStatus.inProgress);
       await finished;
 
@@ -128,6 +128,18 @@ void main() {
       expect(logoutTracker.status, DesktopLogoutStatus.idle);
     });
   }
+
+  test("a deleted account leaves the bridge record of another account alone", () async {
+    statusTracker.handleRegistered(bridgeId: "bridge-b", accountId: _userB.id);
+    await pumpEventQueue();
+    when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+    when(() => controlCommandService.unregisterAndExit()).thenAnswer((_) {});
+    when(() => processService.requestStopForLogout()).thenReturn(_unregisterStopRequest());
+
+    await orchestrator.finishAccountDeletion(userId: _userA.id);
+
+    expect(bridgeIdStorage.bridgeId, "bridge-b");
+  });
 
   test("falls back to ordinary shutdown when unregister delivery fails", () async {
     final List<String> operations = <String>[];

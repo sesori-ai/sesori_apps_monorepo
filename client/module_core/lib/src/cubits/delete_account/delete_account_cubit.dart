@@ -13,7 +13,7 @@ class DeleteAccountCubit({
 
   /// What this device still has to end once the account is gone, such as the
   /// bridge the desktop app runs. Runs even when the page has closed.
-  required final Future<void> Function() _onDeleted,
+  required final Future<void> Function({required String userId}) _onDeleted,
 }) extends Cubit<DeleteAccountState> {
   /// Counts up to leave a proof behind: only the latest attempt's result counts.
   int _attempt = 0;
@@ -99,16 +99,16 @@ class DeleteAccountCubit({
       outcome = await _service.deleteAccount(deletionPass: deletionPass);
     } on Object catch (error, stackTrace) {
       loge("Failed to delete the account", error, stackTrace);
-      outcome = AccountDeletionOutcome.failed;
+      outcome = const AccountDeletionFailed();
     }
     switch (outcome) {
-      case AccountDeletionOutcome.deleted:
+      case AccountDeleted(:final userId):
         // The sign-in screen has replaced this page.
-        await _onDeleted();
+        await _onDeleted(userId: userId);
         return;
-      case AccountDeletionOutcome.passInvalid:
+      case AccountDeletionNeedsProof():
         _deletionPass = null;
-      case AccountDeletionOutcome.failed:
+      case AccountDeletionFailed():
         break;
     }
     if (!isClosed) emit(const DeleteAccountState.failed());

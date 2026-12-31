@@ -18,6 +18,7 @@ void main() {
   late _AnalyticsPreferences analyticsPreferences;
   late _DeviceSigner deviceSigner;
   late MockUrlLauncher urlLauncher;
+  late _TokenProvider tokenProvider;
   late AccountDeletionService service;
 
   setUpAll(registerCoreFallbackValues);
@@ -29,7 +30,7 @@ void main() {
     when(() => analyticsPreferences.deleteLocal(userId: any(named: "userId"))).thenAnswer((_) async {});
     deviceSigner = _DeviceSigner();
     when(deviceSigner.forgetDeviceKey).thenAnswer((_) async {});
-    final tokenProvider = _TokenProvider();
+    tokenProvider = _TokenProvider();
     when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => "token");
     urlLauncher = MockUrlLauncher();
     when(() => urlLauncher.launch(any())).thenAnswer((_) async => true);
@@ -208,7 +209,7 @@ void main() {
       server.answers.add((200, {"status": "deleted", "appleAccess": "not_removed"}));
       authSession.onClear = () => expect(service.deleted.value, AppleAccess.notRemoved);
 
-      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(delete(), isA<AccountDeleted>().having((it) => it.userId, "user", "user-1"));
 
       expect(jsonDecode(server.requests.single.body), {"deletionPass": "pass-1"});
       expectCleared(cleared: true);
@@ -219,7 +220,7 @@ void main() {
     test("one clean-up that fails doesn't stop the others", () {
       server.answers.add((200, {"status": "deleted", "appleAccess": "something_new"}));
       when(deviceSigner.forgetDeviceKey).thenThrow(StateError("keychain"));
-      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(delete(), isA<AccountDeleted>().having((it) => it.userId, "user", "user-1"));
       expect(service.deleted.value, AppleAccess.unknown);
       expectCleared(cleared: true);
     });
@@ -229,7 +230,7 @@ void main() {
         null,
         (200, {"status": "deleted", "appleAccess": "not_applicable"}),
       ]);
-      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(delete(), isA<AccountDeleted>().having((it) => it.userId, "user", "user-1"));
       expect(server.requests, hasLength(2));
       expectCleared(cleared: true);
     });
@@ -240,22 +241,22 @@ void main() {
         if (server.requests.length > 1) authSession.state = const AuthState.unauthenticated(sessionEnded: true);
       };
       server.fallback = (401, {"error": "unauthorized"});
-      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(delete(), isA<AccountDeleted>().having((it) => it.userId, "user", "user-1"));
       expectCleared(cleared: true);
     });
 
     test("a session that ended elsewhere before any request arrived isn't a deletion", () {
       server.onRequest = () => authSession.state = const AuthState.unauthenticated(sessionEnded: true);
       server.fallback = (401, {"error": "unauthorized"});
-      expect(delete(), AccountDeletionOutcome.failed);
+      expect(delete(), const AccountDeletionFailed());
       expectCleared(cleared: false);
     });
 
     test("a refusal deletes nothing here, and says whether the pass still counts", () {
       for (final (status, code, outcome) in [
-        (403, "deletion_pass_invalid", AccountDeletionOutcome.passInvalid),
-        (500, "internal", AccountDeletionOutcome.failed),
-        (404, "not_found", AccountDeletionOutcome.failed),
+        (403, "deletion_pass_invalid", const AccountDeletionNeedsProof()),
+        (500, "internal", const AccountDeletionFailed()),
+        (404, "not_found", const AccountDeletionFailed()),
       ]) {
         server.requests.clear();
         server.answers.add((status, {"error": code}));
@@ -265,8 +266,44 @@ void main() {
       }
     });
 
+    test("a session that ends on Try again, after no answer at all, means it's deleted", () {
+      expect(delete(), const AccountDeletionFailed());
+      when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async {
+        authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+        return null;
+      });
+      server.fallback = (401, {"error": "unauthorized"});
+      expect(delete(), isA<AccountDeleted>());
+      expectCleared(cleared: true);
+    });
+
+    test("sends nothing without a token, and doesn't wait forever for one", () {
+      for (final token in [Future<String?>.value(), Completer<String?>().future]) {
+        when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) => token);
+        expect(delete(), const AccountDeletionFailed());
+        expect(server.requests, isEmpty);
+      }
+    });
+
+    test("another server's page isn't an answer", () {
+      server.fallback = (200, {"page": "Welcome to our Wi-Fi"});
+      expect(delete(), const AccountDeletionFailed());
+      expect(server.requests, hasLength(4));
+      expectCleared(cleared: false);
+    });
+
+    test("another account that signed in meanwhile keeps its session and device key", () {
+      server.answers.add((200, {"status": "deleted", "appleAccess": "not_applicable"}));
+      server.onRequest = () => authSession.state = AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2"));
+      expect(delete(), isA<AccountDeleted>());
+      expect(service.deleted.value, isNull);
+      expect(authSession.cleared, isEmpty);
+      verifyNever(deviceSigner.forgetDeviceKey);
+      verify(() => analyticsPreferences.deleteLocal(userId: "user-1")).called(1);
+    });
+
     test("gives up after a while without any answer", () {
-      expect(delete(), AccountDeletionOutcome.failed);
+      expect(delete(), const AccountDeletionFailed());
       expect(server.requests, hasLength(4));
       expectCleared(cleared: false);
     });

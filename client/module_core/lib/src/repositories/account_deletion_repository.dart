@@ -57,9 +57,12 @@ class AccountDeletionRepository({
           AccountDeletionBrowserDenied() || AccountDeletionBrowserExpired() => const AccountProofWithdrawn(),
           AccountDeletionBrowserError() => const AccountProofFailed(),
         };
-      case ErrorResponse(error: DartHttpClientError() || NotAuthenticatedError()):
+      case ErrorResponse(error: (DartHttpClientError() || NotAuthenticatedError()) && final error):
+        logw("No answer about the account deletion sign-in; asking again", error);
         return null;
-      case ErrorResponse(error: NonSuccessCodeError(:final errorCode)) when errorCode == 401 || errorCode >= 500:
+      case ErrorResponse(error: NonSuccessCodeError(:final errorCode) && final error)
+          when errorCode == 401 || errorCode >= 500:
+        logw("No answer about the account deletion sign-in; asking again", error);
         return null;
       case ErrorResponse(:final error):
         logw("Failed to read the account deletion sign-in", error);
@@ -112,12 +115,12 @@ class AccountDeletionRepository({
     switch (response) {
       case SuccessResponse(:final data):
         return AccountDeletionDone(appleAccess: data.appleAccess);
-      // The server accepted it, whatever its answer said besides.
-      case ErrorResponse(error: JsonParsingError() || EmptyResponseError()):
-        return const AccountDeletionDone(appleAccess: AppleAccess.unknown);
-      case ErrorResponse(error: DartHttpClientError()):
+      // An unreadable answer may be a network's own page, not the server's.
+      case ErrorResponse(error: (DartHttpClientError() || JsonParsingError()) && final error):
+        logw("Deleting the account got no answer", error);
         return const AccountDeletionUnanswered();
-      case ErrorResponse(error: NotAuthenticatedError() || NonSuccessCodeError(errorCode: 401)):
+      case ErrorResponse(error: (NotAuthenticatedError() || NonSuccessCodeError(errorCode: 401)) && final error):
+        logw("Deleting the account had no valid session", error);
         return const AccountDeletionNotAuthenticated();
       case ErrorResponse(:final error):
         logw("Deleting the account was refused", error);
