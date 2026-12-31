@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SesoriAgentRoster {
 
- List<SesoriAgentSummary> get agents; Map<String, int> get nextDueAt;
+ List<SesoriAgentSummary> get agents; Map<String, int> get nextDueAt;/// Why Sesori, the profile's orchestrator, can't work right now, if the
+/// bridge knows of anything.
+ SesoriAgentOutage? get orchestratorOutage;
 /// Create a copy of SesoriAgentRoster
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +29,20 @@ $SesoriAgentRosterCopyWith<SesoriAgentRoster> get copyWith => _$SesoriAgentRoste
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriAgentRoster;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentRoster&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&const DeepCollectionEquality().equals(other.nextDueAt, _this.nextDueAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentRoster&&const DeepCollectionEquality().equals(other.agents, _this.agents)&&const DeepCollectionEquality().equals(other.nextDueAt, _this.nextDueAt)&&(identical(other.orchestratorOutage, _this.orchestratorOutage) || other.orchestratorOutage == _this.orchestratorOutage));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SesoriAgentRoster;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),const DeepCollectionEquality().hash(_this.nextDueAt));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents),const DeepCollectionEquality().hash(_this.nextDueAt),_this.orchestratorOutage);
 }
 
 @override
 String toString() {
   final _this = this as SesoriAgentRoster;
-  return 'SesoriAgentRoster(agents: ${_this.agents}, nextDueAt: ${_this.nextDueAt})';
+  return 'SesoriAgentRoster(agents: ${_this.agents}, nextDueAt: ${_this.nextDueAt}, orchestratorOutage: ${_this.orchestratorOutage})';
 }
 
 
@@ -51,11 +53,11 @@ abstract mixin class $SesoriAgentRosterCopyWith<$Res>  {
   factory $SesoriAgentRosterCopyWith(SesoriAgentRoster value, $Res Function(SesoriAgentRoster) _then) = _$SesoriAgentRosterCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents, Map<String, int> nextDueAt
+ List<SesoriAgentSummary> agents, Map<String, int> nextDueAt, SesoriAgentOutage? orchestratorOutage
 });
 
 
-
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage;
 
 }
 /// @nodoc
@@ -68,14 +70,27 @@ class _$SesoriAgentRosterCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentRoster
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? nextDueAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,Object? nextDueAt = null,Object? orchestratorOutage = freezed,}) {
   return _then(SesoriAgentRoster(
 agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,nextDueAt: null == nextDueAt ? _self.nextDueAt : nextDueAt // ignore: cast_nullable_to_non_nullable
-as Map<String, int>,
+as Map<String, int>,orchestratorOutage: freezed == orchestratorOutage ? _self.orchestratorOutage : orchestratorOutage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
+/// Create a copy of SesoriAgentRoster
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage {
+    if (_self.orchestratorOutage == null) {
+    return null;
+  }
 
+  return $SesoriAgentOutageCopyWith<$Res>(_self.orchestratorOutage!, (value) {
+    return _then(_self.copyWith(orchestratorOutage: value));
+  });
+}
 }
 
 
@@ -84,7 +99,7 @@ as Map<String, int>,
 
 
 class _SesoriAgentRoster implements SesoriAgentRoster {
-  const _SesoriAgentRoster({required  List<SesoriAgentSummary> agents, required  Map<String, int> nextDueAt}): _agents = agents,_nextDueAt = nextDueAt;
+  const _SesoriAgentRoster({required  List<SesoriAgentSummary> agents, required  Map<String, int> nextDueAt, required this.orchestratorOutage}): _agents = agents,_nextDueAt = nextDueAt;
   
 
  final  List<SesoriAgentSummary> _agents;
@@ -101,6 +116,9 @@ class _SesoriAgentRoster implements SesoriAgentRoster {
   return EqualUnmodifiableMapView(_nextDueAt);
 }
 
+/// Why Sesori, the profile's orchestrator, can't work right now, if the
+/// bridge knows of anything.
+@override final  SesoriAgentOutage? orchestratorOutage;
 
 /// Create a copy of SesoriAgentRoster
 /// with the given fields replaced by the non-null parameter values.
@@ -112,18 +130,18 @@ _$SesoriAgentRosterCopyWith<_SesoriAgentRoster> get copyWith => __$SesoriAgentRo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentRoster&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.nextDueAt, _nextDueAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentRoster&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.nextDueAt, _nextDueAt)&&(identical(other.orchestratorOutage, orchestratorOutage) || other.orchestratorOutage == orchestratorOutage));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_nextDueAt));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_nextDueAt),orchestratorOutage);
 }
 
 @override
 String toString() {
-    return 'SesoriAgentRoster(agents: $agents, nextDueAt: $nextDueAt)';
+    return 'SesoriAgentRoster(agents: $agents, nextDueAt: $nextDueAt, orchestratorOutage: $orchestratorOutage)';
 }
 
 
@@ -134,11 +152,11 @@ abstract mixin class _$SesoriAgentRosterCopyWith<$Res> implements $SesoriAgentRo
   factory _$SesoriAgentRosterCopyWith(_SesoriAgentRoster value, $Res Function(_SesoriAgentRoster) _then) = __$SesoriAgentRosterCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriAgentSummary> agents, Map<String, int> nextDueAt
+ List<SesoriAgentSummary> agents, Map<String, int> nextDueAt, SesoriAgentOutage? orchestratorOutage
 });
 
 
-
+@override $SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage;
 
 }
 /// @nodoc
@@ -151,15 +169,28 @@ class __$SesoriAgentRosterCopyWithImpl<$Res>
 
 /// Create a copy of SesoriAgentRoster
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? nextDueAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? nextDueAt = null,Object? orchestratorOutage = freezed,}) {
   return _then(_SesoriAgentRoster(
 agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,nextDueAt: null == nextDueAt ? _self._nextDueAt : nextDueAt // ignore: cast_nullable_to_non_nullable
-as Map<String, int>,
+as Map<String, int>,orchestratorOutage: freezed == orchestratorOutage ? _self.orchestratorOutage : orchestratorOutage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,
   ));
 }
 
+/// Create a copy of SesoriAgentRoster
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get orchestratorOutage {
+    if (_self.orchestratorOutage == null) {
+    return null;
+  }
 
+  return $SesoriAgentOutageCopyWith<$Res>(_self.orchestratorOutage!, (value) {
+    return _then(_self.copyWith(orchestratorOutage: value));
+  });
+}
 }
 
 /// @nodoc

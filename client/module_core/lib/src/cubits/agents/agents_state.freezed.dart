@@ -111,12 +111,14 @@ String toString() {
 
 
 class AgentsLoaded implements AgentsState {
-  const AgentsLoaded({required this.sesori, required  List<AgentsRow> agents, required  List<SesoriAgentSummary> retired}): _agents = agents,_retired = retired;
+  const AgentsLoaded({required this.sesori, required this.sesoriOutage, required  List<AgentsRow> agents, required  List<SesoriAgentSummary> retired}): _agents = agents,_retired = retired;
   
 
 /// What Sesori, the profile's orchestrator, is doing; null while it
 /// restarts.
  final  SesoriAgentActivity? sesori;
+/// Why Sesori can't work right now, if the bridge knows of anything.
+ final  SesoriAgentOutage? sesoriOutage;
 /// The agents on the roster, oldest first.
  final  List<AgentsRow> _agents;
 /// The agents on the roster, oldest first.
@@ -146,18 +148,18 @@ $AgentsLoadedCopyWith<AgentsLoaded> get copyWith => _$AgentsLoadedCopyWithImpl<A
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsLoaded&&(identical(other.sesori, sesori) || other.sesori == sesori)&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.retired, _retired));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsLoaded&&(identical(other.sesori, sesori) || other.sesori == sesori)&&(identical(other.sesoriOutage, sesoriOutage) || other.sesoriOutage == sesoriOutage)&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.retired, _retired));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sesori,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_retired));
+    return Object.hash(runtimeType,sesori,sesoriOutage,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_retired));
 }
 
 @override
 String toString() {
-    return 'AgentsState.loaded(sesori: $sesori, agents: $agents, retired: $retired)';
+    return 'AgentsState.loaded(sesori: $sesori, sesoriOutage: $sesoriOutage, agents: $agents, retired: $retired)';
 }
 
 
@@ -168,11 +170,11 @@ abstract mixin class $AgentsLoadedCopyWith<$Res> implements $AgentsStateCopyWith
   factory $AgentsLoadedCopyWith(AgentsLoaded value, $Res Function(AgentsLoaded) _then) = _$AgentsLoadedCopyWithImpl;
 @useResult
 $Res call({
- SesoriAgentActivity? sesori, List<AgentsRow> agents, List<SesoriAgentSummary> retired
+ SesoriAgentActivity? sesori, SesoriAgentOutage? sesoriOutage, List<AgentsRow> agents, List<SesoriAgentSummary> retired
 });
 
 
-$SesoriAgentActivityCopyWith<$Res>? get sesori;
+$SesoriAgentActivityCopyWith<$Res>? get sesori;$SesoriAgentOutageCopyWith<$Res>? get sesoriOutage;
 
 }
 /// @nodoc
@@ -185,10 +187,11 @@ class _$AgentsLoadedCopyWithImpl<$Res>
 
 /// Create a copy of AgentsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? sesori = freezed,Object? agents = null,Object? retired = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? sesori = freezed,Object? sesoriOutage = freezed,Object? agents = null,Object? retired = null,}) {
   return _then(AgentsLoaded(
 sesori: freezed == sesori ? _self.sesori : sesori // ignore: cast_nullable_to_non_nullable
-as SesoriAgentActivity?,agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
+as SesoriAgentActivity?,sesoriOutage: freezed == sesoriOutage ? _self.sesoriOutage : sesoriOutage // ignore: cast_nullable_to_non_nullable
+as SesoriAgentOutage?,agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
 as List<AgentsRow>,retired: null == retired ? _self._retired : retired // ignore: cast_nullable_to_non_nullable
 as List<SesoriAgentSummary>,
   ));
@@ -205,6 +208,18 @@ $SesoriAgentActivityCopyWith<$Res>? get sesori {
 
   return $SesoriAgentActivityCopyWith<$Res>(_self.sesori!, (value) {
     return _then(_self.copyWith(sesori: value));
+  });
+}/// Create a copy of AgentsState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentOutageCopyWith<$Res>? get sesoriOutage {
+    if (_self.sesoriOutage == null) {
+    return null;
+  }
+
+  return $SesoriAgentOutageCopyWith<$Res>(_self.sesoriOutage!, (value) {
+    return _then(_self.copyWith(sesoriOutage: value));
   });
 }
 }
