@@ -1686,6 +1686,7 @@ class _Inbox() implements InboxService {
       lastReadAt: null,
       readAt: null,
       snoozedUntil: null,
+      returnedAt: null,
       handedOverAt: null,
       result: null,
     );

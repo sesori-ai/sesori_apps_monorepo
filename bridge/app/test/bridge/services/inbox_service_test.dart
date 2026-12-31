@@ -4351,7 +4351,9 @@ void main() {
       );
       final woken = await todos.find(id: todo.id);
       expect((woken?.snoozedUntil, woken?.readAt), (null, null));
-      expect((await pages.find(id: pageId))?.snoozedUntil, future);
+      expect(woken?.returnedAt, isNotNull);
+      final waiting = await pages.find(id: pageId);
+      expect((waiting?.snoozedUntil, waiting?.returnedAt), (future, null));
       expect(await unreadAfterEvents(), 1);
       expect(counts.length, countsBefore + 1, reason: "one profile woke");
 
@@ -4359,6 +4361,11 @@ void main() {
       await pumpEventQueue();
       expect(counts.length, countsBefore + 1, reason: "nothing else was due");
       expect(reminders, hasLength(1), reason: "an item is reminded once");
+
+      await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: past);
+      await service.resolveDueSnoozes();
+      final wokenAgain = await todos.find(id: todo.id);
+      expect(wokenAgain?.returnedAt?.isAfter(woken?.returnedAt ?? DateTime.utc(2030)), isTrue);
     });
 
     test("Sesori adding questions to a read page makes it unread and says so", () async {
@@ -4395,6 +4402,7 @@ void main() {
       final page = await pages.find(id: pageId);
       final settled = await todos.find(id: todo.id);
       expect((page?.snoozedUntil, settled?.snoozedUntil), (null, null));
+      expect((page?.returnedAt, settled?.returnedAt), (null, null), reason: "neither came back");
       expect([page?.readAt, settled?.readAt], everyElement(isNotNull), reason: "neither turned unread");
     });
 

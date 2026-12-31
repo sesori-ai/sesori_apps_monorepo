@@ -66,6 +66,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       readAt: null,
       lastReadAt: null,
       snoozedUntil: null,
+      returnedAt: null,
       handedOverAt: null,
       result: null,
     );
@@ -314,7 +315,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       }
       final now = _clock.now().millisecondsSinceEpoch;
       final givenBack = row.handedOverAt != null;
-      if (givenBack) await _dao.reopenHandedOver(id: id);
+      if (givenBack) await _dao.reopenHandedOver(id: id, announcedAt: now);
       final written = await _dao.updateContent(
         id: id,
         title: title,
@@ -464,6 +465,10 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       },
       snoozedUntil: switch (row.snoozedUntil) {
         final snoozedUntil? => _time(snoozedUntil),
+        null => null,
+      },
+      returnedAt: switch (row.returnedAt) {
+        final returnedAt? => _time(returnedAt),
         null => null,
       },
       handedOverAt: switch (row.handedOverAt) {

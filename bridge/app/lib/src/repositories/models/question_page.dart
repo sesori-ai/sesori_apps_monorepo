@@ -57,6 +57,9 @@ final class const QuestionPage({
   /// When it comes back from a snooze, unread; null when not snoozed.
   required final DateTime? snoozedUntil,
 
+  /// When it last came back from a snooze; null when it never did.
+  required final DateTime? returnedAt,
+
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   required final SesoriOpeningPage? opening,

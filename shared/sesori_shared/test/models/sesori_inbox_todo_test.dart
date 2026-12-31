@@ -48,6 +48,7 @@ void main() {
     lastReadAt: null,
     readAt: null,
     snoozedUntil: null,
+    returnedAt: null,
     handedOverAt: null,
     result: null,
   );
@@ -77,6 +78,7 @@ void main() {
       readAt: null,
       lastReadAt: null,
       snoozedUntil: null,
+      returnedAt: null,
       opening: null,
       handedOverAt: null,
       result: null,

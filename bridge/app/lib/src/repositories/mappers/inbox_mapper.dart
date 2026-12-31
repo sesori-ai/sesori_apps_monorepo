@@ -33,6 +33,7 @@ extension QuestionPageMapper on QuestionPage {
     readAt: readAt?.millisecondsSinceEpoch,
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
+    returnedAt: returnedAt?.millisecondsSinceEpoch,
     handedOverAt: handedOverAt?.millisecondsSinceEpoch,
     result: result,
     sentParts: sentParts,
@@ -78,6 +79,7 @@ extension TodoMapper on Todo {
     readAt: readAt?.millisecondsSinceEpoch,
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
+    returnedAt: returnedAt?.millisecondsSinceEpoch,
     handedOverAt: handedOverAt?.millisecondsSinceEpoch,
     result: result,
     question: switch (question) {

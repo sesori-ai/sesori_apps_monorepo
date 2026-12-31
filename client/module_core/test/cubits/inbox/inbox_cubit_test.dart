@@ -61,6 +61,7 @@ SesoriInboxPage _page({
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  returnedAt: null,
   handedOverAt: null,
   result: null,
   sentParts: null,
@@ -89,6 +90,7 @@ SesoriInboxTodo _todo({
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  returnedAt: null,
   handedOverAt: null,
   result: null,
 );

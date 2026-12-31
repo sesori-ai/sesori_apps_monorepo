@@ -142,16 +142,23 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Ends every snooze due at [now] and marks the pages among them that
-  /// wait for the user unread. Returns those woken rows.
+  /// wait for the user unread, returned at [now]. Returns those woken rows.
   Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) => transaction(() async {
     final waiting = _waitsForUser(row: sesoriQuestionPagesTable);
     // A page the user acted on during its snooze only loses it: it is neither unread nor reminded.
     await (update(sesoriQuestionPagesTable)
           ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not()))
         .write(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null)));
-    return await (update(sesoriQuestionPagesTable)
-          ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting))
-        .writeReturning(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null), readAt: Value(null)));
+    return await (update(
+      sesoriQuestionPagesTable,
+    )..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting)).writeReturning(
+      SesoriQuestionPagesTableCompanion(
+        snoozedUntil: const Value(null),
+        readAt: const Value(null),
+        returnedAt: Value(now),
+        announcedAt: Value(now),
+      ),
+    );
   });
 
   /// Replaces the content of page [id] while it is pending, unopened and
@@ -205,8 +212,8 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// Makes the page [id], which is handed over, wait for the user again, with
-  /// its answers so far in [sentParts].
-  Future<void> reopenHandedOver({required String id, required String? sentParts}) async {
+  /// its answers so far in [sentParts], announced at [announcedAt].
+  Future<void> reopenHandedOver({required String id, required String? sentParts, required int announcedAt}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where((row) => row.id.equals(id) & row.handedOverAt.isNotNull());
     await statement.write(
@@ -219,6 +226,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         snoozedUntil: const Value(null),
         sentParts: Value(sentParts),
         refineNote: const Value(null),
+        announcedAt: Value(announcedAt),
       ),
     );
   }
