@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -2441,15 +2442,21 @@ void main() {
       });
     }
 
-    testWidgets("stays as it was when the sheet closes without its button", (tester) async {
-      await pumpList(tester, initial: loaded(), compact: false);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Questions"));
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      expect(show, findsNothing);
+    testWidgets("stays as it was when its choices close without their button", (tester) async {
+      for (final (compact, close) in [
+        (false, () => tester.tapAt(const Offset(10, 10))),
+        (true, () => tester.tapAt(const Offset(10, 10))),
+        (true, () => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpList(tester, initial: loaded(), compact: compact);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Questions"));
+        await close();
+        await tester.pumpAndSettle();
+        expect(show, findsNothing);
+      }
       verifyNever(() => cubit.filterItems(itemFilter: any(named: "itemFilter")));
     });
 
