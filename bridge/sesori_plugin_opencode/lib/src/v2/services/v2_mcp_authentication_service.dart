@@ -133,7 +133,11 @@ final class _V2McpLogin({
       // An unusable challenge still owns the returned native attempt.
       unawaited(
         _cancel().catchError((Object error, StackTrace stackTrace) {
-          Log.w("[opencode-v2] Invalid MCP challenge cleanup failed for ${_target.integrationId}", error, stackTrace);
+          Log.w(
+            "[opencode-v2] Invalid MCP challenge cleanup failed for ${_target.integrationId}",
+            V2McpAuthenticationException(innerError: error),
+            stackTrace,
+          );
         }),
       );
     }
@@ -160,7 +164,7 @@ final class _V2McpLogin({
         if (_state is _Retired) return;
         Log.w(
           "[opencode-v2] MCP status failed for ${_target.integrationId}; retaining native ownership",
-          error,
+          V2McpAuthenticationException(innerError: error),
           stackTrace,
         );
       }
@@ -282,7 +286,11 @@ final class _V2McpLogin({
         await _retireNative(attempt: attempt);
       })().timeout(const Duration(seconds: 3));
     } on Object catch (error, stackTrace) {
-      Log.w("[opencode-v2] Runtime MCP cleanup uncertain for ${_target.integrationId}", error, stackTrace);
+      Log.w(
+        "[opencode-v2] Runtime MCP cleanup uncertain for ${_target.integrationId}",
+        V2McpAuthenticationException(innerError: error),
+        stackTrace,
+      );
     }
   }
 
