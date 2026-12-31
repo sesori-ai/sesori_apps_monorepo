@@ -38,7 +38,6 @@ class VideoStreamService({
   }) {
     final events = StreamController<VideoStreamEvent>();
     final playerGaveUp = PublishSubject<void>();
-    DateTime? lostAt;
     final parts = _VideoParts(
       readPart: ({required part, required changeMark}) => _files.readParts(
         computer: computer,
@@ -48,20 +47,17 @@ class VideoStreamService({
         changeMark: changeMark,
       ),
       byteLength: byteLength,
-      onEvent: (event) {
-        events.add(event);
-        if (event is FileLoadConnectionLost) lostAt ??= _clock();
-        if (event is! FileLoadConnectionBack) return;
-        final waitedSince = lostAt;
-        lostAt = null;
-        if (waitedSince != null && _clock().difference(waitedSince) > _playerPatience) playerGaveUp.add(null);
+      onEvent: events.add,
+      onPartRead: ({required took}) {
+        if (took > _playerPatience) playerGaveUp.add(null);
       },
+      clock: _clock,
     );
     PreviewVideoSession? session;
     StreamSubscription<void>? opening;
 
     Future<void> serve() async {
-      await session?.close();
+      final before = session;
       try {
         final next = session = await _server.start(
           byteLength: byteLength,
@@ -75,6 +71,7 @@ class VideoStreamService({
         loge("Failed to serve a video preview", error, stackTrace);
         if (!events.isClosed) events.add(const FileLoadStopped(reason: FileLoadStopReason.failed));
       }
+      await before?.close();
     }
 
     events
@@ -109,6 +106,10 @@ class _VideoParts({
   required final Stream<FilePartEvent> Function({required int part, required String? changeMark}) _readPart,
   required final int _byteLength,
   required final void Function(VideoStreamEvent event) _onEvent,
+
+  /// Reports how long a part took to arrive, with any lost connection.
+  required final void Function({required Duration took}) _onPartRead,
+  required final ClockProvider _clock,
 }) {
   /// The player reads some parts twice, such as the one it starts in.
   static const _keptParts = 4;
@@ -140,8 +141,9 @@ class _VideoParts({
         _waiting.removeLast();
         next.bytes.complete(bytes);
       } else {
+        final since = _clock();
         _reading = _readPart(part: next.part, changeMark: _changeMark).listen(
-          (event) => _onRead(event: event, part: next.part),
+          (event) => _onRead(event: event, part: next.part, since: since),
           onDone: _readNext,
         );
         return;
@@ -150,7 +152,7 @@ class _VideoParts({
     _reading = null;
   }
 
-  void _onRead({required FilePartEvent event, required int part}) {
+  void _onRead({required FilePartEvent event, required int part, required DateTime since}) {
     switch (event) {
       case FileLoadPart(:final byteLength) when byteLength != _byteLength:
         _stop(event: FileLoadChanged(byteLength: byteLength));
@@ -158,6 +160,7 @@ class _VideoParts({
         _changeMark = changeMark;
         if (_kept.length == _keptParts) _kept.remove(_kept.keys.first);
         _kept[part] = bytes;
+        _onPartRead(took: _clock().difference(since));
         if (++_partsRead == _partsToStart) _onEvent(const VideoStreamNotStarting());
       case FileLoadConnectionLost():
         _onEvent(event);

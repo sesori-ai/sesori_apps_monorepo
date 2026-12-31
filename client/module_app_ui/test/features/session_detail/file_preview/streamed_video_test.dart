@@ -36,6 +36,7 @@ class _FakeWebViewController(super.params) extends PlatformWebViewController {
   final scripts = <String>[];
   JavaScriptChannelParams? channel;
   int cacheClears = 0;
+  bool isPageGone = false;
 
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
@@ -48,7 +49,10 @@ class _FakeWebViewController(super.params) extends PlatformWebViewController {
   Future<void> loadHtmlString(String html, {String? baseUrl}) async => loadedHtml.add(html);
 
   @override
-  Future<void> runJavaScript(String javaScript) async => scripts.add(javaScript);
+  Future<void> runJavaScript(String javaScript) async {
+    if (isPageGone) throw StateError("no page");
+    scripts.add(javaScript);
+  }
 
   @override
   Future<void> clearCache() async => cacheClears++;
@@ -111,6 +115,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(lost), findsNothing);
     expect(page.scripts, ["playFrom('http://127.0.0.1:2/b')"]);
+
+    page
+      ..say(message: "12.5")
+      ..isPageGone = true;
+    states.add(FilePreviewStreamsVideo(address: first, waitsForConnection: false));
+    await tester.pumpAndSettle();
+    expect(page.loadedHtml.last, allOf(contains('src="http://127.0.0.1:1/a"'), contains("let at = 12.5;")));
 
     page.say(message: "error");
     verify(cubit.videoFailed).called(1);

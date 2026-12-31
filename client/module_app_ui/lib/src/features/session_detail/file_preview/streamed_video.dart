@@ -43,6 +43,9 @@ class const StreamedVideo({
 class _StreamedVideoState() extends State<StreamedVideo> {
   final _controller = createVideoController();
 
+  /// Where the video plays, in seconds.
+  double _position = 0;
+
   @override
   void initState() {
     super.initState();
@@ -52,8 +55,10 @@ class _StreamedVideoState() extends State<StreamedVideo> {
   Future<void> _open() async {
     await _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
     await _controller.addJavaScriptChannel("Player", onMessageReceived: _onMessage);
-    await _controller.loadHtmlString(_page(address: widget.address));
+    await _loadPage();
   }
+
+  Future<void> _loadPage() => _controller.loadHtmlString(_page(address: widget.address, position: _position));
 
   void _onMessage(JavaScriptMessage message) {
     if (!mounted) return;
@@ -62,8 +67,12 @@ class _StreamedVideoState() extends State<StreamedVideo> {
         widget.onStarted();
       case "error":
         widget.onFailed();
-      case final unknown:
-        loge("Unknown message from the video preview's page: $unknown");
+      case final other:
+        if (double.tryParse(other) case final position?) {
+          _position = position;
+        } else {
+          loge("Unknown message from the video preview's page: $other");
+        }
     }
   }
 
@@ -71,7 +80,18 @@ class _StreamedVideoState() extends State<StreamedVideo> {
   void didUpdateWidget(StreamedVideo oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.address == widget.address) return;
-    unawaited(_controller.runJavaScript("playFrom('${widget.address.toString()}')"));
+    unawaited(_moveToAddress());
+  }
+
+  Future<void> _moveToAddress() async {
+    try {
+      await _controller.runJavaScript("playFrom('${widget.address.toString()}')");
+    } on Object catch (error) {
+      // The system may end a web view's page while the app is in the
+      // background. The error's text may hold the address.
+      logw("Loading the video preview's page again: ${error.runtimeType.toString()}");
+      if (mounted) await _loadPage();
+    }
   }
 
   @override
@@ -117,9 +137,9 @@ class _StreamedVideoState() extends State<StreamedVideo> {
   }
 }
 
-/// A page that plays the video at [address], fitted to the view, and says when
-/// it plays and when it can't.
-String _page({required Uri address}) =>
+/// A page that plays the video at [address] from [position] on, fitted to the
+/// view, and says when it plays, where it is and when it can't.
+String _page({required Uri address, required double position}) =>
     """
 <!doctype html>
 <html>
@@ -131,15 +151,30 @@ String _page({required Uri address}) =>
 <script>
 const video = document.querySelector("video");
 const still = document.querySelector("canvas");
-video.addEventListener("playing", () => Player.postMessage("playing"));
+let at = ${position.toString()};
+// Whether the present address has played.
+let started = false;
+if (at > 0) video.currentTime = at;
+video.addEventListener("playing", () => {
+  started = true;
+  Player.postMessage("playing");
+});
+video.addEventListener("timeupdate", () => {
+  if (!started) return;
+  at = video.currentTime;
+  Player.postMessage(String(at));
+});
 video.addEventListener("error", () => Player.postMessage("error"));
 // The picture it stopped at stays behind the player until it has the next.
 function playFrom(address) {
-  still.width = video.videoWidth;
-  still.height = video.videoHeight;
-  still.getContext("2d").drawImage(video, 0, 0);
-  const at = video.currentTime;
-  video.autoplay = !video.paused;
+  if (video.videoWidth > 0) {
+    still.width = video.videoWidth;
+    still.height = video.videoHeight;
+    still.getContext("2d").drawImage(video, 0, 0);
+  }
+  // A video that is still starting counts as paused.
+  if (started) video.autoplay = !video.paused;
+  started = false;
   video.src = address;
   video.currentTime = at;
 }

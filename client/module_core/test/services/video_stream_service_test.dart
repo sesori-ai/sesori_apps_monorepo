@@ -142,20 +142,31 @@ void main() {
     expect(events.skip(1), [isA<FileLoadConnectionLost>(), isA<FileLoadConnectionBack>()]);
   });
 
-  test("moves to a new address after an outage longer than the player waits", () async {
-    unawaited(play(part: 3).then<void>((_) {}, onError: (Object _) {}));
-    await until(isDone: () => asked.isNotEmpty);
-    reads[3]?.add(const FileLoadConnectionLost());
-    await pumpEventQueue();
-    now = now.add(const Duration(seconds: 31));
-    reads[3]?.add(const FileLoadConnectionBack());
-    await until(isDone: () => events.length == 4);
-    await answer(part: 3);
+  for (final (name, outages) in [
+    // Two short ones, which the player sees as one long wait.
+    ("outages", [20, 20]),
+    ("an answer that got lost without an outage", [31]),
+  ]) {
+    test("moves to a new address after $name longer than the player waits", () async {
+      unawaited(play(part: 3).then<void>((_) {}, onError: (Object _) {}));
+      await until(isDone: () => asked.isNotEmpty);
+      for (final seconds in outages) {
+        now = now.add(Duration(seconds: seconds));
+        reads[3]
+          ?..add(const FileLoadConnectionLost())
+          ..add(const FileLoadConnectionBack());
+        await pumpEventQueue();
+      }
+      expect(events.whereType<VideoStreamReady>(), hasLength(1));
 
-    expect(addressOf(index: 1), isNot(addressOf(index: 0)));
-    expect(await play(part: 3, index: 1), 3);
-    expect(asked, [3]);
-  });
+      await answer(part: 3);
+      await until(isDone: () => events.last is VideoStreamReady);
+
+      expect(addressOf(index: 1), isNot(addressOf(index: 0)));
+      expect(await play(part: 3, index: 1), 3);
+      expect(asked, [3]);
+    });
+  }
 
   test("stops once the file has another size", () async {
     unawaited(play(part: 0).then<void>((_) {}, onError: (Object _) {}));
