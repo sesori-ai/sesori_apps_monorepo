@@ -73,6 +73,21 @@ class KeptNoticeRepository({
     replaces: null,
   );
 
+  /// Makes the held notice [key] say [notice]. One removed meanwhile stays gone.
+  Future<void> changeHeld({required String key, required SessionNotice notice}) => _dao.transaction(() async {
+    final row = await _dao.findSessionRecordByKey(groupId: _heldGroupId, recordKey: key);
+    if (row == null) return;
+    await _dao.upsertSessionRecord(
+      row: SesoriToolSessionRecordDto(
+        groupId: row.groupId,
+        sessionId: row.sessionId,
+        recordKey: row.recordKey,
+        valueJson: _encode(afterTurn: false, notice: notice, secretId: null),
+        updatedAt: _clock.now().millisecondsSinceEpoch,
+      ),
+    );
+  });
+
   /// Deletes the held notice [key]: its work ended with nothing to tell.
   Future<void> dropHeld({required String key}) => _dao.deleteSessionRecordByKey(groupId: _heldGroupId, recordKey: key);
 
@@ -107,22 +122,7 @@ class KeptNoticeRepository({
       groupId: groupId,
       sessionId: sessionId,
       recordKey: "${"$_lastOrder".padLeft(20, "0")}:${kind.name}",
-      valueJson: jsonEncode(
-        KeptNotice(
-          afterTurn: afterTurn,
-          summary: notice.summary,
-          guidance: notice.guidance,
-          detail: notice.detail,
-          reference: switch (notice.reference) {
-            SessionNoticePage(:final requestId) => KeptNoticeReference.page(requestId: requestId),
-            SessionNoticeSideChatMerge(:final exchangeCount) => KeptNoticeReference.sideChatMerge(
-              exchangeCount: exchangeCount,
-            ),
-            null => null,
-          },
-          secretId: secretId,
-        ).toJson(),
-      ),
+      valueJson: _encode(afterTurn: afterTurn, notice: notice, secretId: secretId),
       updatedAt: _clock.now().millisecondsSinceEpoch,
     );
     try {
@@ -246,6 +246,24 @@ class KeptNoticeRepository({
 
   Future<void> _remove({required SesoriToolSessionRecordDto row}) =>
       _dao.deleteSessionRecord(groupId: row.groupId, sessionId: row.sessionId, recordKey: row.recordKey);
+
+  static String _encode({required bool afterTurn, required SessionNotice notice, required String? secretId}) =>
+      jsonEncode(
+        KeptNotice(
+          afterTurn: afterTurn,
+          summary: notice.summary,
+          guidance: notice.guidance,
+          detail: notice.detail,
+          reference: switch (notice.reference) {
+            SessionNoticePage(:final requestId) => KeptNoticeReference.page(requestId: requestId),
+            SessionNoticeSideChatMerge(:final exchangeCount) => KeptNoticeReference.sideChatMerge(
+              exchangeCount: exchangeCount,
+            ),
+            null => null,
+          },
+          secretId: secretId,
+        ).toJson(),
+      );
 
   static NamedSessionNotice _toNotice({required String key, required KeptNotice kept}) => NamedSessionNotice(
     summary: kept.summary,

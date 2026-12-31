@@ -1103,9 +1103,9 @@ void main() {
     /// Ends the bridge, in order or not, and starts the next one.
     Future<void> restart({required bool crash}) async {
       if (!crash) {
-        service.dispose();
+        final disposed = service.dispose();
         commandEnds.complete();
-        await pumpEventQueue();
+        await disposed;
       }
       // After a crash the old service hears nothing more: its command never ends.
       commandEnds = Completer<void>();
@@ -1177,32 +1177,39 @@ void main() {
       );
     });
 
-    for (final (:name, :start, :summary, :command) in [
+    for (final (:name, :start, :stopped, :lost, :command) in [
       (
         name: "run",
         start: startRun,
-        summary: "Your command with “API key” was stopped by a bridge restart.",
+        stopped: "Your command with “API key” was stopped by a bridge restart.",
+        lost: "Your command with “API key” may still be running: the bridge ended while it ran.",
         command: "deploy prod",
       ),
       (
         name: "save",
         start: startSave,
-        summary: "Saving your command's output as “Prod token” was stopped by a bridge restart.",
+        stopped: "Saving your command's output as “Prod token” was stopped by a bridge restart.",
+        lost: "The command to save as “Prod token” may still be running: the bridge ended while it ran.",
         command: "mint token",
       ),
     ]) {
       for (final crash in [false, true]) {
-        test("a $name stopped by a ${crash ? "crash" : "shutdown"} is told once, and never run again", () async {
+        test("a $name cut short by a ${crash ? "crash" : "shutdown"} is told once, and never run again", () async {
           await start();
           expect(notices.sent, isEmpty);
 
           await restart(crash: crash);
           final told = notices.sent.single;
           expect(told.sessionId, "ses-a");
-          expect(told.notice.summary, summary);
+          expect(told.notice.summary, crash ? lost : stopped);
           expect(
             told.notice.guidance,
-            allOf(contains(command), contains("may have done part of its work"), contains("was not run again")),
+            allOf(
+              contains(command),
+              contains("was not run again"),
+              contains(crash ? "check whether" : "which stopped"),
+              crash ? isNot(contains("stopped")) : isNot(contains("still")),
+            ),
           );
 
           await restart(crash: crash);
@@ -1214,6 +1221,25 @@ void main() {
         });
       }
     }
+
+    test("a shutdown waits for the command to end", () async {
+      await startRun();
+      var ended = false;
+      final disposed = service.dispose().then((_) => ended = true);
+      await pumpEventQueue();
+      expect(ended, isFalse);
+
+      commandEnds.complete();
+      await disposed;
+      expect(await _databaseText(database: database), contains("was stopped by a bridge restart"));
+    });
+
+    test("an agent retired while it ran hears nothing after a shutdown", () async {
+      await startRun();
+      await testKeptNotices(notices: notices, database: database).removeOfSession(sessionId: "ses-a");
+      await restart(crash: false);
+      expect(notices.sent, isEmpty);
+    });
 
     test("what is stored for it holds neither the secret nor the output", () async {
       await startRun();

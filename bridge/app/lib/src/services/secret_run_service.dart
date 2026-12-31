@@ -157,6 +157,10 @@ class SecretRunService({
 
   final Completer<void> _stop = Completer<void>();
 
+  /// Completes, for each command running, once it ended and [_runCommand] is
+  /// through with it.
+  final Set<Future<void>> _commandEnds = {};
+
   /// Withdraws the secret run and save approval To-dos an earlier bridge
   /// left open: their runs went with it, and so did their secrets unless
   /// persistent. The agent or orchestrator that asked hears it in its
@@ -749,9 +753,11 @@ class SecretRunService({
     unawaited(_coverWaiting(secretId: secretId, agentId: null));
   }
 
-  /// Stops the runs still going. Their sessions hear it from the next bridge.
-  void dispose() {
+  /// Stops the commands still running, and waits until each ended. Their
+  /// sessions hear it from the next bridge.
+  Future<void> dispose() async {
     if (!_stop.isCompleted) _stop.complete();
+    await Future.wait(_commandEnds.toList());
   }
 
   /// Puts [run], whose approval To-do [todo] was just filed, among the
@@ -888,9 +894,9 @@ class SecretRunService({
   Future<void> _start({required _CommandRun run, required bool approved}) async {
     _running.add(run);
     try {
-      await _holdStopped(
+      await _holdLost(
         run: run,
-        notice: _builder.stoppedByRestart(secretTitle: run.secretTitle, command: run.command),
+        notice: _builder.lostInCrash(secretTitle: run.secretTitle, command: run.command),
       );
       await _run(run: run, approved: approved);
     } on Object catch (error, stackTrace) {
@@ -916,18 +922,19 @@ class SecretRunService({
   }
 
   /// Stores [notice], what [run]'s session hears should the bridge end before
-  /// the run does.
-  Future<void> _holdStopped({required _SessionRun run, required SessionNotice notice}) async =>
+  /// the run does. After a crash nobody knows whether its command still runs;
+  /// [_runCommand] changes it once a shutdown surely ended the command.
+  Future<void> _holdLost({required _SessionRun run, required SessionNotice notice}) async =>
       run.heldNotice = await _notices.hold(sessionId: run.sessionId, kind: KeptNoticeKind.secretRun, notice: notice);
 
-  /// Forgets what [_holdStopped] stored, once [run] ended. A stopping bridge
+  /// Forgets what [_holdLost] stored, once [run] ended. A stopping bridge
   /// killed it instead, so then the next one tells its session.
   Future<void> _dropHeld({required _SessionRun run}) async {
     if (_stop.isCompleted) return;
     if (run.heldNotice case final key?) await _notices.dropHeld(key: key);
   }
 
-  /// Tells [run]'s session how it ended, in place of what [_holdStopped]
+  /// Tells [run]'s session how it ended, in place of what [_holdLost]
   /// stored. [secretId] is as for [_notify].
   Future<void> _tellEnd({required _SessionRun run, required SessionNotice notice, required String? secretId}) =>
       _notices.deliverResult(
@@ -939,6 +946,33 @@ class SecretRunService({
         held: run.heldNotice,
       );
 
+  /// Runs [run]'s command. Null when the bridge is stopping: the command has
+  /// ended, and the next bridge tells [stopped].
+  Future<SecretCommandResult?> _runCommand({
+    required _SessionRun run,
+    required Map<String, String> environment,
+    required SessionNotice stopped,
+  }) async {
+    final ended = Completer<void>();
+    _commandEnds.add(ended.future);
+    try {
+      final result = await _commands.run(
+        command: run.command,
+        workingDirectory: run.folder,
+        environment: environment,
+        timeout: timeout,
+        captureLimit: outputLimit,
+        stop: _stop.future,
+      );
+      if (!_stop.isCompleted) return result;
+      if (run.heldNotice case final key?) await _notices.changeHeld(key: key, notice: stopped);
+      return null;
+    } finally {
+      _commandEnds.remove(ended.future);
+      ended.complete();
+    }
+  }
+
   Future<void> _run({required _CommandRun run, required bool approved}) async {
     await _save(
       secretId: run.secretId,
@@ -946,16 +980,13 @@ class SecretRunService({
     );
     final secret = await secretToStartWith(agentId: run.agentId, secretId: run.secretId, approved: approved);
     if (secret == null) return await _tellNotStarted(run: run);
-    final result = await _commands.run(
-      command: run.command,
-      workingDirectory: run.folder,
+    final result = await _runCommand(
+      run: run,
       environment: secret.value.environment,
-      timeout: timeout,
-      captureLimit: outputLimit,
-      stop: _stop.future,
+      stopped: _builder.stoppedByRestart(secretTitle: run.secretTitle, command: run.command),
     );
     Log.i("A command with secret ${run.secretId} for session ${run.sessionId} ended");
-    if (_stop.isCompleted) return;
+    if (result == null) return;
     await _tellEnd(
       run: run,
       notice: switch (result) {
@@ -998,9 +1029,9 @@ class SecretRunService({
   Future<void> _startSave({required _SaveRun run}) async {
     _running.add(run);
     try {
-      await _holdStopped(
+      await _holdLost(
         run: run,
-        notice: _builder.saveStoppedByRestart(secretTitle: run.secretTitle, command: run.command),
+        notice: _builder.saveLostInCrash(secretTitle: run.secretTitle, command: run.command),
       );
       await _runSave(run: run);
     } on Object catch (error, stackTrace) {
@@ -1030,16 +1061,13 @@ class SecretRunService({
   /// only the secret's id, title and length reach the session.
   Future<void> _runSave({required _SaveRun run}) async {
     if (await _askerIsGone(run: run)) return;
-    final result = await _commands.run(
-      command: run.command,
-      workingDirectory: run.folder,
+    final result = await _runCommand(
+      run: run,
       environment: const {},
-      timeout: timeout,
-      captureLimit: outputLimit,
-      stop: _stop.future,
+      stopped: _builder.saveStoppedByRestart(secretTitle: run.secretTitle, command: run.command),
     );
     Log.i("A save_secret_from_command run for session ${run.sessionId} ended");
-    if (_stop.isCompleted) return;
+    if (result == null) return;
     Future<void> refuse({required String reason}) => _tellEnd(
       run: run,
       notice: _builder.notSaved(secretTitle: run.secretTitle, command: run.command, reason: reason),
@@ -1165,7 +1193,7 @@ sealed class _SessionRun({
   /// The session that hears how it ends; a harness move re-points it.
   String sessionId = sessionId;
 
-  /// The stored notice that this run was stopped by a restart, while it runs.
+  /// The stored notice that this run was cut short by a restart, while it runs.
   String? heldNotice;
 }
 

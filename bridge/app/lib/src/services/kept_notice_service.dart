@@ -18,7 +18,7 @@ import "unreachable_agent_service.dart";
 /// the bridge ended or the send failed, is not sent again: Sesori is told of
 /// it instead. It stays stored until then, so a restart in between tells it.
 ///
-/// Work that a bridge restart kills [hold]s what its session is then to hear.
+/// Work that a bridge restart cuts short [hold]s what its session is then to hear.
 class KeptNoticeService({
   required final SessionNoticeService _notices,
   required final KeptNoticeRepository _kept,
@@ -68,6 +68,16 @@ class KeptNoticeService({
     } on Object catch (error, stackTrace) {
       _logFailure(what: "hold a ${kind.name} notice for session $sessionId", error: error, stackTrace: stackTrace);
       return null;
+    }
+  }
+
+  /// Makes the held notice [key] say [notice], unless it was removed
+  /// meanwhile. Never throws: it then says what it said before.
+  Future<void> changeHeld({required String key, required SessionNotice notice}) async {
+    try {
+      await _kept.changeHeld(key: key, notice: notice);
+    } on Object catch (error, stackTrace) {
+      _logFailure(what: "change the held notice $key", error: error, stackTrace: stackTrace);
     }
   }
 

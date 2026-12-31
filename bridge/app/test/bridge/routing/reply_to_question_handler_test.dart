@@ -91,6 +91,8 @@ void main() {
       expect(second.status, 404);
       expect(plugin.lastReplyQuestionId, isNull);
       expect(await pages.pendingPages(sessionId: "ses-1"), isEmpty);
+      // The reply waits until the notice is stored, not until it is sent.
+      await pumpEventQueue();
       expect(notices.delivered, hasLength(1));
     });
 
