@@ -277,7 +277,7 @@ void main() {
       "Marketing",
       "Tools",
       "All its tools run without asking",
-      "The key is kept safely on your computer. Agents never see it.",
+      "The key is kept safely on your computer. Agents never see\u00a0it.",
     ]) {
       expect(text, contains(line));
     }

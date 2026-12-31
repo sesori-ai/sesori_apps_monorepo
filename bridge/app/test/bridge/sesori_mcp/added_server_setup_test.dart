@@ -508,9 +508,11 @@ void main() {
       expect(await answer(todo: keyless, decision: "deny"), const TodoSettleAccepted());
       expect(
         toldSesori().single,
-        contains("the server asks for a sign-in. Unless their note says otherwise, ask again"),
+        contains(
+          "the user declined it, so nothing was added or changed. Don't send the same request again. If their note asks "
+          "for another sign-in, file a request with that one. If something is unclear, ask them in the chat.",
+        ),
       );
-      expect(toldSesori().single, isNot(contains("Don't ask again")));
 
       stub
         ..key = null
@@ -524,7 +526,7 @@ void main() {
       final broken = await request(asked());
       expect(await answer(todo: broken), const TodoSettleTryFailed(problem: AddedMcpServerProblem.serverError));
       expect(await answer(todo: broken, decision: "deny"), const TodoSettleAccepted());
-      expect(toldSesori().last, contains("Don't ask again by yourself."));
+      expect(toldSesori().last, contains("Don't send the same request again."));
       await expectNothingStored();
     });
 
@@ -988,23 +990,13 @@ void main() {
         await expectNothingStored();
       });
 
-      test("one that can't be signed in to stays open, and declining it says what to ask for", () async {
+      test("one that can't be signed in to stays open, and declining it asks for no other sign-in", () async {
         signInServer.metadata = {"registration_endpoint": null};
         final todo = await request(asked(signIn: "browser"));
         await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
         expect(await waiting(), hasLength(1));
         await answer(todo: todo, decision: "deny");
-        expect(toldSesori().single, contains("Sesori can't sign in to the server in the browser"));
-      });
-
-      test("a sign-in that starts after all forgets why the last one didn't", () async {
-        signInServer.metadata = {"registration_endpoint": null};
-        final todo = await request(asked(signIn: "browser"));
-        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
-        signInServer.metadata = {};
-        await agreed(todo: todo);
-        await answer(todo: todo, decision: "deny");
-        expect(toldSesori().single, isNot(contains("can't sign in")));
+        expect(toldSesori().single, contains("Don't send the same request again."));
       });
     });
 

@@ -10573,7 +10573,7 @@ abstract class AppLocalizations {
   /// Under the key field.
   ///
   /// In en, this message translates to:
-  /// **'The key is kept safely on your computer. Agents never see it.'**
+  /// **'The key is kept safely on your computer. Agents never see it.'**
   String get sesoriSetupKeyPrivacy;
 
   /// On a setup request, after Allow, when the new MCP server refused without a sign-in.
@@ -10591,7 +10591,7 @@ abstract class AppLocalizations {
   /// Above the buttons of a setup request for a server with a sign-in in the browser.
   ///
   /// In en, this message translates to:
-  /// **'Next, {server} opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.'**
+  /// **'Next, {server} opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.'**
   String sesoriSetupBrowserNext(String server);
 
   /// Label of the note sent with either answer.
@@ -11977,7 +11977,7 @@ abstract class AppLocalizations {
   /// Note on the sheet that adds an MCP server without a key; the user may have to sign in in the browser.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.'**
+  /// **'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyBrowser;
 
   /// Note above the button that adds an MCP server with a key.
