@@ -124,7 +124,7 @@ own, because there a session given one breaks the profile's own servers
   groups outside the narrowed grant are refused. A bound non-pivot session never reaches `agents`, `messages`, `work` or
   `inbox`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor an
-  agent is refused, `list_harnesses`, `create_agent`, `list_agents`, `update_agent`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
+  agent is refused, `create_agent`, `list_agents`, `update_agent`, `set_agent_model`, `resume_agent`, `retire_agent`, `merge_agent`,
   `list_profiles` and `move_agent` refuse an agent, and `pause_self` refuses the orchestrator. The orchestrator reaches
   only its own profile's agents; another profile's agent id reads as unknown.
 - A one-off task's prompt goes out after a note the chat never shows: finish first, ask nobody, and the agents'
