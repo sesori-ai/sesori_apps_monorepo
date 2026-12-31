@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:math" as math;
 
 import "package:material_ui/material_ui.dart";
@@ -53,11 +54,15 @@ class const MessageSearchResults({
     final loc = context.loc;
     final prego = context.prego;
     final padding = MediaQuery.paddingOf(context);
-    final count = Text(
-      loc.transcriptPromptsAllMatches(found.total),
-      textAlign: TextAlign.center,
-      style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
-    );
+    final count = switch (found.total) {
+      final total? => Text(
+        loc.transcriptPromptsAllMatches(total),
+        textAlign: TextAlign.center,
+        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+      ),
+      // More may still join from the replies.
+      null => PromptListEdge(isFailed: false, onRetry: onLoadOlder),
+    };
     if (found.matches.isEmpty) return Center(child: count);
     final days = _daysOf(matches: found.matches);
     final hasTimes = days.any((day) => day.day != null);
@@ -123,6 +128,53 @@ class const MessageSearchResults({
       },
     );
   }
+}
+
+/// Tells whether the user scrolls or holds the matches in [child].
+class const MessageSearchReader({super.key, required final ValueChanged<bool> onBusy, required final Widget child})
+    extends StatefulWidget {
+  @override
+  State<MessageSearchReader> createState() => _MessageSearchReaderState();
+}
+
+class _MessageSearchReaderState() extends State<MessageSearchReader> {
+  int _pointers = 0;
+  bool _isScrolling = false;
+
+  // A scroll can end while its list lays out, when nothing may rebuild.
+  void _tell() => scheduleMicrotask(() {
+    if (mounted) widget.onBusy(_pointers > 0 || _isScrolling);
+  });
+
+  void _onPointerDown(PointerDownEvent _) {
+    _pointers++;
+    _tell();
+  }
+
+  void _onPointerGone(PointerEvent _) {
+    _pointers--;
+    _tell();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    switch (notification) {
+      case ScrollStartNotification():
+        _isScrolling = true;
+        _tell();
+      case ScrollEndNotification():
+        _isScrolling = false;
+        _tell();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _onPointerDown,
+    onPointerUp: _onPointerGone,
+    onPointerCancel: _onPointerGone,
+    child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.child),
+  );
 }
 
 /// One found message: who wrote it and when, over the words around the match.

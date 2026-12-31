@@ -51,6 +51,7 @@ class const SesoriChatSession({
     // The phone's full width, like any session page.
     columnWidths: SessionDetailColumnWidths(transcript: double.infinity, composer: double.infinity),
     isSesoriChat: true,
+    searchChipSize: PregoFilterChipSize.regular,
   );
 
   static Widget _noHeader({

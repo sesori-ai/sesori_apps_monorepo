@@ -199,16 +199,34 @@ stored or sent to the bridge.
   prompts are more than a screen away or not loaded, and cross-fades back to them when they are not
   loaded. A jump that fails keeps the list and says "Couldn't load your
   prompts…".
-- There the bridge does all searching, about 250 ms after typing pauses: the
-  matches fade in over the prompts, newest first, 50 at a time, each with "You",
-  its time and up to two lines around the match, and end with "{n} matches".
-  The previous matches stay until the new ones arrive, an older search's answer
-  never replaces a newer one's, and clearing the field fades back to the
-  prompts exactly where they were. When the first search takes longer than
-  300 ms, as right after an update, the prompt search every bridge has runs
-  beside it and shows its matches meanwhile. The calendar button gives way to
-  the field while a search is typed, and the field keeps its height.
-- A tap on a row or a match there lands like a tap on an unloaded row. A bridge
+- There "Search messages" searches everything the user and Sesori wrote, on the
+  bridge, about 250 ms after typing pauses: the matches fade in over the
+  prompts, newest first, 50 at a time, each with "You" or "Sesori", its time and
+  up to two lines around the match, and end with "{n} matches". Tool output,
+  thinking and notices are never found. The previous matches stay until the new
+  ones arrive, an older search's answer never replaces a newer one's, and
+  clearing the field fades back to the prompts exactly where they were. The
+  calendar button gives way to the field while a search is typed, and the field
+  keeps its height.
+- The filter "All", "You", "Sesori" unfolds under the field with the first
+  letter and folds away with the last. A choice searches again at once, and its
+  matches cross-fade with the ones before.
+- When the first search takes longer than 300 ms, as right after an update, the
+  user's own matches show meanwhile, by the prompt search every bridge has, with
+  a spinner where the count comes. After 2 s, or once the bridge says it can't
+  search the replies yet, "Only your messages can be searched right now."
+  takes the filter's place. The app keeps asking, and once the replies can be
+  searched the line gives way to the filter and the full matches cross-fade in
+  by themselves, but only once the user has let go of the list and it rests.
+  Matches that turn out the same stay where they are. An archived chat says
+  "Only your messages can be searched in this chat." from the start.
+- The search opens from "Search", the first row of the three-dot menu in the
+  phone's header, on any tab and always over the chat, and from the search
+  button beside the panel's in the computer's toolbar. Both are there only
+  while the chat is loaded and the search is closed. The field takes the
+  keyboard. Neither is reported.
+- A tap on a row or a match there lands like a tap on an unloaded row. A reply lands
+  right under its prompt, which is pinned above it. A bridge
   without prompt pages answers 404 and the chat gets the screen described
   above, without the calendar button.
 - For ACP harnesses the bridge stamps a prompt it sends with the instant it

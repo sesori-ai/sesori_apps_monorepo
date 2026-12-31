@@ -26,6 +26,7 @@ import "package:sesori_app_ui/sesori_app_ui.dart"
         SesoriRingDock,
         SesoriRingHost,
         SesoriRingPlace,
+        SesoriChatSearchHost,
         SesoriTab,
         SesoriTabBar,
         SesoriTodoDetail,
@@ -752,6 +753,38 @@ void main() {
     await tester.tap(more);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key("sesori-header-voice")), findsOneWidget);
+  });
+
+  testWidgets("the menu starts with the chat's search while the chat offers it, and shows the chat first", (
+    tester,
+  ) async {
+    await tester.pumpWidget(app);
+    await tester.pump();
+    final opened = <Offset>[];
+    SesoriChatSearchHost.maybeOf(tester.element(find.text("the chat")))?.value = ({required origin}) =>
+        opened.add(origin);
+    final tabBar = find.byType(SesoriTabBar);
+    await tester.tap(find.descendant(of: tabBar, matching: find.text("Inbox")).last);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<SesoriTabBar>(tabBar).selected, SesoriTab.inbox);
+
+    final more = find.byKey(const Key("sesori-header-more"));
+    await tester.tap(more);
+    await tester.pump(const Duration(seconds: 1));
+    final search = find.byKey(const Key("sesori-header-search"));
+    expect(
+      tester.getTopLeft(search).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key("sesori-header-agents"))).dy),
+    );
+    await tester.tap(search);
+    await tester.pump(const Duration(seconds: 1));
+    expect(opened, [tester.getCenter(more)]);
+    expect(tester.widget<SesoriTabBar>(tabBar).selected, SesoriTab.chat);
+
+    SesoriChatSearchHost.maybeOf(tester.element(find.text("the chat")))?.value = null;
+    await tester.tap(more);
+    await tester.pump(const Duration(seconds: 1));
+    expect(search, findsNothing);
   });
 
   testWidgets("once Sesori's chat is live, New profile opens its page", (tester) async {

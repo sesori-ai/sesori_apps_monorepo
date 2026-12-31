@@ -206,6 +206,7 @@ class const DesktopSessionDetailView({
                 headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
                 // Only Sesori's chat has no toolbar of its own.
                 isSesoriChat: !hasToolbar,
+                searchChipSize: PregoFilterChipSize.small,
               ),
               menuEntriesBuilder: null,
             ),

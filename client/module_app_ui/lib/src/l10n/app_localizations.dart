@@ -4330,11 +4330,35 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your prompts. Check your connection and try again.'**
   String get transcriptPromptsLoadFailed;
 
-  /// Names the user as the author of a message a search of Sesori's chat found.
+  /// Placeholder of the search field over Sesori's chat, which searches everything the user and Sesori wrote.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages'**
+  String get transcriptSearchHint;
+
+  /// Filter chip over the search results of Sesori's chat that shows the messages of both the user and Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get transcriptSearchAll;
+
+  /// Names the user as the author of a message a search of Sesori's chat found, and the filter chip that shows only those.
   ///
   /// In en, this message translates to:
   /// **'You'**
   String get transcriptSearchAuthorYou;
+
+  /// Under the search field of Sesori's chat while the computer still prepares Sesori's replies for searching.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your messages can be searched right now.'**
+  String get transcriptSearchRepliesPending;
+
+  /// Under the search field of an archived chat, where Sesori's replies can't be searched.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your messages can be searched in this chat.'**
+  String get transcriptSearchRepliesLeftOut;
 
   /// Day header of the Prompts screen over prompts whose send time is unknown.
   ///
@@ -12897,6 +12921,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue'**
   String get sesoriNotificationAskContinue;
+
+  /// First row of the three-dot menu in the phone's Sesori home header, and the tooltip of the button in Sesori's toolbar on the computer. Opens the search over the messages of Sesori's chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get sesoriHomeSearch;
 
   /// Label of the Sesori home header button that opens the developer-only Omnio voice conversation.
   ///

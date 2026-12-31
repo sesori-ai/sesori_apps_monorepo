@@ -66,6 +66,7 @@ void main() {
   late LoadThroughOutcome outcome;
   late bool isPageHeld;
   late List<Completer<void>> held;
+  late bool isArchived;
 
   setUpAll(() => registerFallbackValue(const SessionPromptPagePosition.newest()));
 
@@ -76,6 +77,7 @@ void main() {
     outcome = const LoadThroughLoaded();
     isPageHeld = false;
     held = [];
+    isArchived = false;
     when(
       () => repository.getPromptPage(
         sessionId: "s1",
@@ -99,7 +101,7 @@ void main() {
         () => repository.searchSession(
           sessionId: "s1",
           query: query,
-          author: SessionSearchAuthor.user,
+          author: null,
           limit: MessageSearchCubit.pageSize,
           before: null,
         ),
@@ -144,6 +146,8 @@ void main() {
             sessionId: "s1",
             anchorMessageId: anchor,
             maxWidth: null,
+            isArchived: isArchived,
+            filterChipSize: PregoFilterChipSize.regular,
             autofocusSearch: false,
             onLoadThrough: ({required messageId, required seq}) async {
               opened.add("$messageId@$seq");
@@ -266,7 +270,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     expect(find.text("2 matches"), findsOneWidget);
-    expect(find.text("You"), findsNWidgets(2));
+    // On the filter and on both matches.
+    expect(find.text("You"), findsNWidgets(3));
     expect(find.byKey(const Key("session-prompts-date")), findsNothing);
     expect(tester.getSize(find.byType(ListSearchField)).height, fieldHeight);
     await tester.tap(find.textContaining("cake 120", findRichText: true));
@@ -312,6 +317,110 @@ void main() {
     expect(landed, ["unsupported"]);
   });
 
+  group("the replies", () {
+    /// The bridge finds a reply by its number for [author], or for both sides.
+    void repliesFound({required SessionSearchAuthor? author, required List<int> numbers}) =>
+        when(
+          () => repository.searchSession(
+            sessionId: "s1",
+            query: "cake",
+            author: author,
+            limit: MessageSearchCubit.pageSize,
+            before: null,
+          ),
+        ).thenAnswer(
+          (_) async => SessionSearchAvailable(
+            matches: [for (final number in numbers) _match(number: number)],
+            nextCursor: null,
+            total: numbers.length,
+          ),
+        );
+
+    void promptsFound({required List<int> numbers}) {
+      when(() => repository.searchPrompts(sessionId: "s1", query: "cake")).thenAnswer(
+        (_) async => SessionPromptSearchAvailable(
+          matches: [
+            for (final number in numbers)
+              SessionPromptSearchMatch(
+                messageId: "p$number",
+                excerpt: SessionPromptExcerpt(before: "", match: "cake", after: " $number"),
+              ),
+          ],
+        ),
+      );
+      when(() => repository.getPromptIndex(sessionId: "s1")).thenAnswer(
+        (_) async => SessionPromptIndexAvailable(entries: _page(from: 1, to: _total).entries),
+      );
+    }
+
+    Future<void> searchCake(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), "cake");
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    const line = "Only your messages can be searched right now.";
+
+    testWidgets("a filter narrows the matches and folds away with the search", (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      repliesFound(author: null, numbers: [290, 120]);
+      repliesFound(author: SessionSearchAuthor.sesori, numbers: [120]);
+      await pump(tester: tester, anchor: null, textScale: 1);
+      final filter = find.byKey(const Key("message-search-sesori"));
+      expect(filter, findsNothing);
+      await searchCake(tester);
+      expect(find.text("2 matches"), findsOneWidget);
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      expect(find.text("1 match"), findsOneWidget);
+      await tester.enterText(find.byType(TextField), "");
+      await tester.pumpAndSettle();
+      expect(filter, findsNothing);
+      expect(_row(number: 300).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets("join by themselves once they can be searched, but not under the reader's finger", (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      when(
+        () => repository.searchSession(
+          sessionId: "s1",
+          query: "cake",
+          author: null,
+          limit: MessageSearchCubit.pageSize,
+          before: null,
+        ),
+      ).thenAnswer((_) async => const SessionSearchNotIndexedResult());
+      promptsFound(numbers: [for (var number = 1; number <= 40; number++) number]);
+      await pump(tester: tester, anchor: null, textScale: 1);
+      await searchCake(tester);
+      expect(find.text(line), findsOneWidget);
+      expect(find.byKey(const Key("message-search-all")), findsNothing);
+
+      repliesFound(author: null, numbers: [290]);
+      final finger = await tester.startGesture(tester.getCenter(find.textContaining("cake 40", findRichText: true)));
+      await finger.moveBy(const Offset(0, -60));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(line), findsOneWidget);
+      expect(find.textContaining("cake 39", findRichText: true), findsOneWidget);
+
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+      expect(find.byKey(const Key("message-search-all")), findsOneWidget);
+      expect(find.text("1 match"), findsOneWidget);
+    });
+
+    testWidgets("are left out of an archived chat, which says so", (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      isArchived = true;
+      promptsFound(numbers: [120]);
+      await pump(tester: tester, anchor: null, textScale: 1);
+      await searchCake(tester);
+      expect(find.text("Only your messages can be searched in this chat."), findsOneWidget);
+      expect(find.text("1 match"), findsOneWidget);
+    });
+  });
+
   testWidgets("fits a 320 px window with large text", (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     searchFinds(query: "cake", numbers: [290, 120]);
@@ -324,7 +433,7 @@ void main() {
     await tester.enterText(find.byType(TextField), "cake");
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
-    expect(find.text("You"), findsNWidgets(2));
+    expect(find.text("You"), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 }

@@ -254,14 +254,18 @@ enum _TransientStage() {
 
 typedef _TransientSubmission = ({QueuedSessionSubmission submission, _TransientStage stage});
 
-/// A row held [top] px below the top edge. Compared by identity, so a newer
+/// A row held on the pin line, or under the pin of the user message
+/// [pinnedAbove]. Compared by identity, so a newer
 /// anchor stops the steps of the one it replaced. [landed], when set, completes
 /// once the hold ends, however it ends.
 final class _TurnAnchor({
   required final String rowId,
-  required final double top,
+  required final String? pinnedAbove,
   required final Completer<void>? landed,
-});
+}) {
+  /// Frames a settled row has waited for the pin above it to be built.
+  int pinWaits = 0;
+}
 
 /// A notifier that only says something happened.
 class _Pulse() extends ChangeNotifier {
@@ -325,6 +329,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// Where a prompt's row rests once its pin glides back to it: with its
   /// bubble on the pin line, so the pin hands over to it unseen.
   static const double _kPinnedRowTop = _kPinGap - PregoSpacing.xs;
+
+  /// How many frames a row waits for the pin above it, which joins one frame
+  /// after the rows and is laid out in the next.
+  static const int _kMaxPinWaits = 3;
 
   /// How long a tapped unloaded prompt's load runs before its spinner shows,
   /// so a quick load never flashes one.
@@ -826,9 +834,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return (top: top, bottom: top + row.size.height);
   }
 
-  /// Moves row [rowId] to rest [top] px below the top edge, from the next frame.
-  void _holdRow({required String rowId, required double top, required Completer<void>? landed}) {
-    final anchor = _anchor = _TurnAnchor(rowId: rowId, top: top, landed: landed);
+  /// Moves row [rowId] to rest on the pin line, or under the pin of the user
+  /// message [pinnedAbove], from the next frame.
+  void _holdRow({required String rowId, required String? pinnedAbove, required Completer<void>? landed}) {
+    final anchor = _anchor = _TurnAnchor(rowId: rowId, pinnedAbove: pinnedAbove, landed: landed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _stepAnchor(anchor: anchor, first: true));
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -852,7 +861,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     if (list is! RenderBox || target == null || (_follow.following && !first)) return false;
     final double delta;
     if (_spanOf(rowId: anchor.rowId) case final span?) {
-      delta = widget.topInset + anchor.top - span.top;
+      delta = _restTopUnder(pinnedAbove: anchor.pinnedAbove) - span.top;
     } else {
       // Move the built row nearest the target just out of the viewport on the
       // far side. The rows toward the target then fill the viewport in order
@@ -870,7 +879,18 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     }
     final position = _follow.scrollController.position;
     final pixels = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if ((pixels - position.pixels).abs() <= 0.5) return false;
+    if ((pixels - position.pixels).abs() <= 0.5) {
+      // A far move outruns the pin, whose height the row has yet to clear.
+      final pinnedAbove = anchor.pinnedAbove;
+      if (pinnedAbove == null || _pinHeightsOf(openerMessageId: pinnedAbove) != null) return false;
+      if (anchor.pinWaits == _kMaxPinWaits) return false;
+      anchor.pinWaits++;
+      _anchor = anchor;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _stepAnchor(anchor: anchor, first: false))
+        ..ensureVisualUpdate();
+      return true;
+    }
     _anchor = anchor;
     // A held turn stops following, even where the jump ends within the latest
     // edge's tolerance and the tracker would follow again, so later output
@@ -881,6 +901,20 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     return true;
   }
 
+  /// Where a held row's top rests: on the pin line, or clear of the compact pin
+  /// of the user message [pinnedAbove].
+  double _restTopUnder({required String? pinnedAbove}) {
+    final pin = pinnedAbove == null ? null : _pinHeightsOf(openerMessageId: pinnedAbove);
+    return widget.topInset + (pin == null ? _kPinnedRowTop : _kPinGap + pin.compact + transcriptStickyGap);
+  }
+
+  /// Null until the message's pin is built.
+  TranscriptPinHeights? _pinHeightsOf({required String openerMessageId}) =>
+      switch (_stickyKey.currentContext?.findRenderObject()) {
+        final RenderTranscriptStickyPrompts pins when pins.hasSize => pins.pinHeights[openerMessageId],
+        _ => null,
+      };
+
   void _onJumpRequested() {
     final jump = widget.jumpNotifier.take();
     if (jump == null) return;
@@ -889,12 +923,13 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     jump.landed.complete();
   }
 
-  /// Holds message [messageId]'s row where a pinned message's tap lands it:
-  /// on the pin line. A message that is gone moves nothing. Like any hold,
+  /// Holds the user message [messageId]'s row where a pinned message's tap
+  /// lands it, on the pin line, and any other message's under its prompt's pin. A message that is gone moves nothing. Like any hold,
   /// this stops following. [landed] completes once the hold ends.
   void _jumpToMessage({required String messageId, required Completer<void> landed}) {
-    final message = widget.messages.where((message) => message.info.id == messageId).firstOrNull;
-    if (message == null) return landed.complete();
+    final index = widget.messages.indexWhere((message) => message.info.id == messageId);
+    if (index < 0) return landed.complete();
+    final message = widget.messages[index];
     // A message that arrived after the list froze is listed on the Prompts
     // screen too, so the list takes the live transcript in to reach it. The
     // hold below moves the reader straight to it, so the reflow goes unseen.
@@ -903,7 +938,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     }
     _holdRow(
       rowId: _entryIdForMessage(info: message.info),
-      top: _kPinnedRowTop,
+      pinnedAbove: message.info is MessageUser
+          ? null
+          : widget.messages.take(index).where((message) => message.info is MessageUser).lastOrNull?.info.id ??
+                _unloadedPin?.messageId,
       landed: landed,
     );
   }
@@ -917,7 +955,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     final rowId = _entryIdForMessage(info: message.info);
     final position = _follow.scrollController.position;
     if (context.isReducedMotion || position is! ScrollPositionWithSingleContext) {
-      return _holdRow(rowId: rowId, top: _kPinnedRowTop, landed: null);
+      return _holdRow(rowId: rowId, pinnedAbove: null, landed: null);
     }
     _anchor = null;
     _follow.detach();

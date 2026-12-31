@@ -405,62 +405,64 @@ class const DesktopSesoriView({
                   child: SesoriRingHost(
                     sessionId: chatState?.profile.orchestrator?.sessionId,
                     chatInView: chatState != null,
-                    child:
-                        // The page scrolls under the toolbar, which fades it out there.
-                        // The toolbar stays while the page under it changes; only what it
-                        // shows fades.
-                        PregoTopBarOverlay(
-                          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                          bar: _SesoriToolbar(
-                            sessionId: chatState?.profile.orchestrator?.sessionId,
-                            title: switcher(
-                              child: switch ((chatState, pendingReason)) {
-                                (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
-                                  key: const ValueKey("profile"),
-                                  name: profile.name,
-                                  openProfileId: profile.id,
-                                  onNewProfile: newProfile,
-                                ),
-                                // The switcher keeps its place and its menu until the chat loads;
-                                // New profile says why it waits.
-                                (null, _?) => _ProfileSwitcher(
-                                  key: const ValueKey("pendingProfile"),
-                                  name: sesoriName,
-                                  openProfileId: null,
-                                  onNewProfile: newProfile,
-                                ),
-                                (null, null) => const _PlainTitle(key: ValueKey("plain")),
-                              },
+                    child: SesoriChatSearchHost(
+                      child:
+                          // The page scrolls under the toolbar, which fades it out there.
+                          // The toolbar stays while the page under it changes; only what it
+                          // shows fades.
+                          PregoTopBarOverlay(
+                            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                            bar: _SesoriToolbar(
+                              sessionId: chatState?.profile.orchestrator?.sessionId,
+                              title: switcher(
+                                child: switch ((chatState, pendingReason)) {
+                                  (SesoriHomeSurfaceChat(:final profile), _) => _ProfileSwitcher(
+                                    key: const ValueKey("profile"),
+                                    name: profile.name,
+                                    openProfileId: profile.id,
+                                    onNewProfile: newProfile,
+                                  ),
+                                  // The switcher keeps its place and its menu until the chat loads;
+                                  // New profile says why it waits.
+                                  (null, _?) => _ProfileSwitcher(
+                                    key: const ValueKey("pendingProfile"),
+                                    name: sesoriName,
+                                    openProfileId: null,
+                                    onNewProfile: newProfile,
+                                  ),
+                                  (null, null) => const _PlainTitle(key: ValueKey("plain")),
+                                },
+                              ),
+                              trailing: switcher(
+                                child: switch ((chatState, pendingReason)) {
+                                  (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
+                                    key: const ValueKey("toggle"),
+                                    autoHidden: autoHidden,
+                                    waiting: switch (counts) {
+                                      final counts? => counts.badge > 0,
+                                      null => false,
+                                    },
+                                    onPressed: togglePanel,
+                                  ),
+                                  (null, _?) => _PanelToggle(
+                                    key: const ValueKey("toggle"),
+                                    autoHidden: autoHidden,
+                                    waiting: false,
+                                    onPressed: togglePanel,
+                                  ),
+                                  (null, null) => const SizedBox.shrink(),
+                                },
+                              ),
                             ),
-                            trailing: switcher(
-                              child: switch ((chatState, pendingReason)) {
-                                (SesoriHomeSurfaceChat(:final counts), _) => _PanelToggle(
-                                  key: const ValueKey("toggle"),
-                                  autoHidden: autoHidden,
-                                  waiting: switch (counts) {
-                                    final counts? => counts.badge > 0,
-                                    null => false,
-                                  },
-                                  onPressed: togglePanel,
-                                ),
-                                (null, _?) => _PanelToggle(
-                                  key: const ValueKey("toggle"),
-                                  autoHidden: autoHidden,
-                                  waiting: false,
-                                  onPressed: togglePanel,
-                                ),
-                                (null, null) => const SizedBox.shrink(),
-                              },
+                            child: AnimatedSwitcher(
+                              duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                              child: body,
                             ),
                           ),
-                          child: AnimatedSwitcher(
-                            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-                            child: body,
-                          ),
-                        ),
+                    ),
                   ),
                 ),
                 // Docked under the page rather than over it, so they never
@@ -1062,10 +1064,40 @@ class const _SesoriToolbar({
         // Bounded rather than flexible, so the title keeps the rest of the
         // band whether or not there is a line.
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: const WeeklyAllowanceLine()),
-        trailing,
+        // Brings its own space after it, so it costs the row nothing while away.
+        Row(mainAxisSize: MainAxisSize.min, children: [const _SearchButton(), trailing]),
       ],
     ),
   );
+}
+
+/// Opens the search over the chat while the chat offers it.
+class const _SearchButton() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final offered = SesoriChatSearchHost.maybeOf(context);
+    if (offered == null) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: offered,
+      builder: (context, open, _) => SessionDetailActionSwitcher(
+        surface: SessionDetailActionSurface.plain,
+        gapAfter: PregoSpacing.md,
+        child: open == null
+            ? null
+            : SizedBox.square(
+                key: const ValueKey("search"),
+                dimension: DesktopTitleLineInset.buttonSize,
+                child: IconButton(
+                  key: const Key("desktop-sesori-search"),
+                  tooltip: context.loc.sesoriHomeSearch,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => open(origin: sesoriChatSearchOriginOf(context: context)),
+                  icon: const Icon(TablerLight.search, size: 16),
+                ),
+              ),
+      ),
+    );
+  }
 }
 
 /// The toolbar's start: where Sesori's ring docks, then the [title].

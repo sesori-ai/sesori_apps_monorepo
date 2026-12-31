@@ -6,6 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "../features/sesori/sesori_chat_search.dart";
 
 /// Whether the connected computer's Sesori Desktop has an update ready to
 /// restart into.
@@ -31,8 +32,8 @@ class const SettingsGearButton({
   );
 }
 
-/// The phone home header's three-dot button: a menu of the pages beside the
-/// chat, then Settings. The Settings gear's dot shows on the button and on the
+/// The phone home header's three-dot button: a menu of the chat's search, the
+/// pages beside the chat, then Settings. The Settings gear's dot shows on the button and on the
 /// menu's Settings row.
 class const HomeMoreButton({
   super.key,
@@ -42,6 +43,9 @@ class const HomeMoreButton({
 
   /// Opens a voice conversation about the chat; null hides its row.
   required final VoidCallback? onVoice,
+
+  /// Shows the chat, which its search then opens over.
+  required final VoidCallback onShowChat,
 }) extends StatelessWidget {
   static const double _menuWidth = 220;
 
@@ -78,6 +82,17 @@ class const HomeMoreButton({
         onPressed: toggle,
       ),
       entriesBuilder: () => [
+        if (SesoriChatSearchHost.maybeOf(context)?.value case final openSearch?)
+          row(
+            name: "search",
+            icon: TablerRegular.search,
+            title: loc.sesoriHomeSearch,
+            onTap: () {
+              onShowChat();
+              openSearch(origin: sesoriChatSearchOriginOf(context: context));
+            },
+            trailing: null,
+          ),
         if (onVoice case final onVoice?)
           row(name: "voice", icon: TablerRegular.microphone, title: loc.sesoriVoice, onTap: onVoice, trailing: null),
         row(name: "agents", icon: TablerRegular.users, title: loc.sesoriAgents, onTap: onAgents, trailing: null),

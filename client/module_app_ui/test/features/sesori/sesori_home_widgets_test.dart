@@ -79,6 +79,7 @@ Widget _header({
       onManageComputers: ({required context}) {},
       onSettings: () => onPage?.call("settings"),
       onVoice: onVoice,
+      onShowChat: () => onPage?.call("chat"),
       subtitle: subtitle,
     ),
   );

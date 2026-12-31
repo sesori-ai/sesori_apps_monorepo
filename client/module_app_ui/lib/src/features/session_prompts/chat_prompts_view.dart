@@ -11,6 +11,7 @@ import "../../extensions/build_context_x.dart";
 import "../../widgets/list_search_field.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "widgets/message_search_results.dart";
+import "widgets/message_search_scope_row.dart";
 import "widgets/prompt_date_sheet.dart";
 import "widgets/prompt_list_error.dart";
 import "widgets/prompt_pages_list.dart";
@@ -22,8 +23,8 @@ const _kFade = Duration(milliseconds: 200);
 const _kSpinnerDelay = Duration(milliseconds: 150);
 
 /// The Prompts screen of Sesori's own chat, which only grows: it reads its
-/// prompts from the bridge a page at a time, goes to a date, and searches the
-/// whole history on the bridge. The matches lie over the prompts, which stay as
+/// prompts from the bridge a page at a time, goes to a date, and searches
+/// everything the user and Sesori wrote on the bridge. The matches lie over the prompts, which stay as
 /// they were for when the search is cleared.
 ///
 /// A bridge without pages shows [fullListBuilder]'s screen in its place.
@@ -36,6 +37,12 @@ class const ChatPromptsView({
 
   /// Caps the lists' width, centred; null spans the pane.
   required final double? maxWidth,
+
+  /// Whether the chat is archived, where only the user's messages can be searched.
+  required final bool isArchived,
+
+  /// The size of the chips that narrow a search to one side.
+  required final PregoFilterChipSize filterChipSize,
 
   /// Whether the search field takes the keyboard as the screen opens.
   required final bool autofocusSearch,
@@ -60,7 +67,11 @@ class const ChatPromptsView({
           create: (_) => PromptPagesCubit(sessionRepository: repository, sessionId: sessionId),
         ),
         BlocProvider(
-          create: (_) => MessageSearchCubit(sessionRepository: repository, sessionId: sessionId),
+          create: (_) => MessageSearchCubit(
+            sessionRepository: repository,
+            sessionId: sessionId,
+            isArchived: isArchived,
+          ),
         ),
       ],
       child: BlocListener<PromptPagesCubit, PromptPagesState>(
@@ -153,6 +164,7 @@ class _ScreenState() extends State<_Screen> {
                   child: Column(
                     children: [
                       _buildHeader(context: context, canPickDate: pages is PromptPagesLoaded),
+                      _buildScopeRow(context: context),
                       Expanded(
                         child: _buildBody(context: context, pages: pages),
                       ),
@@ -183,7 +195,7 @@ class _ScreenState() extends State<_Screen> {
             Expanded(
               child: ListSearchField(
                 query: search.query,
-                hintText: loc.transcriptPromptsSearchHint,
+                hintText: loc.transcriptSearchHint,
                 autofocus: _view.autofocusSearch,
                 padding: EdgeInsets.zero,
                 onChanged: (query) => context.read<MessageSearchCubit>().search(query: query),
@@ -219,6 +231,18 @@ class _ScreenState() extends State<_Screen> {
       ),
     );
   }
+
+  Widget _buildScopeRow({required BuildContext context}) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: _view.maxWidth ?? double.infinity),
+    child: MessageSearchScopeRow(
+      scope: switch (context.watch<MessageSearchCubit>().state) {
+        MessageSearchIdle() => null,
+        MessageSearchActive(:final scope) => scope,
+      },
+      chipSize: _view.filterChipSize,
+      onFilter: context.read<MessageSearchCubit>().selectFilter,
+    ),
+  );
 
   Widget _buildBody({required BuildContext context, required PromptPagesState pages}) {
     final loc = context.loc;
@@ -256,13 +280,16 @@ class _ScreenState() extends State<_Screen> {
                                 message: loc.transcriptPromptsSearchEarlierFailed,
                                 onRetry: context.read<MessageSearchCubit>().retry,
                               )
-                            : MessageSearchResults(
-                                found: found,
-                                loadingMessageId: _opening,
-                                maxWidth: _view.maxWidth,
-                                onTap: ({required match}) =>
-                                    unawaited(_open(messageId: match.messageId, seq: match.seq)),
-                                onLoadOlder: () => unawaited(context.read<MessageSearchCubit>().loadOlder()),
+                            : MessageSearchReader(
+                                onBusy: (isBusy) => context.read<MessageSearchCubit>().setReaderBusy(isBusy: isBusy),
+                                child: MessageSearchResults(
+                                  found: found,
+                                  loadingMessageId: _opening,
+                                  maxWidth: _view.maxWidth,
+                                  onTap: ({required match}) =>
+                                      unawaited(_open(messageId: match.messageId, seq: match.seq)),
+                                  onLoadOlder: () => unawaited(context.read<MessageSearchCubit>().loadOlder()),
+                                ),
                               ),
                       ),
                     )

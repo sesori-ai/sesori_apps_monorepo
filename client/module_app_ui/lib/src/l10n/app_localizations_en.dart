@@ -2611,7 +2611,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transcriptPromptsLoadFailed => 'Couldn\'t load your prompts. Check your connection and try again.';
 
   @override
+  String get transcriptSearchHint => 'Search messages';
+
+  @override
+  String get transcriptSearchAll => 'All';
+
+  @override
   String get transcriptSearchAuthorYou => 'You';
+
+  @override
+  String get transcriptSearchRepliesPending => 'Only your messages can be searched right now.';
+
+  @override
+  String get transcriptSearchRepliesLeftOut => 'Only your messages can be searched in this chat.';
 
   @override
   String get transcriptPromptsNoDate => 'No date';
@@ -7778,6 +7790,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriNotificationAskContinue => 'Continue';
+
+  @override
+  String get sesoriHomeSearch => 'Search';
 
   @override
   String get sesoriVoice => 'Talk by voice';

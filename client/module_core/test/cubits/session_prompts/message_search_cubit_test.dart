@@ -25,6 +25,9 @@ void main() {
   late _MockSessionRepository repository;
   late Map<(String, int?), Completer<SessionSearchResult>> asked;
 
+  /// Whose messages the latest search asked for.
+  SessionSearchAuthor? author;
+
   setUp(() {
     repository = _MockSessionRepository();
     asked = {};
@@ -32,20 +35,24 @@ void main() {
       () => repository.searchSession(
         sessionId: "s1",
         query: any(named: "query"),
-        author: SessionSearchAuthor.user,
+        author: any(named: "author"),
         limit: MessageSearchCubit.pageSize,
         before: any(named: "before"),
       ),
     ).thenAnswer((call) {
       final (query, before) = (call.namedArguments[#query], call.namedArguments[#before]);
-      if (query is! String || before is! int?) throw StateError("unexpected request");
+      final asksFor = call.namedArguments[#author];
+      if (query is! String || before is! int? || asksFor is! SessionSearchAuthor?) {
+        throw StateError("unexpected request");
+      }
+      author = asksFor;
       return (asked[(query, before)] = Completer()).future;
     });
   });
 
   /// Runs [body] with a cubit on a clock that only [FakeAsync.elapse] moves.
   void withCubit(void Function({required FakeAsync time, required MessageSearchCubit cubit}) body) => fakeAsync((time) {
-    final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1");
+    final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: false);
     body(time: time, cubit: cubit);
     unawaited(cubit.close());
     time.flushMicrotasks();
@@ -166,7 +173,8 @@ void main() {
   test(
     "nothing shows once the screen has closed",
     () => fakeAsync((time) {
-      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1")..search(query: "cake");
+      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: false)
+        ..search(query: "cake");
       time.elapse(pause);
       unawaited(cubit.close());
       time.flushMicrotasks();
@@ -273,7 +281,9 @@ void main() {
       verifyNever(() => repository.searchPrompts(sessionId: "s1", query: "cake"));
       time.elapse(const Duration(milliseconds: 1));
       expect(idsOf(cubit: cubit), ["p3", "p1"]);
-      expect(activeOf(cubit: cubit).progress, MessageSearchProgress.done);
+      expect(activeOf(cubit: cubit).progress, MessageSearchProgress.slow);
+      expect(activeOf(cubit: cubit).found?.total, isNull);
+      final own = activeOf(cubit: cubit).found?.search;
 
       answer(
         time: time,
@@ -281,6 +291,8 @@ void main() {
         result: _results(matches: [_match(id: "m2", seq: 2)], nextCursor: null),
       );
       expect(idsOf(cubit: cubit), ["m2"]);
+      expect(activeOf(cubit: cubit).progress, MessageSearchProgress.done);
+      expect(activeOf(cubit: cubit).found?.search, isNot(own));
 
       // The index is ready from now on, so a slow answer is only a slow connection.
       cubit.search(query: "bread");
@@ -327,10 +339,132 @@ void main() {
         () => repository.searchPrompts(sessionId: "s1", query: "cake"),
       ).thenAnswer((_) async => SessionPromptSearchFailure(error: ApiError.generic()));
       cubit.search(query: "cake");
-      time.elapse(const Duration(seconds: 2));
+      time.elapse(const Duration(seconds: 5));
       expect(activeOf(cubit: cubit).progress, MessageSearchProgress.slow);
       answer(time: time, request: ("cake", null), result: const SessionSearchNotIndexedResult());
       expect(activeOf(cubit: cubit).progress, MessageSearchProgress.failed);
+    }),
+  );
+
+  test(
+    "a filter asks at once for that side's messages, and clearing the search drops it",
+    () => withCubit(({required time, required cubit}) {
+      cubit.search(query: "cake");
+      time.elapse(pause);
+      expect(author, isNull);
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: _results(matches: [_match(id: "m2", seq: 2)], nextCursor: null),
+      );
+      cubit.selectFilter(filter: MessageSearchFilter.sesori);
+      expect(author, SessionSearchAuthor.sesori);
+      expect(idsOf(cubit: cubit), ["m2"]);
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: _results(matches: [_match(id: "m1", seq: 1)], nextCursor: 1),
+      );
+      expect(idsOf(cubit: cubit), ["m1"]);
+      unawaited(cubit.loadOlder());
+      expect(author, SessionSearchAuthor.sesori);
+
+      cubit.selectFilter(filter: MessageSearchFilter.you);
+      expect(author, SessionSearchAuthor.user);
+      cubit.search(query: "");
+      expect(cubit.state.scope, const MessageSearchEveryone(filter: MessageSearchFilter.all));
+    }),
+  );
+
+  test(
+    "a long wait says only the user's messages can be searched, and the replies still join",
+    () => withCubit(({required time, required cubit}) {
+      promptsHold();
+      cubit.search(query: "cake");
+      time.elapse(pause + const Duration(seconds: 2));
+      expect(cubit.state.scope, isA<MessageSearchRepliesPending>());
+      expect(activeOf(cubit: cubit).progress, MessageSearchProgress.done);
+      expect(activeOf(cubit: cubit).found?.total, 2);
+
+      time.elapse(const Duration(seconds: 20));
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: _results(matches: [_match(id: "m2", seq: 2)], nextCursor: null),
+      );
+      expect(cubit.state.scope, const MessageSearchEveryone(filter: MessageSearchFilter.all));
+      expect(idsOf(cubit: cubit), ["m2"]);
+    }),
+  );
+
+  test(
+    "it asks again until the replies can be searched, and the full matches wait for the reader",
+    () => withCubit(({required time, required cubit}) {
+      promptsHold();
+      cubit.search(query: "cake");
+      time.elapse(pause);
+      answer(time: time, request: ("cake", null), result: const SessionSearchNotIndexedResult());
+      expect(cubit.state.scope, isA<MessageSearchRepliesPending>());
+      time.elapse(const Duration(seconds: 3));
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: SessionSearchFailure(error: ApiError.generic()),
+      );
+      expect(idsOf(cubit: cubit), ["p3", "p1"]);
+
+      time.elapse(const Duration(seconds: 3));
+      cubit.setReaderBusy(isBusy: true);
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: _results(matches: [_match(id: "m2", seq: 2)], nextCursor: null),
+      );
+      expect(idsOf(cubit: cubit), ["p3", "p1"]);
+      expect(cubit.state.scope, isA<MessageSearchRepliesPending>());
+      cubit.setReaderBusy(isBusy: false);
+      expect(idsOf(cubit: cubit), ["m2"]);
+      expect(cubit.state.scope, const MessageSearchEveryone(filter: MessageSearchFilter.all));
+      time.elapse(const Duration(minutes: 1));
+      expect(asked, isEmpty);
+    }),
+  );
+
+  test(
+    "matches the replies add nothing to stay the same list",
+    () => withCubit(({required time, required cubit}) {
+      promptsHold();
+      cubit.search(query: "cake");
+      time.elapse(pause + const Duration(milliseconds: 300));
+      final own = activeOf(cubit: cubit).found?.search;
+      answer(
+        time: time,
+        request: ("cake", null),
+        result: _results(
+          matches: [
+            _match(id: "p3", seq: 3),
+            _match(id: "p1", seq: 1),
+          ],
+          nextCursor: null,
+        ),
+      );
+      expect(activeOf(cubit: cubit).found?.search, own);
+      expect(activeOf(cubit: cubit).found?.total, 7);
+    }),
+  );
+
+  test(
+    "an archived chat searches the prompts alone",
+    () => fakeAsync((time) {
+      promptsHold();
+      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: true)
+        ..search(query: "cake");
+      time.elapse(const Duration(minutes: 1));
+      expect(asked, isEmpty);
+      expect(idsOf(cubit: cubit), ["p3", "p1"]);
+      expect(cubit.state.scope, isA<MessageSearchRepliesLeftOut>());
+      unawaited(cubit.close());
+      time.flushMicrotasks();
     }),
   );
 }
