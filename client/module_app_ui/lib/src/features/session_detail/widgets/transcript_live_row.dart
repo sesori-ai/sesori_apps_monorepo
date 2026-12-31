@@ -128,7 +128,11 @@ class const TranscriptStepRow({
           SizedBox(width: prego.spacing.md),
           Expanded(
             child: trailing == null
-                ? labelLine
+                // Text that fits one line stays centred on the icon, also where it may take more.
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: TranscriptLiveSparkle.size),
+                    child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: labelLine),
+                  )
                 // The label keeps its own width, up to the whole line, and
                 // the trailing widget takes what is left.
                 : LayoutBuilder(

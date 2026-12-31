@@ -22,8 +22,8 @@ class const OneOffTaskRow({super.key, required final SesoriToolDetailStartedOneO
         readOnly: false,
       ),
       child: TranscriptStepRow(
-        // A long name or a large text size takes the room it needs.
-        maxLines: 3,
+        // Room for the longest name, 60 characters, at the largest text size.
+        maxLines: 8,
         leading: Icon(TablerRegular.subtask, size: PregoIconSize.sm, color: context.prego.colors.textTertiary),
         label: context.loc.sesoriOneOffTaskStarted(task.name),
         detail: TextSpan(text: "· ${task.harnessName}"),

@@ -2692,6 +2692,7 @@ void main() {
     testWidgets("a one-off task's start line and answer card open its session", (tester) async {
       final opened = <({String projectId, String sessionId, String? title, bool readOnly})>[];
       Future<void> pumpTask({required double textScale, required bool done}) async {
+        await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(
           _presentedOpening(
             createPendingPageCubit: _unusedPage,

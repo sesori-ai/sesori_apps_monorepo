@@ -859,6 +859,11 @@ defaults and queued client sends coherent.
     with "Earlier conversation" and a chevron. A tap anywhere on it opens the conversation from before the move,
     read-only, in the chat's own project, on phone and desktop. A move notice without the detail (an agent's notice
     sent after a bridge restart or a resume) keeps the Sesori Automation row.
+  - A one-off task shows only in the chat that asked, Sesori's or an agent's: a line "Started “Check the order
+    form” · Codex" where it started, and later a card "“Check the order form” is done · Codex" with the start of its
+    answer (up to 600 characters), or "… didn't finish · Codex" with the reason. A tap on either opens the task's
+    session, on phone and desktop. Both wrap whole at the largest text size. With an older bridge the start stays an
+    ordinary tool step; an older app shows that step and the notice's plain line.
   - A run of agent messages and Sesori's `message_agent` calls folds into one line, "Sesori talked with SEO and
     Billing · N messages". The fold spans rows and sits where the run started. Other steps between those messages
     group right after it. A user message, Sesori's text or another notice ends it.
