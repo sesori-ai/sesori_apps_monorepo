@@ -550,6 +550,40 @@ void main() {
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
   });
 
+  testWidgets("at large text an agent's page says its state in full in the page, not in the bar", (tester) async {
+    const text = "paused by Sesori · card expired";
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(
+        agent: _seo.copyWith(pause: _billing.pause),
+        activity: const SesoriAgentActivity.idle(),
+      ),
+    );
+    for (final (scale, inPage) in [(1.0, false), (1.3, false), (2.0, true), (3.12, true)]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpWidget(
+        _app(
+          child: SesoriAgentView(
+            aiWrites: testAiWrites(),
+            loadModels: _noModels,
+            createCubit: () => cubit,
+            name: "SEO",
+            openSession: _noSession,
+            openExternalLink: _noLink,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final inBar = find.descendant(of: find.byType(PregoTopNavigation), matching: find.textContaining(text));
+      expect(inBar, inPage ? findsNothing : findsOneWidget, reason: "$scale");
+      expect(find.text(text), inPage ? findsOneWidget : findsNothing, reason: "$scale");
+      if (inPage) expect(tester.widget<Text>(find.text(text)).maxLines, isNull);
+      expect(tester.takeException(), isNull, reason: "$scale");
+    }
+  });
+
   for (final (name, agent, activity) in [
     ("idle", _seo.copyWith(pause: null, retiredAt: null), const SesoriAgentActivity.idle()),
     ("working", _seo.copyWith(pause: null, retiredAt: null), const SesoriAgentActivity.working(backgroundTasks: 0)),

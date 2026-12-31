@@ -183,6 +183,9 @@ class _AgentPageState() extends State<_AgentPage> {
     final loc = context.loc;
     final cubit = context.read<AgentDetailCubit>();
     final state = context.watch<AgentDetailCubit>().state;
+    // The bar's second line would cut the state short at large text, so there
+    // it opens the page instead.
+    final stateInPage = MediaQuery.textScalerOf(context).scale(10) > 13;
     return PregoGlassScaffold(
       title: switch (state) {
         AgentDetailLoaded(:final agent) => agent.name,
@@ -198,6 +201,7 @@ class _AgentPageState() extends State<_AgentPage> {
       titleKeptSuffix: null,
       titleMode: PregoTopNavigationTitleMode.inline,
       subtitleText: switch (state) {
+        AgentDetailLoaded() when stateInPage => null,
         AgentDetailLoaded(:final agent, :final activity) => [
           ...sesoriAgentStateParts(context: context, agent: agent, activity: activity),
           // The one line has little room; the AI chip below names the harness too.
@@ -237,6 +241,21 @@ class _AgentPageState() extends State<_AgentPage> {
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
         ],
         final AgentDetailLoaded page => [
+          if (stateInPage)
+            SliverPadding(
+              padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+              sliver: SliverToBoxAdapter(
+                child: PregoAnimatedSize(
+                  duration: pregoAnimatedListItemDuration,
+                  alignment: AlignmentDirectional.topStart,
+                  child: Text(
+                    sesoriAgentStateParts(context: context, agent: page.agent, activity: page.activity).join(" · "),
+                    key: const Key("sesori-agent-state"),
+                    style: context.prego.textTheme.textSm.medium.copyWith(color: context.prego.colors.textTertiary),
+                  ),
+                ),
+              ),
+            ),
           SliverPadding(
             padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
             sliver: SliverToBoxAdapter(
