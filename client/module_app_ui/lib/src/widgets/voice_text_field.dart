@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -15,10 +16,10 @@ const double voiceFieldEndRoom = 40;
 
 /// Inside the field's border.
 const _borderInset = 1.0;
-const _rowHeight = 44.0;
+const _minRowHeight = 44.0;
 
 /// A text field's [box] with a microphone in its bottom corner. While it
-/// records or transcribes, its row covers the box, which keeps its text.
+/// records, transcribes or keeps a recording, its row sits under the text.
 /// Needs a [VoiceFieldsScope].
 class const VoiceTextField({
   super.key,
@@ -27,7 +28,7 @@ class const VoiceTextField({
 
   /// The box's own background.
   required final Color fill,
-  required final Widget box,
+  required final PregoInputFieldBox box,
 }) extends StatefulWidget {
   @override
   State<VoiceTextField> createState() => _VoiceTextFieldState();
@@ -36,6 +37,9 @@ class const VoiceTextField({
 class _VoiceTextFieldState() extends State<VoiceTextField> {
   VoiceFields? _fields;
   _FieldVoice? _voice;
+
+  /// How tall [_SavedRecording] is, whose buttons can need a line of their own.
+  double _savedHeight = _minRowHeight;
 
   @override
   void didChangeDependencies() {
@@ -67,7 +71,7 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
   @override
   Widget build(BuildContext context) {
     final (fields, voice) = (_fields, _voice);
-    if (fields == null || voice == null) return widget.box;
+    if (fields == null || voice == null) return widget.box(bottomRoom: 0);
     final state = context.select((VoiceFieldsCubit cubit) => cubit.state.of(field: widget.field));
     final phase = switch (state) {
       VoiceInputRetryPending() || VoiceInputRetryCancelling() || VoiceInputDiscarding() => _Phase.recordingSaved,
@@ -81,6 +85,17 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
       VoiceInputTranscriptionFailed() ||
       VoiceInputCancelling() => _Phase.takesSpeech,
     };
+    final statusHeight = math.max(
+      _minRowHeight,
+      MediaQuery.textScalerOf(context).lineHeightOf(style: context.prego.textTheme.textSm.regular),
+    );
+    // A disabled field shows only its text; a recording under way finishes unseen.
+    double? rowHeight({required Widget? status}) {
+      if (!widget.enabled) return null;
+      if (phase == _Phase.recordingSaved) return _savedHeight;
+      return status == null ? null : statusHeight;
+    }
+
     return VoiceFieldInput(
       voice: voice,
       state: state,
@@ -90,29 +105,45 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
       builder: ({required microphone, required status}) => Stack(
         alignment: AlignmentDirectional.bottomStart,
         children: [
-          widget.box,
-          // A disabled field shows only its text; a recording under way finishes unseen.
-          if (widget.enabled && (status != null || phase == _Phase.recordingSaved))
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.all(_borderInset),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: widget.fill,
-                    borderRadius: BorderRadius.circular(PregoRadius.lg),
-                  ),
+          TweenAnimationBuilder<double>(
+            tween: Tween(
+              end: switch (rowHeight(status: status)) {
+                final height? => height + _borderInset,
+                null => 0,
+              },
+            ),
+            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            builder: (context, room, _) => widget.box(bottomRoom: room),
+          ),
+          // Behind the row, so a long text never shows through it while the box grows.
+          if (rowHeight(status: status) case final height?)
+            Positioned(
+              left: _borderInset,
+              right: _borderInset,
+              bottom: _borderInset,
+              height: height,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.fill,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(PregoRadius.lg)),
                 ),
               ),
             ),
           if (widget.enabled && phase == _Phase.recordingSaved)
-            _SavedRecording(field: widget.field, state: state)
+            PregoSizeObserver(
+              onSizeChanged: (size) {
+                if (mounted) setState(() => _savedHeight = size.height);
+              },
+              child: _SavedRecording(field: widget.field, state: state),
+            )
           else if (widget.enabled)
             PositionedDirectional(
               key: const ValueKey("voice-text-field-row"),
               start: status == null ? null : _borderInset,
               end: _borderInset,
               bottom: _borderInset,
-              height: _rowHeight,
+              height: statusHeight,
               child: Row(
                 mainAxisSize: status == null ? MainAxisSize.min : MainAxisSize.max,
                 children: [
@@ -184,7 +215,7 @@ PregoInputFieldOverlay? voiceInputFieldOverlay({
       );
 
 /// A recording that could not be written out, kept until the user retries or
-/// discards it. The field grows where the buttons need a line of their own.
+/// discards it. The buttons move to a line of their own where they need one.
 class const _SavedRecording({
   required final VoiceFieldId field,
   required final VoiceInputState state,

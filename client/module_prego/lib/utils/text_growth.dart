@@ -9,4 +9,17 @@ extension TextGrowth on TextScaler {
     final fontSize = style.fontSize ?? kDefaultFontSize;
     return scale(fontSize) / fontSize;
   }
+
+  /// How tall one line of a text field in [style] is.
+  double lineHeightOf({required TextStyle style}) {
+    final painter = TextPainter(
+      text: TextSpan(style: style),
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+      textDirection: TextDirection.ltr,
+      textScaler: this,
+    );
+    final height = painter.preferredLineHeight;
+    painter.dispose();
+    return height;
+  }
 }

@@ -7,10 +7,13 @@
 /// rounded rectangle, like the buttons beside it.
 library;
 
+import "dart:math" as math;
+
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 
 /// Horizontal padding inside the field. Between [PregoSpacing.lg] and
 /// [PregoSpacing.xl]; the Figma component specifies 14 and there is no token
@@ -28,7 +31,11 @@ const double _trailingSlotSize = 44.0;
 
 /// Draws over a [PregoInputField]'s box, given to [builder], in the [endRoom]
 /// the text leaves free at its end. The error stays below, outside the box.
-typedef PregoInputFieldOverlay = ({double endRoom, Widget Function({required Widget box}) builder});
+typedef PregoInputFieldOverlay = ({double endRoom, Widget Function({required PregoInputFieldBox box}) builder});
+
+/// A text field's box with [bottomRoom] free under its text. It grows only
+/// where its blank lines are not room enough.
+typedef PregoInputFieldBox = Widget Function({required double bottomRoom});
 
 /// A labelled text field.
 ///
@@ -122,14 +129,17 @@ class const PregoInputField({
       filled: true,
       fillColor: enabled ? colors.bgSurface3 : colors.bgDisabledSubtle,
       isDense: true,
+      // The desktop theme's compact density would take most of the padding
+      // above and below the text.
+      visualDensity: VisualDensity.standard,
       contentPadding: EdgeInsetsDirectional.fromSTEB(
         _inputHorizontalPadding,
         _inputVerticalPadding,
         _inputHorizontalPadding + (overlay?.endRoom ?? 0),
         _inputVerticalPadding,
       ),
-      // Without it, the desktop theme's compact density and smaller type
-      // would shrink a one-line field below 44pt.
+      // Without it, the desktop theme's smaller type would shrink a one-line
+      // field below 44pt.
       suffixIcon:
           trailing ?? (multiline ? null : const SizedBox(width: _inputHorizontalPadding, height: _trailingSlotSize)),
       // Reserve the full touch target rather than Material's 48pt suffix
@@ -199,7 +209,7 @@ class const PregoInputField({
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     overlay.builder(
-                      box: TextField(
+                      box: ({required bottomRoom}) => TextField(
                         controller: controller,
                         enabled: enabled,
                         obscureText: obscureText,
@@ -208,8 +218,10 @@ class const PregoInputField({
                         autofocus: autofocus,
                         keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
                         textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),
-                        minLines: minLines,
+                        // [_withBottomRoom] keeps the height of [minLines].
                         maxLines: maxLines,
+                        minLines: 1,
+                        textAlignVertical: TextAlignVertical.top,
                         textCapitalization: textCapitalization,
                         autofillHints: autofillHints,
                         inputFormatters: inputFormatters,
@@ -221,12 +233,18 @@ class const PregoInputField({
                         },
                         style: textStyle,
                         cursorColor: colors.borderBrand,
-                        decoration: error == null
-                            ? decoration
-                            : decoration.copyWith(
-                                enabledBorder: decoration.errorBorder,
-                                focusedBorder: decoration.focusedErrorBorder,
-                              ),
+                        decoration: _withBottomRoom(
+                          context: context,
+                          bottomRoom: bottomRoom,
+                          textStyle: textStyle,
+                          endRoom: overlay.endRoom,
+                          decoration: error == null
+                              ? decoration
+                              : decoration.copyWith(
+                                  enabledBorder: decoration.errorBorder,
+                                  focusedBorder: decoration.focusedErrorBorder,
+                                ),
+                        ),
                       ),
                     ),
                     if (error != null)
@@ -248,8 +266,44 @@ class const PregoInputField({
     );
   }
 
+  InputDecoration _withBottomRoom({
+    required BuildContext context,
+    required InputDecoration decoration,
+    required TextStyle textStyle,
+    required double endRoom,
+    required double bottomRoom,
+  }) {
+    final lineHeight = MediaQuery.textScalerOf(context).lineHeightOf(style: textStyle);
+    return decoration.copyWith(
+      contentPadding: EdgeInsetsDirectional.fromSTEB(
+        _inputHorizontalPadding,
+        _inputVerticalPadding,
+        _inputHorizontalPadding + endRoom,
+        math.max(_inputVerticalPadding, bottomRoom),
+      ),
+      suffixIcon: PregoInputFieldMinHeight(
+        endRoom: _inputHorizontalPadding + endRoom,
+        height: minLines * lineHeight + 2 * _inputVerticalPadding,
+      ),
+      suffixIconConstraints: const BoxConstraints(),
+    );
+  }
+
   OutlineInputBorder _border({required double radius, required Color color}) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(radius),
     borderSide: BorderSide(color: color),
   );
+}
+
+/// As a decoration's suffix icon, holds the field at least [height] tall, border
+/// included. The decoration's own constraints would leave the border behind.
+class const PregoInputFieldMinHeight({
+  super.key,
+  required final double height,
+
+  /// The decoration's padding at its end, which a suffix icon takes the place of.
+  required final double endRoom,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SizedBox(width: endRoom, height: height);
 }

@@ -220,6 +220,10 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   microphone in their corner; a secret never does. On the phone the user holds it to speak, lets go to finish and drags
   onto the X to cancel; under a pointer a click starts and the next one stops. A screen reader starts and stops with a
   tap each. Holding never scrolls the page or drags the sheet, and speaking takes no focus.
+- What the field already says stays visible above the row that shows the recording, "Transcribing..." or the saved
+  recording, at 320 px and large text too. A field with blank lines enough for the row keeps its height; a fuller one
+  grows and shrinks back smoothly, at once with reduced motion. Live words are not shown while the user speaks.
+- On a computer the fields in sheets keep the same space above and below their text as on the phone.
 - Spoken words go in at the field's cursor, or at its end without one, never over typed text, and are never sent by
   themselves. Submit, Send, Refine and Reject say "Finish recording first." while the user speaks or the words are
   written out, and "Retry or discard your recording first." while a saved recording waits. That hint goes by itself,
