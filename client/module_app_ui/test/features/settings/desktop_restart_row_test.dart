@@ -669,7 +669,7 @@ void main() {
       await pumpRow(tester, offline: false);
       await tester.tap(find.byKey(const Key("desktop_restart_setting")));
       await tester.pumpAndSettle();
-      for (final words in ["Restart Sesori Desktop?", "Restart now", "Restart when idle", "Cancel"]) {
+      for (final words in ["Restart to update?", "Restart now", "Restart when idle", "Cancel"]) {
         expect(tester.renderObject<RenderParagraph>(find.text(words)).didExceedMaxLines, isFalse, reason: words);
       }
     });
