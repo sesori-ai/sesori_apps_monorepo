@@ -15,6 +15,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginAbortAccepted,
         PluginAbortNotPerformed,
         PluginAbortRejectedSubAgentsRunning,
+        PluginAbortSubAgentPolicy,
         PluginActiveSession,
         PluginAgentModel,
         PluginAuthenticationRequiredException,
@@ -2213,9 +2214,12 @@ class SessionRepository({
     body: (plugin, binding) => plugin.archiveSession(sessionId: binding.backendSessionId),
   );
 
+  /// With [subAgentsResumable], sub-agents stop whatever [subAgents] says, so
+  /// that they can go on later where the harness allows it.
   Future<SessionAbortResult> abortSession({
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
+    required bool subAgentsResumable,
     required bool useAtomicStop,
   }) => _useSessionPlugin(
     sessionId: sessionId,
@@ -2227,7 +2231,7 @@ class SessionRepository({
       };
       return switch (await plugin.abortSession(
         sessionId: binding.backendSessionId,
-        subAgents: subAgents.toPlugin(),
+        subAgents: subAgentsResumable ? PluginAbortSubAgentPolicy.stopResumable : subAgents.toPlugin(),
         useAtomicStop: useAtomicStop,
         knownSubAgentSessionIds: knownSubAgentSessionIds,
       )) {

@@ -278,6 +278,10 @@ own, because there a session given one breaks the profile's own servers
 - `set_agent_model` with `account` (an account id of the agent's harness) or `computer_login: true` (the harness's
   computer login) switches the agent's account through the same path as the app's `POST /agents/:id/account`: its
   running turn stops, its harness process is released, and its next turn runs on the account in the same session.
+  When that stopped a turn, a sub-agent or a background task, the agent gets a notice, "Moved to another account ·
+  continuing", which starts a turn there: it says the user didn't ask for the stop, to resume the sub-agents it
+  stopped with a message and to relaunch only what can't be resumed. Claude Code's sub-agents can be resumed then. An
+  agent without running work gets no notice. Failure signal: "was stopped and won't be resumed" after a change.
   Model and account can be set together or alone; a model is stored first and the account then switched, both under
   the agent's move lock, so a move started meanwhile is refused, and one that ended since the call started refuses
   the call ("The agent moved to another conversation meanwhile, so nothing changed."). Both

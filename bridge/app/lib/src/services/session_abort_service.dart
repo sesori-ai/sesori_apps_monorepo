@@ -75,6 +75,8 @@ class SessionAbortService({
       final result = await _sessionRepository.abortSession(
         sessionId: sessionId,
         subAgents: subAgents,
+        // The agent goes on with them on its new account.
+        subAgentsResumable: source == SessionStopSource.agentAccountSwitch,
         useAtomicStop: useAtomicStop,
       );
       performed = result is SessionAborted;

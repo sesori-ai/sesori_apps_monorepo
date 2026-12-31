@@ -327,7 +327,7 @@ class OpenCodeService(
           );
         case PluginAbortSubAgentPolicy.keep:
           return const PluginAbortAccepted(workKept: true, subAgentsHandled: false);
-        case PluginAbortSubAgentPolicy.stop:
+        case PluginAbortSubAgentPolicy.stop || PluginAbortSubAgentPolicy.stopResumable:
           break;
       }
     }

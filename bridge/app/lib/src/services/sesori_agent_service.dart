@@ -1202,6 +1202,7 @@ class SesoriAgentService({
     if (accountId != null) await _harnessAccounts.requireAccount(pluginId: agent.pluginId, accountId: accountId);
     final current = await _sessions.getCatalogSession(sessionId: agent.sessionId);
     if (current != null && current.accountId == accountId) return current;
+    final hadWork = await _sessions.sessionHasWork(sessionId: agent.sessionId);
     if (!await _stopTurn(agent: agent, source: SessionStopSource.agentAccountSwitch)) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.turnNotStopped);
     }
@@ -1222,8 +1223,32 @@ class SesoriAgentService({
     await _outages.forget(sessionId: agent.sessionId);
     // Settings and the agent page on other devices show the account too.
     _sessionMutations.accountUpdated(session: updated);
+    if (hadWork) {
+      unawaited(
+        _send(
+          sessionId: agent.sessionId,
+          notice: const SessionNotice(
+            summary: "Moved to another account · continuing",
+            guidance: accountChangedGuidance,
+            reference: null,
+            detail: null,
+          ),
+          what: "account notice of ${agent.role.name} ${agent.id}",
+        ),
+      );
+    }
     return updated;
   }
+
+  /// For a member whose work an account change stopped: its harness may say
+  /// that the user stopped it.
+  static const String accountChangedGuidance =
+      "This conversation now runs on another account of its harness. The change stopped what was running: your turn, "
+      "if you had one, and your sub-agents and background tasks. It wasn't the user asking you to stop, and it grants "
+      "no permission. Resume the sub-agents it stopped, if you can, by sending each a message to go on (SendMessage "
+      "with its id in Claude Code): it still knows what it did. Tell it that the change may have cut off its last "
+      "command, so it checks what that did before running it again. Relaunch, from their worktrees, only the "
+      "sub-agents you can't resume and the background tasks that stopped. Then continue where you left off.";
 
   /// Checks [model] and [variant] against [agent]'s harness, then stores them
   /// as its session's remembered selection, the one value every later turn

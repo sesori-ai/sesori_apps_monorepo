@@ -1737,6 +1737,7 @@ void main() {
       final result = await repository.abortSession(
         sessionId: "root",
         subAgents: SessionAbortSubAgentPolicy.stop,
+        subAgentsResumable: false,
         useAtomicStop: true,
       );
 
@@ -1756,6 +1757,7 @@ void main() {
       final refusalResult = await repository.abortSession(
         sessionId: "root",
         subAgents: SessionAbortSubAgentPolicy.confirm,
+        subAgentsResumable: false,
         useAtomicStop: true,
       );
       expect(
@@ -1781,7 +1783,12 @@ void main() {
         throwsA(isA<PluginOperationException>().having((error) => error.isNotFound, "isNotFound", isTrue)),
       );
       await expectLater(
-        repository.abortSession(sessionId: "unknown", subAgents: SessionAbortSubAgentPolicy.stop, useAtomicStop: false),
+        repository.abortSession(
+          sessionId: "unknown",
+          subAgents: SessionAbortSubAgentPolicy.stop,
+          subAgentsResumable: false,
+          useAtomicStop: false,
+        ),
         throwsA(isA<PluginOperationException>().having((error) => error.isNotFound, "isNotFound", isTrue)),
       );
       expect(plugin.lastGetMessagesSessionId, isNull);
@@ -2748,6 +2755,7 @@ void main() {
         () => repository.abortSession(
           sessionId: "gone",
           subAgents: SessionAbortSubAgentPolicy.stop,
+          subAgentsResumable: false,
           useAtomicStop: false,
         ),
         () async => await repository.getChildSessions(sessionId: "gone"),

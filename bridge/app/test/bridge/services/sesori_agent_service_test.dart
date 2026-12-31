@@ -686,11 +686,31 @@ void main() {
       expect(atRelease.single.account, isNull);
       expect(await accountOf(sessionId: agent.sessionId), "work");
       expect(outages.forgotten, [agent.sessionId]);
+      expect(notices.delivered.where((delivery) => delivery.sessionId == agent.sessionId).skip(1), isEmpty);
 
       // The account it is on already changes nothing.
       await service.setAccountForUser(agentId: agent.id, accountId: "work");
       expect(plugin.releasedSessions, hasLength(1));
       expect(outages.forgotten, hasLength(1));
+    });
+
+    test("tells an agent whose work the account change stopped to go on with its sub-agents", () async {
+      final agent = await createAgent(name: "Reviewer");
+      plugin.summaries = [
+        PluginProjectActivitySummary(
+          id: "/scratch",
+          activeSessions: [PluginActiveSession(id: "backend-${agent.sessionId}", mainAgentRunning: true)],
+        ),
+      ];
+      aborts.outcome = const SessionAborted(workKept: false, subAgentsHandled: false);
+
+      await service.setAccountForUser(agentId: agent.id, accountId: "work");
+      await pumpEventQueue();
+
+      expect(aborts.aborted, [agent.sessionId]);
+      final delivery = notices.delivered.last;
+      expect(delivery.sessionId, agent.sessionId);
+      expect(delivery.notice.guidance, SesoriAgentService.accountChangedGuidance);
     });
 
     test("switching the orchestrator also keeps the account for its profile", () async {
