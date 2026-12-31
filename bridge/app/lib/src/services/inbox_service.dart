@@ -176,10 +176,22 @@ typedef _HandedOverPage = ({QuestionPage page, WorkItem? workItem, List<SesoriAg
 
 /// An item to push: newly filed, or back from a snooze.
 final class const InboxItemPush({
+  required final String profileId,
   required final String profileName,
+  required final SesoriInboxItemKind kind,
   required final String itemId,
+
+  /// When this announcement was made, or null for the item's filing.
+  required final DateTime? announcedAt,
   required final String title,
   required final SesoriInboxPriority priority,
+});
+
+/// An item the user dealt with, or that no longer needs them, and when it was
+/// last announced again: null when only its filing was.
+final class const InboxItemHandled({
+  required final String itemId,
+  required final DateTime? announcedAt,
 });
 
 /// The question pages and To-dos each profile's orchestrator files for the
@@ -259,6 +271,7 @@ class InboxService({
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxItemPush> _filedItems = StreamController.broadcast();
   final StreamController<InboxItemPush> _remindedItems = StreamController.broadcast();
+  final StreamController<InboxItemHandled> _handledItems = StreamController.broadcast();
   final StreamController<InboxActionDecision> _actionDecisions = StreamController.broadcast();
   final StreamController<InboxApprovalAnswered> _approvalAnswers = StreamController.broadcast();
 
@@ -276,6 +289,10 @@ class InboxService({
 
   /// Every item once, as its snooze ends: the reminder the user asked for.
   Stream<InboxItemPush> get remindedItems => _remindedItems.stream;
+
+  /// Every item that stops asking for the user: settled, withdrawn, sent back
+  /// or snoozed. Reading one is not enough.
+  Stream<InboxItemHandled> get handledItems => _handledItems.stream;
 
   /// Every decided action page as the user settles it, and at
   /// [resumePending] each one decided before a restart that was never
@@ -321,7 +338,14 @@ class InboxService({
       rethrow;
     }
     Log.i("Sesori filed question page ${page.page.id}");
-    await _announce(profileId: page.profileId, priority: priority, itemId: page.page.id, title: draft.title);
+    await _announce(
+      profileId: page.profileId,
+      priority: priority,
+      kind: SesoriInboxItemKind.page,
+      itemId: page.page.id,
+      announcedAt: page.announcedAt,
+      title: draft.title,
+    );
     await _tellFiled(
       id: page.page.id,
       profileId: page.profileId,
@@ -383,7 +407,14 @@ class InboxService({
       opening: null,
     );
     Log.i("The bridge filed question page ${page.page.id} for ${action.runtimeType}");
-    await _announce(profileId: profileId, priority: SesoriInboxPriority.normal, itemId: page.page.id, title: title);
+    await _announce(
+      profileId: profileId,
+      priority: SesoriInboxPriority.normal,
+      kind: SesoriInboxItemKind.page,
+      itemId: page.page.id,
+      announcedAt: page.announcedAt,
+      title: title,
+    );
     return page;
   }
 
@@ -564,7 +595,9 @@ class InboxService({
       givenBack: givenBack,
       profileId: updated.profileId,
       priority: updated.priority,
+      kind: SesoriInboxItemKind.page,
       itemId: pageId,
+      announcedAt: updated.announcedAt,
       title: updated.page.title,
     );
     return InboxPageWritten(page: updated);
@@ -592,6 +625,7 @@ class InboxService({
       },
     );
     Log.i("Sesori withdrew question page $pageId");
+    _handled(itemId: pageId, announcedAt: withdrawn.announcedAt);
     _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
     await _resolvePageLinks(page: withdrawn);
@@ -635,7 +669,14 @@ class InboxService({
       },
     );
     Log.i("Sesori filed To-do ${todo.id}");
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
+    await _announce(
+      profileId: todo.profileId,
+      priority: priority,
+      kind: SesoriInboxItemKind.todo,
+      itemId: todo.id,
+      announcedAt: todo.announcedAt,
+      title: title,
+    );
     await _tellFiled(
       id: todo.id,
       profileId: todo.profileId,
@@ -673,7 +714,14 @@ class InboxService({
     Log.i("${reporter.name} filed issue report To-do ${todo.id}");
     // The push passes the auth server before the user approved anything, so
     // it carries no report content.
-    await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: issueReportPushTitle);
+    await _announce(
+      profileId: todo.profileId,
+      priority: priority,
+      kind: SesoriInboxItemKind.todo,
+      itemId: todo.id,
+      announcedAt: todo.announcedAt,
+      title: issueReportPushTitle,
+    );
     return todo;
   }
 
@@ -768,7 +816,14 @@ class InboxService({
   /// To-do in the inbox.
   Future<void> announceApproval({required Todo todo, required String pushTitle}) async {
     try {
-      await _announce(profileId: todo.profileId, priority: todo.priority, itemId: todo.id, title: pushTitle);
+      await _announce(
+        profileId: todo.profileId,
+        priority: todo.priority,
+        kind: SesoriInboxItemKind.todo,
+        itemId: todo.id,
+        announcedAt: todo.announcedAt,
+        title: pushTitle,
+      );
     } on Object catch (error, stackTrace) {
       Log.w("Announcing approval To-do ${todo.id} failed", error, stackTrace);
     }
@@ -791,6 +846,7 @@ class InboxService({
       final settled = await _todos.settleApproval(id: todoId, approved: approved);
       if (settled == null) return const TodoSettleAlreadySettled();
       Log.i("Approval To-do $todoId was answered: ${decision.name}");
+      _handled(itemId: todoId, announcedAt: settled.announcedAt);
       if (!_approvalAnswers.isClosed) {
         _approvalAnswers.add(InboxApprovalAnswered(todoId: todoId, approval: approval, decision: decision));
       }
@@ -809,6 +865,7 @@ class InboxService({
     final withdrawn = await _todos.withdraw(id: todoId, reason: reason);
     if (withdrawn == null) return false;
     Log.i("Withdrew approval To-do $todoId");
+    _handled(itemId: todoId, announcedAt: withdrawn.announcedAt);
     await _emitCounts(profileId: withdrawn.profileId);
     return true;
   }
@@ -931,7 +988,9 @@ class InboxService({
       givenBack: givenBack,
       profileId: updated.profileId,
       priority: updated.priority,
+      kind: SesoriInboxItemKind.todo,
       itemId: todoId,
+      announcedAt: updated.announcedAt,
       title: updated.title,
     );
     return updated;
@@ -972,6 +1031,7 @@ class InboxService({
       ),
     );
     Log.i("${member.name} withdrew To-do $todoId");
+    _handled(itemId: todoId, announcedAt: withdrawn.announcedAt);
     _work.tell(members: toTell);
     await _emitCounts(profileId: withdrawn.profileId);
     return (
@@ -1115,13 +1175,20 @@ class InboxService({
   /// The user snoozed the [kind] item [id] until [until], when it comes back
   /// unread (see [resolveDueSnoozes]). False when there is no such item.
   Future<bool> snooze({required SesoriInboxItemKind kind, required String id, required DateTime until}) async {
-    final profileId = switch (kind) {
-      SesoriInboxItemKind.page => (await _pages.snooze(id: id, until: until))?.profileId,
-      SesoriInboxItemKind.todo => (await _todos.snooze(id: id, until: until))?.profileId,
+    final snoozed = switch (kind) {
+      SesoriInboxItemKind.page => switch (await _pages.snooze(id: id, until: until)) {
+        QuestionPage(:final profileId, :final announcedAt) => (profileId: profileId, announcedAt: announcedAt),
+        null => null,
+      },
+      SesoriInboxItemKind.todo => switch (await _todos.snooze(id: id, until: until)) {
+        Todo(:final profileId, :final announcedAt) => (profileId: profileId, announcedAt: announcedAt),
+        null => null,
+      },
       SesoriInboxItemKind.unknown => null,
     };
-    if (profileId == null) return false;
-    await _emitCounts(profileId: profileId);
+    if (snoozed == null) return false;
+    _handled(itemId: id, announcedAt: snoozed.announcedAt);
+    await _emitCounts(profileId: snoozed.profileId);
     return true;
   }
 
@@ -1133,9 +1200,23 @@ class InboxService({
     final (pages, todos) = await (_pages.wakeSnoozed(), _todos.wakeSnoozed()).wait;
     final woken = [
       for (final page in pages)
-        (profileId: page.profileId, itemId: page.page.id, title: page.page.title, priority: page.priority),
+        (
+          profileId: page.profileId,
+          kind: SesoriInboxItemKind.page,
+          itemId: page.page.id,
+          announcedAt: page.announcedAt,
+          title: page.page.title,
+          priority: page.priority,
+        ),
       for (final todo in todos)
-        (profileId: todo.profileId, itemId: todo.id, title: _reminderTitle(todo: todo), priority: todo.priority),
+        (
+          profileId: todo.profileId,
+          kind: SesoriInboxItemKind.todo,
+          itemId: todo.id,
+          announcedAt: todo.announcedAt,
+          title: _reminderTitle(todo: todo),
+          priority: todo.priority,
+        ),
     ];
     if (woken.isEmpty) return;
     Log.i("${woken.length} snoozed inbox items came back");
@@ -1145,7 +1226,15 @@ class InboxService({
       if (profile == null || _remindedItems.isClosed) continue;
       for (final item in woken.where((item) => item.profileId == profileId)) {
         _remindedItems.add(
-          InboxItemPush(profileName: profile.name, itemId: item.itemId, title: item.title, priority: item.priority),
+          InboxItemPush(
+            profileId: profileId,
+            profileName: profile.name,
+            kind: item.kind,
+            itemId: item.itemId,
+            announcedAt: item.announcedAt,
+            title: item.title,
+            priority: item.priority,
+          ),
         );
       }
     }
@@ -1341,6 +1430,7 @@ class InboxService({
     );
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
+    _handled(itemId: todoId, announcedAt: settled.announcedAt);
     _work.tell(members: toTell);
     await _emitCounts(profileId: settled.profileId);
     // Sesori's answers notices never list a notification, settled or not.
@@ -1411,6 +1501,7 @@ class InboxService({
   /// Tells everyone concerned that the user acted on a page, once stored.
   Future<void> _pageHandedOver({required _HandedOverPage handedOver}) async {
     final (:page, :workItem, :toTell) = handedOver;
+    _handled(itemId: page.page.id, announcedAt: page.announcedAt);
     _work.tell(members: toTell);
     await _emitCounts(profileId: page.profileId);
     await _pageResolved(page: page, workItem: workItem);
@@ -1485,6 +1576,7 @@ class InboxService({
     );
     if (asked == null) return const TodoSettleAlreadySettled();
     Log.i("The user sent To-do $todoId back to refine");
+    _handled(itemId: todoId, announcedAt: asked.announcedAt);
     await _emitCounts(profileId: asked.profileId);
     await _relay(
       id: todoId,
@@ -1690,6 +1782,7 @@ class InboxService({
     await _countChanges.close();
     await _filedItems.close();
     await _remindedItems.close();
+    await _handledItems.close();
     await _actionDecisions.close();
     await _approvalAnswers.close();
   }
@@ -1821,22 +1914,49 @@ class InboxService({
     required bool givenBack,
     required String profileId,
     required SesoriInboxPriority priority,
+    required SesoriInboxItemKind kind,
     required String itemId,
+    required DateTime? announcedAt,
     required String title,
   }) => givenBack
-      ? _announce(profileId: profileId, priority: priority, itemId: itemId, title: title)
+      ? _announce(
+          profileId: profileId,
+          priority: priority,
+          kind: kind,
+          itemId: itemId,
+          announcedAt: announcedAt,
+          title: title,
+        )
       : _emitCounts(profileId: profileId);
 
   Future<void> _announce({
     required String profileId,
     required SesoriInboxPriority priority,
+    required SesoriInboxItemKind kind,
     required String itemId,
+    required DateTime? announcedAt,
     required String title,
   }) async {
     await _emitCounts(profileId: profileId);
     final profile = await _profiles.profileById(id: profileId);
     if (profile == null || _filedItems.isClosed) return;
-    _filedItems.add(InboxItemPush(profileName: profile.name, itemId: itemId, title: title, priority: priority));
+    _filedItems.add(
+      InboxItemPush(
+        profileId: profileId,
+        profileName: profile.name,
+        kind: kind,
+        itemId: itemId,
+        announcedAt: announcedAt,
+        title: title,
+        priority: priority,
+      ),
+    );
+  }
+
+  /// Tells [handledItems] that a page or To-do no longer asks for the user.
+  void _handled({required String itemId, required DateTime? announcedAt}) {
+    if (_handledItems.isClosed) return;
+    _handledItems.add(InboxItemHandled(itemId: itemId, announcedAt: announcedAt));
   }
 
   /// Sends [profileId]'s new counts. Never throws: it runs after a change

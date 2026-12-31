@@ -17,6 +17,9 @@ class PushDispatcher({
   required final PushNotificationContentBuilder _contentBuilder,
   required final BridgeIdProvider _bridgeIdProvider,
 }) {
+  /// Whether it was logged that the auth server can't take pushes back yet.
+  bool _loggedMissingDismiss = false;
+
   void dispatchImmediateIfApplicable({required SesoriSseEvent event}) {
     _sendImmediateNotificationIfApplicable(event);
   }
@@ -32,18 +35,20 @@ class PushDispatcher({
       sessionId: null,
       projectId: null,
       taskId: taskId,
-      scope: "task-$taskId",
+      collapseKey: "${NotificationCategory.aiInteraction.id}-task-$taskId",
+      inboxItem: null,
       priority: null,
     );
   }
 
   /// A question page or To-do Sesori filed, at any [priority]: the auth
   /// server drops it on each device whose threshold is above it. It names no
-  /// session, so it is collapsed per item: two items both stay on screen. The
-  /// item id is the whole scope: it is already prefixed by kind, and APNs
-  /// rejects collapse ids over 64 bytes.
+  /// session, so it is collapsed per announcement of the item: two items both
+  /// stay on screen, and so do two announcements of one, which
+  /// [announcedAt] tells apart.
   void dispatchInboxItem({
-    required String itemId,
+    required InboxPushTarget item,
+    required DateTime? announcedAt,
     required SesoriInboxPriority priority,
     required String title,
     required String body,
@@ -56,10 +61,39 @@ class PushDispatcher({
       sessionId: null,
       projectId: null,
       taskId: null,
-      scope: itemId,
+      collapseKey: _inboxCollapseKey(itemId: item.itemId, announcedAt: announcedAt),
+      inboxItem: item,
       priority: priority,
     );
   }
+
+  /// Takes the last announcement of the question page or To-do [itemId], made
+  /// at [announcedAt] or as it was filed, back on every device, because the
+  /// user dealt with it. Best effort: a failure is only logged, and for an auth
+  /// server that predates the route only once.
+  void dispatchInboxItemHandled({required String itemId, required DateTime? announcedAt}) {
+    final request = DismissNotificationRequest(
+      collapseKey: _inboxCollapseKey(itemId: itemId, announcedAt: announcedAt),
+    );
+    unawaited(
+      _client
+          .dismissNotification(request: request)
+          .then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stackTrace) {
+              if (error is! PushSendException || error.statusCode != 404) {
+                _logSendError(error: error, stackTrace: stackTrace);
+              } else if (!_loggedMissingDismiss) {
+                _loggedMissingDismiss = true;
+                Log.i("[push] the auth server can't take notifications back yet");
+              }
+            },
+          ),
+    );
+  }
+
+  static String _inboxCollapseKey({required String itemId, required DateTime? announcedAt}) =>
+      inboxNotificationId(itemId: itemId, announcedAt: announcedAt).toString();
 
   /// How long [sendAgentNotification] waits for the auth server.
   static const Duration agentNotificationTimeout = Duration(seconds: 15);
@@ -92,7 +126,8 @@ class PushDispatcher({
       projectId: null,
       taskId: null,
       agentId: agentId,
-      scope: todoId,
+      collapseKey: _inboxCollapseKey(itemId: todoId, announcedAt: null),
+      inboxItem: null,
       priority: null,
     );
     try {
@@ -139,6 +174,14 @@ class PushDispatcher({
       null => (null, null),
     };
 
+    // Session-scoped identity: every notification for a session collapses to one
+    // (replace + dismiss key), independent of category. The auth server maps this
+    // collapseKey to the Android notification.tag and the iOS apns-collapse-id, and
+    // mobile derives the same value via sessionNotificationId for local rendering.
+    final collapseKey = sessionId != null
+        ? sessionNotificationId(sessionId: sessionId).toString()
+        : "${notificationData.category.id}-global";
+
     _sendNotification(
       category: notificationData.category,
       eventType: notificationData.eventType,
@@ -147,7 +190,8 @@ class PushDispatcher({
       sessionId: sessionId,
       projectId: projectId,
       taskId: null,
-      scope: null,
+      collapseKey: collapseKey,
+      inboxItem: null,
       priority: null,
     );
   }
@@ -160,7 +204,8 @@ class PushDispatcher({
     required String? sessionId,
     required String? projectId,
     required String? taskId,
-    required String? scope,
+    required String collapseKey,
+    required InboxPushTarget? inboxItem,
     required SesoriInboxPriority? priority,
   }) {
     final payload = _payload(
@@ -172,7 +217,8 @@ class PushDispatcher({
       projectId: projectId,
       taskId: taskId,
       agentId: null,
-      scope: scope,
+      collapseKey: collapseKey,
+      inboxItem: inboxItem,
       priority: priority,
     );
     unawaited(
@@ -195,21 +241,13 @@ class PushDispatcher({
     required String? taskId,
     required String? agentId,
 
-    /// What a push without a session is about, such as its task, so two
-    /// tasks failing at the same time are not collapsed into one. Null for a push about nothing narrower than its category.
-    required String? scope,
+    /// What a newer push replaces an older one by.
+    required String collapseKey,
+    required InboxPushTarget? inboxItem,
 
     /// The inbox item's priority; set only for [NotificationCategory.sesoriInbox].
     required SesoriInboxPriority? priority,
   }) {
-    // Session-scoped identity: every notification for a session collapses to one
-    // (replace + dismiss key), independent of category. The auth server maps this
-    // collapseKey to the Android notification.tag and the iOS apns-collapse-id, and
-    // mobile derives the same value via sessionNotificationId for local rendering.
-    final collapseKey = sessionId != null
-        ? sessionNotificationId(sessionId: sessionId).toString()
-        : "${category.id}-${scope ?? "global"}";
-
     return _contentBuilder.buildNotificationPayload(
       category: category,
       eventType: eventType,
@@ -222,6 +260,7 @@ class PushDispatcher({
       bridgeId: _bridgeIdProvider.bridgeId,
       taskId: taskId,
       agentId: agentId,
+      inboxItem: inboxItem,
       priority: priority,
     );
   }

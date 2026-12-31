@@ -12,6 +12,9 @@ void main() {
         bridgeId: "br_workstation",
         taskId: "stk_1",
         agentId: null,
+        inboxItemId: null,
+        inboxItemKind: null,
+        profileId: null,
       );
 
       expect(data.toJson()["eventType"], "scheduled_task_run_failed");
@@ -39,6 +42,9 @@ void main() {
         bridgeId: "br_workstation",
         taskId: null,
         agentId: null,
+        inboxItemId: null,
+        inboxItemKind: null,
+        profileId: null,
       );
 
       expect(data.toJson()["bridgeId"], "br_workstation");
@@ -68,6 +74,9 @@ void main() {
         bridgeId: null,
         taskId: null,
         agentId: null,
+        inboxItemId: null,
+        inboxItemKind: null,
+        profileId: null,
       );
 
       expect(data.toJson().containsKey("bridgeId"), isFalse);
@@ -82,6 +91,9 @@ void main() {
         bridgeId: "br_workstation",
         taskId: null,
         agentId: null,
+        inboxItemId: "todo-1",
+        inboxItemKind: SesoriInboxItemKind.todo,
+        profileId: "profile-1",
       );
       const agent = NotificationData(
         category: NotificationCategory.agentUrgent,
@@ -91,6 +103,9 @@ void main() {
         bridgeId: "br_workstation",
         taskId: null,
         agentId: "agent-1",
+        inboxItemId: null,
+        inboxItemKind: null,
+        profileId: null,
       );
 
       expect(inbox.toJson()["category"], "sesori_inbox");
@@ -98,6 +113,11 @@ void main() {
       expect(agent.toJson()["category"], "agent_urgent");
       expect(agent.toJson()["eventType"], "agent_notification");
       expect(agent.toJson()["agentId"], "agent-1");
+      expect(inbox.toJson()["inboxItemKind"], "todo");
+      expect(
+        NotificationData.fromJson({...inbox.toJson(), "inboxItemKind": "newer"}).inboxItemKind,
+        SesoriInboxItemKind.unknown,
+      );
       expect(NotificationData.fromJson(inbox.toJson()), inbox);
       expect(NotificationData.fromJson(agent.toJson()), agent);
     });

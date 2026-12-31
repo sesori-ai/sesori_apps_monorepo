@@ -67,6 +67,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       lastReadAt: null,
       snoozedUntil: null,
       returnedAt: null,
+      announcedAt: null,
       handedOverAt: null,
       result: null,
     );
@@ -469,6 +470,10 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       },
       returnedAt: switch (row.returnedAt) {
         final returnedAt? => _time(returnedAt),
+        null => null,
+      },
+      announcedAt: switch (row.announcedAt) {
+        final announcedAt? => _time(announcedAt),
         null => null,
       },
       handedOverAt: switch (row.handedOverAt) {

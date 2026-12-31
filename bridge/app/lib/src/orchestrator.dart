@@ -1548,12 +1548,14 @@ class Orchestrator({
             (item) => (
               kind: kind,
               profileName: item.profileName,
-              itemId: item.itemId,
+              item: (kind: item.kind, itemId: item.itemId, profileId: item.profileId),
+              announcedAt: item.announcedAt,
               title: item.title,
               priority: item.priority,
             ),
           ),
       ]),
+      handled: inboxService.handledItems.map((item) => (itemId: item.itemId, announcedAt: item.announcedAt)),
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );

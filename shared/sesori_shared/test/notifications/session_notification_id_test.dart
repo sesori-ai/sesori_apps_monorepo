@@ -45,4 +45,21 @@ void main() {
       }
     });
   });
+
+  test("each announcement of an inbox item has its own identity, stable across calls", () {
+    final again = DateTime.utc(2026, 12, 8, 9);
+    int id({required String itemId, required DateTime? announcedAt}) =>
+        inboxNotificationId(itemId: itemId, announcedAt: announcedAt);
+
+    expect(id(itemId: "todo-1", announcedAt: again), id(itemId: "todo-1", announcedAt: again.toLocal()));
+    expect(
+      {
+        id(itemId: "todo-1", announcedAt: null),
+        id(itemId: "todo-1", announcedAt: again),
+        id(itemId: "todo-1", announcedAt: again.add(const Duration(milliseconds: 1))),
+        id(itemId: "todo-2", announcedAt: null),
+      },
+      hasLength(4),
+    );
+  });
 }

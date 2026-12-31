@@ -60,6 +60,10 @@ final class const QuestionPage({
   /// When it last came back from a snooze; null when it never did.
   required final DateTime? returnedAt,
 
+  /// When it was last announced to the user again; null while its filing is
+  /// the only announcement.
+  required final DateTime? announcedAt,
+
   /// Which of the first run's two pages it is, which the app shows as a
   /// one-tap card in the chat; null for every other page.
   required final SesoriOpeningPage? opening,

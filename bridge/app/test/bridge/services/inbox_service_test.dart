@@ -143,6 +143,7 @@ void main() {
   late SesoriMessageRepository messages;
   late List<InboxCounts> counts;
   late List<InboxItemPush> pushes;
+  late List<InboxItemHandled> handled;
   late SecretService secrets;
 
   Future<void> addSession({required String sessionId}) => insertTestSession(
@@ -254,7 +255,12 @@ void main() {
     addTearDown(service.dispose);
     counts = [];
     pushes = [];
-    final subscriptions = [service.countChanges.listen(counts.add), service.filedItems.listen(pushes.add)];
+    handled = [];
+    final subscriptions = [
+      service.countChanges.listen(counts.add),
+      service.filedItems.listen(pushes.add),
+      service.handledItems.listen(handled.add),
+    ];
     addTearDown(() => Future.wait([for (final subscription in subscriptions) subscription.cancel()]));
 
     for (final (name, sessionId, agentName, agentSessionId) in [
@@ -3497,6 +3503,14 @@ void main() {
       await update(caller: _orchestrator, id: id);
       await pumpEventQueue();
       expect(pushes, hasLength(1));
+
+      // Settling it names the announcement that gave it back, not its filing.
+      final announcedAt = pushes.single.announcedAt;
+      expect(announcedAt, isNotNull);
+      handled.clear();
+      await service.settleTodo(todoId: id, outcome: const TodoOutcomeDone(note: null));
+      await pumpEventQueue();
+      expect([for (final item in handled) (item.itemId, item.announcedAt)], [(id, announcedAt)]);
     });
 
     test("a done and a rejected To-do come back open, and can be done again", () async {
@@ -4328,6 +4342,38 @@ void main() {
       expect((changed.readAt, changed.lastReadAt), (null, null));
     });
 
+    test("an item is handled once settled, sent back, withdrawn or snoozed, but not once read", () async {
+      Future<String> page() => filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final [answered, rejected, returned, withdrawn, snoozed] = [for (var i = 0; i < 5; i++) await page()];
+      final [done, refined, takenBack] = [for (var i = 0; i < 3; i++) (await fileTodo()).id];
+      final approval = await service.fileApproval(
+        asker: seo,
+        title: "Run a command",
+        details: "Approve or deny it.",
+        approval: const SesoriInboxApproval.unknown(),
+      );
+      await service.openPage(pageId: answered);
+      await service.setRead(kind: SesoriInboxItemKind.todo, id: done, read: true);
+      await pumpEventQueue();
+      expect(handled, isEmpty);
+
+      await service.submitPage(pageId: answered, revision: 0, answers: const [], note: null);
+      await service.rejectPage(pageId: rejected, note: null);
+      await service.returnPage(pageId: returned, revision: 0, answers: const [], note: "Shorter");
+      await service.withdrawPage(caller: _orchestrator, pageId: withdrawn, reason: "Not needed");
+      await service.snooze(kind: SesoriInboxItemKind.page, id: snoozed, until: DateTime.utc(2030));
+      await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
+      await service.askTodo(todoId: refined, question: "Which one?");
+      await service.withdrawTodo(caller: _orchestrator, todoId: takenBack, reason: "Not needed");
+      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.deny);
+      await pumpEventQueue();
+      expect(
+        [for (final item in handled) item.itemId],
+        [answered, rejected, returned, withdrawn, snoozed, done, refined, takenBack, approval.id],
+      );
+      expect(handled.map((item) => item.announcedAt).nonNulls, isEmpty, reason: "each was only filed");
+    });
+
     test("a snoozed item leaves the unread count and comes back unread once its time came", () async {
       final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
       final todo = await fileTodo();
@@ -4352,6 +4398,9 @@ void main() {
       final woken = await todos.find(id: todo.id);
       expect((woken?.snoozedUntil, woken?.readAt), (null, null));
       expect(woken?.returnedAt, isNotNull);
+      expect([for (final item in handled) item.itemId], [todo.id, pageId], reason: "both were snoozed");
+      expect(reminders.single.announcedAt, woken?.announcedAt);
+      expect(woken?.announcedAt, isNotNull);
       final waiting = await pages.find(id: pageId);
       expect((waiting?.snoozedUntil, waiting?.returnedAt), (future, null));
       expect(await unreadAfterEvents(), 1);

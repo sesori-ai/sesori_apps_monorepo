@@ -17,13 +17,25 @@
 /// - Same input always produces the same output (deterministic)
 /// - Different sessions produce different outputs (collision-resistant)
 /// - Output stays within the Android PendingIntent safe range [0, 2^27 - 1]
-int sessionNotificationId({required String sessionId}) {
+int sessionNotificationId({required String sessionId}) => _notificationId(text: sessionId);
+
+/// The push notification identity of one announcement of the question page or
+/// To-do [itemId], as [sessionNotificationId] is a session's: numeric, since
+/// iOS apps can only remove numeric notifications.
+///
+/// [announcedAt] is when the item was last announced again, null for its
+/// filing. Each announcement has its own identity, so taking one back never
+/// removes a newer one about the same item.
+int inboxNotificationId({required String itemId, required DateTime? announcedAt}) =>
+    _notificationId(text: "$itemId@${announcedAt?.millisecondsSinceEpoch ?? 0}");
+
+int _notificationId({required String text}) {
   const fnvOffsetBasis = 0x811c9dc5;
   const fnvPrime = 0x01000193;
   var hash = fnvOffsetBasis;
 
-  for (var i = 0; i < sessionId.length; i++) {
-    hash ^= sessionId.codeUnitAt(i);
+  for (var i = 0; i < text.length; i++) {
+    hash ^= text.codeUnitAt(i);
     hash = (hash * fnvPrime) & 0xFFFFFFFF;
   }
 

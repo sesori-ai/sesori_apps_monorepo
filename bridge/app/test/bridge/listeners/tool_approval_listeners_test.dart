@@ -177,6 +177,7 @@ Todo _todo({required String id, required SesoriInboxApproval approval}) => Todo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  announcedAt: null,
   handedOverAt: null,
   result: null,
 );

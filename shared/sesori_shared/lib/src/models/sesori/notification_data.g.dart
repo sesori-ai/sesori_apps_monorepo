@@ -22,6 +22,13 @@ _NotificationData _$NotificationDataFromJson(Map json) => _NotificationData(
   bridgeId: json['bridgeId'] as String?,
   taskId: json['taskId'] as String?,
   agentId: json['agentId'] as String?,
+  inboxItemId: json['inboxItemId'] as String?,
+  inboxItemKind: $enumDecodeNullable(
+    _$SesoriInboxItemKindEnumMap,
+    json['inboxItemKind'],
+    unknownValue: SesoriInboxItemKind.unknown,
+  ),
+  profileId: json['profileId'] as String?,
 );
 
 Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) => <String, dynamic>{
@@ -32,6 +39,9 @@ Map<String, dynamic> _$NotificationDataToJson(_NotificationData instance) => <St
   'bridgeId': ?instance.bridgeId,
   'taskId': ?instance.taskId,
   'agentId': ?instance.agentId,
+  'inboxItemId': ?instance.inboxItemId,
+  'inboxItemKind': ?_$SesoriInboxItemKindEnumMap[instance.inboxItemKind],
+  'profileId': ?instance.profileId,
 };
 
 const _$NotificationCategoryEnumMap = {
@@ -52,4 +62,10 @@ const _$NotificationEventTypeEnumMap = {
   NotificationEventType.inboxItem: 'inbox_item',
   NotificationEventType.agentNotification: 'agent_notification',
   NotificationEventType.unknown: 'unknown',
+};
+
+const _$SesoriInboxItemKindEnumMap = {
+  SesoriInboxItemKind.page: 'page',
+  SesoriInboxItemKind.todo: 'todo',
+  SesoriInboxItemKind.unknown: 'unknown',
 };
