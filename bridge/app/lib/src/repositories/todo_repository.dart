@@ -104,6 +104,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       }
     }
     final filed = await add(
+      id: null,
       profileId: profileId,
       title: title,
       details: details,
