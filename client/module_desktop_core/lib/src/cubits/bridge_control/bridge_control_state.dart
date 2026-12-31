@@ -30,12 +30,19 @@ class const BridgeControlState({
   /// Secondary text under [statusLabel], such as what to do about an
   /// unhealthy plugin; null when the status needs no explanation.
   required final String? statusDetail,
+
+  /// Stays [BridgeProcessContention] while another bridge that the user turned
+  /// off is being ended or still runs, although the supervised one is off.
   required final BridgeProcessState processState,
   required final BridgeProcessDesiredState desiredState,
   required final BridgeProcessDesiredState toggleTarget,
   required final bool launchAtLoginEnabled,
   required final BridgeControlStatus controlStatus,
   required final DesktopUpdateState updateState,
+
+  /// Whether the other bridge of a [BridgeProcessContention] still runs after
+  /// the user took over from it or turned it off.
+  required final bool otherBridgeSurvived,
 }) {
   /// Whether an explicit user action can reclaim local or relay ownership.
   bool get canTakeOver =>

@@ -183,7 +183,7 @@ void main() {
     verify(bridgeControlCubit.recoverConnection).called(1);
   });
 
-  testWidgets("another copy of the bridge owning this computer is taken over, never started", (tester) async {
+  testWidgets("another bridge on this computer is taken over, never started", (tester) async {
     when(bridgeControlCubit.takeOver).thenAnswer((_) async {});
     whenListen(
       bridgeControlCubit,
@@ -193,7 +193,9 @@ void main() {
     await pumpPane(tester: tester);
 
     expect(
-      find.textContaining("Another copy of this computer's bridge is running, here or on a cloned machine."),
+      find.text(
+        "Another bridge is running on this computer. Take over to use Sesori's own. This stops the other\u00a0bridge.",
+      ),
       findsOneWidget,
     );
     expect(start, findsNothing);
@@ -592,6 +594,7 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
   launchAtLoginEnabled: false,
   controlStatus: BridgeControlStatus.offline,
   updateState: DesktopUpdateManagedBySystem(),
+  otherBridgeSurvived: false,
 );
 
 BridgeControlState _bridgeControlStateWith({required BridgeProcessState processState}) => BridgeControlState(
@@ -605,6 +608,7 @@ BridgeControlState _bridgeControlStateWith({required BridgeProcessState processS
   launchAtLoginEnabled: _bridgeControlState.launchAtLoginEnabled,
   controlStatus: _bridgeControlState.controlStatus,
   updateState: _bridgeControlState.updateState,
+  otherBridgeSurvived: false,
 );
 
 BridgeSummary _computer({

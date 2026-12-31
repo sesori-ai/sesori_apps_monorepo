@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../open_on_computer.dart";
 import "desktop_transcript_width.dart";
+import "other_bridge_message.dart";
 
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
 
@@ -41,7 +42,7 @@ class const DesktopBridgeRecoveryCard({
     if (state.canTakeOver) {
       return (
         icon: TablerRegular.arrows_exchange,
-        message: loc.desktopBridgeTakenOver,
+        message: otherBridgeMessage(loc: loc, state: state),
         primary: (label: loc.desktopBridgeTakeOver, onPressed: () => unawaited(controls.takeOver())),
         secondary: null,
         isError: false,

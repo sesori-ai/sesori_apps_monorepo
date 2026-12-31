@@ -398,6 +398,7 @@ void main() {
               : takeoverOrchestrator.stopOtherGate.complete(false);
           await pumpEventQueue();
           expect(cubit.state.statusLabel, "Another bridge is running");
+          expect(cubit.state.otherBridgeSurvived, isTrue);
           expect(cubit.state.activity, BridgeControlActivity.idle);
           expect(cubit.state.canTakeOver, isTrue);
 
@@ -407,13 +408,31 @@ void main() {
           systemTray.emit(command: SystemTrayCommand.toggleBridge);
           await pumpEventQueue();
           expect(takeoverOrchestrator.stopOtherCalls, 2);
+          expect(cubit.state.otherBridgeSurvived, isFalse);
           takeoverOrchestrator.stopOtherGate.complete(false);
           await pumpEventQueue();
           await cubit.takeOver();
           expect(takeoverOrchestrator.takeOverCalls, 1);
           expect(cubit.state.statusLabel, "Off");
+          expect(cubit.state.otherBridgeSurvived, isFalse);
         });
       }
+    });
+
+    test("says that Take over could not end the other bridge until this one starts", () async {
+      processService.emit(state: const BridgeProcessContention(), desiredState: BridgeProcessDesiredState.on);
+      await cubit.initialize();
+      expect(cubit.state.otherBridgeSurvived, isFalse);
+      await cubit.takeOver();
+      expect(cubit.state.otherBridgeSurvived, isTrue);
+
+      // The app's own check found the other bridge gone.
+      processService.emit(state: const BridgeProcessRunning(pid: 7), desiredState: BridgeProcessDesiredState.on);
+      await pumpEventQueue();
+      expect(cubit.state.otherBridgeSurvived, isFalse);
+      processService.emit(state: const BridgeProcessContention(), desiredState: BridgeProcessDesiredState.on);
+      await pumpEventQueue();
+      expect(cubit.state.otherBridgeSurvived, isFalse, reason: "another bridge later is a new one");
     });
 
     test("exposes Take Over when the relay was displaced", () async {

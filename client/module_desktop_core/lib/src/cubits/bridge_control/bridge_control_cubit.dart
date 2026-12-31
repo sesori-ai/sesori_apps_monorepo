@@ -106,6 +106,7 @@ class BridgeControlCubit._create({
           launchAtLoginEnabled: false,
           controlStatus: _statusTracker.status,
           updateState: _updateService.currentState,
+          otherBridgeSurvived: false,
         ),
       );
 
@@ -125,6 +126,7 @@ class BridgeControlCubit._create({
   // Another bridge on this computer is being ended because the user turned the
   // bridge off, or it could not be ended. The supervised one is off by then.
   bool _otherBridgeRuns = false;
+  bool _otherBridgeSurvived = false;
   bool _launchAtLoginEnabled = false;
   bool _initialized = false;
 
@@ -325,6 +327,7 @@ class BridgeControlCubit._create({
       return;
     }
     _otherBridgeRuns = target == BridgeProcessDesiredState.off && _presentedProcessState is BridgeProcessContention;
+    _otherBridgeSurvived = false;
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
@@ -340,6 +343,7 @@ class BridgeControlCubit._create({
     } on Object catch (error, stackTrace) {
       logw("Desktop bridge lifecycle command failed", error, stackTrace);
     } finally {
+      _otherBridgeSurvived = _otherBridgeRuns;
       if (!isClosed) {
         _activity = BridgeControlActivity.idle;
         _rebuildMenu();
@@ -372,10 +376,12 @@ class BridgeControlCubit._create({
       return;
     }
     _otherBridgeRuns = false;
+    _otherBridgeSurvived = false;
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
       await _takeoverOrchestrator.takeOver();
+      _otherBridgeSurvived = _processService.state is BridgeProcessContention;
       // The app may have stopped at the replaced bridge's refusal, which it
       // never retries on its own.
       unawaited(_relayConnectionService.recoverForAuthenticatedDestination());
@@ -500,6 +506,7 @@ class BridgeControlCubit._create({
       return;
     }
     final BridgeProcessState processState = _presentedProcessState;
+    if (processState is! BridgeProcessContention) _otherBridgeSurvived = false;
     final BridgeProcessDesiredState desiredState = _processService.desiredState;
     final BridgeControlStatus controlStatus = _statusTracker.status;
     final BridgeControlActivity activity = _presentationActivity;
@@ -517,6 +524,7 @@ class BridgeControlCubit._create({
       launchAtLoginEnabled: _launchAtLoginEnabled,
       controlStatus: controlStatus,
       updateState: _updateService.currentState,
+      otherBridgeSurvived: _otherBridgeSurvived,
     );
     emit(nextState);
     if (syncTray && _trayAvailability.isAvailable) {

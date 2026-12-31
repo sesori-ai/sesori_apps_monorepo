@@ -1249,6 +1249,7 @@ void main() {
         launchAtLoginEnabled: false,
         controlStatus: BridgeControlStatus.offline,
         updateState: DesktopUpdateManagedBySystem(),
+        otherBridgeSurvived: false,
       ),
     );
     final dock = find.descendant(of: find.byType(DesktopBridgeRecoveryCard), matching: find.byType(AnimatedSize)).first;
@@ -2296,6 +2297,7 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
   launchAtLoginEnabled: false,
   controlStatus: BridgeControlStatus.offline,
   updateState: DesktopUpdateManagedBySystem(),
+  otherBridgeSurvived: false,
 );
 
 /// The Inbox in [panel] while it loads: its indicator, centred below
