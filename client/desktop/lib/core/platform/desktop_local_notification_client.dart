@@ -133,6 +133,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {
     final id = sessionId == null
         ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)

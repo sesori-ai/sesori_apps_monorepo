@@ -155,12 +155,14 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {
-    // An Inbox item's push doesn't tell the app its number, so its banner uses
-    // that of the filing, which is cleared whenever the item was dealt with.
+    // An Inbox item's banner has the number its push was sent under, the one a
+    // dismissal names. iOS doesn't tell it to the app, so there it is that of
+    // the filing, which each Inbox load clears once the item was dealt with.
     final replacingId = switch ((sessionId, inboxItem)) {
       (final sessionId?, _) => sessionNotificationId(sessionId: sessionId),
-      (null, final inboxItem?) => inboxNotificationId(itemId: inboxItem.itemId, announcedAt: null),
+      (null, final inboxItem?) => notificationId ?? inboxNotificationId(itemId: inboxItem.itemId, announcedAt: null),
       (null, null) => null,
     };
     final id = replacingId ?? DateTime.now().millisecondsSinceEpoch.remainder(2147483647);

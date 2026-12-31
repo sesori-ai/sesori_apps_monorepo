@@ -36,7 +36,12 @@ const _singularSdkSecretDefine = String.fromEnvironment("SESORI_SINGULAR_SDK_SEC
 @pragma("vm:entry-point")
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  final push = PushNotificationMessage(data: message.data, title: null, body: null);
+  final push = PushNotificationMessage(
+    data: message.data,
+    title: null,
+    body: null,
+    collapseKey: message.collapseKey,
+  );
   if (push.dismissedNotificationId case final notificationId?) {
     // On Android this runs in an isolate of its own, without the app's services.
     await FlutterLocalNotificationClient(

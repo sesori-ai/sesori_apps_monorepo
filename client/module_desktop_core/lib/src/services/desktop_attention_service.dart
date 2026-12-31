@@ -423,6 +423,7 @@ class DesktopAttentionService({
         bridgeId: null,
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
     } on Object catch (error, stackTrace) {
       logw("Failed to show a desktop attention notification", error, stackTrace);

@@ -88,6 +88,7 @@ class ForegroundNotificationDispatcher({
       bridgeId: notificationData.bridgeId,
       agentId: notificationData.agentId,
       inboxItem: _inboxItemOf(data: notificationData),
+      notificationId: int.tryParse(message.collapseKey ?? ""),
     );
   }
 

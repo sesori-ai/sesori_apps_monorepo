@@ -767,6 +767,7 @@ class FakeLocalNotificationClient() implements LocalNotificationClient {
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {}
 
   @override

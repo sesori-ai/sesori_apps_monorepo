@@ -169,8 +169,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   brings: that of the filing and that of the last announcement (`notificationId`, which older bridges don't send). Each
   load clears only what is new since the one before; the first load after a connect clears them all again. Only the
   profile being viewed and the settled items of its first load are covered, and a notification from between the filing
-  and the last announcement can stay. The app's own banner of an item uses the filing's number, so the silent push clears
-  it only for an item announced once; the next load clears it in any case. The banner of a `notify_user` notification
+  and the last announcement can stay. On Android the app's own banner of an item uses the number its push was sent
+  under. iOS doesn't tell the app that number, so there it uses the filing's: with the app open, a late silent push for
+  the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load. The banner of a `notify_user` notification
   stays.
 - A `notify_user` notification pushes `<sender>: <title>` (the agent's name, or `Sesori`) and its body under the
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
