@@ -152,6 +152,16 @@ const Map<String, String> _turnFailureTemplates = {
       "{label} kept closing the stream before the model finished writing its action, without reporting an error, so "
       "nothing was run. This is usually the provider or a proxy in front of it cutting long replies short. Send "
       "/retry; asking for the work in smaller steps also helps.",
+  // 1.1.2 (read on 2026-12-31): the model kept repeating unreadable tool calls.
+  "malformed_tool_call":
+      "{model} kept sending tool calls whose arguments were not valid JSON objects, so those malformed calls did not "
+      "run, even after being shown the error. Earlier actions in this turn may have completed. Switch to a different "
+      "model with /model, or ask for the work in smaller steps.",
+  // `agent/codex_persistent_turn.py` (1.1.2, read on 2026-12-31). The note is
+  // a sentence about the profile's own effort setting, when that caused it.
+  "persistent_rejected":
+      "The endpoint rejected Persistent reasoning, so it was turned off for this chat. Send the message again to run "
+      "it at the chat's normal reasoning effort.{profile_note}",
   "local_processing_error":
       "Hermes hit an internal error while handling the model's reply and stopped this turn. Your message is saved. "
       "Send `continue` to try again, or start a new session with /new. If it happens again, run `hermes doctor` "
