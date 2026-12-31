@@ -176,6 +176,11 @@ sub-agent parts.
   the session busy to status reads until it ends, so the idle sweep cannot end
   the row early. It sends no live busy status, so it raises no completion
   notification; a prompt sent meanwhile is held by OMP until it ends.
+  A turn Claude Code starts on its own (a scheduled wake-up) can compact before
+  anything else, and then sends only a `compacting` status, repeated every 30
+  seconds. The first one marks the session working, so a message sent
+  meanwhile joins that turn: the chat keeps one row with one timer from the
+  start, and shows the message after it.
   An unfinished compaction elsewhere (Stop or a
   lost process on Claude or Pi, any Codex, DeepSeek or Oh My Pi compaction
   without a completion)
@@ -567,6 +572,8 @@ guarantee.
   empty modal; tapping a long summary stalls before the ripple, skips the
   modal's entry transition, or leaves the spinner in place; the Claude summary
   appears live but not after reload, or the reverse.
+- One Claude compaction shows two rows, or its first row ends as "Compaction
+  failed", after a message or Sesori notice arrives while it runs.
 - A running compaction shows no timer although its message has a creation
   time, its timer restarts on reopen or is announced every second, “Working…”
   or the sub-agents row shows beside it, or “Working…” stays away after it

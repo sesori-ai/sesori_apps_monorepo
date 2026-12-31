@@ -473,6 +473,7 @@ void main() {
             info: historyCompaction.info.toSharedMessage(sessionId: "ses_a"),
             parts: [for (final part in historyCompaction.parts) part.toShared(sessionId: "ses_a")],
           ),
+          _messageWithText(id: "notice", text: "A notice", createdAt: 200, promptId: null),
         ],
       );
       final history = createTestChatHistory(sessionRepository: repository);
@@ -511,7 +512,14 @@ void main() {
           "message": {"role": "user", "content": summary},
         },
       ];
-      for (final frame in frames) {
+      for (final (index, frame) in frames.indexed) {
+        // A notice arrives while the compaction runs.
+        if (index == 1) {
+          await _captureMessageWithParts(
+            history: history,
+            message: _messageWithText(id: "notice", text: "A notice", createdAt: 150, promptId: null),
+          );
+        }
         await _captureAcpEvents(
           history: history,
           sessionId: "ses_a",
@@ -520,15 +528,15 @@ void main() {
       }
       expect(
         (await _storedMessages(history: history, sessionId: "ses_a")).map((message) => message.info.id),
-        const ["live-prompt", "start"],
+        const ["live-prompt", "start", "notice"],
       );
 
       await history.service.backfillSession(sessionId: "ses_a");
 
       final stored = await _storedMessages(history: history, sessionId: "ses_a");
-      expect(stored.map((message) => message.info.id), const ["history-prompt", "summary-record"]);
+      expect(stored.map((message) => message.info.id), const ["history-prompt", "summary-record", "notice"]);
       expect(
-        stored.last.parts.single,
+        stored[1].parts.single,
         isA<MessagePartCompaction>().having((part) => part.state, "state", isA<CompactionStateCompleted>()),
       );
     });
