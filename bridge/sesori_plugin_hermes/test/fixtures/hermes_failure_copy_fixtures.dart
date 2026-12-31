@@ -171,6 +171,17 @@ const Map<String, String> failureNotices = {
       "⚠️ No reply: Hermes couldn't save this conversation, so it stopped rather than lose your messages. Possible "
       "causes: the drive is out of room, or another Hermes process is holding the database. Close other Hermes "
       "windows, run `hermes -p work doctor` to check storage, then send your message again.",
+  "malformed tool calls (1.1.2)":
+      "⚠️ test-model kept sending tool calls whose arguments were not valid JSON objects, so those malformed calls did "
+      "not run, even after being shown the error. Earlier actions in this turn may have completed. Switch to a "
+      "different model with /model, or ask for the work in smaller steps.",
+  "Persistent reasoning refused (1.1.2)":
+      "The endpoint rejected Persistent reasoning, so it was turned off for this chat. Send the message again to run "
+      "it at the chat's normal reasoning effort.",
+  "Persistent reasoning refused, set by the profile (1.1.2)":
+      "The endpoint rejected Persistent reasoning, so it was turned off for this chat. Send the message again to run "
+      "it at the chat's normal reasoning effort. This profile's own setting is Persistent (agent.reasoning_effort in "
+      "its config.yaml), so every new chat is refused once in the same way until that setting is changed.",
   "session storage unsaved after a tool round (1.0.8)":
       "⚠️ No reply: Hermes couldn't save this conversation, so it stopped rather than lose your messages. Possible "
       "causes: the drive is out of room, or another Hermes process is holding the database. Close other Hermes "
