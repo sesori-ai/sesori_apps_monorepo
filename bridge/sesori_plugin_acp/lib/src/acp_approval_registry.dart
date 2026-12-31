@@ -326,28 +326,28 @@ class AcpApprovalRegistry({
       description: subject == null
           ? "permission requested"
           : markdownCodeBlock(
-              text: [
-                toolCall["kind"] == "execute" ? subject : subject.replaceAll("\n", "\n  "),
-                ..._unnamedPaths(toolCall: toolCall, title: subject),
-              ].join("\n"),
+              text: _withPaths(toolCall: toolCall, title: subject),
             ),
     );
   }
 
-  /// The files and folders of [toolCall] that [title] doesn't name in full.
-  /// None for a command, where a line below would read as part of it. Later
-  /// lines of a path, here and in the title, are indented, so they can't pass
-  /// for another path.
-  Iterable<String> _unnamedPaths({required Map<String, dynamic> toolCall, required String title}) {
-    if (toolCall["kind"] == "execute") return const [];
+  /// [title], and below it the files and folders of [toolCall] that it doesn't
+  /// name in full. None for a command, where a line below would read as part of
+  /// it. Later lines of a path are indented, so they can't pass for another one.
+  String _withPaths({required Map<String, dynamic> toolCall, required String title}) {
+    if (toolCall["kind"] == "execute") return title;
     Set<String> pathsOf(Object? entries) => {
       if (entries is List)
         for (final entry in entries) ?_str(_asMap(entry)?["path"]),
     };
+    var text = title;
     // Only an ACP diff has a path in its content.
-    return {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}
-        .where((path) => !RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])").hasMatch(title))
-        .map((path) => path.replaceAll("\n", "\n  "));
+    for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
+      final shown = path.replaceAll("\n", "\n  ");
+      final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
+      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : "$text\n$shown";
+    }
+    return text;
   }
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
