@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -52,3 +53,25 @@ Future<State> awaitState<State>({
     throw StateError("Timed out waiting for $description; current state: ${cubit.state}");
   }
 }
+
+/// A clock that stands still until a test moves it.
+class TestClock() extends ClockProvider {
+  DateTime now = DateTime.utc(2026, 12, 31, 12);
+
+  @override
+  DateTime call() => now;
+
+  /// Passes [duration] for this clock and for the timers in [async].
+  void elapse({required FakeAsync async, required Duration duration}) {
+    now = now.add(duration);
+    async.elapse(duration);
+  }
+}
+
+/// A restart tracker over its own empty storage.
+BridgeRestartTracker testBridgeRestartTracker({required ConnectionService connection, required ClockProvider clock}) =>
+    BridgeRestartTracker(
+      connection,
+      store: BridgeRestartStore(persister: InMemoryStringPersister()),
+      clock: clock,
+    );

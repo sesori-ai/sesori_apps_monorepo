@@ -615,6 +615,52 @@ void main() {
     expect(find.text("Bridge offline"), findsNothing);
   });
 
+  testWidgets("an app reopened during a restart follows it on the waiting page", (tester) async {
+    void restart(BridgeRestartStep step) => overlay.show(
+      ConnectionOverlayState.bridgeRestarting(
+        computerName: "Studio Mac",
+        app: RestartingApp.sesoriDesktop,
+        step: step,
+      ),
+    );
+    final retry = find.byKey(const Key("sesori-offline-retry"));
+    final howToStart = find.byKey(const Key("sesori-offline-how-to-start"));
+
+    await launch(tester);
+    restart(BridgeRestartStep.restarting);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Studio Mac is restarting to update"), findsOneWidget);
+    expect(find.text("Sesori's chat picks up here once it's back."), findsOneWidget);
+    expect(find.text("Bridge offline"), findsNothing);
+    expect(retry, findsNothing);
+    expect(howToStart, findsNothing);
+
+    restart(BridgeRestartStep.slow);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("This is taking longer than usual"), findsOneWidget);
+    expect(find.text("If Sesori Desktop doesn't come back, open it on Studio Mac."), findsOneWidget);
+    expect(retry, findsOneWidget);
+    expect(howToStart, findsOneWidget);
+
+    restart(BridgeRestartStep.notBack);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Studio Mac hasn't come back since the restart"), findsOneWidget);
+    expect(
+      find.text("The app can't see why from here. Open Sesori Desktop on Studio Mac to check."),
+      findsOneWidget,
+    );
+    expect(retry, findsOneWidget);
+
+    overlay.show(const ConnectionOverlayState.bridgeOffline());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Bridge offline"), findsOneWidget);
+  });
+
   testWidgets("while the computer is offline, taps that need it say so", (tester) async {
     // A cold start: the profiles are not known yet.
     whenListen(

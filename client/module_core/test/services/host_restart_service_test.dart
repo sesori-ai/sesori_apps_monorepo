@@ -44,7 +44,7 @@ void main() {
 
   // Made inside each test, so a fakeAsync test's zone runs its subscriptions.
   (HostRestartService, BridgeRestartTracker) create() {
-    final tracker = BridgeRestartTracker(connection);
+    final tracker = testBridgeRestartTracker(connection: connection, clock: TestClock());
     final service = HostRestartService(
       connectionService: connection,
       repository: repository,

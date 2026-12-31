@@ -10,9 +10,10 @@ import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overla
 import "package:sesori_dart_core/src/cubits/connection_overlay/connection_overlay_state.dart";
 import "package:sesori_dart_core/src/repositories/models/bridge_restart.dart";
 import "package:sesori_dart_core/src/services/bridge_restart_tracker.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../../helpers/test_helpers.dart";
 
 void main() {
   group("ConnectionOverlayCubit", () {
@@ -20,6 +21,7 @@ void main() {
     late MockRegisteredBridgesService mockRegisteredBridgesService;
     late BehaviorSubject<ConnectionStatus> statusStream;
     late BehaviorSubject<bool> registeredStream;
+    late TestClock clock;
     late BridgeRestartTracker restartService;
 
     const config = ServerConnectionConfig(relayUrl: "relay.example.com", authToken: "test-token", bridgeId: null);
@@ -38,7 +40,8 @@ void main() {
       when(() => mockConnectionService.status).thenAnswer((_) => statusStream.stream);
       when(() => mockConnectionService.currentStatus).thenReturn(const ConnectionStatus.disconnected());
       when(() => mockRegisteredBridgesService.isRegistered).thenAnswer((_) => registeredStream.stream);
-      restartService = BridgeRestartTracker(mockConnectionService);
+      clock = TestClock();
+      restartService = testBridgeRestartTracker(connection: mockConnectionService, clock: clock);
     });
 
     tearDown(() async {
@@ -365,8 +368,11 @@ void main() {
         );
       });
 
-      test("reads as the computer restarting, then as slow, instead of a disconnect", () {
+      test("reads as the computer restarting, then as slow, then as not back, instead of a disconnect", () {
         fakeAsync((async) {
+          // In the fake zone, so the clock moves its timers.
+          restartService = testBridgeRestartTracker(connection: mockConnectionService, clock: clock);
+          addTearDown(restartService.dispose);
           final cubit = buildCubit();
           statusStream.add(studioConnected);
           async.flushMicrotasks();
@@ -379,17 +385,27 @@ void main() {
             const ConnectionOverlayState.bridgeRestarting(
               computerName: "Studio Mac",
               app: RestartingApp.sesoriDesktop,
-              slow: false,
+              step: BridgeRestartStep.restarting,
             ),
           );
 
-          async.elapse(BridgeRestartTracker.slowAfter);
+          clock.elapse(async: async, duration: BridgeRestartTracker.slowAfter);
           expect(
             cubit.state,
             const ConnectionOverlayState.bridgeRestarting(
               computerName: "Studio Mac",
               app: RestartingApp.sesoriDesktop,
-              slow: true,
+              step: BridgeRestartStep.slow,
+            ),
+          );
+
+          clock.elapse(async: async, duration: BridgeRestartTracker.notBackAfter - BridgeRestartTracker.slowAfter);
+          expect(
+            cubit.state,
+            const ConnectionOverlayState.bridgeRestarting(
+              computerName: "Studio Mac",
+              app: RestartingApp.sesoriDesktop,
+              step: BridgeRestartStep.notBack,
             ),
           );
 
@@ -418,13 +434,49 @@ void main() {
             const ConnectionOverlayState.bridgeRestarting(
               computerName: "Studio Mac",
               app: RestartingApp.sesoriDesktop,
-              slow: false,
+              step: BridgeRestartStep.restarting,
             ),
           );
 
           statusStream.add(studioConnected);
           async.flushMicrotasks();
           expect(cubit.state, const ConnectionOverlayState.hidden(connected: true));
+          unawaited(cubit.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test("a computer that came back meanwhile and left again is just offline", () {
+        fakeAsync((async) {
+          final cubit = buildCubit();
+          restartService.markStarted(bridgeId: "studio", app: RestartingApp.sesoriDesktop);
+          statusStream.add(studioOffline);
+          clock.elapse(async: async, duration: const Duration(minutes: 30));
+
+          // Seen going down for the restart.
+          mockRegisteredBridgesService.emitBridges(
+            bridges: [
+              testBridgeSummary(
+                id: "studio",
+                name: "Studio Mac",
+                lastSeenAt: clock.now.subtract(const Duration(minutes: 29)),
+              ),
+            ],
+          );
+          async.flushMicrotasks();
+          expect(cubit.state, isA<ConnectionOverlayBridgeRestarting>());
+
+          mockRegisteredBridgesService.emitBridges(
+            bridges: [
+              testBridgeSummary(
+                id: "studio",
+                name: "Studio Mac",
+                lastSeenAt: clock.now.subtract(const Duration(minutes: 10)),
+              ),
+            ],
+          );
+          async.flushMicrotasks();
+          expect(cubit.state, const ConnectionOverlayState.bridgeOffline());
           unawaited(cubit.close());
           async.flushMicrotasks();
         });

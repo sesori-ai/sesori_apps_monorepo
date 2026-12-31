@@ -163,8 +163,16 @@ client's update steps shown wherever a feature needs a newer bridge.
       "Bridge disconnected" or "Reconnecting", so Settings never shows "Connect to a bridge to
       change these settings." mid-restart. It clears once the computer is back. After 60 seconds
       without the new version it turns into a warning, "This is taking longer than usual",
-      with "If Sesori Desktop doesn't come back, open it on <computer>." Other disconnects,
-      and a Restart now another client asked for, still show "Bridge disconnected".
+      with "If Sesori Desktop doesn't come back, open it on <computer>." After 5 minutes it says
+      "<computer> hasn't come back since the restart" with "The app can't see why from here.
+      Open Sesori Desktop on <computer> to check." (for a command-line bridge: "Check the
+      bridge on <computer>."). No text names a cause, which the app can't know. Other
+      disconnects, and a Restart now another client asked for, still show "Bridge disconnected".
+    - The restart stays known while the app is closed. An app the system ended meanwhile shows
+      the same three steps on its waiting page instead of "<computer> is offline", by the time
+      since the restart was accepted. It is forgotten once the computer connects, on sign-out,
+      on a switch to another computer, and reads as an ordinary offline computer when that
+      computer was last seen more than 2 minutes after the restart started.
     - **Restart when idle** waits until no session has run on that computer for a
       continuous 15 minutes. A running session, or one with a background command still
       running, resets the clock, and the clock starts

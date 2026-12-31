@@ -140,7 +140,10 @@ void main() {
       const installed = HostUpdateStatus.installed(version: "2.0.2", restartable: true);
       computers.answers["GET /host-update"] = () => (status: 200, body: installed.toJson());
       final repository = HostUpdateRepository(api: HostUpdateApi(client: computers.client));
-      final tracker = BridgeRestartTracker(computers.connection);
+      final tracker = BridgeRestartTracker(
+        computers.connection,
+        store: BridgeRestartStore(persister: InMemoryStringPersister()),
+      );
       final restarts = HostRestartService(
         connectionService: computers.connection,
         repository: repository,

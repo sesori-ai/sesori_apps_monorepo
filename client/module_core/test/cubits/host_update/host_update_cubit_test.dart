@@ -56,6 +56,7 @@ void main() {
   late MockConnectionService connection;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
+  late TestClock clock;
   late BridgeRestartTracker restartService;
   late HostRestartService hostRestart;
 
@@ -67,7 +68,8 @@ void main() {
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
-    restartService = BridgeRestartTracker(connection);
+    clock = TestClock();
+    restartService = testBridgeRestartTracker(connection: connection, clock: clock);
     // The bridge runs the version its health reports on connect.
     when(() => repository.loadRunningVersion())
         .thenAnswer((_) async => const HostRunningVersionLoaded(version: "1.0.0"));
@@ -332,7 +334,12 @@ void main() {
       expect(await cubit.restart(computer: const OnlyComputer(bridgeId: "bridge")), HostRestartResult.accepted);
       expect(
         restartService.restart.value,
-        const BridgeRestart(bridgeId: "bridge", app: RestartingApp.bridge, slow: false),
+        BridgeRestart(
+          bridgeId: "bridge",
+          app: RestartingApp.bridge,
+          startedAt: clock.now,
+          step: BridgeRestartStep.restarting,
+        ),
       );
 
       statuses.add(
@@ -439,6 +446,9 @@ void main() {
 
       test("a restart that takes longer than usual says so until the bridge is back", () {
         fakeAsync((async) {
+          // In the fake zone, so the clock moves its timers.
+          restartService = testBridgeRestartTracker(connection: connection, clock: clock);
+          addTearDown(restartService.dispose);
           final cubit = create();
           async.flushMicrotasks();
           cubit.restart(computer: const OnlyComputer(bridgeId: "bridge"));
@@ -446,7 +456,7 @@ void main() {
           statuses.add(offline);
           async.flushMicrotasks();
 
-          async.elapse(BridgeRestartTracker.slowAfter);
+          clock.elapse(async: async, duration: BridgeRestartTracker.slowAfter);
           expect(cubit.state, restarting(HostRestartStage.starting, slow: true));
 
           when(() => repository.load())

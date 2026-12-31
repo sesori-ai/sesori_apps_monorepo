@@ -47,6 +47,7 @@ void main() {
   late MockProductAnalyticsService analytics;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
+  late TestClock clock;
   late BridgeRestartTracker restartService;
 
   setUp(() {
@@ -59,7 +60,8 @@ void main() {
     when(() => connection.events).thenAnswer((_) => events.stream);
     when(() => connection.status).thenAnswer((_) => statuses);
     when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
-    restartService = BridgeRestartTracker(connection);
+    clock = TestClock();
+    restartService = testBridgeRestartTracker(connection: connection, clock: clock);
     when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
     addTearDown(events.close);
     addTearDown(statuses.close);
@@ -385,6 +387,9 @@ void main() {
 
     test("a restart that takes longer than usual says so until the computer is back", () {
       fakeAsync((async) {
+        // In the fake zone, so the clock moves its timers.
+        restartService = testBridgeRestartTracker(connection: connection, clock: clock);
+        addTearDown(restartService.dispose);
         when(
           () => repository.requestRestart(
             timing: DesktopRestartTiming.now,
@@ -402,7 +407,7 @@ void main() {
         async.flushMicrotasks();
         expect(cubit.state, installing);
 
-        async.elapse(BridgeRestartTracker.slowAfter);
+        clock.elapse(async: async, duration: BridgeRestartTracker.slowAfter);
         expect(
           cubit.state,
           const DesktopRestartOfferState.restarting(
@@ -544,12 +549,15 @@ void main() {
 
       test("a disconnect before the timeout still walks the stages", () {
         fakeAsync((async) {
+          // In the fake zone, so the clock moves its timers.
+          restartService = testBridgeRestartTracker(connection: connection, clock: clock);
+          addTearDown(restartService.dispose);
           final cubit = started(async);
 
           statuses.add(ConnectionStatus.bridgeOffline(config: _config(bridgeId: "bridge")));
           async.flushMicrotasks();
           expect(cubit.state, installing);
-          async.elapse(DesktopRestartOfferCubit.stoppingTimeout * 2);
+          clock.elapse(async: async, duration: DesktopRestartOfferCubit.stoppingTimeout * 2);
           // Still installing; by now it also says it takes longer than usual.
           expect(
             cubit.state,
