@@ -3030,6 +3030,26 @@ void main() {
         await tester.tap(find.byKey(const Key("sesori-todo-run")));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: "$kind: the request");
+        if (answers.contains("allow-for-time")) {
+          // A finger over the answers brings up the last of them.
+          when(
+            () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null),
+          ).thenAnswer((_) async => TodoOutcomeResult.sent);
+          final deny = find.byKey(const Key("sesori-approval-deny-run")).hitTestable();
+          expect(deny, findsNothing);
+          await tester.dragFrom(
+            tester.getTopLeft(find.textContaining("For 24 hours, every command")) + const Offset(40, 10),
+            const Offset(0, -2000),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(deny);
+          await tester.pumpAndSettle();
+          verify(
+            () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null),
+          ).called(1);
+          await tester.tap(find.byKey(const Key("sesori-todo-run")));
+          await tester.pumpAndSettle();
+        }
         for (final answer in answers) {
           final button = find.byKey(Key("sesori-approval-$answer-run"));
           await tester.ensureVisible(button);
