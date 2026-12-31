@@ -775,8 +775,8 @@ reconnect or restart.
   background tasks still run, to resume the sub-agents the restart stopped with a
   message, and to relaunch only what can't be resumed. Claude Code's sub-agents can be
   resumed after a restart of the bridge, an update included: they keep their history,
-  and are told which command was cut off; it isn't run again by itself. No process of
-  theirs stays behind. A sub-agent the user stopped stays stopped. Failure signal:
+  and are told which command was cut off; neither it nor the rest of its shell line runs
+  on, and it isn't run again by itself. No process of theirs stays behind. A sub-agent the user stopped stays stopped. Failure signal:
   "was stopped and won't be resumed" after a restart nobody pressed Stop in.
   For a cut-off turn that notice is the continuation, so the
   session gets no second message and the bridge accepting it acknowledges the
