@@ -116,7 +116,8 @@ class const LongTextView({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final complete = text.loadedBytes >= text.byteLength;
+    // A file that shrank below what is loaded is not complete, but changed.
+    final complete = text.loadedBytes >= text.byteLength && text.more is! LongTextInterrupted;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

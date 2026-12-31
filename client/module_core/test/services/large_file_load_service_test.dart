@@ -73,6 +73,12 @@ void main() {
     );
   });
 
+  /// One folder for each file on disk.
+  List<FileSystemEntity> loadedFolders() => [
+    for (final previews in folder.listSync())
+      if (previews is Directory) ...previews.listSync(),
+  ];
+
   ApiResponse<FilePartResponse> answerOf({required int part, required String changeMark}) {
     final start = part * filePartBytes;
     final end = start + filePartBytes;
@@ -151,7 +157,7 @@ void main() {
     answer(part: 1, response: () => answerOf(part: 1, changeMark: "after"));
 
     expect(await load().last, isA<FileLoadChanged>());
-    expect(folder.listSync(), isEmpty);
+    expect(loadedFolders(), isEmpty);
   });
 
   test("never goes on with another computer's file", () async {
@@ -165,7 +171,7 @@ void main() {
       await load().last,
       isA<FileLoadStopped>().having((event) => event.reason, "reason", FileLoadStopReason.otherComputer),
     );
-    expect(folder.listSync(), isEmpty);
+    expect(loadedFolders(), isEmpty);
   });
 
   test("a cancel deletes what is loaded, also while it waits for the connection", () async {
@@ -177,11 +183,11 @@ void main() {
     });
     await waits.future;
     status.add(const ConnectionStatus.bridgeOffline(config: _config));
-    expect(folder.listSync(), hasLength(1));
+    expect(loadedFolders(), hasLength(1));
 
     await loading.cancel();
 
-    expect(folder.listSync(), isEmpty);
+    expect(loadedFolders(), isEmpty);
   });
 
   test("says before loading that the file does not fit", () async {
@@ -189,7 +195,7 @@ void main() {
 
     expect(await load().single, isA<LargeFileNeedsSpace>());
     verifyNever(() => api.readFilePart(computer: _computer, path: _path, part: 0));
-    expect(folder.listSync(), isEmpty);
+    expect(loadedFolders(), isEmpty);
   });
 
   test("says that the disk filled up while loading", () async {
@@ -197,7 +203,7 @@ void main() {
       part: 0,
       response: () {
         // Writing fails, as on a full disk.
-        for (final entry in folder.listSync()) {
+        for (final entry in loadedFolders()) {
           entry.deleteSync(recursive: true);
         }
         space.set(bytes: 5);

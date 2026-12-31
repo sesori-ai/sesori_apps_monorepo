@@ -38,18 +38,25 @@ void main() {
     expect(File(pagePath).readAsStringSync(), contains('<video src="file.mov" controls playsinline>'));
 
     await storage.delete(filePath: pagePath);
-    expect(temporaryDirectory.listSync(), isEmpty);
+    expect(Directory(path.dirname(path.dirname(pagePath))).listSync(), isEmpty);
     // Deleting it twice is harmless.
     await storage.delete(filePath: pagePath);
   });
 
-  test("clears what earlier runs left, and nothing else", () async {
-    for (final name in ["sesori_video_old", "sesori_preview_old", "recordings"]) {
-      File(path.join(temporaryDirectory.path, name, "file")).createSync(recursive: true);
-    }
+  test("clears what earlier runs left, and nothing of anyone else", () async {
+    // A shared temporary directory can hold folders that sound like ours.
+    final others = [
+      for (final name in ["sesori_video_exports", "sesori_preview_old", "recordings"])
+        File(path.join(temporaryDirectory.path, name, "file"))..createSync(recursive: true),
+    ];
+    final left = await storage.create(extension: ".mov");
 
     await storage.deleteLeftovers();
 
-    expect([for (final entry in temporaryDirectory.listSync()) path.basename(entry.path)], ["recordings"]);
+    expect(File(left).existsSync(), isFalse);
+    expect([for (final other in others) other.existsSync()], everyElement(isTrue));
+    // Nothing left to clear.
+    await storage.deleteLeftovers();
+    expect(File(await storage.create(extension: ".mov")).existsSync(), isTrue);
   });
 }

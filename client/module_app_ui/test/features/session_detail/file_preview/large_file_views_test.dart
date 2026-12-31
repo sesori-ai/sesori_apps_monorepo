@@ -222,6 +222,20 @@ void main() {
       expect(offset(), before);
     });
 
+    testWidgets("still offers to try again when the file shrank below what is loaded", (tester) async {
+      final cubit = await _pump(
+        tester,
+        path: "/a/orders.csv",
+        state: text(
+          loadedBytes: 40 * _megabyte,
+          more: const LongTextInterrupted(reason: FilePreviewInterruption.changed),
+        ),
+      );
+      expect(find.text("It changed on your computer while it was loading."), findsOneWidget);
+      await tester.tap(find.byType(PregoButtonsSolid));
+      verify(cubit.loadMore).called(1);
+    });
+
     testWidgets("has no bar once it is complete", (tester) async {
       await _pump(
         tester,
