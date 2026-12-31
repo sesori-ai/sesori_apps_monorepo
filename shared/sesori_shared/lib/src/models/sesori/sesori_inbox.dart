@@ -182,7 +182,9 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     required int? snoozedUntil,
 
     /// When the page last came back from a snooze, in UTC milliseconds; null when
-    /// it never did, and from older bridges.
+    /// it never did.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit it, which reads as null; apps then keep a returned
+    // item at its old place, without a label. Remove this note once no supported bridge predates it.
     required int? returnedAt,
 
     /// Which of Sesori's first-run questions this page is, shown as a one-tap
@@ -297,7 +299,9 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     required int? snoozedUntil,
 
     /// When the To-do last came back from a snooze, in UTC milliseconds; null when
-    /// it never did, and from older bridges.
+    /// it never did.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit it, which reads as null; apps then keep a returned
+    // item at its old place, without a label. Remove this note once no supported bridge predates it.
     required int? returnedAt,
 
     /// When the user's answer went to Sesori or the agent the To-do is for, in UTC
