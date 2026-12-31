@@ -146,6 +146,16 @@ class const CodexMcpResultContentConverter() extends CodexImageBearingContentLis
   }
 }
 
+/// Also keeps a trace of `structuredContent`, which no row shows, as one more
+/// unknown part.
+class const CodexRolloutMcpResultConverter() extends CodexMcpResultContentConverter {
+  @override
+  List<CodexImageBearingContentDto> fromJson(Object? json) => [
+    ...super.fromJson(json),
+    if (json case {"structuredContent": final Object _}) const CodexImageBearingContentDto.unknown(),
+  ];
+}
+
 class const CodexToolErrorConverter() implements JsonConverter<String?, Object?> {
   @override
   String? fromJson(Object? json) {

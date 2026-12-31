@@ -355,7 +355,8 @@ sub-agent parts.
   as that tool's row alone, live and after a reload; while it runs, the script's
   row shows too. A script that ran a command, called a second tool, printed words
   of its own, failed, went on in the background or ran beside another script
-  keeps its row next to the tool's.
+  keeps its row next to the tool's. So does one whose tool returned something the
+  tool's row leaves out, such as structured data.
 - ACP command authority is adapter-owned, not inferred from execute kind, title,
   or arbitrary content. Antigravity's native alias normalizer and Grok's exact
   terminal-tool metadata feed the same live/replay command merge. Output-only

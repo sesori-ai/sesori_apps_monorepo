@@ -9,6 +9,8 @@ import "package:test/test.dart";
 // Line shapes recorded from Codex 0.180.0.
 const _listTasks = "const r = await tools.mcp__sesori_bridge__list_tasks({}); text(JSON.stringify(r));";
 const _printedResult = '{"content":[{"type":"text","text":"No scheduled tasks."}],"isError":false}';
+const _structuredResult = '{"content":[{"type":"text","text":"Two notes."}],"structuredContent":{"count":2}}';
+const _resourceResult = '{"content":[{"type":"resource_link","uri":"file:///notes.md","name":"notes"}]}';
 const _done = "Script completed\nWall time 0.1 seconds\nOutput:\n";
 
 CodexRolloutLineDto _response(Map<String, Object?> payload) =>
@@ -34,15 +36,16 @@ CodexRolloutLineDto _item(Map<String, Object?> item) => CodexRolloutLineDto.from
   "payload": {"type": "item_completed", "thread_id": "t", "turn_id": "u", "item": item},
 });
 
-CodexRolloutLineDto _call({String id = "exec-1", String server = "sesori_bridge"}) => _item({
-  "type": "McpToolCall",
-  "id": id,
-  "server": server,
-  "tool": "list_tasks",
-  "arguments": <String, Object?>{},
-  "status": "completed",
-  "result": jsonDecode(_printedResult),
-});
+CodexRolloutLineDto _call({String id = "exec-1", String server = "sesori_bridge", String result = _printedResult}) =>
+    _item({
+      "type": "McpToolCall",
+      "id": id,
+      "server": server,
+      "tool": "list_tasks",
+      "arguments": <String, Object?>{},
+      "status": "completed",
+      "result": jsonDecode(result),
+    });
 
 List<String> _replaced(List<CodexRolloutLineDto> lines) {
   final tracker = CodexMcpScriptTracker(
@@ -100,6 +103,17 @@ void main() {
       _script(),
       _call(),
       _output(header: "Script running with cell ID 7\nWall time 10.0 seconds\nOutput:\n"),
+    ],
+    "got structured data the tool's row leaves out": [
+      _script(),
+      _call(result: _structuredResult),
+      _output(printed: [_structuredResult]),
+    ],
+    "got structured data and printed nothing": [_script(), _call(result: _structuredResult), _output()],
+    "got content the tool's row cannot show": [
+      _script(),
+      _call(result: _resourceResult),
+      _output(printed: [_resourceResult]),
     ],
     "called no tool": [_script(), _output()],
     "ran beside another script": [

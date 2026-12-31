@@ -232,7 +232,7 @@ CodexRolloutCompletedMcpToolCallDto _$CodexRolloutCompletedMcpToolCallDtoFromJso
             unknownValue: CodexToolCallStatus.unknown,
           ) ??
           CodexToolCallStatus.unknown,
-      content: const CodexMcpResultContentConverter().fromJson(json['result']),
+      content: const CodexRolloutMcpResultConverter().fromJson(json['result']),
       error: const CodexToolErrorConverter().fromJson(json['error']),
       $type: json['type'] as String?,
     );

@@ -62,7 +62,11 @@ class CodexMcpScriptTracker({required final CodexRolloutToolMapper _rolloutToolM
       case CodexRolloutToolCompletedResult():
         open.remove(payload.callId);
         final call = script.call;
-        return call != null && !script.didMore && script.namesOneTool && _printsOnly(call: call, output: payload.output)
+        return call != null &&
+                !script.didMore &&
+                script.namesOneTool &&
+                _rowShowsAll(call: call) &&
+                _printsOnly(call: call, output: payload.output)
             ? payload.callId
             : null;
       case CodexRolloutToolErrorResult() || null:
@@ -74,6 +78,10 @@ class CodexMcpScriptTracker({required final CodexRolloutToolMapper _rolloutToolM
         return null;
     }
   }
+
+  /// Whether the tool's row has everything the tool returned.
+  bool _rowShowsAll({required CodexRolloutCompletedMcpToolCallDto call}) =>
+      call.content.every((part) => part is! CodexUnknownImageBearingContentDto);
 
   /// Whether the script printed nothing, or only what the tool returned.
   bool _printsOnly({
