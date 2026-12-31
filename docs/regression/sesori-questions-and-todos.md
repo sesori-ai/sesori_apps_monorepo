@@ -21,14 +21,12 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   newest load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
   the shown lists.
 - Waiting pages, open To-dos and bug reports are one list, newest filed first, whatever their priority. An update
-  keeps an item's place. The settled items show below, newest first, in a section that folds them (see Settled sections).
+  keeps an item's place. Items with Sesori, snoozed and done are under filters of their own (see Inbox tab).
 - Every new page and To-do pushes to the phone with its priority; the auth server delivers it only to devices whose
   threshold lets that priority through (high and urgent by default). See [Notifications](notifications.md).
 - The Inbox badge (the phone's tab bar, the desktop panel's tab strip) is the sum of the bridge's question and To-do
-  counts (`SesoriHomeCubit`); the phone tab's heading "Inbox" shows "<n> open" from the loaded lists and hides the
-  pill while loading or failed. The desktop panel leaves the heading out, because its tab strip names and counts
-  the tab. Issue reports (agents' bug reports for Sesori) are no To-do of the user's: the bridge's To-do count and
-  `unread`, and the "<n> open" pill, leave them out.
+  counts (`SesoriHomeCubit`). Issue reports (agents' bug reports for Sesori) are no To-do of the user's: the bridge's
+  To-do count and `unread` leave them out. The Open filter counts them, because it counts what its list shows.
 - The bridge keeps each page's and To-do's read and snooze state, so every surface agrees. A new item is unread;
   `POST /inbox/page/open` reads a page (and still locks it against added questions), and `POST /inbox/item/read`
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
@@ -54,29 +52,36 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   second change to the same item while the first is still on its way says "Still saving your last change to this.
   Try again in a moment."; a choice made in a menu whose item has left the waiting list since says "This is no
   longer waiting in your Inbox." and changes nothing. With a bridge that has no read state, rows have no menu.
-- A snoozed item leaves the open list for a folded "Snoozed · <n>" list, between the waiting items and
-  Answered, first back first; its muted row says "Back at <time>", "Back tomorrow <time>", "Back <weekday> <time>"
-  or "Back <date> <time>" with its summary, opens the item, and has the same menu (no Mark as unread). Only snoozed
-  items left: "Nothing waits for you." stays above the list. Once the bridge wakes it, the item is back in the list at
-  the place of its filing date, unread.
-- With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the With Sesori,
-  Answered and Closed sections when they have items. Rows grow in and out as items come and go, and a page or To-do that settles
-  leaves its waiting row and appears as a new settled row.
+- A snoozed item leaves Open for Snoozed, first back first; its muted row says "Back at <time>", "Back tomorrow
+  <time>", "Back <weekday> <time>" or "Back <date> <time>" beside its priority and other tags, with its summary, opens
+  the item, and has the same menu (no Mark as unread). Once the bridge wakes it, the item is back in Open at the place
+  of its filing date, unread.
+- Rows grow in and out as items come and go. An item that is answered, settled or snoozed leaves the list shown and
+  appears under its new filter.
 
 ### Inbox tab
 
-- Approvals pin on top under "Waiting for your approval" (see Approvals). Below them, every waiting page and every
+- One row of filters stands above the list: Open, With Sesori, Snoozed and Done, one chosen at a time. The first three
+  carry the number of items they list, 0 included; Done has none. Open counts everything it lists, approvals and bug
+  reports included, so it can differ from the badge. The chosen one is filled and says so to a screen reader. At large
+  text the row scrolls sideways.
+- Open is chosen at first, and again after a profile switch; the choice survives reloads and switching tabs, and is not
+  stored. Choosing another filter fades its list in from the top (at once with reduced motion).
+- With nothing to list, the filters say "Nothing waits for you.", "Nothing is with Sesori.", "Nothing is snoozed." and
+  "Nothing is done yet."
+- In Open, approvals pin on top under "Waiting for your approval" (see Approvals). Below them, every waiting page and every
   other open To-do is one flat row in one list, newest filed first, with no headings between them. An update turns a
-  row unread and tags it "Updated" but never moves it. Bug reports are in the same list with their chip. With Sesori
-  (both), Answered (pages) and Closed (To-dos) follow as folded sections.
+  row unread and tags it "Updated" but never moves it. Bug reports are in the same list with their chip.
 - Priority is only styling: Urgent, High and Whenever have a tag, and Urgent and High a 3px bar at the row's leading
   edge. Urgent's bar is orange and High's blue, never red (red stands for unread): `fgWarningPrimary` and
   `borderBrand` in dark, `pointerWarningFill` and `fgBrandPrimary` in light. Normal and an unknown priority show
   nothing.
-- A row says when its item was filed: the time of day for today, else the date, with the year when it isn't this
+- A row says when what its list goes by happened: filed in Open, handed over in With Sesori, settled or finished in
+  Done. A snoozed row has only its return time. It is the time of day for today, else the date, with the year when it isn't this
   one. It sits at the end of the title's line; at large text sizes it moves before the tags and the title gets two
   lines.
-- A row shows a glyph for its kind (a question mark for a page, a checklist for a To-do), the title, a one-line
+- A row shows a glyph for its kind (a question mark for a page, a checklist for a To-do, a bug for a bug
+  report, a shield for an approval), the title, a one-line
   summary, then tags, the priority's first. The whole row opens the item; its text is selectable on desktop.
 - A page's summary is its one question's title when that differs from the page title; otherwise, for a page with one
   choice question, "Answer: <option> / <option>"; otherwise "<n> questions". Its tags are "from <agent>" when
@@ -88,7 +93,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   or withdraw it. A note without Approve or Reject picked decides nothing: Submit is refused, the page stays open with
   the note, and the question says "Pick an option to submit. Your note is kept." Submitting Approve moves the agent; Reject, or rejecting the page, moves nothing. Either way
   Sesori hears the outcome (see [Sesori MCP](sesori-mcp.md)).
-- Answered rows show the muted title, then an outcome tag with its detail: "Answered" with the one answer's text or
+- A done page's row shows the muted title, its outcome tag and the detail in its summary line: "Answered" with the one answer's text or
   option labels, or "<n> answers" ("No answers" for an empty submit); "Rejected" with the user's note, if any; or
   "Withdrawn by Sesori" with Sesori's reason. A row opens the page read-only with the answers filled in, also a page
   older than the inbox's newest 20, which the inbox repository finds by walking the older slices.
@@ -102,15 +107,13 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 
 ### With Sesori
 
-- A page or To-do whose `handedOverAt` is set is listed under "With Sesori · <n>", between the waiting
-  and snoozed items and Answered, pages and To-dos together, newest handed over first. `GET /inbox` sends all of them
-  in `handedOverPages` and `handedOverTodos`; they are not listed or counted under Answered or Closed. The section
-  starts folded, folds like the settled ones, and is gone when empty.
+- A page or To-do whose `handedOverAt` is set is listed under With Sesori, pages and To-dos together, newest handed over
+  first. `GET /inbox` sends all of them in `handedOverPages` and `handedOverTodos`; they are not listed under Done.
 - A row shows the muted title, the outcome tag and the user's note, or "Sesori is working on it" without one. A page
   opens read-only with what the user sent and "With Sesori · You sent <n> answers" (or "With Sesori · Rejected ·
   <note>") at the bottom; a To-do opens closed with "With Sesori · Done" (or Can't do) and the note.
 - An answered To-do moves there at once, a page when the lists load again after its answer. Once its owner completes
-  the work item, the item moves to the top of Answered or Closed, which sort by when an item was finished. Rows grow in
+  the work item, the item moves to the top of Done, which sorts by when an item was finished. Rows grow in
   and out, so nothing jumps.
 - A To-do sent back to refine is there too, as "Refining", read-only, and in no waiting list or count. Closed by its
   owner without another round, it reads "Withdrawn by Sesori" with what Sesori did.
@@ -120,30 +123,26 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - A settled item with a `result` shows its first line in its row in place of the answer or note, and the whole line in
   a "What Sesori did" box when opened: under a page's title, under a To-do's outcome. A To-do open while Sesori settles
   it grows the box in place.
-- A bridge that sends neither list gets the Inbox as it was: no With Sesori section, and answered items go straight to
-  Answered or Closed.
+- With a bridge that sends neither list, With Sesori stays empty and answered items go straight to Done.
 
-### Settled sections
+### Done
 
-- The pages' "Answered · <n>" and the To-dos' "Closed · <n>" headings count every settled item of the profile that is not With Sesori
-  (`settledPageCount`/`settledTodoCount`, or the loaded rows when a just-settled item is not counted yet) and fold
-  their rows. Both start folded. Show and Hide at the heading's end unfold and fold the rows, which open and close
-  in place; the choice is stored per computer and profile (`InboxSectionsStore`) and survives restarts and profile
-  switches. Waiting items are unaffected.
-- Settled rows carry no priority or agent tags and no summary, only the muted title and the outcome tag.
-- An unfolded section that has older items (`olderPages`/`olderTodos` set) ends with "Show older", which loads the
-  next 20 (`GET /inbox/pages/settled` or `GET /inbox/todos/settled` with `?profile=<id>&before=<cursor>&limit=20`) below the
-  shown rows; it spins while loading, reads "Couldn't load older ones. Try again" after a failure, and goes once the
-  oldest item is shown.
+- Settled pages and To-dos that are not With Sesori are one list, newest settled or finished first. The bridge sends
+  them as two (`GET /inbox`'s newest 20 of each, then `GET /inbox/pages/settled` and `GET /inbox/todos/settled` with
+  `?profile=<id>&before=<cursor>&limit=20`), and the app merges them: while one has older items to load, the other's
+  items older than its last loaded one wait, so a row never lands above one already shown.
+- Done rows carry no priority or agent tags, only the muted title, the outcome tag and the result, answer or note.
+- Scrolling near the end loads the next 20 of the list that ends first, under a spinner. After a failure the end reads
+  "Couldn't load older ones. Try again" and loads only on a tap. It goes once the oldest item is shown.
 - A reload keeps the older rows already shown, with newly settled and newly finished items on top, drops the ones given
   back to the user, and keeps the cursor of the list
   that reaches further back. A reload whose newest 20 share no unmoved row with the shown list (more than a slice settled
   meanwhile) starts over from the newest 20 and their cursor, so no item between them is skipped. Rows settled in the
   same millisecond keep the bridge's order, highest id first. A slice that lands after a reload moved the cursor, or
   after a profile switch, is dropped. A profile switch starts from the newest 20 again.
-- In Sesori's chat, an answers card naming several pages, or one no longer loaded, unfolds With Sesori and
-  Answered before showing the Inbox. A card naming several To-dos, or one not loaded while older closed To-dos remain, unfolds With
-  Sesori and Closed before showing the Inbox; one missing with nothing older left says it is gone.
+- In Sesori's chat, an answers card naming several pages, or one no longer loaded, shows the Inbox on Done, or on With
+  Sesori when every item it names is there. So does a card naming several To-dos. One naming a To-do that isn't loaded
+  while older ones remain shows Done; one missing with nothing older left says it is gone.
 
 ### The question page from the Inbox
 
@@ -243,8 +242,8 @@ provided" instead of the fields. The key field, on phone and desktop:
 - An open To-do's row shows the title and a one-line summary as plain text (Sesori's `summary`, or the first non-empty line
   of the details without Markdown marks), then tags: "for <agent>", and "Refining" while the user's
   refine request waits (only with a bridge that has no With Sesori), and "Updated" while it has the orange dot.
-- Under "Closed", settled To-dos (last settled or finished first) show who closed them instead of tags: "Done", "Done · note",
-  "Rejected", "Rejected · note" or "Withdrawn by Sesori · <reason>".
+- Under Done, a settled To-do's tag says who closed it: "Done", "Rejected" or "Withdrawn by Sesori", with the note or
+  reason in its summary line.
 - A row opens the To-do: a sheet on the phone, a dialog under a pointer, and a page inside the desktop panel's
   Inbox tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link to a file's
   absolute path opens the file, as in `file-previews.md`; a link the app won't open answers with "This link can't be
@@ -411,10 +410,10 @@ provided" instead of the fields. The key field, on phone and desktop:
   Inbox it opened from closes too). While
   open it offers one **Dismiss** (settles done with an empty note, then closes) and no note field, Done, Reject or
   Refine. Open chat stays on a closed one.
-- In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from With Sesori or Answered; for
+- In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from With Sesori or Done; for
   several pages, or one the list no longer holds, it shows the Inbox. When it names no page, only To-do
   outcomes, it opens its one To-do the way the Inbox does (a sheet on the phone, the panel or a sheet on desktop),
-  read-only from With Sesori or Closed once settled, and read-only ("This To-do is closed.") even while the lists still hold it open;
+  read-only from With Sesori or Done once settled, and read-only ("This To-do is closed.") even while the lists still hold it open;
   several To-dos show the Inbox (closing a To-do open over its list), and one the loaded lists no longer hold
   answers with "This To-do is no longer in your lists"; while the lists load or after they failed, the Inbox shows
   with its spinner or Retry instead. The "You sent “<title>” back to refine" card opens that To-do, or gives the same
@@ -428,9 +427,9 @@ provided" instead of the fields. The key field, on phone and desktop:
 
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
-| L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Answered once Sesori completes its work item. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the With Sesori section, its rows, opened items, result lines, moves without a jump and an older bridge, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; Answered folded by default, unfolded (kept across a restart), and Show older past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
+| L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Done once Sesori completes its work item. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Done and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; each filter with its count, and Done scrolled past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown (orange dot and "Updated" once it was read); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
 
@@ -453,9 +452,10 @@ provided" instead of the fields. The key field, on phone and desktop:
 - A To-do detail closing a different route, or closing after a refused or failed send.
 - Lists or counts that stay stale after an answer, a reconnect or a profile switch, or another profile's items
   showing.
-- An item in both With Sesori and Answered or Closed, in neither after an answer, or a row jumping as it moves.
-- Older settled rows vanishing or repeating after a reload or Show older, or a fold state leaking to another
-  profile.
+- An item in both With Sesori and Done, in neither after an answer, or a row jumping as it moves.
+- Older Done rows vanishing, repeating or landing above shown ones after a reload or an older slice, or Done loading on
+  without a scroll.
+- A filter's count that differs from its rows, or a chosen filter leaking to another profile.
 - A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
 - An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
 - An answer stored without its work item, two work items for one answer, or one for something the bridge carries out.

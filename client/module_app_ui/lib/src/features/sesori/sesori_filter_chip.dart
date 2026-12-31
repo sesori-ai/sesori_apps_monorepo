@@ -41,50 +41,53 @@ class const SesoriFilterChip({
     };
     // A chip is a control: a drag over the page selects around its label.
     return SelectionContainer.disabled(
-      child: Semantics(
-        selected: isSelected,
-        button: true,
-        // The tap target is taller than the chip, so a tap just above or
-        // below it still lands.
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
-              child: Align(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    mouseCursor: WidgetStateMouseCursor.clickable,
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(PregoRadius.full),
-                    child: AnimatedContainer(
-                      duration: duration,
-                      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: PregoSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
-                        borderRadius: BorderRadius.circular(PregoRadius.full),
-                        border: Border.all(
-                          color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
-                        ),
-                      ),
-                      child: AnimatedDefaultTextStyle(
+      // One button to a screen reader, its label included.
+      child: MergeSemantics(
+        child: Semantics(
+          selected: isSelected,
+          button: true,
+          // The tap target is taller than the chip, so a tap just above or
+          // below it still lands.
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      onTap: onTap,
+                      borderRadius: BorderRadius.circular(PregoRadius.full),
+                      child: AnimatedContainer(
                         duration: duration,
-                        style: textStyle.copyWith(color: foreground),
-                        child: Text.rich(
-                          TextSpan(
-                            text: text,
-                            children: [
-                              if (count case final count?)
-                                TextSpan(
-                                  text: " $count",
-                                  style: isSelected ? null : TextStyle(color: prego.colors.textTertiary),
-                                ),
-                            ],
+                        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: PregoSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
+                          borderRadius: BorderRadius.circular(PregoRadius.full),
+                          border: Border.all(
+                            color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
+                          ),
+                        ),
+                        child: AnimatedDefaultTextStyle(
+                          duration: duration,
+                          style: textStyle.copyWith(color: foreground),
+                          child: Text.rich(
+                            TextSpan(
+                              text: text,
+                              children: [
+                                if (count case final count?)
+                                  TextSpan(
+                                    text: " $count",
+                                    style: isSelected ? null : TextStyle(color: prego.colors.textTertiary),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

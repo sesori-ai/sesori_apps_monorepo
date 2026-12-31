@@ -59,7 +59,7 @@ void main() {
       // Inbox: urgent first, and an answered page below the tab bar
       // scrolls up far enough to open read-only.
       await tester.tap(inboxTab.first);
-      final answered = find.byKey(const Key("sesori-answered-$_answered"));
+      final answered = find.byKey(const Key("sesori-question-$_answered"));
       final waiting = find.byKey(const Key("sesori-question-$_reject"));
       final urgentRow = find.byKey(const Key("sesori-question-$_urgent"));
       final normalRow = find.byKey(const Key("sesori-question-$_normal"));
@@ -70,16 +70,11 @@ void main() {
       expect(_priorityTag(row: normalRow), findsNothing, reason: "a normal page has no priority tag");
       expect(find.byKey(const Key("sesori-priority-bar-$_urgent")), findsOneWidget);
       expect(find.byKey(const Key("sesori-priority-bar-$_normal")), findsNothing);
-      // Answered starts folded, and stays as the user last left it.
-      final answeredHeading = find.byKey(const Key("sesori-settled-heading-answeredPages"));
-      final unfold = find.descendant(of: answeredHeading, matching: find.text(loc.sesoriWorkShowDone));
-      await tester.scrollUntilVisible(answeredHeading, 200, scrollable: find.byType(Scrollable).last);
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, -200), warnIfMissed: false);
-      await tester.pump(const Duration(milliseconds: 500));
-      if (_shows(unfold)) await tester.tap(unfold);
-      await _pumpUntil(tester, () => _shows(answered), "the pages under Answered");
-      await tester.scrollUntilVisible(answered, 200, scrollable: find.byType(Scrollable).last);
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
+      // Answered pages are under Done.
+      await _showFilter(tester, name: "done");
+      await _pumpUntil(tester, () => _shows(answered), "the pages under Done");
+      await tester.scrollUntilVisible(answered, 200, scrollable: _list);
+      await tester.drag(_list, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 500));
       await _step("inbox-scrolled");
       await tester.tap(answered);
@@ -100,9 +95,10 @@ void main() {
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
 
       // Reject a waiting page with a note.
-      await tester.scrollUntilVisible(waiting, -200, scrollable: find.byType(Scrollable).last);
+      await _showFilter(tester, name: "open");
+      await tester.scrollUntilVisible(waiting, 200, scrollable: _list);
       // Bring it clear of the pinned header before tapping.
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, 300), warnIfMissed: false);
+      await tester.drag(_list, const Offset(0, 300), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(waiting);
       final menu = find.byKey(const Key("question-page-menu"));
@@ -116,17 +112,20 @@ void main() {
       await tester.enterText(find.descendant(of: note, matching: find.byType(EditableText)), "Fixture: not needed.");
       await _step("reject-note");
       await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
-      final rejected = find.byKey(const Key("sesori-answered-$_reject"));
-      await _pumpUntil(tester, () => _shows(rejected) && !_shows(waiting), "the rejected page under Answered");
-      await tester.scrollUntilVisible(rejected, 200, scrollable: find.byType(Scrollable).last);
+      final rejected = find.byKey(const Key("sesori-question-$_reject"));
+      await _pumpUntil(tester, () => !_shows(waiting), "the rejected page to leave Open");
+      await _showFilter(tester, name: "done");
+      await _pumpUntil(tester, () => _shows(rejected), "the rejected page under Done");
+      await tester.scrollUntilVisible(rejected, 200, scrollable: _list);
       await _step("rejected");
+      await _showFilter(tester, name: "open");
 
       // A page filed while the app is open shows at once and moves the badge.
       final badgeBefore = _badgeCount(tester, inboxTab);
       _action("file-page");
       final live = find.text(_livePage);
       // The list builds lazily, so search it from the top until the new page shows.
-      final list = tester.state<ScrollableState>(find.ancestor(of: rejected, matching: find.byType(Scrollable)).first);
+      final list = tester.state<ScrollableState>(_list);
       final deadline = DateTime.now().add(const Duration(seconds: 240));
       while (!_shows(live)) {
         if (DateTime.now().isAfter(deadline)) fail("timed out waiting for the page Sesori files while the app is open");
@@ -144,7 +143,7 @@ void main() {
       await _step("live-page");
 
       // To-dos: Done, Refine answered by Sesori, then Reject with a note.
-      // Open To-dos share the list with the waiting pages, above Answered.
+      // Open To-dos share the list with the waiting pages.
       final doneRow = find.byKey(const Key("sesori-todo-$_todoDone"));
       await _scrollToOpenRow(tester, doneRow);
       await _pumpUntil(tester, () => _shows(doneRow), "the open To-dos");
@@ -242,6 +241,17 @@ void main() {
   );
 }
 
+/// The Inbox's list, not its row of filters, which scrolls sideways.
+final Finder _list = find.byWidgetPredicate((widget) => widget is Scrollable && widget.axis == Axis.vertical).last;
+
+/// Chooses the Inbox's filter [name], back in view at the list's top.
+Future<void> _showFilter(WidgetTester tester, {required String name}) async {
+  tester.state<ScrollableState>(_list).position.jumpTo(0);
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(find.byKey(Key("sesori-inbox-filter-$name")));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 /// The open question page is [title], settled as [settled], with nothing left to submit.
 void _expectSettledPage(WidgetTester tester, {required String title, required String settled}) {
   expect(tester.widget<Text>(find.byKey(const Key("question-page-title"))).data, title);
@@ -256,10 +266,9 @@ Finder _priorityTag({required Finder row}) =>
 /// Scrolls the Inbox list from the top until the open [row] shows, then centres
 /// it, clear of the pinned header and the floating tab bar.
 Future<void> _scrollToOpenRow(WidgetTester tester, Finder row) async {
-  final list = find.byType(Scrollable).last;
-  tester.state<ScrollableState>(list).position.jumpTo(0);
+  tester.state<ScrollableState>(_list).position.jumpTo(0);
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.scrollUntilVisible(row, 200, scrollable: list);
+  await tester.scrollUntilVisible(row, 200, scrollable: _list);
   await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
   await tester.pump(const Duration(milliseconds: 500));
 }

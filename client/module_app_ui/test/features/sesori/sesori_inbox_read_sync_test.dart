@@ -19,8 +19,6 @@ class _MockConnectionService() extends Mock implements ConnectionService;
 
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
-class _MockInboxSectionsStore() extends Mock implements InboxSectionsStore;
-
 class _MockFailureReporter() extends Mock implements FailureReporter;
 
 class _MockFileReferenceOpenService() extends Mock implements FileReferenceOpenService;
@@ -81,7 +79,6 @@ void main() {
     final profiles = _MockSesoriProfileService();
     final connection = _MockConnectionService();
     final analytics = _MockProductAnalyticsService();
-    final sections = _MockInboxSectionsStore();
     repository = _MockInboxRepository();
     counts = StreamController<InboxCounts>.broadcast();
     final computer = BehaviorSubject.seeded(
@@ -119,19 +116,12 @@ void main() {
         read: any(named: "read"),
       ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
-    when(
-      () => sections.readExpanded(
-        bridgeId: any(named: "bridgeId"),
-        profileId: any(named: "profileId"),
-      ),
-    ).thenAnswer((_) async => const {});
     // Built inside the test, so its streams run on the test's fake clock.
     createCubit = () => InboxCubit(
       profileService: profiles,
       inboxRepository: repository,
       connectionService: connection,
       productAnalyticsService: analytics,
-      sectionsStore: sections,
       noteDrafts: TodoNoteDraftRepository(),
       fileReferenceOpener: _MockFileReferenceOpenService(),
       // No page here is marked for the opening, so nothing is reported.
