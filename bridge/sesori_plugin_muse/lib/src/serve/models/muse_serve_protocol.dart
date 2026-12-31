@@ -2,7 +2,10 @@
 // notifications the Muse Code plugin sends or reads. Field names follow
 // `muse schema generate-ts` for Muse 1.4.28; 1.5.1 and 1.5.5 only added fields and the `steered`
 // compact status. MSP enums are open, so every enum read from Muse falls back to `unknown`.
+import "package:acp_plugin/acp_plugin.dart" show logUnknownOptionKind;
 import "package:freezed_annotation/freezed_annotation.dart";
+
+import "../../muse_identity.dart";
 
 part "muse_serve_protocol.freezed.dart";
 part "muse_serve_protocol.g.dart";
@@ -557,11 +560,17 @@ sealed class MuseSessionNameChangedParams with _$MuseSessionNameChangedParams {
 sealed class MuseApprovalChoice with _$MuseApprovalChoice {
   const factory({
     required String choiceId,
-    @JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) required MuseApprovalDecision decision,
+    @JsonKey(fromJson: _approvalDecisionFromJson) required MuseApprovalDecision decision,
     required String label,
   }) = _MuseApprovalChoice;
 
   factory fromJson(Map<String, dynamic> json) => _$MuseApprovalChoiceFromJson(json);
+}
+
+MuseApprovalDecision _approvalDecisionFromJson(String name) {
+  final decision = MuseApprovalDecision.values.asNameMap()[name] ?? MuseApprovalDecision.unknown;
+  if (decision == MuseApprovalDecision.unknown) logUnknownOptionKind(harness: MusePluginIdentity.id, kind: name);
+  return decision;
 }
 
 /// What an approval is about. `kind` is open-ended text in MSP.

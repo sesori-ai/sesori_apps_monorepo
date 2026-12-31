@@ -7,7 +7,10 @@ part of 'muse_serve_protocol.dart';
 // **************************************************************************
 
 Map<String, dynamic> _$MuseClientInfoToJson(_MuseClientInfo instance) =>
-    <String, dynamic>{'name': instance.name, 'version': instance.version};
+    <String, dynamic>{
+      'name': instance.name,
+      'version': instance.version,
+    };
 
 Map<String, dynamic> _$MuseClientCapabilitiesToJson(
   _MuseClientCapabilities instance,
@@ -83,7 +86,10 @@ Map<String, dynamic> _$MuseSessionListParamsToJson(
 };
 
 Map<String, dynamic> _$MuseTextInputPartToJson(MuseTextInputPart instance) =>
-    <String, dynamic>{'text': instance.text, 'type': instance.$type};
+    <String, dynamic>{
+      'text': instance.text,
+      'type': instance.$type,
+    };
 
 Map<String, dynamic> _$MuseImageInputPartToJson(MuseImageInputPart instance) =>
     <String, dynamic>{
@@ -120,7 +126,9 @@ Map<String, dynamic> _$MuseModelListParamsToJson(
 ) => <String, dynamic>{'sessionId': ?instance.sessionId};
 
 Map<String, dynamic> _$MuseModelSelectionToJson(_MuseModelSelection instance) =>
-    <String, dynamic>{'modelId': instance.modelId};
+    <String, dynamic>{
+      'modelId': instance.modelId,
+    };
 
 Map<String, dynamic> _$MuseSessionSetModelParamsToJson(
   _MuseSessionSetModelParams instance,
@@ -453,24 +461,9 @@ _MuseSessionNameChangedParams _$MuseSessionNameChangedParamsFromJson(
 _MuseApprovalChoice _$MuseApprovalChoiceFromJson(Map json) =>
     _MuseApprovalChoice(
       choiceId: json['choiceId'] as String,
-      decision: $enumDecode(
-        _$MuseApprovalDecisionEnumMap,
-        json['decision'],
-        unknownValue: MuseApprovalDecision.unknown,
-      ),
+      decision: _approvalDecisionFromJson(json['decision'] as String),
       label: json['label'] as String,
     );
-
-const _$MuseApprovalDecisionEnumMap = {
-  MuseApprovalDecision.approved: 'approved',
-  MuseApprovalDecision.approvedForSession: 'approvedForSession',
-  MuseApprovalDecision.approvedPolicyAmendment: 'approvedPolicyAmendment',
-  MuseApprovalDecision.denied: 'denied',
-  MuseApprovalDecision.deniedPolicyAmendment: 'deniedPolicyAmendment',
-  MuseApprovalDecision.timedOut: 'timedOut',
-  MuseApprovalDecision.abort: 'abort',
-  MuseApprovalDecision.unknown: 'unknown',
-};
 
 _MuseApprovalSubject _$MuseApprovalSubjectFromJson(Map json) =>
     _MuseApprovalSubject(

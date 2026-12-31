@@ -52,3 +52,4 @@ export "src/repositories/trackers/acp_child_session_tracker.dart";
 // factory a descriptor uses to run an ACP agent under the bridge's lifecycle.
 export "src/runtime/acp_bridge_plugin.dart";
 export "src/runtime/host_process_acp_factory.dart";
+export "src/unknown_option_kind_log.dart" show logUnknownOptionKind;

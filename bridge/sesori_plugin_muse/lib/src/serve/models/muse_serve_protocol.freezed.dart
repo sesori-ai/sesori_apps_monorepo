@@ -4010,7 +4010,7 @@ as String,
 /// @nodoc
 mixin _$MuseApprovalChoice {
 
- String get choiceId;@JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) MuseApprovalDecision get decision; String get label;
+ String get choiceId;@JsonKey(fromJson: _approvalDecisionFromJson) MuseApprovalDecision get decision; String get label;
 /// Create a copy of MuseApprovalChoice
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4046,7 +4046,7 @@ abstract mixin class $MuseApprovalChoiceCopyWith<$Res>  {
   factory $MuseApprovalChoiceCopyWith(MuseApprovalChoice value, $Res Function(MuseApprovalChoice) _then) = _$MuseApprovalChoiceCopyWithImpl;
 @useResult
 $Res call({
- String choiceId,@JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) MuseApprovalDecision decision, String label
+ String choiceId,@JsonKey(fromJson: _approvalDecisionFromJson) MuseApprovalDecision decision, String label
 });
 
 
@@ -4080,11 +4080,11 @@ as String,
 @JsonSerializable(createToJson: false)
 
 class _MuseApprovalChoice implements MuseApprovalChoice {
-  const _MuseApprovalChoice({required this.choiceId, @JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) required this.decision, required this.label});
+  const _MuseApprovalChoice({required this.choiceId, @JsonKey(fromJson: _approvalDecisionFromJson) required this.decision, required this.label});
   factory _MuseApprovalChoice.fromJson(Map<String, dynamic> json) => _$MuseApprovalChoiceFromJson(json);
 
 @override final  String choiceId;
-@override@JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) final  MuseApprovalDecision decision;
+@override@JsonKey(fromJson: _approvalDecisionFromJson) final  MuseApprovalDecision decision;
 @override final  String label;
 
 /// Create a copy of MuseApprovalChoice
@@ -4119,7 +4119,7 @@ abstract mixin class _$MuseApprovalChoiceCopyWith<$Res> implements $MuseApproval
   factory _$MuseApprovalChoiceCopyWith(_MuseApprovalChoice value, $Res Function(_MuseApprovalChoice) _then) = __$MuseApprovalChoiceCopyWithImpl;
 @override @useResult
 $Res call({
- String choiceId,@JsonKey(unknownEnumValue: MuseApprovalDecision.unknown) MuseApprovalDecision decision, String label
+ String choiceId,@JsonKey(fromJson: _approvalDecisionFromJson) MuseApprovalDecision decision, String label
 });
 
 

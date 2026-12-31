@@ -6,6 +6,7 @@ import "package:muse_plugin/src/muse_binary.dart";
 import "package:muse_plugin/src/serve/models/muse_serve_events.dart";
 import "package:muse_plugin/src/serve/models/muse_serve_protocol.dart";
 import "package:muse_plugin/src/serve/muse_serve_client.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:test/test.dart";
 
 import "../fixtures/muse_serve_fixtures.dart";
@@ -318,6 +319,23 @@ void main() {
     expect(process.written[process.written.length - 2], {"jsonrpc": "2.0", "id": 7, "result": <String, dynamic>{}});
     expect(process.written.last["id"], 8);
     expect((process.written.last["error"] as Map<String, dynamic>)["code"], -32601);
+  });
+
+  test("an unknown approval decision is logged without the choice's label or id", () {
+    final logged = StringBuffer();
+    final sink = Log.sink;
+    Log.sink = logged.write;
+    addTearDown(() => Log.sink = sink);
+
+    final choice = MuseApprovalChoice.fromJson({
+      "choiceId": "private id",
+      "decision": "approvedOnMoon",
+      "label": "private label",
+    });
+
+    expect(choice.decision, MuseApprovalDecision.unknown);
+    expect("$logged", contains("[muse] unknown approval option kind: approvedOnMoon"));
+    expect("$logged", isNot(contains("private")));
   });
 
   test("server requests arrive typed; anything but an approval is unsupported", () async {

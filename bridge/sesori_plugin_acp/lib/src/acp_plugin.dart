@@ -20,6 +20,7 @@ import "models/acp_scoped_stop.dart";
 import "repositories/acp_session_config_repository.dart";
 import "repositories/mappers/acp_replay_invocation_mapper.dart";
 import "repositories/trackers/acp_child_session_tracker.dart";
+import "unknown_option_kind_log.dart";
 
 /// Preferred live activation method when both capabilities are advertised.
 enum AcpResidencyPreference() {
@@ -664,6 +665,7 @@ abstract class AcpPlugin({
   void handleAgentServerRequest({required AcpServerRequest request}) {
     final registry = _approvalRegistry;
     if (registry == null) return;
+    logUnknownAcpOptionKinds(harness: id, request: request);
     final attribution = _serverRequestAttribution(request: request);
     switch (attribution) {
       case AcpToolCallSessionFound(:final sessionId) when childSessionTracker.isDeleted(sessionId: sessionId):
