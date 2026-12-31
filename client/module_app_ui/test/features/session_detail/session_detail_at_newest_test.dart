@@ -216,10 +216,11 @@ void main() {
   /// Scrolls back until the line "Answer 5.6" sits in the page, and says where.
   Future<double> scrollBack(WidgetTester tester) async {
     final line = text("Answer 5.6");
-    while (line.evaluate().isEmpty) {
+    for (var jumps = 0; line.evaluate().isEmpty && jumps < 40; jumps++) {
       position(tester).jumpTo(position(tester).pixels + 200);
       await tester.pumpAndSettle();
     }
+    expect(line, findsOneWidget);
     position(tester).jumpTo(position(tester).pixels + 160 - tester.getTopLeft(line).dy);
     await tester.pumpAndSettle();
     return tester.getTopLeft(line).dy;
