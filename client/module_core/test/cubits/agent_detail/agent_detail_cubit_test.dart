@@ -1163,7 +1163,8 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.error(GenericError()));
       when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
-        (_) async => ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true)),
+        (_) async =>
+            ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true, orchestratorOutage: null)),
       );
       expect(await cubit.refresh(), AgentDetailRefresh.failed);
 
