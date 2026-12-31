@@ -38,9 +38,6 @@ class const ChatPromptsView({
   /// Caps the lists' width, centred; null spans the pane.
   required final double? maxWidth,
 
-  /// Whether the chat is archived, where only the user's messages can be searched.
-  required final bool isArchived,
-
   /// The size of the chips that narrow a search to one side.
   required final PregoFilterChipSize filterChipSize,
 
@@ -70,7 +67,6 @@ class const ChatPromptsView({
           create: (_) => MessageSearchCubit(
             sessionRepository: repository,
             sessionId: sessionId,
-            isArchived: isArchived,
           ),
         ),
       ],

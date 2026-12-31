@@ -848,7 +848,6 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
                                 sessionId: _body.sessionId,
                                 anchorMessageId: prompts.anchorMessageId,
                                 maxWidth: pageChrome?.columnWidths.transcript,
-                                isArchived: promptsState.isArchived,
                                 filterChipSize: pageChrome?.searchChipSize ?? PregoFilterChipSize.regular,
                                 autofocusSearch: pageChrome != null,
                                 onLoadThrough: _loadForPrompts,

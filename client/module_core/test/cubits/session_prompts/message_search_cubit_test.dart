@@ -52,7 +52,7 @@ void main() {
 
   /// Runs [body] with a cubit on a clock that only [FakeAsync.elapse] moves.
   void withCubit(void Function({required FakeAsync time, required MessageSearchCubit cubit}) body) => fakeAsync((time) {
-    final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: false);
+    final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1");
     body(time: time, cubit: cubit);
     unawaited(cubit.close());
     time.flushMicrotasks();
@@ -173,8 +173,7 @@ void main() {
   test(
     "nothing shows once the screen has closed",
     () => fakeAsync((time) {
-      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: false)
-        ..search(query: "cake");
+      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1")..search(query: "cake");
       time.elapse(pause);
       unawaited(cubit.close());
       time.flushMicrotasks();
@@ -450,21 +449,6 @@ void main() {
       );
       expect(activeOf(cubit: cubit).found?.search, own);
       expect(activeOf(cubit: cubit).found?.total, 7);
-    }),
-  );
-
-  test(
-    "an archived chat searches the prompts alone",
-    () => fakeAsync((time) {
-      promptsHold();
-      final cubit = MessageSearchCubit(sessionRepository: repository, sessionId: "s1", isArchived: true)
-        ..search(query: "cake");
-      time.elapse(const Duration(minutes: 1));
-      expect(asked, isEmpty);
-      expect(idsOf(cubit: cubit), ["p3", "p1"]);
-      expect(cubit.state.scope, isA<MessageSearchRepliesLeftOut>());
-      unawaited(cubit.close());
-      time.flushMicrotasks();
     }),
   );
 }

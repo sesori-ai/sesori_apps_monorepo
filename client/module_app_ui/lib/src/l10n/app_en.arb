@@ -2144,10 +2144,6 @@
   "@transcriptSearchRepliesPending": {
     "description": "Under the search field of Sesori's chat while the computer still prepares Sesori's replies for searching."
   },
-  "transcriptSearchRepliesLeftOut": "Only your messages can be searched in this chat.",
-  "@transcriptSearchRepliesLeftOut": {
-    "description": "Under the search field of an archived chat, where Sesori's replies can't be searched."
-  },
   "transcriptPromptsNoDate": "No date",
   "@transcriptPromptsNoDate": {
     "description": "Day header of the Prompts screen over prompts whose send time is unknown."

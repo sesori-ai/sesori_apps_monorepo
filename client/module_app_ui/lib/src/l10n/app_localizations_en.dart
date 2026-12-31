@@ -2623,9 +2623,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transcriptSearchRepliesPending => 'Only your messages can be searched right now.';
 
   @override
-  String get transcriptSearchRepliesLeftOut => 'Only your messages can be searched in this chat.';
-
-  @override
   String get transcriptPromptsNoDate => 'No date';
 
   @override

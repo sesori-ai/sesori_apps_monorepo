@@ -40,9 +40,6 @@ const _kAskAgainAfter = Duration(seconds: 3);
 class MessageSearchCubit({
   required final SessionRepository _sessionRepository,
   required final String _sessionId,
-
-  /// Whether the session is archived, whose replies can't be searched.
-  required bool isArchived,
 }) extends Cubit<MessageSearchState> {
   static const pageSize = 50;
   static const _everyone = MessageSearchEveryone(filter: MessageSearchFilter.all);
@@ -72,7 +69,7 @@ class MessageSearchCubit({
   /// The full answer to the search whose own matches the user is holding.
   SessionSearchAvailable? _heldAnswer;
 
-  this : super(MessageSearchIdle(query: "", scope: isArchived ? const MessageSearchRepliesLeftOut() : _everyone));
+  this : super(MessageSearchIdle(query: "", scope: _everyone));
 
   void search({required String query}) {
     final words = query.trim();
@@ -98,7 +95,6 @@ class MessageSearchCubit({
           scope: switch (current.scope) {
             MessageSearchEveryone() => _everyone,
             final MessageSearchRepliesPending scope => scope,
-            final MessageSearchRepliesLeftOut scope => scope,
           },
         ),
       );
@@ -157,11 +153,6 @@ class MessageSearchCubit({
     );
     Future<SessionSearchResult>? beside;
     Future<SessionSearchResult> searchPrompts() => beside ??= _findPrompts();
-    if (scope is MessageSearchRepliesLeftOut) {
-      final result = await searchPrompts();
-      if (!isClosed && search == _searches) _show(result: result, search: search, scope: scope);
-      return;
-    }
     var isAnswered = false;
     // A failure is not shown, as the search these run beside may still answer.
     void showOwnAfter({required SessionSearchResult own, required MessageSearchScope scope}) {
@@ -225,7 +216,7 @@ class MessageSearchCubit({
     }
     final scope = switch (state.scope) {
       final MessageSearchEveryone scope => scope,
-      MessageSearchRepliesPending() || MessageSearchRepliesLeftOut() => _everyone,
+      MessageSearchRepliesPending() => _everyone,
     };
     _show(result: result, search: search, scope: scope);
   }
@@ -318,9 +309,7 @@ class MessageSearchCubit({
   static SessionSearchAuthor? _authorOf({required MessageSearchScope scope}) => switch (scope) {
     MessageSearchEveryone(filter: MessageSearchFilter.you) => SessionSearchAuthor.user,
     MessageSearchEveryone(filter: MessageSearchFilter.sesori) => SessionSearchAuthor.sesori,
-    MessageSearchEveryone(filter: MessageSearchFilter.all) ||
-    MessageSearchRepliesPending() ||
-    MessageSearchRepliesLeftOut() => null,
+    MessageSearchEveryone(filter: MessageSearchFilter.all) || MessageSearchRepliesPending() => null,
   };
 
   /// The matching prompts by the search every bridge has, all at once.

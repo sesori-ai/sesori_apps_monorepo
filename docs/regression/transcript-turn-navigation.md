@@ -218,8 +218,7 @@ stored or sent to the bridge.
   takes the filter's place. The app keeps asking, and once the replies can be
   searched the line gives way to the filter and the full matches cross-fade in
   by themselves, but only once the user has let go of the list and it rests.
-  Matches that turn out the same stay where they are. An archived chat says
-  "Only your messages can be searched in this chat." from the start.
+  Matches that turn out the same stay where they are.
 - The search opens from "Search", the first row of the three-dot menu in the
   phone's header, on any tab and always over the chat, and from the search
   button beside the panel's in the computer's toolbar. Both are there only

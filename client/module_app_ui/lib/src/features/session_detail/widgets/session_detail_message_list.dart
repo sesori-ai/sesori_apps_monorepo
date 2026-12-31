@@ -924,8 +924,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }
 
   /// Holds the user message [messageId]'s row where a pinned message's tap
-  /// lands it, on the pin line, and any other message's under its prompt's pin. A message that is gone moves nothing. Like any hold,
-  /// this stops following. [landed] completes once the hold ends.
+  /// lands it, on the pin line, and any other message's under its prompt's pin.
+  /// A message that is gone moves nothing. Like any hold, this stops following.
+  /// [landed] completes once the hold ends.
   void _jumpToMessage({required String messageId, required Completer<void> landed}) {
     final index = widget.messages.indexWhere((message) => message.info.id == messageId);
     if (index < 0) return landed.complete();

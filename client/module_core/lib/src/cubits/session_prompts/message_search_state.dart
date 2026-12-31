@@ -25,10 +25,6 @@ final class const MessageSearchEveryone({required final MessageSearchFilter filt
 /// Only the user's own messages, as the bridge has yet to read the replies.
 final class const MessageSearchRepliesPending() extends MessageSearchScope;
 
-/// Only the user's own messages, for good: an archived chat's replies are not
-/// kept for searching.
-final class const MessageSearchRepliesLeftOut() extends MessageSearchScope;
-
 enum MessageSearchFilter() {
   all,
   you,

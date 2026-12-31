@@ -80,8 +80,6 @@ class const MessageSearchScopeRow({
         );
       case MessageSearchRepliesPending():
         return _Note(key: const ValueKey("pending"), text: loc.transcriptSearchRepliesPending);
-      case MessageSearchRepliesLeftOut():
-        return _Note(key: const ValueKey("leftOut"), text: loc.transcriptSearchRepliesLeftOut);
     }
   }
 }

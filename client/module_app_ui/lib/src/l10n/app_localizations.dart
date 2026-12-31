@@ -4354,12 +4354,6 @@ abstract class AppLocalizations {
   /// **'Only your messages can be searched right now.'**
   String get transcriptSearchRepliesPending;
 
-  /// Under the search field of an archived chat, where Sesori's replies can't be searched.
-  ///
-  /// In en, this message translates to:
-  /// **'Only your messages can be searched in this chat.'**
-  String get transcriptSearchRepliesLeftOut;
-
   /// Day header of the Prompts screen over prompts whose send time is unknown.
   ///
   /// In en, this message translates to:

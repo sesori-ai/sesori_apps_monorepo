@@ -66,7 +66,6 @@ void main() {
   late LoadThroughOutcome outcome;
   late bool isPageHeld;
   late List<Completer<void>> held;
-  late bool isArchived;
 
   setUpAll(() => registerFallbackValue(const SessionPromptPagePosition.newest()));
 
@@ -77,7 +76,6 @@ void main() {
     outcome = const LoadThroughLoaded();
     isPageHeld = false;
     held = [];
-    isArchived = false;
     when(
       () => repository.getPromptPage(
         sessionId: "s1",
@@ -146,7 +144,6 @@ void main() {
             sessionId: "s1",
             anchorMessageId: anchor,
             maxWidth: null,
-            isArchived: isArchived,
             filterChipSize: PregoFilterChipSize.regular,
             autofocusSearch: false,
             onLoadThrough: ({required messageId, required seq}) async {
@@ -407,16 +404,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(line), findsNothing);
       expect(find.byKey(const Key("message-search-all")), findsOneWidget);
-      expect(find.text("1 match"), findsOneWidget);
-    });
-
-    testWidgets("are left out of an archived chat, which says so", (tester) async {
-      tester.view.physicalSize = const Size(390, 800);
-      isArchived = true;
-      promptsFound(numbers: [120]);
-      await pump(tester: tester, anchor: null, textScale: 1);
-      await searchCake(tester);
-      expect(find.text("Only your messages can be searched in this chat."), findsOneWidget);
       expect(find.text("1 match"), findsOneWidget);
     });
   });
