@@ -215,6 +215,25 @@ reconnect or restart.
   index, so a v1.9.0 bridge, which has neither route, is never asked, and the
   app treats any search error, a 404 included, as an ordinary failure with
   Retry.
+- Chat search (`POST /session/search`) finds a query in the whole text of the
+  user's messages and the agent's replies in one of Sesori's own chats, newest
+  first, in pages with a cursor, the total, and each match's author, date and
+  excerpt. It can be limited to one author. Notices, automation, errors,
+  thinking and tool output are never found; an image-only prompt is found by
+  its file name. The query matches literally, ignoring case and accents; one
+  of one or two letters ignores only the case of ASCII letters. The searched
+  texts are the stored ones, so a value masked there stays masked, and the
+  query is never logged. An empty session id, a limit below one and an unknown
+  author are 400s; the route never answers 404.
+- The bridge keeps a copy of those texts and a trigram index over them in the
+  history store. After a start it compares each of Sesori's chats with them in
+  the background, 250 messages at a time, without delaying the start; later it
+  compares only the messages written since, right before a search reads. So an
+  edited, deleted or re-read message is right in the next search, also one that
+  an older bridge wrote in between, which knows nothing of the copy. A search
+  whose texts aren't ready within 3 seconds, and one in an agent's, another
+  session's or an archived chat, answers `notIndexed`, and the app searches the
+  prompts instead. Deleting a chat deletes its texts and index entries with it.
 - The load-through (`POST /session/messages/through`) returns, in one
   response, every message from a chosen prompt's `seq` (`throughSeq`) up to
   the app's oldest loaded cursor (`before`), through the same read path as a
