@@ -18,6 +18,8 @@ void main() {
       retention: PageSecretRetention.ephemeral,
       sessionId: "ses",
       sessionTitle: "Release",
+      reason: null,
+      timeOffer: null,
     );
     expect(
       [

@@ -220,7 +220,14 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     required String todoId,
     required SesoriApprovalDecision decision,
   }) => _api.answerApproval(
-    request: AnswerApprovalRequest(todoId: todoId, decision: decision, note: null, key: null, attemptId: null),
+    request: AnswerApprovalRequest(
+      todoId: todoId,
+      decision: decision,
+      allowForSeconds: null,
+      note: null,
+      key: null,
+      attemptId: null,
+    ),
   );
 
   /// Asks Sesori [question] about the open To-do [todoId], replacing any

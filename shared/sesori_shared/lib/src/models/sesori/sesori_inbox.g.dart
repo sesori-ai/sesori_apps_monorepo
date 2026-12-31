@@ -376,6 +376,12 @@ SesoriApprovalSecretRun _$SesoriApprovalSecretRunFromJson(Map json) => SesoriApp
   ),
   sessionId: json['sessionId'] as String,
   sessionTitle: json['sessionTitle'] as String?,
+  reason: json['reason'] as String?,
+  timeOffer: json['timeOffer'] == null
+      ? null
+      : SesoriSecretTimeOffer.fromJson(
+          Map<String, dynamic>.from(json['timeOffer'] as Map),
+        ),
   $type: json['type'] as String?,
 );
 
@@ -390,6 +396,8 @@ Map<String, dynamic> _$SesoriApprovalSecretRunToJson(
   'retention': _$PageSecretRetentionEnumMap[instance.retention]!,
   'sessionId': instance.sessionId,
   'sessionTitle': ?instance.sessionTitle,
+  'reason': ?instance.reason,
+  'timeOffer': ?instance.timeOffer?.toJson(),
   'type': instance.$type,
 };
 
@@ -563,6 +571,18 @@ _McpServerSetupAgent _$McpServerSetupAgentFromJson(Map json) => _McpServerSetupA
 Map<String, dynamic> _$McpServerSetupAgentToJson(
   _McpServerSetupAgent instance,
 ) => <String, dynamic>{'id': instance.id, 'name': instance.name};
+
+_SesoriSecretTimeOffer _$SesoriSecretTimeOfferFromJson(Map json) => _SesoriSecretTimeOffer(
+  askedMinutes: (json['askedMinutes'] as num?)?.toInt(),
+  secretExpiresAt: (json['secretExpiresAt'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$SesoriSecretTimeOfferToJson(
+  _SesoriSecretTimeOffer instance,
+) => <String, dynamic>{
+  'askedMinutes': ?instance.askedMinutes,
+  'secretExpiresAt': ?instance.secretExpiresAt,
+};
 
 _SesoriInboxTodoMcpSignIn _$SesoriInboxTodoMcpSignInFromJson(Map json) => _SesoriInboxTodoMcpSignIn(
   inventory: McpInventoryRequest.fromJson(
@@ -800,6 +820,7 @@ _AnswerApprovalRequest _$AnswerApprovalRequestFromJson(Map json) => _AnswerAppro
     json['decision'],
     unknownValue: SesoriApprovalDecision.unknown,
   ),
+  allowForSeconds: (json['allowForSeconds'] as num?)?.toInt(),
   note: json['note'] as String?,
   key: json['key'] as String?,
   attemptId: json['attemptId'] as String?,
@@ -810,6 +831,7 @@ Map<String, dynamic> _$AnswerApprovalRequestToJson(
 ) => <String, dynamic>{
   'todoId': instance.todoId,
   'decision': _$SesoriApprovalDecisionEnumMap[instance.decision]!,
+  'allowForSeconds': ?instance.allowForSeconds,
   'note': ?instance.note,
   'key': ?instance.key,
   'attemptId': ?instance.attemptId,
@@ -819,6 +841,7 @@ const _$SesoriApprovalDecisionEnumMap = {
   SesoriApprovalDecision.approve: 'approve',
   SesoriApprovalDecision.deny: 'deny',
   SesoriApprovalDecision.alwaysAllow: 'alwaysAllow',
+  SesoriApprovalDecision.allowForTime: 'allowForTime',
   SesoriApprovalDecision.unknown: 'unknown',
 };
 

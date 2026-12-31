@@ -34,6 +34,7 @@ import "package:sesori_bridge/src/repositories/known_project_folder_repository.d
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
+import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
@@ -1660,12 +1661,18 @@ void main() {
 
         expect(secretRuns.moves, [(from: agent.sessionId, to: moved.sessionId)], reason: "its waiting runs follow");
         final caller = SesoriToolCaller(sessionId: moved.sessionId);
-        expect(await runs.run(caller: caller, secretId: "sec-p", command: "deploy"), isA<SecretRunStarted>());
+        expect(
+          await runs.run(caller: caller, secretId: "sec-p", command: "deploy", allowForMinutes: null, reason: null),
+          isA<SecretRunStarted>(),
+        );
         await pumpEventQueue();
         expect(commands.environments, [
           {"SESORI_SECRET": "k-123"},
         ]);
-        expect(await runs.run(caller: caller, secretId: "sec-e", command: "deploy"), isA<SecretRunWaiting>());
+        expect(
+          await runs.run(caller: caller, secretId: "sec-e", command: "deploy", allowForMinutes: null, reason: null),
+          isA<SecretRunWaiting>(),
+        );
         for (final id in ["sec-p", "sec-e"]) {
           expect(
             runs.wasGiven(secretId: id, sessionId: moved.sessionId),
@@ -1693,7 +1700,13 @@ void main() {
         addTearDown(answers.dispose);
         secretRuns.waiting = runs;
         final caller = SesoriToolCaller(sessionId: agent.sessionId);
-        final started = await runs.run(caller: caller, secretId: "sec-e", command: "deploy");
+        final started = await runs.run(
+          caller: caller,
+          secretId: "sec-e",
+          command: "deploy",
+          allowForMinutes: null,
+          reason: null,
+        );
         final runId = switch (started) {
           SecretRunWaiting(:final runId) => runId,
           SecretRunStarted() => fail("the run did not ask"),
@@ -1710,6 +1723,8 @@ void main() {
           caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
           secretId: "sec-e",
           command: "check",
+          allowForMinutes: null,
+          reason: null,
         );
 
         await service.retireAgent(
@@ -1724,7 +1739,7 @@ void main() {
         expect([for (final todo in await inbox.openApprovals()) todo.id], [keptId]);
         for (final id in [runId, saveId]) {
           expect(
-            await inbox.answerApproval(todoId: id, decision: SesoriApprovalDecision.approve),
+            await inbox.answerApproval(todoId: id, answer: const ApprovalApproved()),
             isA<TodoSettleAlreadySettled>(),
           );
         }

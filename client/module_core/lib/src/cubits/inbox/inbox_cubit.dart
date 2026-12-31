@@ -325,7 +325,7 @@ class InboxCubit({
   /// as done and a denied one as "can't do", as shown here until the reload.
   Future<TodoOutcomeResult> answerApproval({required String todoId, required SesoriApprovalDecision decision}) {
     final (kind, approved) = switch (decision) {
-      SesoriApprovalDecision.approve => (TodoOutcomeKind.approve, true),
+      SesoriApprovalDecision.approve || SesoriApprovalDecision.allowForTime => (TodoOutcomeKind.approve, true),
       SesoriApprovalDecision.alwaysAllow => (TodoOutcomeKind.alwaysAllow, true),
       SesoriApprovalDecision.deny || SesoriApprovalDecision.unknown => (TodoOutcomeKind.deny, false),
     };

@@ -460,6 +460,13 @@ sealed class SesoriInboxApproval with _$SesoriInboxApproval implements SesoriInb
     /// The asking session, and its title; null when it has none.
     required String sessionId,
     required String? sessionTitle,
+
+    /// Why the agent asks, in one short sentence of its own; null when it gave
+    /// none.
+    required String? reason,
+
+    /// What the user may allow for a time; null from a bridge that can't.
+    required SesoriSecretTimeOffer? timeOffer,
   }) = SesoriApprovalSecretRun;
 
   /// Let the PR monitor run [command] each time it posts a PR reply, and
@@ -560,6 +567,21 @@ sealed class McpServerSetupAgent with _$McpServerSetupAgent {
   factory fromJson(Map<String, dynamic> json) => _$McpServerSetupAgentFromJson(json);
 }
 
+/// The time a secret run's approval may be allowed for.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriSecretTimeOffer with _$SesoriSecretTimeOffer {
+  const factory({
+    /// How long the agent asked for; null when it named no time.
+    required int? askedMinutes,
+
+    /// When the secret is deleted, which ends every time; null for one kept
+    /// until the user removes it.
+    required int? secretExpiresAt,
+  }) = _SesoriSecretTimeOffer;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriSecretTimeOfferFromJson(json);
+}
+
 /// How the user answers an approval To-do.
 enum SesoriApprovalDecision() {
   @JsonValue("approve")
@@ -572,6 +594,12 @@ enum SesoriApprovalDecision() {
   /// by the sessions that received it.
   @JsonValue("alwaysAllow")
   alwaysAllow,
+
+  /// Approve this one, and every later run with that secret by the asking
+  /// agent without asking for [AnswerApprovalRequest.allowForSeconds]. Only for
+  /// a secret run with a [SesoriInboxApproval] time offer.
+  @JsonValue("allowForTime")
+  allowForTime,
 
   // Forward-compatible fallback for decisions added by newer apps.
   @JsonValue("unknown")
@@ -777,6 +805,10 @@ sealed class AnswerApprovalRequest with _$AnswerApprovalRequest {
   const factory({
     required String todoId,
     @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required SesoriApprovalDecision decision,
+
+    /// How long [SesoriApprovalDecision.allowForTime] allows, from now and
+    /// never past the secret's own end; null with every other decision.
+    required int? allowForSeconds,
 
     // Only an MCP server setup has these, and older apps omit them.
     /// The user's note to Sesori, for an MCP server setup.

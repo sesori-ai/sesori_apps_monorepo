@@ -7,6 +7,7 @@ import "../api/database/daos/sesori_todo_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_todos_table.dart";
 import "models/added_mcp_server.dart";
+import "models/approval_answer.dart";
 import "models/inbox_settled_cursor.dart";
 import "models/todo.dart";
 import "random_hex_id.dart";
@@ -258,16 +259,31 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// user gives none.
   static const String deniedApprovalNote = "Approval denied.";
 
-  /// Settles the open approval To-do [id] as approved (done) or denied
-  /// (can't do, noted [deniedApprovalNote]). Its outcome goes to the asking
-  /// session, not Sesori, so it is stamped told at once. Null when it is
+  /// The note of an approval another answer covered, so its card says why it
+  /// closed without one of its own.
+  static const String coveredApprovalNote = "Covered by your answer to another request for this secret.";
+
+  /// The same for one the user's choice in Settings › Secrets covered.
+  static const String coveredInSettingsNote = "Covered by what you allowed for this secret in Settings.";
+
+  /// Settles the open approval To-do [id] with [answer], as approved (done) or
+  /// denied (can't do, noted [deniedApprovalNote]). Its outcome goes to the
+  /// asking session, not Sesori, so it is stamped told at once. Null when it is
   /// missing or already settled.
-  Future<Todo?> settleApproval({required String id, required bool approved}) async {
+  Future<Todo?> settleApproval({required String id, required ApprovalAnswer answer}) async {
+    final (status, note) = switch (answer) {
+      ApprovalApproved() || ApprovalAlwaysAllowed() || ApprovalAllowedForTime() => (SesoriTodoStatus.done, null),
+      ApprovalCovered(:final inSettings) => (
+        SesoriTodoStatus.done,
+        inSettings ? coveredInSettingsNote : coveredApprovalNote,
+      ),
+      ApprovalDenied() => (SesoriTodoStatus.cantDo, deniedApprovalNote),
+    };
     final now = _clock.now().millisecondsSinceEpoch;
     final row = await _dao.settleOpen(
       id: id,
-      status: approved ? SesoriTodoStatus.done : SesoriTodoStatus.cantDo,
-      note: approved ? null : deniedApprovalNote,
+      status: status,
+      note: note,
       withdrawReason: null,
       settledAt: now,
       notifiedAt: now,

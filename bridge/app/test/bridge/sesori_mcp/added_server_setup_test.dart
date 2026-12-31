@@ -464,6 +464,7 @@ void main() {
       final body = AnswerApprovalRequest(
         todoId: todo.id,
         decision: SesoriApprovalDecision.approve,
+        allowForSeconds: null,
         note: null,
         key: key,
         attemptId: "try-1",

@@ -190,6 +190,7 @@ class AddedMcpSetupService({
         attemptId: attemptId,
       ),
       SesoriApprovalDecision.deny => await _decline(todo: todo, note: trimmedNote),
+      SesoriApprovalDecision.allowForTime ||
       SesoriApprovalDecision.alwaysAllow ||
       SesoriApprovalDecision.unknown => throw ArgumentError.value(decision, "decision"),
     };

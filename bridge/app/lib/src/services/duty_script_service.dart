@@ -187,7 +187,7 @@ class DutyScriptService({
           await _sessions.getStoredSession(sessionId: due.owner.sessionId) ??
           (throw StateError("the session ${due.owner.sessionId} of ${due.owner.id} is gone"));
       final folder = session.worktreePath ?? session.directory;
-      final StoredSecret? secret;
+      StoredSecret? secret;
       switch (duty.secretId) {
         case null:
           secret = null;
@@ -248,6 +248,7 @@ class DutyScriptService({
           if (asksAgain) await _ask(due: due, secret: secret, folder: folder);
           return null;
         }
+        secret = cleared;
       }
       final result = await _commands.runForResult(
         outputKey: outputKey,
@@ -329,7 +330,8 @@ class DutyScriptService({
       if (denied) {
         await _tellDenied(due: due);
       } else {
-        await _run(due: due, approved: true);
+        // A covered run asks anew when the permission ended before its turn.
+        await _run(due: due, approved: decision == DutySecretDecision.approve);
       }
     } on Object catch (error, stackTrace) {
       Log.w("Acting on the answer to duty $dutyId's approval To-do $todoId failed", error, stackTrace);

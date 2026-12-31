@@ -16,7 +16,7 @@ class SecretRunAnswerListener({
   void start() {
     _answers ??= _inbox.approvalAnswers
         .where((answer) => answer.approval is SesoriApprovalSecretRun || answer.approval is SesoriApprovalSecretSave)
-        .listen((answer) => _runs.approvalAnswered(todoId: answer.todoId, decision: answer.decision));
+        .listen((answer) => _runs.approvalAnswered(todoId: answer.todoId, answer: answer.answer));
   }
 
   Future<void> dispose() async => await _answers?.cancel();

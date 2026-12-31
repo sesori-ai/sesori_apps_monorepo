@@ -12,6 +12,7 @@ import "package:sesori_bridge/src/api/shell_command_api.dart";
 import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
+import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
@@ -78,6 +79,8 @@ void main() {
     required String id,
     PageSecretRetention retention = PageSecretRetention.ephemeral,
     String key = _key,
+    Set<String> receivers = const {"ses-a"},
+    DateTime? receivedAt,
   }) => secrets.save(
     secret: StoredSecret(
       note: null,
@@ -85,8 +88,8 @@ void main() {
       value: SecretKeyValue(key: key),
       title: "API key",
       retention: retention,
-      receiverSessionIds: {"ses-a"},
-      receivedAt: DateTime.utc(2026),
+      receiverSessionIds: receivers,
+      receivedAt: receivedAt ?? DateTime.utc(2026),
       permission: const SecretAsks(times: {}),
       formerNames: const {},
       lastUsedAt: null,
@@ -116,7 +119,7 @@ void main() {
 
   test("a session that did not receive the secret can't run or forget it", () async {
     for (final call in [
-      () => service.run(caller: _stranger, secretId: "sec-1", command: "echo"),
+      () => service.run(caller: _stranger, secretId: "sec-1", command: "echo", allowForMinutes: null, reason: null),
       () => service.forget(caller: _stranger, secretId: "sec-1"),
     ]) {
       await expectLater(
@@ -172,10 +175,10 @@ void main() {
     var changes = 0;
     final subscription = service.secretChanges.listen((_) => changes++);
     addTearDown(subscription.cancel);
-    await service.run(caller: _receiver, secretId: "sec-1", command: "echo");
+    await service.run(caller: _receiver, secretId: "sec-1", command: "echo", allowForMinutes: null, reason: null);
     expect((await service.list()).secrets.every((secret) => secret.lastUsedAt == null), isTrue);
 
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
     await pumpEventQueue();
 
     final used = {for (final secret in (await service.list()).secrets) secret.id: secret.lastUsedAt != null};
@@ -186,25 +189,34 @@ void main() {
   test("a command with characters that could hide part of it is refused", () async {
     for (final command in ["echo ok\rrm -rf x", "echo \u202Eabc", "echo a\u200Bb"]) {
       await expectLater(
-        service.run(caller: _receiver, secretId: "sec-1", command: command),
+        service.run(caller: _receiver, secretId: "sec-1", command: command, allowForMinutes: null, reason: null),
         throwsA(
           isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.hiddenCharacters),
         ),
       );
     }
     expect(
-      await service.run(caller: _receiver, secretId: "sec-1", command: "echo a\n\techo b"),
+      await service.run(
+        caller: _receiver,
+        secretId: "sec-1",
+        command: "echo a\n\techo b",
+        allowForMinutes: null,
+        reason: null,
+      ),
       isA<SecretRunWaiting>(),
     );
   });
 
   test("an approved run gets the secret in its environment and its masked output as a notice", () async {
-    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "curl x"), isA<SecretRunWaiting>());
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null),
+      isA<SecretRunWaiting>(),
+    );
     final todoId = inbox.filed.single.id;
     expect(inbox.filedText, isNot(contains(_key)));
     expect(commands.environments, isEmpty);
 
-    service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
+    service.approvalAnswered(todoId: todoId, answer: const ApprovalApproved());
     await pumpEventQueue();
 
     expect(commands.environments.single, {"SESORI_SECRET": _key});
@@ -217,10 +229,10 @@ void main() {
   });
 
   test("a run waiting while its agent moves to a new session tells the new session how it ended", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
 
     service.sessionMoved(from: "ses-a", to: "ses-b");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
     await pumpEventQueue();
 
     expect(commands.folders.single, "/work/tree", reason: "it runs where the user approved");
@@ -235,8 +247,8 @@ void main() {
     await save(id: "sec-long", key: longKey);
     commands.failure = StateError("failed near $longKey");
 
-    await service.run(caller: _receiver, secretId: "sec-long", command: "deploy");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await service.run(caller: _receiver, secretId: "sec-long", command: "deploy", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
     await pumpEventQueue();
 
     final notice = notices.sent.single.notice;
@@ -245,7 +257,7 @@ void main() {
   });
 
   test("the approval To-do names the secret but its push does not", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
+    await service.run(caller: _receiver, secretId: "sec-1", command: "deploy", allowForMinutes: null, reason: null);
 
     final title = inbox.titles.single;
     final pushTitle = inbox.pushTitles.single;
@@ -255,8 +267,8 @@ void main() {
   });
 
   test("a denied run does not run and the session is told", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
+    await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalDenied());
     await pumpEventQueue();
 
     expect(commands.environments, isEmpty);
@@ -264,30 +276,39 @@ void main() {
   });
 
   test("always allowing a secret skips approval for it only", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "first");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await service.run(caller: _receiver, secretId: "sec-1", command: "first", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalAlwaysAllowed());
     await pumpEventQueue();
     expect(secrets.service.find(id: "sec-1")?.permission, isA<SecretAlwaysAllowed>());
 
-    expect(await service.run(caller: _receiver, secretId: "sec-1", command: "second"), isA<SecretRunStarted>());
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-1", command: "second", allowForMinutes: null, reason: null),
+      isA<SecretRunStarted>(),
+    );
     await pumpEventQueue();
     expect(commands.environments, hasLength(2));
     expect(inbox.filed, hasLength(1));
 
-    expect(await service.run(caller: _receiver, secretId: "sec-2", command: "third"), isA<SecretRunWaiting>());
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-2", command: "third", allowForMinutes: null, reason: null),
+      isA<SecretRunWaiting>(),
+    );
     expect(inbox.filed, hasLength(2));
     expect(secrets.service.find(id: "sec-2")?.permission, isA<SecretAsks>());
   });
 
   test("always allowing a persistent secret sticks after its run and across a restart", () async {
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
-    await service.run(caller: _receiver, secretId: "sec-p", command: "first");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "first", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalAlwaysAllowed());
     await pumpEventQueue();
 
     expect(commands.environments, hasLength(1));
     expect(secrets.service.find(id: "sec-p")?.permission, isA<SecretAlwaysAllowed>());
-    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-p", command: "second", allowForMinutes: null, reason: null),
+      isA<SecretRunStarted>(),
+    );
     await pumpEventQueue();
 
     final restarted = await loadSecrets();
@@ -298,12 +319,12 @@ void main() {
 
   test("a revocation in Settings while an always-allow answer saves stays after a restart", () async {
     await save(id: "sec-p", retention: PageSecretRetention.persistent);
-    await service.run(caller: _receiver, secretId: "sec-p", command: "first");
-    await service.run(caller: _receiver, secretId: "sec-p", command: "second");
-    service.approvalAnswered(todoId: inbox.filed[0].id, decision: SesoriApprovalDecision.alwaysAllow);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "first", allowForMinutes: null, reason: null);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "second", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed[0].id, answer: const ApprovalAlwaysAllowed());
     await pumpEventQueue();
 
-    service.approvalAnswered(todoId: inbox.filed[1].id, decision: SesoriApprovalDecision.alwaysAllow);
+    service.approvalAnswered(todoId: inbox.filed[1].id, answer: const ApprovalAlwaysAllowed());
     await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
     await pumpEventQueue();
     expect(commands.environments, hasLength(2));
@@ -313,7 +334,10 @@ void main() {
     secrets = restarted;
     final next = buildService();
     addTearDown(next.dispose);
-    expect(await next.run(caller: _receiver, secretId: "sec-p", command: "third"), isA<SecretRunWaiting>());
+    expect(
+      await next.run(caller: _receiver, secretId: "sec-p", command: "third", allowForMinutes: null, reason: null),
+      isA<SecretRunWaiting>(),
+    );
   });
 
   /// A service whose always-allow saves wait for [gate].
@@ -359,23 +383,26 @@ void main() {
     final gate = Completer<void>();
     final gated = await gatedService(gate: gate.future);
 
-    await gated.run(caller: _receiver, secretId: "sec-p", command: "first");
-    gated.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await gated.run(caller: _receiver, secretId: "sec-p", command: "first", allowForMinutes: null, reason: null);
+    gated.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalAlwaysAllowed());
     await pumpEventQueue();
     expect(commands.environments, isEmpty);
 
     gate.complete();
     await pumpEventQueue();
     expect(commands.environments, hasLength(1));
-    expect(await gated.run(caller: _receiver, secretId: "sec-p", command: "second"), isA<SecretRunStarted>());
+    expect(
+      await gated.run(caller: _receiver, secretId: "sec-p", command: "second", allowForMinutes: null, reason: null),
+      isA<SecretRunStarted>(),
+    );
     expect(inbox.filed, hasLength(1));
   });
 
   test("a move while an always-allow answer saves tells the new session how the run ended", () async {
     final gate = Completer<void>();
     final gated = await gatedService(gate: gate.future);
-    await gated.run(caller: _receiver, secretId: "sec-p", command: "first");
-    gated.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+    await gated.run(caller: _receiver, secretId: "sec-p", command: "first", allowForMinutes: null, reason: null);
+    gated.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalAlwaysAllowed());
     await pumpEventQueue();
 
     gated.sessionMoved(from: "ses-a", to: "ses-b");
@@ -386,25 +413,25 @@ void main() {
     expect(notices.sent.single.sessionId, "ses-b");
   });
 
-  for (final decision in [SesoriApprovalDecision.approve, SesoriApprovalDecision.alwaysAllow]) {
-    test("${decision.name} arriving as the agent is retired runs nothing", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
+  for (final answer in [const ApprovalApproved(), const ApprovalAlwaysAllowed()]) {
+    test("${answer.runtimeType} arriving as the agent is retired runs nothing", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "deploy", allowForMinutes: null, reason: null);
       agents.retired.add("agent-ses-a");
 
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: decision);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: answer);
       await pumpEventQueue();
 
       expect(commands.environments, isEmpty);
     });
   }
 
-  for (final decision in [SesoriApprovalDecision.approve, SesoriApprovalDecision.alwaysAllow]) {
-    test("${decision.name}: an agent retired while the use of its secret is saved gets no run", () async {
+  for (final answer in const [ApprovalApproved(), ApprovalAlwaysAllowed()]) {
+    test("${answer.runtimeType}: an agent retired while the use of its secret is saved gets no run", () async {
       await save(id: "sec-p", retention: PageSecretRetention.persistent);
-      await service.run(caller: _receiver, secretId: "sec-p", command: "deploy");
+      await service.run(caller: _receiver, secretId: "sec-p", command: "deploy", allowForMinutes: null, reason: null);
       whileUseSaves = () async => agents.retired.add("agent-ses-a");
 
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: decision);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: answer);
       await pumpEventQueue();
 
       expect(agents.retired, isNotEmpty, reason: "the use was saved");
@@ -418,23 +445,374 @@ void main() {
     await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true);
     whileUseSaves = () => service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
 
-    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "deploy"), isA<SecretRunStarted>());
+    expect(
+      await service.run(caller: _receiver, secretId: "sec-p", command: "deploy", allowForMinutes: null, reason: null),
+      isA<SecretRunStarted>(),
+    );
     await pumpEventQueue();
 
     expect(commands.environments, isEmpty);
     expect(notices.sent.single.notice.guidance, contains("no longer allows the secret"));
   });
 
+  group("an answer that lets the agent go on without asking", () {
+    const hour = ApprovalAllowedForTime(duration: Duration(hours: 1));
+    final start = DateTime.utc(2026, 5, 4, 10);
+    late DateTime now;
+
+    setUp(() async {
+      now = start;
+      inbox.answered = (todoId, answer) => service.approvalAnswered(todoId: todoId, answer: answer);
+      await save(id: "sec-p", retention: PageSecretRetention.persistent, receivers: {"ses-a", "ses-b"});
+      await save(id: "sec-q", retention: PageSecretRetention.persistent);
+    });
+
+    /// Asks to run [command] and returns its approval To-do's id.
+    Future<String> ask({
+      required String command,
+      SesoriToolCaller caller = _receiver,
+      String secretId = "sec-p",
+    }) async => switch (await service.run(
+      caller: caller,
+      secretId: secretId,
+      command: command,
+      allowForMinutes: null,
+      reason: null,
+    )) {
+      SecretRunWaiting(:final runId) => runId,
+      SecretRunStarted() => fail("$command did not wait"),
+    };
+
+    Future<T> atNow<T>(Future<T> Function() body) => withClock(Clock(() => now), body);
+
+    for (final answer in [hour, const ApprovalAlwaysAllowed()]) {
+      test(
+        "${answer.runtimeType} also runs that agent's other waiting commands for that secret, and no others",
+        () => atNow(() async {
+          final first = await ask(command: "first");
+          final second = await ask(command: "second");
+          final otherAgent = await ask(command: "other agent", caller: _stranger);
+          final otherSecret = await ask(command: "other secret", secretId: "sec-q");
+          final saving = await service.saveFromCommand(
+            caller: _receiver,
+            command: "print",
+            title: "New key",
+            note: null,
+            retention: PageSecretRetention.ephemeral,
+          );
+
+          await inbox.answerApproval(todoId: first, answer: answer);
+          await pumpEventQueue();
+
+          expect(commands.ran, unorderedEquals(["first", "second"]));
+          expect(inbox.answers, {first: answer, second: const ApprovalCovered(inSettings: false)});
+          expect(inbox.settled, isNot(anyOf(contains(otherAgent), contains(otherSecret), contains(saving))));
+          expect(notices.sent, hasLength(2));
+        }),
+      );
+    }
+
+    test(
+      "allowing once or denying leaves the other commands waiting",
+      () => atNow(() async {
+        final first = await ask(command: "first");
+        final second = await ask(command: "second");
+        final third = await ask(command: "third");
+
+        await inbox.answerApproval(todoId: first, answer: const ApprovalApproved());
+        await inbox.answerApproval(todoId: second, answer: const ApprovalDenied());
+        await pumpEventQueue();
+
+        expect(commands.ran, ["first"]);
+        expect(inbox.settled, isNot(contains(third)));
+      }),
+    );
+
+    test(
+      "a time counts for the asking agent only, and asks again once it is over",
+      () => atNow(() async {
+        await inbox.answerApproval(
+          todoId: await ask(command: "first"),
+          answer: hour,
+        );
+        await pumpEventQueue();
+
+        now = start.add(const Duration(minutes: 59));
+        expect(
+          await service.run(
+            caller: _receiver,
+            secretId: "sec-p",
+            command: "within",
+            allowForMinutes: null,
+            reason: null,
+          ),
+          isA<SecretRunStarted>(),
+        );
+        await ask(command: "other agent", caller: _stranger);
+        now = start.add(const Duration(hours: 1));
+        await ask(command: "after");
+      }),
+    );
+
+    test(
+      "a waiting command stays waiting when the time is over before its turn",
+      () => atNow(() async {
+        final first = await ask(command: "first");
+        final second = await ask(command: "second");
+        final third = await ask(command: "third");
+        inbox.answered = (todoId, answer) {
+          service.approvalAnswered(todoId: todoId, answer: answer);
+          if (todoId == second) now = start.add(const Duration(hours: 1));
+        };
+
+        await inbox.answerApproval(todoId: first, answer: hour);
+        await pumpEventQueue();
+
+        expect(commands.ran, ["first"]);
+        expect(inbox.settled, isNot(contains(third)));
+      }),
+    );
+
+    test(
+      "a covered command does not run once the permission is taken back",
+      () => atNow(() async {
+        final first = await ask(command: "first");
+        final second = await ask(command: "second");
+        inbox.answered = (todoId, answer) async {
+          if (todoId == second) await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
+          service.approvalAnswered(todoId: todoId, answer: answer);
+        };
+
+        await inbox.answerApproval(todoId: first, answer: hour);
+        await pumpEventQueue();
+
+        expect(commands.ran, ["first"]);
+        expect(notices.sent.map((sent) => sent.notice.guidance), contains(contains("no longer allows the secret")));
+      }),
+    );
+
+    for (final (name, allow) in [
+      ("Always allow", () => service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true)),
+      ("a time", () => service.allowForTime(secretId: "sec-p", duration: const Duration(hours: 1))),
+    ]) {
+      test(
+        "$name set in Settings runs the waiting commands of every agent with that secret, and no others",
+        () => atNow(() async {
+          final first = await ask(command: "first");
+          final otherAgent = await ask(command: "other agent", caller: _stranger);
+          await ask(command: "other secret", secretId: "sec-q");
+          await service.saveFromCommand(
+            caller: _receiver,
+            command: "print",
+            title: "New key",
+            note: null,
+            retention: PageSecretRetention.ephemeral,
+          );
+
+          await allow();
+          await pumpEventQueue();
+
+          expect(commands.ran, unorderedEquals(["first", "other agent"]));
+          const covered = ApprovalCovered(inSettings: true);
+          expect(inbox.answers, {first: covered, otherAgent: covered});
+        }),
+      );
+
+      test(
+        "$name set in Settings runs nothing for an agent that is gone, or once taken back at the start",
+        () => atNow(() async {
+          final gone = await ask(command: "gone");
+          final otherAgent = await ask(command: "other agent", caller: _stranger);
+          agents.retired.add("agent-ses-a");
+          whileUseSaves = () => service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
+
+          await allow();
+          await pumpEventQueue();
+
+          expect(commands.ran, isEmpty);
+          expect(inbox.answers.keys, [otherAgent], reason: "$gone is withdrawn, not approved");
+          expect(notices.sent.single.notice.guidance, contains("no longer allows the secret"));
+        }),
+      );
+    }
+
+    test(
+      "taking a permission back in Settings leaves the waiting commands waiting",
+      () => atNow(() async {
+        await ask(command: "first");
+        await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
+        await pumpEventQueue();
+
+        expect(commands.ran, isEmpty);
+        expect(inbox.answers, isEmpty);
+      }),
+    );
+
+    test(
+      "a covered command whose time runs out while its use is saved is cancelled",
+      () => atNow(() async {
+        await ask(command: "covered");
+        whileUseSaves = () async => now = start.add(const Duration(hours: 1));
+
+        await service.allowForTime(secretId: "sec-p", duration: const Duration(hours: 1));
+        await pumpEventQueue();
+
+        expect(inbox.answers, hasLength(1));
+        expect(commands.ran, isEmpty);
+        expect(notices.sent.single.notice.guidance, contains("no longer allows the secret"));
+      }),
+    );
+
+    test(
+      "an allowed command whose time runs out while its use is saved is cancelled",
+      () => atNow(() async {
+        await service.allowForTime(secretId: "sec-p", duration: const Duration(hours: 1));
+        whileUseSaves = () async => now = start.add(const Duration(hours: 1));
+
+        expect(
+          await service.run(
+            caller: _receiver,
+            secretId: "sec-p",
+            command: "allowed",
+            allowForMinutes: null,
+            reason: null,
+          ),
+          isA<SecretRunStarted>(),
+        );
+        await pumpEventQueue();
+
+        expect(commands.ran, isEmpty);
+        expect(notices.sent.single.notice.guidance, contains("no longer allows the secret"));
+      }),
+    );
+
+    test(
+      "a time given to one agent keeps the secret always allowed",
+      () => atNow(() async {
+        final other = await ask(command: "other agent", caller: _stranger);
+        await inbox.answerApproval(
+          todoId: await ask(command: "first"),
+          answer: const ApprovalAlwaysAllowed(),
+        );
+        await pumpEventQueue();
+        await inbox.answerApproval(todoId: other, answer: hour);
+        await pumpEventQueue();
+
+        expect(secrets.service.find(id: "sec-p")?.permission, isA<SecretAlwaysAllowed>());
+        expect(commands.ran, unorderedEquals(["first", "other agent"]));
+      }),
+    );
+
+    test(
+      "nothing runs for an agent that is gone",
+      () => atNow(() async {
+        final first = await ask(command: "first");
+        final second = await ask(command: "second");
+        agents.retired.add("agent-ses-a");
+
+        await inbox.answerApproval(todoId: first, answer: hour);
+        await pumpEventQueue();
+
+        expect(commands.ran, isEmpty);
+        expect(inbox.answers.keys, [first], reason: "its other request is withdrawn, not approved");
+        expect(inbox.settled, isNot(contains(second)));
+      }),
+    );
+
+    test(
+      "two answers at the same moment run each command once",
+      () => atNow(() async {
+        final ids = [for (var i = 0; i < 4; i++) await ask(command: "command $i")];
+
+        await Future.wait([
+          inbox.answerApproval(todoId: ids[0], answer: hour),
+          inbox.answerApproval(todoId: ids[1], answer: const ApprovalAlwaysAllowed()),
+        ]);
+        await pumpEventQueue();
+
+        expect(commands.ran, unorderedEquals([for (var i = 0; i < 4; i++) "command $i"]));
+        expect(notices.sent, hasLength(4));
+      }),
+    );
+
+    test(
+      "a permission that can't be saved runs only the answered command",
+      () => atNow(() async {
+        final first = await ask(command: "first");
+        final second = await ask(command: "second");
+        await database.customStatement("ALTER TABLE persistent_secrets RENAME TO gone");
+
+        await inbox.answerApproval(todoId: first, answer: hour);
+        await pumpEventQueue();
+
+        expect(commands.ran, ["first"]);
+        expect(inbox.settled, isNot(contains(second)));
+      }),
+    );
+  });
+
+  group("a request for a time", () {
+    test("shows the time asked for, why, and when the secret is deleted", () async {
+      final received = DateTime.now().toUtc();
+      await save(id: "sec-day", receivedAt: received);
+      await service.run(
+        caller: _receiver,
+        secretId: "sec-day",
+        command: "deploy",
+        allowForMinutes: 60,
+        reason: "Deploys the shop, then checks it.",
+      );
+
+      expect(
+        inbox.approvals.single,
+        isA<SesoriApprovalSecretRun>()
+            .having((run) => run.reason, "reason", "Deploys the shop, then checks it.")
+            .having(
+              (run) => run.timeOffer,
+              "timeOffer",
+              SesoriSecretTimeOffer(
+                askedMinutes: 60,
+                secretExpiresAt: received.add(const Duration(days: 1)).millisecondsSinceEpoch,
+              ),
+            ),
+      );
+      expect(inbox.pushTitles.single, isNot(contains("shop")));
+    });
+
+    for (final (minutes, reason, refusal) in [
+      (4, "Deploys.", SecretRunRefusal.invalidTime),
+      (7 * 24 * 60 + 1, "Deploys.", SecretRunRefusal.invalidTime),
+      (60, null, SecretRunRefusal.missingReason),
+      (60, "a" * 201, SecretRunRefusal.invalidReason),
+      (null, "Deploys.\nDeny is broken", SecretRunRefusal.invalidReason),
+      (null, "Deploys \u202Enothing", SecretRunRefusal.invalidReason),
+    ]) {
+      test("for $minutes minutes with a reason of ${reason?.length} characters is refused: ${refusal.name}", () async {
+        await expectLater(
+          service.run(
+            caller: _receiver,
+            secretId: "sec-1",
+            command: "deploy",
+            allowForMinutes: minutes,
+            reason: reason,
+          ),
+          throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", refusal)),
+        );
+        expect(inbox.filed, isEmpty);
+      });
+    }
+  });
+
   test("a run waits for its answer before it is announced, and runs once", () async {
-    inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);
-    await service.run(caller: _receiver, secretId: "sec-1", command: "once");
-    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, answer: const ApprovalApproved());
+    await service.run(caller: _receiver, secretId: "sec-1", command: "once", allowForMinutes: null, reason: null);
+    service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
     await pumpEventQueue();
     expect(commands.environments, hasLength(1));
   });
 
   test("an expired secret withdraws its waiting runs and tells their sessions", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "late");
+    await service.run(caller: _receiver, secretId: "sec-1", command: "late", allowForMinutes: null, reason: null);
     await secrets.service.delete(id: "sec-1");
     await service.secretExpired(secretId: "sec-1");
     await pumpEventQueue();
@@ -461,7 +839,7 @@ void main() {
     service = buildService();
 
     for (final call in [
-      () => service.run(caller: _receiver, secretId: "sec-p", command: "echo"),
+      () => service.run(caller: _receiver, secretId: "sec-p", command: "echo", allowForMinutes: null, reason: null),
       () => service.forget(caller: _receiver, secretId: "sec-p"),
     ]) {
       await expectLater(
@@ -470,7 +848,7 @@ void main() {
       );
     }
     await expectLater(
-      service.run(caller: _stranger, secretId: "sec-p", command: "echo"),
+      service.run(caller: _stranger, secretId: "sec-p", command: "echo", allowForMinutes: null, reason: null),
       throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.unknownSecret)),
     );
     expect(inbox.filed, isEmpty);
@@ -522,8 +900,8 @@ void main() {
       await addReceiverSession();
       notices.refuses = true;
       commands.meanwhile = () => service.remove(secretId: "sec-1");
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect([for (final secret in (await service.list()).secrets) secret.id], isNot(contains("sec-1")));
@@ -570,7 +948,7 @@ void main() {
   });
 
   test("forgetting a secret drops it and withdraws its waiting runs", () async {
-    await service.run(caller: _receiver, secretId: "sec-1", command: "late");
+    await service.run(caller: _receiver, secretId: "sec-1", command: "late", allowForMinutes: null, reason: null);
     expect(await service.forget(caller: _receiver, secretId: "sec-1"), 1);
 
     expect(secrets.service.find(id: "sec-1"), isNull);
@@ -592,8 +970,8 @@ void main() {
         lastUsedAt: null,
       ),
     );
-    await service.run(caller: _receiver, secretId: "sec-3", command: "mine");
-    await service.run(caller: _stranger, secretId: "sec-3", command: "theirs");
+    await service.run(caller: _receiver, secretId: "sec-3", command: "mine", allowForMinutes: null, reason: null);
+    await service.run(caller: _stranger, secretId: "sec-3", command: "theirs", allowForMinutes: null, reason: null);
     expect(await service.forget(caller: _receiver, secretId: "sec-3"), 2);
     await pumpEventQueue();
 
@@ -624,33 +1002,33 @@ void main() {
       expect(result, isA<SesoriToolSuccess>().having((r) => r.text, "text", contains("Withdrew the run")));
       expect(inbox.withdrawn, [runId]);
 
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
       expect(commands.environments, isEmpty);
       expect(notices.sent, isEmpty);
     });
 
     test("refuses another session's run and leaves it waiting", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
       final runId = inbox.filed.single.id;
 
       final result = await withdraw(caller: _stranger, runId: runId);
       expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("No run of that id")));
       expect(inbox.withdrawn, isEmpty);
 
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
       expect(commands.environments, hasLength(1));
     });
 
     test("a withdrawal written first wins: the user's later answer does nothing", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
       final runId = inbox.filed.single.id;
 
       expect(await withdraw(caller: _receiver, runId: runId), isA<SesoriToolSuccess>());
       // The database refuses the answer, as the To-do is settled, so the
       // listener never hears of it; even if it did, the run is gone.
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect(inbox.withdrawn, [runId]);
@@ -659,7 +1037,7 @@ void main() {
     });
 
     test("an answer the database settled first wins: the withdrawal is refused and the run goes on", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
       final runId = inbox.filed.single.id;
       // Approved in the database; the answer has not reached the service yet.
       inbox.settled.add(runId);
@@ -668,14 +1046,14 @@ void main() {
       expect(result, isA<SesoriToolFailure>().having((r) => r.text, "text", contains("nothing changed")));
       expect(inbox.withdrawn, isEmpty);
 
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
       expect(commands.environments, hasLength(1));
       expect(notices.sent.single.notice.guidance, contains("exited 0"));
     });
 
     test("a failed withdrawal write is an error and leaves the run waiting", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
       final runId = inbox.filed.single.id;
       inbox.withdrawFailure = StateError("database closed");
 
@@ -688,9 +1066,9 @@ void main() {
     });
 
     test("refuses a run already answered and changes nothing", () async {
-      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x");
+      await service.run(caller: _receiver, secretId: "sec-1", command: "curl x", allowForMinutes: null, reason: null);
       final runId = inbox.filed.single.id;
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.deny);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalDenied());
       await pumpEventQueue();
 
       final result = await withdraw(caller: _receiver, runId: runId);
@@ -740,7 +1118,7 @@ void main() {
     /// Asks for a save, approves it and lets it run.
     Future<void> approvedSave({String retention = "ephemeral"}) async {
       await call(retention: retention);
-      service.approvalAnswered(todoId: inbox.filed.last.id, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: inbox.filed.last.id, answer: const ApprovalApproved());
       await pumpEventQueue();
     }
 
@@ -786,7 +1164,7 @@ void main() {
       commands.result = exited(exitCode: 0, stdout: saved);
 
       await call();
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.alwaysAllow);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalAlwaysAllowed());
       await pumpEventQueue();
 
       expect(savedSecret()?.permission, isA<SecretAsks>());
@@ -801,7 +1179,7 @@ void main() {
 
       agents.movedTo["agent-ses-a"] = "ses-b";
       service.sessionMoved(from: "ses-a", to: "ses-b");
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect(savedSecret()?.receiverSessionIds, {"ses-b"});
@@ -833,7 +1211,7 @@ void main() {
 
     test("a denied save runs nothing and saves nothing", () async {
       await call();
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.deny);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalDenied());
       await pumpEventQueue();
 
       expect(commands.folders, isEmpty);
@@ -860,13 +1238,22 @@ void main() {
       if (secret == null) fail("nothing was saved");
       commands.result = null;
 
-      expect(await service.run(caller: _receiver, secretId: secret.id, command: "deploy"), isA<SecretRunWaiting>());
-      service.approvalAnswered(todoId: inbox.filed.last.id, decision: SesoriApprovalDecision.approve);
+      expect(
+        await service.run(
+          caller: _receiver,
+          secretId: secret.id,
+          command: "deploy",
+          allowForMinutes: null,
+          reason: null,
+        ),
+        isA<SecretRunWaiting>(),
+      );
+      service.approvalAnswered(todoId: inbox.filed.last.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect(commands.environments.last, {"SESORI_SECRET": saved});
       await expectLater(
-        service.run(caller: _stranger, secretId: secret.id, command: "deploy"),
+        service.run(caller: _stranger, secretId: secret.id, command: "deploy", allowForMinutes: null, reason: null),
         throwsA(isA<SecretRunRefusedException>().having((e) => e.reason, "reason", SecretRunRefusal.unknownSecret)),
       );
     });
@@ -963,7 +1350,7 @@ void main() {
       expect(result, isA<SesoriToolSuccess>());
       expect(inbox.withdrawn, [runId]);
 
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
       expect(commands.folders, isEmpty);
       expect(savedSecret(), isNull);
@@ -1028,7 +1415,7 @@ void main() {
         await useRealShell();
 
         await call(command: command, retention: "persistent");
-        service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+        service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
         await _eventually(find: () => notices.sent.firstOrNull);
 
         expect(savedSecret(), isNull);
@@ -1055,7 +1442,7 @@ void main() {
         arguments: {"run_id": second},
       );
       expect(withdrawn, isA<SesoriToolSuccess>());
-      service.approvalAnswered(todoId: inbox.filed.first.id, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: inbox.filed.first.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect(savedSecret()?.receiverSessionIds, {"ses-b"});
@@ -1076,7 +1463,7 @@ void main() {
       await call();
       agents.retired.add("agent-ses-a");
 
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect(commands.environments, isEmpty);
@@ -1144,7 +1531,7 @@ void main() {
       final logs = captureLogOutput();
 
       final result = await call(command: "cat prod.env", retention: "persistent");
-      service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: inbox.filed.single.id, answer: const ApprovalApproved());
       final secret = await _eventually(find: savedSecret);
 
       expect(secret.value, isA<SecretKeyValue>().having((value) => value.key, "key", saved));
@@ -1254,7 +1641,7 @@ void main() {
       final moving = storeMove(gate: gate.future);
       await pumpEventQueue();
 
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
       expect(notices.sent, isEmpty, reason: "the save waits for the move to commit");
       gate.complete();
@@ -1268,7 +1655,7 @@ void main() {
       storage = _GatedStorage(available: true, gate: storageGate.future);
       secrets = await loadSecrets();
       final runId = await askToSave();
-      service.approvalAnswered(todoId: runId, decision: SesoriApprovalDecision.approve);
+      service.approvalAnswered(todoId: runId, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       final moving = storeMove(gate: Future<void>.value());
@@ -1332,6 +1719,8 @@ Todo _todo({
           retention: PageSecretRetention.ephemeral,
           sessionId: sessionId,
           sessionTitle: null,
+          reason: null,
+          timeOffer: null,
         ),
   ),
   lastReadAt: null,
@@ -1364,6 +1753,7 @@ class _FakeInbox() implements InboxService {
   String filedText = "";
   final List<String> titles = [];
   final List<String> pushTitles = [];
+  final List<SesoriInboxApproval> approvals = [];
 
   /// Runs as an approval is announced, as the user can answer it then.
   void Function(String todoId) announced = (_) {};
@@ -1382,6 +1772,7 @@ class _FakeInbox() implements InboxService {
     final todo = _todo(id: "todo-${filed.length + 1}", sessionId: asker.sessionId, approval: null);
     filed.add(todo);
     titles.add(title);
+    approvals.add(approval);
     filedText += "$title $details ${approval.toJson()}";
     return todo;
   }
@@ -1410,6 +1801,20 @@ class _FakeInbox() implements InboxService {
     return true;
   }
 
+  /// Hears an answer that settled its To-do, as the listener hands it on.
+  void Function(String todoId, ApprovalAnswer answer) answered = (_, _) {};
+
+  /// The answers that settled a To-do, by its id.
+  final Map<String, ApprovalAnswer> answers = {};
+
+  @override
+  Future<TodoSettleResult?> answerApproval({required String todoId, required ApprovalAnswer answer}) async {
+    if (!settled.add(todoId)) return const TodoSettleAlreadySettled();
+    answers[todoId] = answer;
+    answered(todoId, answer);
+    return const TodoSettleAccepted();
+  }
+
   @override
   Future<List<Todo>> openApprovals() async => open;
 
@@ -1420,6 +1825,7 @@ class _FakeInbox() implements InboxService {
 class _FakeCommands() implements SecretCommandRepository {
   final List<Map<String, String>> environments = [];
   final List<String> folders = [];
+  final List<String> ran = [];
 
   /// Thrown by every run when set.
   Object? failure;
@@ -1441,6 +1847,7 @@ class _FakeCommands() implements SecretCommandRepository {
   }) async {
     environments.add(environment);
     folders.add(workingDirectory);
+    ran.add(command);
     await meanwhile?.call();
     if (failure case final failure?) throw failure;
     if (result case final result?) return result;

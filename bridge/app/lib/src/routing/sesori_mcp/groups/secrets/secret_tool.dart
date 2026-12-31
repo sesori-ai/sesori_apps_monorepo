@@ -23,9 +23,12 @@ enum SecretTool({
         "id. The command reads it from the environment: SESORI_SECRET for a key, SESORI_USERNAME and "
         "SESORI_PASSWORD for a login. Never print or save it. Ask for a secret only with a secret question on a "
         "question page, never in chat, a text question or a To-do. Returns at once: the user approves the run first "
-        "unless they always allow that secret, and Sesori then messages this session with the exit code and output, "
+        "unless they let you use that secret without asking, and Sesori then messages this session with the exit "
+        "code and output, "
         "the secret hidden in it, or with their denial. A run waiting for approval has a run id; withdraw it with "
-        "withdraw_secret_run if you no longer need it. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
+        "withdraw_secret_run if you no longer need it. When you will run more commands with this secret, name how long "
+        "you need it in allow_for_minutes and why in reason: the user can then allow it once, for that time or "
+        "always. Ask for no longer than the work takes. Runs stop after ${SecretRunService.timeoutMinutes} minutes. "
         "Sesori and its agents only.",
     inputSchema: {
       "type": "object",
@@ -36,6 +39,20 @@ enum SecretTool({
           "description":
               "The command, up to ${SecretRunService.maxCommandLength} characters, for example "
               r'curl -u "$SESORI_USERNAME:$SESORI_PASSWORD" https://example.com',
+        },
+        "allow_for_minutes": {
+          "type": "integer",
+          "minimum": SecretRunService.minAskedMinutes,
+          "maximum": SecretRunService.maxAskedMinutes,
+          "description":
+              "How long you need the secret without asking again, from 5 minutes to 7 days (10080). Needs a reason. "
+              "Leave it out for a single command.",
+        },
+        "reason": {
+          "type": "string",
+          "description":
+              "Why you need it, shown to the user in the request: one short sentence, up to "
+              "${SecretRunService.maxReasonLength} characters.",
         },
       },
       "required": ["secret_id", "command"],

@@ -144,6 +144,8 @@ void main() {
         caller: const SesoriToolCaller(sessionId: "ses-builder"),
         secretId: "sec-old",
         command: "curl x",
+        allowForMinutes: null,
+        reason: null,
       );
 
       final response = await remove(secretId: "sec-old");
@@ -235,6 +237,8 @@ void main() {
           caller: const SesoriToolCaller(sessionId: "ses-builder"),
           secretId: "sec-old",
           command: "curl x",
+          allowForMinutes: null,
+          reason: null,
         ),
         isA<SecretRunStarted>(),
       );
@@ -246,6 +250,8 @@ void main() {
           caller: const SesoriToolCaller(sessionId: "ses-builder"),
           secretId: "sec-old",
           command: "curl x",
+          allowForMinutes: null,
+          reason: null,
         ),
         isA<SecretRunWaiting>(),
       );

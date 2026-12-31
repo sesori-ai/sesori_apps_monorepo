@@ -2283,7 +2283,7 @@ String toString() {
 /// @nodoc
 mixin _$RunWithSecretArguments {
 
-@JsonKey(name: "secret_id") String get secretId; String get command;
+@JsonKey(name: "secret_id") String get secretId; String get command;@JsonKey(name: "allow_for_minutes") int? get allowForMinutes; String? get reason;
 
 
 
@@ -2292,7 +2292,7 @@ mixin _$RunWithSecretArguments {
 @override
 String toString() {
   final _this = this as RunWithSecretArguments;
-  return 'RunWithSecretArguments(secretId: ${_this.secretId}, command: ${_this.command})';
+  return 'RunWithSecretArguments(secretId: ${_this.secretId}, command: ${_this.command}, allowForMinutes: ${_this.allowForMinutes}, reason: ${_this.reason})';
 }
 
 
@@ -2306,11 +2306,13 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _RunWithSecretArguments implements RunWithSecretArguments {
-  const _RunWithSecretArguments({@JsonKey(name: "secret_id") required this.secretId, required this.command});
+  const _RunWithSecretArguments({@JsonKey(name: "secret_id") required this.secretId, required this.command, @JsonKey(name: "allow_for_minutes") required this.allowForMinutes, required this.reason});
   factory _RunWithSecretArguments.fromJson(Map<String, dynamic> json) => _$RunWithSecretArgumentsFromJson(json);
 
 @override@JsonKey(name: "secret_id") final  String secretId;
 @override final  String command;
+@override@JsonKey(name: "allow_for_minutes") final  int? allowForMinutes;
+@override final  String? reason;
 
 
 
@@ -2319,7 +2321,7 @@ class _RunWithSecretArguments implements RunWithSecretArguments {
 
 @override
 String toString() {
-    return 'RunWithSecretArguments(secretId: $secretId, command: $command)';
+    return 'RunWithSecretArguments(secretId: $secretId, command: $command, allowForMinutes: $allowForMinutes, reason: $reason)';
 }
 
 
