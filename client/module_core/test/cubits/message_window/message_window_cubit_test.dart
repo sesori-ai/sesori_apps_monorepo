@@ -73,27 +73,27 @@ void main() {
     ),
   ).thenAnswer((_) => result());
 
-  /// The window m40 to m60 around m50, of a history that ends at m100.
-  Future<MessageWindowCubit> open({required SessionMessageWindowResult result}) async {
-    onWindow(const SessionMessageWindowPosition.around(seq: 50), () async => result);
-    final cubit = MessageWindowCubit(
-      sessionRepository: repository,
-      sessionId: _sessionId,
-      messageId: "m50",
-      seq: 50,
-    );
+  MessageWindowCubit build() {
+    final cubit = MessageWindowCubit(sessionRepository: repository, sessionId: _sessionId);
     addTearDown(cubit.close);
-    await pumpEventQueue();
     return cubit;
   }
 
-  Future<MessageWindowCubit> openAroundM50() => open(
-    result: _window(from: 40, to: 60, newest: 100),
-  );
+  Future<MessageWindowOpening> open(MessageWindowCubit cubit, {int seq = 50, int? transcriptCursor = 101}) =>
+      cubit.open(messageId: "m$seq", seq: seq, transcriptCursor: transcriptCursor);
+
+  /// Shows m40 to m60 around m50, of a history that ends at m100.
+  Future<MessageWindowCubit> openAroundM50() async {
+    onWindow(const SessionMessageWindowPosition.around(seq: 50), () async => _window(from: 40, to: 60, newest: 100));
+    final cubit = build();
+    expect(await open(cubit), MessageWindowOpening.ready);
+    expect(cubit.show(messageId: "m50"), isTrue);
+    return cubit;
+  }
 
   MessageWindowLoaded loaded(MessageWindowCubit cubit) => switch (cubit.state) {
     final MessageWindowLoaded state => state,
-    MessageWindowLoading() || MessageWindowUnavailable() => fail("not loaded: ${cubit.state}"),
+    MessageWindowClosed() => fail("no window shows"),
   };
   List<String> ids(MessageWindowCubit cubit) => [for (final message in loaded(cubit).messages) message.info.id];
   List<String> idsOf({required int from, required int to}) => [for (var seq = from; seq <= to; seq++) "m$seq"];
@@ -192,21 +192,57 @@ void main() {
     });
   });
 
-  for (final (name, result, problem) in [
-    (
-      "a window without the message",
-      _window(from: 60, to: 70, newest: 100),
-      MessageWindowProblem.messageGone,
-    ),
-    ("an older bridge", const SessionMessageWindowUnsupported(), MessageWindowProblem.bridgeUpdateRequired),
-    ("a failure", SessionMessageWindowFailure(error: _error), MessageWindowProblem.failed),
+  for (final (name, result, opening) in [
+    ("a window without the message", _window(from: 60, to: 70, newest: 100), MessageWindowOpening.messageGone),
+    ("an older bridge", const SessionMessageWindowUnsupported(), MessageWindowOpening.loadThrough),
+    ("a failure", SessionMessageWindowFailure(error: _error), MessageWindowOpening.failed),
   ]) {
     test("$name shows none", () async {
-      final cubit = await open(result: result);
-      expect(
-        cubit.state,
-        isA<MessageWindowUnavailable>().having((state) => state.problem, "problem", problem),
-      );
+      onWindow(const SessionMessageWindowPosition.around(seq: 50), () async => result);
+      final cubit = build();
+      expect(await open(cubit), opening);
+      expect(cubit.show(messageId: "m50"), isFalse);
+      expect(cubit.state, isA<MessageWindowClosed>());
     });
   }
+
+  test("a message near the live transcript, or in it, asks for no window", () async {
+    final cubit = build();
+    expect(await open(cubit, transcriptCursor: 100), MessageWindowOpening.loadThrough);
+    expect(await open(cubit, transcriptCursor: null), MessageWindowOpening.loadThrough);
+    verifyZeroInteractions(repository);
+  });
+
+  for (final (name, moveOn) in <(String, void Function(MessageWindowCubit))>[
+    ("leaves", (cubit) => cubit.leave()),
+    ("goes to another message", (cubit) => cubit.show(messageId: "m90")),
+    ("closes the screen it was tapped on", (cubit) => cubit.cancelOpening()),
+  ]) {
+    test("a window that loads after the reader $name is dropped", () async {
+      final result = Completer<SessionMessageWindowResult>();
+      onWindow(const SessionMessageWindowPosition.around(seq: 50), () => result.future);
+      final cubit = build();
+      final opening = open(cubit);
+      moveOn(cubit);
+      result.complete(_window(from: 40, to: 60, newest: 100));
+
+      expect(await opening, MessageWindowOpening.superseded);
+      expect(cubit.show(messageId: "m50"), isFalse);
+    });
+  }
+
+  test("a page of the window shown before joins nothing", () async {
+    final cubit = await openAroundM50();
+    final page = Completer<SessionMessageWindowResult>();
+    onWindow(const SessionMessageWindowPosition.after(seq: 59), () => page.future);
+    final paging = cubit.loadNewer();
+    onWindow(const SessionMessageWindowPosition.around(seq: 20), () async => _window(from: 10, to: 30, newest: 100));
+    await open(cubit, seq: 20);
+    cubit.show(messageId: "m20");
+    page.complete(_window(from: 60, to: 80, newest: 100));
+    await paging;
+
+    expect(ids(cubit), idsOf(from: 10, to: 30));
+    expect(loaded(cubit).isStale, isFalse);
+  });
 }

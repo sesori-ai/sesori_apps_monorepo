@@ -7,10 +7,14 @@ import "../session_detail/prompt_turn_shape_calculator.dart";
 @immutable
 sealed class const MessageWindowState();
 
-final class const MessageWindowLoading() extends MessageWindowState;
+/// The live transcript shows.
+final class const MessageWindowClosed() extends MessageWindowState;
 
 /// A stretch of the history around the message the window opened on.
 final class const MessageWindowLoaded({
+  /// The message the window opened on.
+  required final String messageId,
+
   /// Oldest first, without gaps.
   required final List<MessageWithParts> messages,
 
@@ -43,6 +47,7 @@ final class const MessageWindowLoaded({
     required bool isLoadingNewer,
     required bool isStale,
   }) => MessageWindowLoaded(
+    messageId: messageId,
     messages: messages,
     olderCursor: olderCursor,
     newerCursor: newerCursor,
@@ -54,15 +59,21 @@ final class const MessageWindowLoaded({
   );
 }
 
-final class const MessageWindowUnavailable({required final MessageWindowProblem problem}) extends MessageWindowState;
+/// What a request to open a window came to.
+enum MessageWindowOpening() {
+  /// It has loaded and waits to be shown.
+  ready,
 
-enum MessageWindowProblem() {
-  /// The bridge can't show an old part of the history on its own.
-  bridgeUpdateRequired,
+  /// The live transcript should load through the message instead, which is near
+  /// what it holds, or the bridge can't send an old part on its own.
+  loadThrough,
 
   /// The message is no longer where the caller learned it was.
   messageGone,
 
   /// The request failed; already logged. Opening again may succeed.
   failed,
+
+  /// The reader moved on before it loaded.
+  superseded,
 }

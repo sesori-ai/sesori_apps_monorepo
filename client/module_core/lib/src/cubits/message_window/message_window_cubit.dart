@@ -21,33 +21,50 @@ import "message_window_state.dart";
 class MessageWindowCubit({
   required final SessionRepository _sessionRepository,
   required final String _sessionId,
-  required final String _messageId,
-  required final int _seq,
 }) extends Cubit<MessageWindowState> {
   static const pageSize = 50;
 
-  this : super(const MessageWindowLoading()) {
-    unawaited(_open());
-  }
+  /// Counts what the reader asked to see, so a load they moved on from is
+  /// dropped when it lands.
+  int _opening = 0;
 
-  Future<void> _open() async {
+  /// Counts the windows shown, so a page never joins another one.
+  int _shown = 0;
+
+  /// The window that has loaded and waits for [show].
+  MessageWindowLoaded? _ready;
+
+  this : super(const MessageWindowClosed());
+
+  /// Loads the part of the chat around the message [messageId] at [seq], for
+  /// [show] to move to. [transcriptCursor] is where the messages above the live
+  /// transcript end, or null when it holds the start of the history.
+  Future<MessageWindowOpening> open({
+    required String messageId,
+    required int seq,
+    required int? transcriptCursor,
+  }) async {
+    _ready = null;
+    final opening = ++_opening;
+    if (transcriptCursor == null || transcriptCursor - seq <= pageSize) return MessageWindowOpening.loadThrough;
     final result = await _sessionRepository.getMessageWindow(
       sessionId: _sessionId,
-      position: SessionMessageWindowPosition.around(seq: _seq),
+      position: SessionMessageWindowPosition.around(seq: seq),
       limit: pageSize,
     );
-    if (isClosed) return;
-    emit(switch (result) {
-      SessionMessageWindowAvailable(:final messages) when !messages.any((message) => message.info.id == _messageId) =>
-        const MessageWindowUnavailable(problem: MessageWindowProblem.messageGone),
-      SessionMessageWindowAvailable(
+    if (isClosed || opening != _opening) return MessageWindowOpening.superseded;
+    switch (result) {
+      case SessionMessageWindowAvailable(:final messages) when !messages.any((message) => message.info.id == messageId):
+        return MessageWindowOpening.messageGone;
+      case SessionMessageWindowAvailable(
         :final messages,
         :final olderCursor,
         :final newerCursor,
         :final userMessagesBefore,
         :final promptBefore,
-      ) =>
-        MessageWindowLoaded(
+      ):
+        _ready = MessageWindowLoaded(
+          messageId: messageId,
           messages: messages,
           olderCursor: olderCursor,
           newerCursor: newerCursor,
@@ -56,17 +73,41 @@ class MessageWindowCubit({
           isLoadingOlder: false,
           isLoadingNewer: false,
           isStale: false,
-        ),
-      SessionMessageWindowUnsupported() => const MessageWindowUnavailable(
-        problem: MessageWindowProblem.bridgeUpdateRequired,
-      ),
-      SessionMessageWindowFailure(:final error) => _failed(error: error),
-    });
+        );
+        return MessageWindowOpening.ready;
+      case SessionMessageWindowUnsupported():
+        return MessageWindowOpening.loadThrough;
+      case SessionMessageWindowFailure(:final error):
+        logw("Failed to load the messages around an old one: ${error.toString()}");
+        return MessageWindowOpening.failed;
+    }
   }
 
-  static MessageWindowState _failed({required ApiError error}) {
-    logw("Failed to load the messages around an old one: ${error.toString()}");
-    return const MessageWindowUnavailable(problem: MessageWindowProblem.failed);
+  /// Shows the window [open] loaded for [messageId]. Without one the message is
+  /// in the live transcript, which then shows. Returns whether a window shows.
+  bool show({required String messageId}) {
+    final ready = _ready;
+    if (ready == null || ready.messageId != messageId) {
+      leave();
+      return false;
+    }
+    cancelOpening();
+    _shown++;
+    emit(ready);
+    return true;
+  }
+
+  /// Returns to the live transcript.
+  void leave() {
+    cancelOpening();
+    _shown++;
+    emit(const MessageWindowClosed());
+  }
+
+  /// Drops a window that loads or waits to be shown; one that shows stays.
+  void cancelOpening() {
+    _opening++;
+    _ready = null;
   }
 
   /// Loads the page above. A failure keeps the cursor, so asking again retries.
@@ -75,6 +116,7 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingOlder || current.isStale) return;
     final cursor = current.olderCursor;
     if (cursor == null) return;
+    final shown = _shown;
     emit(current.withPaging(isLoadingOlder: true, isLoadingNewer: current.isLoadingNewer, isStale: current.isStale));
     final response = await _sessionRepository.getMessages(
       sessionId: _sessionId,
@@ -84,7 +126,7 @@ class MessageWindowCubit({
       storedOnly: true,
     );
     final latest = state;
-    if (isClosed || latest is! MessageWindowLoaded) return;
+    if (isClosed || shown != _shown || latest is! MessageWindowLoaded) return;
     switch (response) {
       case ErrorResponse(:final error):
         logw("Failed to load older messages of a window: ${error.toString()}");
@@ -94,6 +136,7 @@ class MessageWindowCubit({
       case SuccessResponse(:final data):
         emit(
           MessageWindowLoaded(
+            messageId: latest.messageId,
             messages: [...data.messages.take(data.messages.length - 1), ...latest.messages],
             olderCursor: data.nextCursor,
             newerCursor: latest.newerCursor,
@@ -113,6 +156,7 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingNewer || current.isStale) return;
     final cursor = current.newerCursor;
     if (cursor == null) return;
+    final shown = _shown;
     emit(current.withPaging(isLoadingOlder: current.isLoadingOlder, isLoadingNewer: true, isStale: current.isStale));
     final result = await _sessionRepository.getMessageWindow(
       sessionId: _sessionId,
@@ -121,7 +165,7 @@ class MessageWindowCubit({
       limit: pageSize + 1,
     );
     final latest = state;
-    if (isClosed || latest is! MessageWindowLoaded) return;
+    if (isClosed || shown != _shown || latest is! MessageWindowLoaded) return;
     switch (result) {
       case SessionMessageWindowFailure(:final error):
         logw("Failed to load newer messages of a window: ${error.toString()}");
@@ -135,6 +179,7 @@ class MessageWindowCubit({
       case SessionMessageWindowAvailable(:final messages, :final newerCursor):
         emit(
           MessageWindowLoaded(
+            messageId: latest.messageId,
             messages: [...latest.messages, ...messages.skip(1)],
             olderCursor: latest.olderCursor,
             newerCursor: newerCursor,
