@@ -283,6 +283,11 @@ void main() {
   testWidgets("desktop renders the transcript and text-first composer", (tester) async {
     final cubit = _MockSessionDetailCubit();
     when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
+    when(() => cubit.questionDraftKey(question: _question)).thenReturn((
+      accountId: null,
+      bridgeId: null,
+      question: _question,
+    ));
     when(() => cubit.isRouteVisible).thenReturn(true);
     final state = _loadedState(session: _session);
     when(() => cubit.state).thenReturn(state);

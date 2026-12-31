@@ -122,7 +122,8 @@ class _QuestionModalState() extends State<QuestionModal> {
         draft.selectedLabels.addAll(info.multiple ? defaults : defaults.take(1));
       } else {
         draft
-          ..selectedLabels.addAll(kept.selectedLabels)
+          // Only what the sheet shows, so no unseen pick is ever sent.
+          ..selectedLabels.addAll(info.options.map((option) => option.label).where(kept.selectedLabels.contains))
           ..customController.text = kept.customText
           ..customSelected = kept.customSelected
           ..disposition = kept.isDeclined ? _QuestionDisposition.declined : _QuestionDisposition.answer;

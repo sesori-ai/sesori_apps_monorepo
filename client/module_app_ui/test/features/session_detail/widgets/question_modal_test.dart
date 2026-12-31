@@ -268,6 +268,36 @@ void main() {
     ]);
   });
 
+  testWidgets("a kept pick the question doesn't offer is never sent", (tester) async {
+    final capture = _ReplyCapture()
+      ..kept = const [
+        QuestionDraft(selectedLabels: {"Blue", "iOS"}, customText: "", customSelected: false, isDeclined: false),
+      ];
+    final router = _createRouter(
+      question: _questionAsked(
+        questions: const [
+          QuestionInfo(
+            question: "Choose deployment targets",
+            header: "Targets",
+            multiple: true,
+            custom: false,
+            options: [QuestionOption(label: "iOS", description: "Ship to iPhone")],
+          ),
+        ],
+      ),
+      capture: capture,
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openQuestionModal(tester);
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+
+    expect(capture.answers, [
+      const ReplyAnswer(values: ["iOS"]),
+    ]);
+  });
+
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
     final capture = _ReplyCapture();
     final router = _createRouter(

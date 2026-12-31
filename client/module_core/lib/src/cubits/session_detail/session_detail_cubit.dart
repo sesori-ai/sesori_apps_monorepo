@@ -4989,17 +4989,23 @@ class SessionDetailCubit(
     if (current.interaction.canInteract) _questionStream.add(question);
   }
 
-  /// What the user picked in the sheet of question [requestId] before leaving it.
-  List<QuestionDraft>? questionDrafts({required String requestId}) =>
-      _composerDraftRepository.readQuestion(requestId: requestId);
+  /// Names [question] for its unsent picks, taken as its sheet opens.
+  QuestionDraftKey questionDraftKey({required SesoriQuestionAsked question}) =>
+      _composerDraftRepository.questionKey(question: question);
 
-  void keepQuestionDrafts({required String requestId, required List<QuestionDraft> drafts}) =>
-      _composerDraftRepository.keepQuestion(requestId: requestId, drafts: drafts);
+  /// What the user picked in a question's sheet before leaving it.
+  List<QuestionDraft>? questionDrafts({required QuestionDraftKey key}) =>
+      _composerDraftRepository.readQuestion(key: key);
+
+  void keepQuestionDrafts({required QuestionDraftKey key, required List<QuestionDraft> drafts}) =>
+      _composerDraftRepository.keepQuestion(key: key, drafts: drafts);
 
   void _onQuestionResolved(String requestId) {
-    _composerDraftRepository.clearQuestion(requestId: requestId);
     final current = state;
     if (current is! SessionDetailLoaded) return;
+    for (final question in current.pendingQuestions.where((q) => q.id == requestId)) {
+      _composerDraftRepository.clearQuestion(key: questionDraftKey(question: question));
+    }
 
     final pending = current.pendingQuestions.where((q) => q.id != requestId).toList();
 

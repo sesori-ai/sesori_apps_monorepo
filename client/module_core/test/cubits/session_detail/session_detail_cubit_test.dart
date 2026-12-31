@@ -65,6 +65,14 @@ class MockPermissionRepository() extends Mock implements PermissionRepository;
 
 class MockPluginRepository() extends Mock implements PluginRepository;
 
+/// [testPendingQuestion] as the chat's state holds it.
+SesoriQuestionAsked _askedQuestion() => SesoriQuestionAsked(
+  id: testPendingQuestion().id,
+  sessionID: testPendingQuestion().sessionID,
+  displaySessionId: null,
+  questions: testPendingQuestion().questions,
+);
+
 void main() {
   const sessionId = "session-1";
 
@@ -3304,13 +3312,14 @@ void main() {
       },
       act: (cubit) async {
         await _awaitLoaded(cubit);
+        final key = cubit.questionDraftKey(question: _askedQuestion());
         cubit.keepQuestionDrafts(
-          requestId: "question-1",
+          key: key,
           drafts: const [
             QuestionDraft(selectedLabels: {"Yes"}, customText: "", customSelected: false, isDeclined: false),
           ],
         );
-        expect(cubit.questionDrafts(requestId: "question-1"), hasLength(1));
+        expect(cubit.questionDrafts(key: key), hasLength(1));
         await cubit.replyToQuestion(
           requestId: "question-1",
           sessionId: sessionId,
@@ -3324,7 +3333,8 @@ void main() {
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions, "pendingQuestions", isEmpty),
       ],
       verify: (cubit) {
-        expect(cubit.questionDrafts(requestId: "question-1"), isNull);
+        final key = cubit.questionDraftKey(question: _askedQuestion());
+        expect(cubit.questionDrafts(key: key), isNull);
         verify(
           () => mockSourceRepository.replyToQuestion(
             computer: any(named: "computer"),

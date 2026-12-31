@@ -11,11 +11,12 @@ import "package:test/test.dart";
 void main() {
   late InMemoryStringPersister persister;
   late FakeAuthSession authSession;
+  late MockConnectionService connectionService;
   late StreamController<SseEvent> events;
 
   /// The repository as a fresh app start sees it, over the same stored values.
   Future<ComposerDraftRepository> launch({required PersisterRepository persister}) async {
-    final connectionService = MockConnectionService();
+    connectionService = MockConnectionService();
     when(() => connectionService.events).thenAnswer((_) => events.stream);
     final repository = ComposerDraftRepository(
       storage: ComposerDraftStorage(persister: persister),
@@ -132,21 +133,84 @@ void main() {
     expect(relaunched.readForSession(sessionId: "third").text, isEmpty);
   });
 
-  test("unsent picks of a question stay until it settles or the account signs out", () async {
+  group("unsent picks of a question", () {
     const picks = [
       QuestionDraft(selectedLabels: {"Blue"}, customText: "", customSelected: false, isDeclined: false),
     ];
-    final repository = await launch(persister: persister);
-    repository
-      ..keepQuestion(requestId: "settled", drafts: picks)
-      ..keepQuestion(requestId: "open", drafts: picks)
-      ..clearQuestion(requestId: "settled");
-    expect(repository.readQuestion(requestId: "settled"), isNull);
-    expect(repository.readQuestion(requestId: "open"), picks);
 
-    authSession.emit(const AuthState.unauthenticated());
-    await pumpEventQueue();
-    expect(repository.readQuestion(requestId: "open"), isNull);
+    SesoriQuestionAsked asked({String sessionId = "ses-1", String text = "Which colour?"}) => SesoriQuestionAsked(
+      id: "br-1",
+      sessionID: sessionId,
+      displaySessionId: null,
+      questions: [
+        QuestionInfo(question: text, header: "Pick", multiple: false, custom: false, options: const []),
+      ],
+    );
+
+    AuthState account({required String id}) => AuthState.authenticated(
+      user: AuthUser(
+        id: id,
+        provider: AuthProvider.github,
+        providerUserId: id,
+        providerUsername: null,
+        email: null,
+      ),
+    );
+
+    late ComposerDraftRepository repository;
+
+    void target({required String bridgeId}) => when(() => connectionService.currentStatus).thenReturn(
+      ConnectionReconnecting(
+        config: ServerConnectionConfig(relayUrl: "relay", authToken: null, bridgeId: bridgeId),
+      ),
+    );
+
+    List<QuestionDraft>? read({required SesoriQuestionAsked question}) =>
+        repository.readQuestion(key: repository.questionKey(question: question));
+
+    setUp(() async {
+      repository = await launch(persister: persister);
+      authSession.emit(account(id: "a"));
+      target(bridgeId: "studio");
+      repository.keepQuestion(
+        key: repository.questionKey(question: asked()),
+        drafts: picks,
+      );
+    });
+
+    test("come back for the same question, also when it shows in another chat", () {
+      expect(read(question: asked()), picks);
+      expect(read(question: asked().copyWith(displaySessionId: "ses-parent")), picks);
+    });
+
+    test("go once it settles", () {
+      repository.clearQuestion(key: repository.questionKey(question: asked()));
+      expect(read(question: asked()), isNull);
+    });
+
+    test("never reach a question of another computer under the same id", () {
+      target(bridgeId: "laptop");
+      expect(read(question: asked()), isNull);
+    });
+
+    test("never reach a question of another session under the same id", () {
+      expect(read(question: asked(sessionId: "ses-2")), isNull);
+    });
+
+    test("never reach another question the same session asks under the same id after a bridge restart", () {
+      expect(read(question: asked(text: "Which size?")), isNull);
+    });
+
+    test("never reach another account, and a sheet closing after its sign-out keeps nothing", () async {
+      final key = repository.questionKey(question: asked());
+      authSession.emit(const AuthState.unauthenticated());
+      await pumpEventQueue();
+      repository.keepQuestion(key: key, drafts: picks);
+      authSession.emit(account(id: "b"));
+      expect(read(question: asked()), isNull);
+      authSession.emit(account(id: "a"));
+      expect(read(question: asked()), isNull);
+    });
   });
 
   test("whitespace-only save clears the stored draft and attribution", () async {
