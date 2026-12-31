@@ -81,6 +81,9 @@ class const PregoBottomSheet({
   /// caller not behind that wrapper — the sheet falls back to
   /// [MediaQuery.paddingOf].
   final double? topInset,
+
+  /// See [PregoTopNavigationSheets.titleMayWrap].
+  final bool titleMayWrap = true,
 }) extends StatelessWidget {
   /// Extra height, below the header, over which the scroll-edge gradient fades
   /// content out.
@@ -135,6 +138,7 @@ class const PregoBottomSheet({
       onBack: onBack,
       actions: actions,
       leading: leading,
+      titleMayWrap: titleMayWrap,
     );
     final contentTopInset = _insetUnder(context, header: header);
 
@@ -291,6 +295,8 @@ Future<T?> showPregoBottomSheet<T>({
     builder: (sheetContext) {
       // ignore: no_slop_linter/avoid_navigator_of, design module has no go_router dep; pops the modal route this helper pushed
       final onClose = isDismissible && showCloseButton ? () => Navigator.of(sheetContext).pop() : null;
+      // A full sheet is full because its body needs every point.
+      final titleMayWrap = bodySize != PregoBottomSheetBodySize.full;
       Widget body = builder(sheetContext);
       if (bodySize != PregoBottomSheetBodySize.natural) {
         final screenHeight = MediaQuery.heightOf(sheetContext);
@@ -306,6 +312,7 @@ Future<T?> showPregoBottomSheet<T>({
           onBack: onBack,
           actions: actions,
           leading: leading,
+          titleMayWrap: titleMayWrap,
         );
         final maxBody = math.max(
           0.0,
@@ -332,6 +339,7 @@ Future<T?> showPregoBottomSheet<T>({
         handleBottomSafeArea: handleBottomSafeArea,
         topInset: topInset,
         onClose: onClose,
+        titleMayWrap: titleMayWrap,
         child: body,
       );
     },

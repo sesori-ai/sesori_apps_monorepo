@@ -74,6 +74,10 @@ class const PregoTopNavigationSheets({
   /// arrow. It governs only the leading slot, so it leaves the trailing
   /// [onClose] button untouched.
   final Widget? leading,
+
+  /// Whether a title too wide for one line takes a second at large text sizes;
+  /// false where the sheet's body needs all the room there is.
+  final bool titleMayWrap = true,
 }) extends StatelessWidget implements PreferredSizeWidget {
   /// Height of the drag-grabber block above the nav row.
   static const double grabberBlockHeight = PregoSheetGrabber.blockHeight;
@@ -92,7 +96,7 @@ class const PregoTopNavigationSheets({
   /// wide for one. Beside [actions] or a [leading] of unknown width it stays on
   /// one line, and so it does above a [subtitle].
   bool _titleWraps(BuildContext context) {
-    if (!_isLargeText(context) || _hasSubtitle || actions != null || leading != null) return false;
+    if (!titleMayWrap || !_isLargeText(context) || _hasSubtitle || actions != null || leading != null) return false;
     final buttons = [onBack, onClose].nonNulls.length * controlsRowHeight;
     // The bar's own padding, then the title's gap to the buttons.
     const padding = PregoSpacing.xl * 4;
