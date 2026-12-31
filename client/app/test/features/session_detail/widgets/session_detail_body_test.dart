@@ -4498,7 +4498,9 @@ void main() {
         drafts: captureAny(named: "drafts"),
       ),
     ).captured.single;
-    expect(kept, [isA<QuestionDraft>().having((draft) => draft.selectedLabels, "picked", {"Stable"})]);
+    expect(kept, [
+      isA<QuestionDraft>().having((draft) => draft.selectedLabels, "picked", {"Stable"}),
+    ]);
   });
 
   testWidgets("reconnect management refresh preserves composer focus and typing", (tester) async {
