@@ -95,6 +95,7 @@ void main() {
   late FakeAutoApproval autoApproval;
   late FakeNetworkReachability network;
   late TestSecrets secrets;
+  late Future<void> Function() whileUseSaves;
   late _Inbox inbox;
   late SecretRunService secretRuns;
 
@@ -152,7 +153,12 @@ void main() {
     notices = ScriptedSessionNotices();
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
     network = FakeNetworkReachability();
-    secrets = await loadTestSecrets(database: db, storage: FakeOsSecretStorageApi(available: true));
+    whileUseSaves = () async {};
+    secrets = await loadTestSecrets(
+      database: db,
+      storage: FakeOsSecretStorageApi(available: true),
+      whileUseSaves: () => whileUseSaves(),
+    );
     addTearDown(secrets.service.dispose);
     inbox = _Inbox();
     secretRuns = SecretRunService(
@@ -1206,6 +1212,23 @@ void main() {
 
       await runDueAt(at: now);
 
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("a run whose owner is retired while the use of its secret is saved never runs", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      whileUseSaves = () => agents.retire(agentId: seo.id);
+
+      await runDueAt(at: now);
+
+      expect(await agents.agentById(agentId: seo.id), isNull, reason: "the use was saved");
       expect(scripts.runs, isEmpty);
       expect(notices.sent, isEmpty);
     });

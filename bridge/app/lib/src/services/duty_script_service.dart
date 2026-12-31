@@ -227,9 +227,10 @@ class DutyScriptService({
       }
       final stateDirectory = await _states.prepare(profileId: duty.profileId, dutyId: duty.id);
       if (secret != null) {
-        // Retired since this run began: the duty's new owner is asked anew.
-        if (await _agents.agentById(agentId: due.owner.id) == null) return null;
         await _markUsed(secretId: secret.id);
+        // Retired since this run began: the duty's new owner is asked anew.
+        // Last, so no wait lets that happen before the script starts.
+        if (await _agents.agentById(agentId: due.owner.id) == null) return null;
       }
       final result = await _commands.runForResult(
         outputKey: "duty-script-${duty.id}",

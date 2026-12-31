@@ -59,8 +59,10 @@ void main() {
   late _FakeSessions sessions;
   late _FakeAgents agents;
   late SecretRunService service;
+  late Future<void> Function() whileUseSaves;
 
-  Future<TestSecrets> loadSecrets() => loadTestSecrets(database: database, storage: storage);
+  Future<TestSecrets> loadSecrets() =>
+      loadTestSecrets(database: database, storage: storage, whileUseSaves: () => whileUseSaves());
 
   SecretRunService buildService() => SecretRunService(
     secrets: secrets.service,
@@ -93,6 +95,7 @@ void main() {
     database = createTestDatabase();
     addTearDown(database.close);
     storage = FakeOsSecretStorageApi(available: true);
+    whileUseSaves = () async {};
     secrets = await loadSecrets();
     inbox = _FakeInbox();
     commands = _FakeCommands();
@@ -386,9 +389,20 @@ void main() {
       await pumpEventQueue();
 
       expect(commands.environments, isEmpty);
-      expect(secrets.service.find(id: "sec-1")?.lastUsedAt, isNull);
     });
   }
+
+  test("an agent retired while the use of its secret is saved gets no run", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.run(caller: _receiver, secretId: "sec-p", command: "deploy");
+    whileUseSaves = () async => agents.retired.add("agent-ses-a");
+
+    service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
+    await pumpEventQueue();
+
+    expect(agents.retired, isNotEmpty, reason: "the use was saved");
+    expect(commands.environments, isEmpty);
+  });
 
   test("a run waits for its answer before it is announced, and runs once", () async {
     inbox.announced = (todoId) => service.approvalAnswered(todoId: todoId, decision: SesoriApprovalDecision.approve);

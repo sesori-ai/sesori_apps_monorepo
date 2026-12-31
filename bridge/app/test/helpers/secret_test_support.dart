@@ -19,14 +19,20 @@ Future<SecretService> loadTestSecretService({required AppDatabase database, OsSe
     (await loadTestSecrets(database: database, storage: storage)).service;
 
 /// A [SecretService] with its two stores, so a test can seed secrets. Its
-/// agents are those of [database] unless [agents] is given.
+/// agents are those of [database] unless [agents] is given. [whileUseSaves]
+/// runs while the last use of a persistent one is written.
 Future<TestSecrets> loadTestSecrets({
   required AppDatabase database,
   OsSecretStorageApi? storage,
   SesoriAgentRepository? agents,
+  Future<void> Function()? whileUseSaves,
 }) async {
   final ephemeral = EphemeralSecretRepository();
-  final persistent = await loadTestPersistentSecrets(database: database, storage: storage);
+  final persistent = await loadTestPersistentSecrets(
+    database: database,
+    storage: storage,
+    whileUseSaves: whileUseSaves,
+  );
   return TestSecrets(
     service: SecretService(
       ephemeral: ephemeral,
@@ -56,10 +62,20 @@ final class TestSecrets({
 Future<PersistentSecretRepository> loadTestPersistentSecrets({
   required AppDatabase database,
   OsSecretStorageApi? storage,
+  Future<void> Function()? whileUseSaves,
 }) => PersistentSecretRepository.load(
   storage: storage ?? FakeOsSecretStorageApi(available: false),
-  dao: PersistentSecretDao(database: database),
+  dao: _UseHookDao(database: database, whileUseSaves: whileUseSaves ?? () async {}),
 );
+
+final class _UseHookDao({required super.database, required final Future<void> Function() whileUseSaves})
+    extends PersistentSecretDao {
+  @override
+  Future<void> setLastUsedAt({required String id, required int lastUsedAt}) async {
+    await whileUseSaves();
+    await super.setLastUsedAt(id: id, lastUsedAt: lastUsedAt);
+  }
+}
 
 /// An in-memory secret store. [failing] ids throw on every call naming them,
 /// [failingDeletes] ids only on delete.

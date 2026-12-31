@@ -803,11 +803,12 @@ class SecretRunService({
       );
       return;
     }
-    if (await _askerIsGone(run: run)) return;
     await _save(
       secretId: run.secretId,
       write: () => _secrets.markUsed(id: run.secretId, at: clock.now()),
     );
+    // Last, so no wait lets the agent be retired before the command starts.
+    if (await _askerIsGone(run: run)) return;
     final result = await _commands.run(
       command: run.command,
       workingDirectory: run.folder,
