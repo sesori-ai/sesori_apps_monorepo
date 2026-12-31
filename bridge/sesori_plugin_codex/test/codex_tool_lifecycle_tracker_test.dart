@@ -1207,7 +1207,7 @@ void main() {
       isA<CodexRolloutToolErrorResult>().having(
         (error) => error.output,
         "output",
-        r'exec_command failed: CreateProcess { message: "Rejected(\"rejected by user\")" }',
+        "rejected by user",
       ),
     );
   });
@@ -1219,7 +1219,8 @@ void main() {
         callId: "call-exec",
         outputs: const [
           "Script failed\nWall time 0.2 seconds\nOutput:\n",
-          """Script error:\nexec_command failed: CreateProcess { message: "Rejected(\\"Reason: Nobody asked for that.\\")" }""",
+          r"""Script error:
+exec_command failed: CreateProcess { message: "Rejected(\"This action was rejected due to unacceptable risk.\\nReason: Nobody asked for \\\"that\\\".\")" }""",
         ],
       ) as CodexRolloutResponseItemLineDto).payload,
     );
@@ -1229,7 +1230,7 @@ void main() {
       isA<CodexRolloutToolErrorResult>().having(
         (error) => error.output,
         "output",
-        contains("Reason: Nobody asked for that."),
+        'This action was rejected due to unacceptable risk.\nReason: Nobody asked for "that".',
       ),
     );
   });
