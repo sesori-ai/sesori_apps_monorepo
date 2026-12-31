@@ -260,6 +260,27 @@ void main() {
       expect(orbits?.levels.first, EffortLevel.off);
     });
 
+    test("accepts a Codex catalog with persistent as the strongest level", () {
+      final orbits = _calculator.orbits(
+        providers: [
+          _provider(
+            models: [
+              _model(id: "a", variants: ["persistent", "ultra", "max", "low"]),
+              _model(id: "b", variants: ["ultra", "low"]),
+            ],
+          ),
+        ],
+        selected: _selected(modelID: "a", variant: "low"),
+      );
+
+      expect(orbits?.current.levels.map((level) => level.level), [
+        EffortLevel.low,
+        EffortLevel.max,
+        EffortLevel.ultra,
+        EffortLevel.persistent,
+      ]);
+    });
+
     test("rejects a catalog where no model reports a level", () {
       final orbits = _calculator.orbits(
         providers: [

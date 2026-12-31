@@ -9,6 +9,8 @@ abstract final class const CatalogStrengthOrder() {
   /// Effort names strongest first. Aliases share a rank; unknown names follow
   /// in the order given.
   static const List<List<String>> _effortLadder = [
+    // Codex's level above `ultra`: it keeps working on long-running tasks.
+    ["persistent"],
     ["ultra"],
     ["max", "highest"],
     ["xhigh"],
@@ -32,7 +34,7 @@ abstract final class const CatalogStrengthOrder() {
   static final RegExp _number = RegExp(r"\d+");
   static final RegExp _bracketSuffix = RegExp(r"\[[^\]]*\]");
 
-  /// [variants] strongest first: `ultra`, `max` (or `highest`), `xhigh`,
+  /// [variants] strongest first: `persistent`, `ultra`, `max` (or `highest`), `xhigh`,
   /// `high`, `medium` (or `mid`), `low`, `minimal` (or `min`), then
   /// `off`/`none`. Unknown names keep their given order after the known ones.
   static List<String> variants(Iterable<String> variants) {

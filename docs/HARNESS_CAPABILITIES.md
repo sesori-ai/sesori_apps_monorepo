@@ -1260,7 +1260,7 @@ touch composer (phone and touch iPad) the chip opens the orbits picker when the
 catalog fits, and the model list otherwise. The client decides from the catalog
 alone, never the harness name: exactly one provider has available models, every
 effort it reports (`none` ignored) is an exact level of `off, minimal, low,
-medium, high, xhigh, max, ultra`, and at least one model reports a level. One
+medium, high, xhigh, max, ultra, persistent`, and at least one model reports a level. One
 other effort name rejects the whole catalog. The pointer layout always opens the
 model list.
 
