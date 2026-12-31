@@ -64,7 +64,12 @@ class _AccountDeletedNoteState() extends State<AccountDeletedNote> {
                         constraints: BoxConstraints(maxHeight: media.size.height - media.padding.vertical),
                         child: PregoSingleChildScrollView(
                           controller: null,
-                          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            PregoSpacing.xl,
+                            PregoSpacing.md,
+                            PregoSpacing.xl,
+                            0,
+                          ),
                           child: _Note(appleAccess: shown),
                         ),
                       ),
