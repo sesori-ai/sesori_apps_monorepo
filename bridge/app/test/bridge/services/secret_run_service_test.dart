@@ -59,8 +59,10 @@ void main() {
   late _FakeSessions sessions;
   late _FakeAgents agents;
   late SecretRunService service;
+  late Future<void> Function() whileUseSaves;
 
-  Future<TestSecrets> loadSecrets() => loadTestSecrets(database: database, storage: storage);
+  Future<TestSecrets> loadSecrets() =>
+      loadTestSecrets(database: database, storage: storage, whileUseSaves: () => whileUseSaves());
 
   SecretRunService buildService() => SecretRunService(
     secrets: secrets.service,
@@ -93,6 +95,7 @@ void main() {
     database = createTestDatabase();
     addTearDown(database.close);
     storage = FakeOsSecretStorageApi(available: true);
+    whileUseSaves = () async {};
     secrets = await loadSecrets();
     inbox = _FakeInbox();
     commands = _FakeCommands();
@@ -375,6 +378,45 @@ void main() {
 
     expect(commands.folders.single, "/work/tree");
     expect(notices.sent.single.sessionId, "ses-b");
+  });
+
+  for (final decision in [SesoriApprovalDecision.approve, SesoriApprovalDecision.alwaysAllow]) {
+    test("${decision.name} arriving as the agent is retired runs nothing", () async {
+      await service.run(caller: _receiver, secretId: "sec-1", command: "deploy");
+      agents.retired.add("agent-ses-a");
+
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: decision);
+      await pumpEventQueue();
+
+      expect(commands.environments, isEmpty);
+    });
+  }
+
+  for (final decision in [SesoriApprovalDecision.approve, SesoriApprovalDecision.alwaysAllow]) {
+    test("${decision.name}: an agent retired while the use of its secret is saved gets no run", () async {
+      await save(id: "sec-p", retention: PageSecretRetention.persistent);
+      await service.run(caller: _receiver, secretId: "sec-p", command: "deploy");
+      whileUseSaves = () async => agents.retired.add("agent-ses-a");
+
+      service.approvalAnswered(todoId: inbox.filed.single.id, decision: decision);
+      await pumpEventQueue();
+
+      expect(agents.retired, isNotEmpty, reason: "the use was saved");
+      expect(commands.environments, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+  }
+
+  test("a command whose Always allow is taken back while its use is saved is cancelled", () async {
+    await save(id: "sec-p", retention: PageSecretRetention.persistent);
+    await service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: true);
+    whileUseSaves = () => service.setAlwaysAllowed(secretId: "sec-p", alwaysAllowed: false);
+
+    expect(await service.run(caller: _receiver, secretId: "sec-p", command: "deploy"), isA<SecretRunStarted>());
+    await pumpEventQueue();
+
+    expect(commands.environments, isEmpty);
+    expect(notices.sent.single.notice.guidance, contains("no longer allows the secret"));
   });
 
   test("a run waits for its answer before it is announced, and runs once", () async {
@@ -1030,8 +1072,8 @@ void main() {
       service.approvalAnswered(todoId: inbox.filed.single.id, decision: SesoriApprovalDecision.approve);
       await pumpEventQueue();
 
+      expect(commands.environments, isEmpty);
       expect(savedSecret(), isNull);
-      expect(noticeText(), contains("is gone"));
     });
 
     test("start withdraws the save and run of an agent that moved and then retired, telling no session", () async {

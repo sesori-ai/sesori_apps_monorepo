@@ -18,6 +18,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/gated_folders.dart";
+import "package:sesori_bridge/src/listeners/secret_run_answer_listener.dart";
 import "package:sesori_bridge/src/models/session_stop_source.dart";
 import "package:sesori_bridge/src/repositories/accepted_prompts_repository.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
@@ -1684,6 +1685,50 @@ void main() {
         expect(reloaded.find(id: "sec-p")?.receiverSessionIds, {moved.sessionId, "orchestrator-a"});
       });
 
+      test("its waiting runs and saves leave the inbox when it is retired, and never run", () async {
+        final answers = SecretRunAnswerListener(inbox: inbox, runs: runs)..start();
+        addTearDown(answers.dispose);
+        secretRuns.waiting = runs;
+        final caller = SesoriToolCaller(sessionId: agent.sessionId);
+        final started = await runs.run(caller: caller, secretId: "sec-e", command: "deploy");
+        final runId = switch (started) {
+          SecretRunWaiting(:final runId) => runId,
+          SecretRunStarted() => fail("the run did not ask"),
+        };
+        final saveId = await runs.saveFromCommand(
+          caller: caller,
+          command: "print-key",
+          title: "Printed key",
+          note: null,
+          retention: PageSecretRetention.ephemeral,
+        );
+        // Sesori received the same secret, and its own request stays.
+        final kept = await runs.run(
+          caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+          secretId: "sec-e",
+          command: "check",
+        );
+
+        await service.retireAgent(
+          caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+          agentId: agent.id,
+        );
+
+        final keptId = switch (kept) {
+          SecretRunWaiting(:final runId) => runId,
+          SecretRunStarted() => fail("Sesori's run did not ask"),
+        };
+        expect([for (final todo in await inbox.openApprovals()) todo.id], [keptId]);
+        for (final id in [runId, saveId]) {
+          expect(
+            await inbox.answerApproval(todoId: id, decision: SesoriApprovalDecision.approve),
+            isA<TodoSettleAlreadySettled>(),
+          );
+        }
+        await pumpEventQueue();
+        expect(commands.environments, isEmpty);
+      });
+
       test("stay with the old session when the move fails to store", () async {
         creation.afterRegister = () async => throw StateError("disk full");
 
@@ -2759,6 +2804,7 @@ void main() {
 
     expect(await agents.agentById(agentId: seo.id), isNull);
     expect((await duties.get(dutyId: duty.id))?.ownerAgentId, docs.id);
+    expect(secretRuns.retired, [seo.id], reason: "its waiting secret requests are withdrawn");
     final carried = (await work.openItemsOf(member: docs)).single;
     expect(carried.name, "Ship the fix");
     expect(carried.summary, "Small");
@@ -4866,6 +4912,18 @@ class _SecretRuns() implements SecretRunService {
 
   @override
   Future<void> withdrawDutyApproval({required String todoId, required String reason}) async => withdrawn.add(todoId);
+
+  /// The agents retired, by id.
+  final List<String> retired = [];
+
+  /// Hears of a retired agent too, when set.
+  SecretRunService? waiting;
+
+  @override
+  Future<void> agentRetired({required String agentId}) async {
+    retired.add(agentId);
+    await waiting?.agentRetired(agentId: agentId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

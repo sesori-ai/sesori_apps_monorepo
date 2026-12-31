@@ -95,6 +95,7 @@ void main() {
   late FakeAutoApproval autoApproval;
   late FakeNetworkReachability network;
   late TestSecrets secrets;
+  late Future<void> Function() whileUseSaves;
   late _Inbox inbox;
   late SecretRunService secretRuns;
 
@@ -152,7 +153,12 @@ void main() {
     notices = ScriptedSessionNotices();
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
     network = FakeNetworkReachability();
-    secrets = await loadTestSecrets(database: db, storage: FakeOsSecretStorageApi(available: true));
+    whileUseSaves = () async {};
+    secrets = await loadTestSecrets(
+      database: db,
+      storage: FakeOsSecretStorageApi(available: true),
+      whileUseSaves: () => whileUseSaves(),
+    );
     addTearDown(secrets.service.dispose);
     inbox = _Inbox();
     secretRuns = SecretRunService(
@@ -1188,6 +1194,61 @@ void main() {
       expect(inbox.filed, hasLength(1));
     });
 
+    test("a run whose owner is retired as it starts never runs with the secret", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      service = scriptService(
+        commands: scripts,
+        states: _HookedStates(
+          directoryOf: stateDirectoryOf,
+          preparing: () => agents.retire(agentId: seo.id),
+        ),
+      );
+
+      await runDueAt(at: now);
+
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("a run whose owner is retired while the use of its secret is saved never runs", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      whileUseSaves = () => agents.retire(agentId: seo.id);
+
+      await runDueAt(at: now);
+
+      expect(await agents.agentById(agentId: seo.id), isNull, reason: "the use was saved");
+      expect(scripts.runs, isEmpty);
+      expect(notices.sent, isEmpty);
+    });
+
+    test("a run whose Always allow is taken back while its use is saved asks instead", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      whileUseSaves = () => secrets.service.setAlwaysAllowed(id: "sec-key", alwaysAllowed: false);
+
+      await runDueAt(at: now);
+
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(1));
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
@@ -1650,6 +1711,16 @@ class _NamedStates({required final String Function({required String profileId, r
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Runs [preparing] while a run prepares.
+class _HookedStates({required super.directoryOf, required final Future<void> Function() preparing})
+    extends _NamedStates {
+  @override
+  Future<String> prepare({required String profileId, required String dutyId}) async {
+    await preparing();
+    return await super.prepare(profileId: profileId, dutyId: dutyId);
+  }
 }
 
 /// Records each approval filed, and settles nothing on its own.
