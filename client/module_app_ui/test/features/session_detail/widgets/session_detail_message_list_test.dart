@@ -2777,6 +2777,50 @@ void main() {
       expect(find.text("Sesori took over 2 scheduled tasks. 1 is off."), findsOneWidget);
     });
 
+    testWidgets("each declined form is a quiet line that says why, whole on a small phone with large text", (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 1400);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "forms",
+              notice: const SesoriNotice.formsDeclined(
+                forms: [
+                  SesoriDeclinedForm(serverName: "Team Notes", reason: SesoriFormDeclineReason.secret),
+                  SesoriDeclinedForm(serverName: "Team Notes", reason: SesoriFormDeclineReason.unsupported),
+                  SesoriDeclinedForm(serverName: null, reason: SesoriFormDeclineReason.secret),
+                  SesoriDeclinedForm(serverName: null, reason: SesoriFormDeclineReason.unsupported),
+                  SesoriDeclinedForm(serverName: "Team Notes", reason: SesoriFormDeclineReason.unknown),
+                ],
+              ),
+              parts: [text("forms", "The bridge's own text")],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final line in [
+        "Sesori declined a form · Team Notes asked for something secret",
+        "Sesori declined a form · It can't show what Team Notes asked for",
+        "Sesori declined a form · A tool asked for something secret",
+        "Sesori declined a form · It can't show what a tool asked for",
+        "Sesori declined a form",
+      ]) {
+        final paragraph = tester.renderObject<RenderParagraph>(find.text(line, findRichText: true).last);
+        expect(paragraph.didExceedMaxLines, isFalse, reason: line);
+      }
+      expect(find.byType(SesoriNoticeCard), findsNothing);
+      expect(find.textContaining("The bridge's own text", findRichText: true), findsNothing);
+    });
+
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
       final opened = <List<String>>[];
       final openedTodos = <String>[];

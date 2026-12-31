@@ -3754,6 +3754,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailTurnPermissionRefused => 'You didn\'t allow this step';
 
   @override
+  String get sessionDetailFormDeclined => 'Sesori declined a form';
+
+  @override
+  String sessionDetailFormDeclinedSecret(String server) {
+    return '$server asked for something secret';
+  }
+
+  @override
+  String get sessionDetailFormDeclinedSecretUnnamed => 'A tool asked for something secret';
+
+  @override
+  String sessionDetailFormDeclinedUnsupported(String server) {
+    return 'It can\'t show what $server asked for';
+  }
+
+  @override
+  String get sessionDetailFormDeclinedUnsupportedUnnamed => 'It can\'t show what a tool asked for';
+
+  @override
   String get sessionDetailTurnInterrupted => 'Interrupted';
 
   @override

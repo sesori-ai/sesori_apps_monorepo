@@ -14,6 +14,7 @@ import "../../../extensions/build_context_x.dart";
 import "../session_detail_presentation_scope.dart";
 
 import "assistant_message_card.dart";
+import "declined_form_lines.dart";
 import "error_message_card.dart";
 import "follow_detach_scrollable.dart";
 import "forked_from_row.dart";
@@ -2099,6 +2100,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           padding: _kReplyPadding,
           child: SideChatMergedRow(exchanges: mergedSideChat.exchanges, summary: mergedSideChat.summary),
         ),
+      ),
+      MessageAssistant(notice: SesoriNoticeFormsDeclined(:final forms), :final id) => _endingInterruptedTurn(
+        messageId: id,
+        child: DeclinedFormLines(forms: forms),
       ),
       // Sesori's messages with its agents fold into the talk the builder
       // made; a row whose messages joined an earlier talk is empty.
