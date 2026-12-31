@@ -947,6 +947,20 @@ void main() {
       final state = await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);
       expect(state.round, QuestionPageRound.whole);
       expect(state.draft.answers, {"when": _pickA});
+      expect(drafts.get(requestId: "page")?.answers, {"when": _pickA}, reason: "stored as shown");
+    });
+
+    test("with reply mode $replyMode a text whose question now asks for a secret goes from the screen too", () async {
+      inboxHas(_entry(questions: [whenIsIt, why], replyMode: replyMode, sentParts: null));
+      final cubit = await opened()
+        ..setText(questionId: "why", text: "Because");
+      final secret = why.copyWith(kind: const PageSecretInput(form: PageSecretForm.key));
+      inboxHas(_entry(questions: [whenIsIt, secret], revision: 1, replyMode: replyMode, sentParts: null));
+      inboxChanged();
+      final state = await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);
+      expect(state.draft.answers, isEmpty);
+      cubit.setChoice(questionId: "when", optionId: "a");
+      expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
     });
   }
 }

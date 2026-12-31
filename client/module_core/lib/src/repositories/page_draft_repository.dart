@@ -38,8 +38,11 @@ class PageDraftRepository({
   final Map<String, String> _rejectNotes = {};
   final Map<String, _ShownPage> _shown = {};
 
-  /// How many open pages and sends use each page's unsent text.
+  /// How many open screens show each page.
   final Map<String, int> _holds = {};
+
+  /// Pages with a send on its way or failed, so nobody knows if it arrived.
+  final Set<String> _unconfirmed = {};
 
   this {
     _accountEnds = _authSession.accountEnded.listen((_) {
@@ -47,7 +50,14 @@ class PageDraftRepository({
       _refineNotes.clear();
       _rejectNotes.clear();
       _shown.clear();
-      unawaited(_storage.clearInbox(ids: _storage.inbox.keys.toSet()));
+      unawaited(
+        _storage.clearInbox(
+          ids: {
+            for (final MapEntry(key: id, value: draft) in _storage.inbox.entries)
+              if (draft is StoredPageDraft) id,
+          },
+        ),
+      );
     });
   }
 
@@ -98,17 +108,22 @@ class PageDraftRepository({
     _store(requestId: requestId);
   }
 
-  /// Keeps [removeClosed] from the page while it is open, or a send of it is on
-  /// its way. A failed send never releases it: opening the page settles that.
+  /// Keeps [removeClosed] from the page while it is open.
   void hold({required String requestId}) => _holds.update(requestId, (count) => count + 1, ifAbsent: () => 1);
 
   void release({required String requestId}) => _holds.update(requestId, (count) => count - 1);
 
+  /// Keeps [removeClosed] from the page until [sendAnswered], so also after a
+  /// send that failed.
+  void sendStarted({required String requestId}) => _unconfirmed.add(requestId);
+
+  void sendAnswered({required String requestId}) => _unconfirmed.remove(requestId);
+
   /// Drops all that is unsent for pages closed meanwhile, such as on another
-  /// device. A page held here learns itself how it closed.
+  /// device. An open page learns itself how it closed.
   void removeClosed({required Set<String> requestIds}) {
     for (final requestId in requestIds) {
-      if ((_holds[requestId] ?? 0) == 0) remove(requestId: requestId);
+      if ((_holds[requestId] ?? 0) == 0 && !_unconfirmed.contains(requestId)) remove(requestId: requestId);
     }
   }
 

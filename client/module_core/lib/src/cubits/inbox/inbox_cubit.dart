@@ -86,10 +86,6 @@ class InboxCubit({
   /// Take the words spoken for a To-do's note, by its id, until it closes.
   final Map<String, VoiceSurface> _noteSurfaces = {};
 
-  /// The To-dos with an outcome on its way to the bridge, or whose last one
-  /// failed: their notes may still have to go out.
-  final Set<String> _unconfirmedTodos = {};
-
   /// The boxes on screen that show a To-do's note, by its id.
   final Map<String, SpokenWordsInserter> _noteBoxes = {};
 
@@ -392,12 +388,12 @@ class InboxCubit({
     final sending = InboxSending(choice: kind);
     emit(current.copyWith(todoOutcomes: {...current.todoOutcomes, todoId: sending}));
     final unsent = _noteDrafts.get(todoId: todoId);
-    _unconfirmedTodos.add(todoId);
+    _noteDrafts.sendStarted(todoId: todoId);
     final response = await send();
     // Also before the disposal check: a closed To-do's note is no draft anymore,
     // unless the To-do came back and the user wrote a new one meanwhile.
     if (response case SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled())) {
-      _unconfirmedTodos.remove(todoId);
+      _noteDrafts.sendAnswered(todoId: todoId);
       if (_noteDrafts.get(todoId: todoId) == unsent) _noteDrafts.remove(todoId: todoId);
     }
     // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
@@ -492,10 +488,10 @@ class InboxCubit({
     // The request it replaces, so an answer to that one never passes for one to this.
     final previous = current.todoById(id: todoId)?.question;
     final unsent = _noteDrafts.get(todoId: todoId);
-    _unconfirmedTodos.add(todoId);
+    _noteDrafts.sendStarted(todoId: todoId);
     final response = await _inboxRepository.askTodo(computer: computer, todoId: todoId, question: question);
     if (response case SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled())) {
-      _unconfirmedTodos.remove(todoId);
+      _noteDrafts.sendAnswered(todoId: todoId);
     }
     // Reported before the disposal check: an accepted request counts even when the user left the screen.
     if (response case SuccessResponse(data: TodoSettleAccepted())) {
@@ -638,11 +634,12 @@ class InboxCubit({
           if (isClosedForGood(InboxOpenPage(page: page))) page.page.id,
       },
     );
-    for (final todo in inbox.todos) {
-      if (!isClosedForGood(InboxOpenTodo(todo: todo))) continue;
-      if (_noteBoxes.containsKey(todo.id) || _unconfirmedTodos.contains(todo.id)) continue;
-      _noteDrafts.remove(todoId: todo.id);
-    }
+    _noteDrafts.removeClosed(
+      todoIds: {
+        for (final todo in inbox.todos)
+          if (isClosedForGood(InboxOpenTodo(todo: todo)) && !_noteBoxes.containsKey(todo.id)) todo.id,
+      },
+    );
   }
 
   /// A page marked for the opening that isn't a one-tap question stays in the

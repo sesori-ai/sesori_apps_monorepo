@@ -1246,6 +1246,8 @@ void main() {
       cubit.setTodoNote(todoId: "high", note: "Paid");
       String insert({required VoiceFieldKind kind, required String id, required String words}) => words;
       cubit.attachTodoNote(todoId: "high", insertAtCursor: insert);
+      await loadAsClosed();
+      expect(cubit.todoNote(todoId: "high"), "Paid", reason: "open");
       final sending = cubit.markDone(todoId: "high", note: "Paid");
       cubit.detachTodoNote(todoId: "high", insertAtCursor: insert);
       await loadAsClosed();
@@ -1255,12 +1257,9 @@ void main() {
       await loadAsClosed();
       expect(cubit.todoNote(todoId: "high"), "Paid", reason: "failed");
 
-      final fresh = createCubit()..attachTodoNote(todoId: "high", insertAtCursor: insert);
+      final reopened = createCubit();
       await pumpEventQueue();
-      expect(fresh.todoNote(todoId: "high"), "Paid", reason: "open");
-      fresh.detachTodoNote(todoId: "high", insertAtCursor: insert);
-      await loadAsClosed();
-      expect(fresh.todoNote(todoId: "high"), isNull);
+      expect(reopened.todoNote(todoId: "high"), "Paid", reason: "failed before the Inbox was opened again");
     });
 
     test("a note written while an earlier Refine was on its way stays", () async {

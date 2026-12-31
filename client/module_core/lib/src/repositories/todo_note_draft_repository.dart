@@ -19,9 +19,19 @@ class TodoNoteDraftRepository({
 }) {
   late final StreamSubscription<void> _accountEnds;
 
+  /// To-dos with an outcome on its way or failed, so nobody knows if it arrived.
+  final Set<String> _unconfirmed = {};
+
   this {
     _accountEnds = _authSession.accountEnded.listen(
-      (_) => unawaited(_storage.clearInbox(ids: _storage.inbox.keys.toSet())),
+      (_) => unawaited(
+        _storage.clearInbox(
+          ids: {
+            for (final MapEntry(key: id, value: draft) in _storage.inbox.entries)
+              if (draft is StoredTodoDraft) id,
+          },
+        ),
+      ),
     );
   }
 
@@ -40,6 +50,16 @@ class TodoNoteDraftRepository({
         );
 
   void remove({required String todoId}) => unawaited(_storage.clearInbox(ids: {todoId}));
+
+  /// Keeps [removeClosed] from the note until [sendAnswered], so also after a
+  /// send that failed.
+  void sendStarted({required String todoId}) => _unconfirmed.add(todoId);
+
+  void sendAnswered({required String todoId}) => _unconfirmed.remove(todoId);
+
+  /// Drops the notes of To-dos closed meanwhile, such as on another device.
+  void removeClosed({required Set<String> todoIds}) =>
+      unawaited(_storage.clearInbox(ids: todoIds.difference(_unconfirmed)));
 
   @disposeMethod
   Future<void> dispose() => _accountEnds.cancel();

@@ -331,10 +331,10 @@ class PendingPageCubit({
       if (_drafts.rejectNote(requestId: pageId) == sentRejectNote) _drafts.removeRejectNote(requestId: pageId);
     }
 
-    var failed = false;
-    _drafts.hold(requestId: pageId);
+    _drafts.sendStarted(requestId: pageId);
     try {
       final result = await request(current);
+      _drafts.sendAnswered(requestId: pageId);
       // What was sent is no draft anymore, even if the page was closed since.
       // A page sent back returns, so what did not go with it stays for that.
       if (result is PageSubmitAlreadySettled) dropAll();
@@ -384,14 +384,12 @@ class PendingPageCubit({
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
     } on ApiError catch (error) {
-      failed = true;
       if (isClosed) return;
       await _recover(
         from: current,
         feedback: PageFeedbackFailed(action: action, cause: error, pageChanged: false),
       );
     } finally {
-      if (!failed) _drafts.release(requestId: pageId);
       if (!isClosed) _hideElsewhere();
     }
   }
@@ -551,11 +549,15 @@ class PendingPageCubit({
         // also holds the secrets typed.
         final draft = switch (editing) {
           PageEditing(page: final shown, :final draft)
-              when shown != page && round.replies != QuestionPageReplies.whole =>
+              when shown != page =>
             draft.fitting(page: page, updatedQuestionIds: updatedQuestionIds),
           PageEditing(:final draft) => draft,
           null => _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
         };
+        // Reopening the page brings back what is on screen now.
+        if (editing != null && editing.page != page) {
+          _drafts.save(requestId: _source.pageId, draft: draft.withoutSecretValues());
+        }
         return PageEditing(
           page: page,
           round: round.copyWith(updatedQuestionIds: updatedQuestionIds),
