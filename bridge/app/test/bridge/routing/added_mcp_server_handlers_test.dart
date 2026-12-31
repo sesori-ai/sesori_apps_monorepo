@@ -137,6 +137,8 @@ void main() {
         address: "${stub.address}",
         signIn: const AddedMcpNewNoSignIn(),
         access: AddedMcpChosenAgents(agentIds: {ana.id}),
+        purpose: null,
+        claimRequest: null,
       );
       Future<Map<String, AddedMcpServerUsers>> users() async => {
         for (final server in await list()) server.name: server.users,
