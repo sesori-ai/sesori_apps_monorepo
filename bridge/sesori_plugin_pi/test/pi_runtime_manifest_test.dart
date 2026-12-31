@@ -8,12 +8,12 @@ import "package:test/test.dart";
 void main() {
   const manifest = PiRuntimeManifest();
 
-  test("keeps the verified PATH floor and pins managed Pi v1.10.0", () {
+  test("keeps the verified PATH floor and pins managed Pi v1.12.0", () {
     expect(manifest.runtimeId, "pi");
     expect(manifest.pathExecutableName, "pi");
     expect(manifest.binaryFileName, Platform.isWindows ? "pi.exe" : "pi");
     expect(manifest.minPathVersion.raw, "0.99.0");
-    expect(PiRuntimeManifest.targetVersion, "1.10.0");
+    expect(PiRuntimeManifest.targetVersion, "1.12.0");
     expect(manifest.bundledVersion.raw, PiRuntimeManifest.targetVersion);
     expect(manifest.parseVersion(value: "0.99.2")?.raw, "0.99.2");
     expect(manifest.parseVersion(value: "pi/0.99.2"), isNull);
@@ -50,12 +50,12 @@ void main() {
       ),
     );
     const expectedSha256 = {
-      "pi-darwin-arm64.tar.gz": "f62b267c3f5a47b5cf2c560f883b599f530be1729e5a33b4df4769e9b32b1f8f",
-      "pi-darwin-x64.tar.gz": "ef00212bb6347f81c9c0ab1fde4d07ba958ffb26078e07e6c6202ab1907fe4e6",
-      "pi-linux-arm64.tar.gz": "8a481b3a167f8442813e2263b1f6025a99480ac39b1d02f841b4627a8b2aaaba",
-      "pi-linux-x64.tar.gz": "9d3ab63c88f9974b74526b206592f50b2ef6e5858a5016d174a0234b28a6bd82",
-      "pi-windows-arm64.zip": "28cd1c08118f53f643067af6f10b035cfa23138613da4356f67543400ed6f527",
-      "pi-windows-x64.zip": "ebfb395df6253aebf410f1efb27c8bc763d126b525f6a6b0adef6b952e5761cb",
+      "pi-darwin-arm64.tar.gz": "fbf4a8baf545d3f020c75f69bc4a4222ccad5c30a526c17d54716d7c7069f208",
+      "pi-darwin-x64.tar.gz": "9f80ba641a765dbc97279397f41b635e0a2888094fca70031c132852756e6bcb",
+      "pi-linux-arm64.tar.gz": "5c3c02ebf6df79153b7dba9642b57f42868e00bc6439f43c258b80bb6ac270b7",
+      "pi-linux-x64.tar.gz": "993e539ef8b49a0b90e6ea2bf343521af1f340917e4bbeef66c30b71711a0966",
+      "pi-windows-arm64.zip": "db7358c9f332f7e722cc9fc5a28c399e9943cecac97562cb0a96e956890a29c1",
+      "pi-windows-x64.zip": "e5a6085dabaeb534bf3893efab2976c56513dc14b61434e8e70c62af624950ee",
     };
     expect(
       {for (final asset in assets) asset.assetName: asset.sha256},
@@ -79,7 +79,7 @@ void main() {
         fail("missing macOS arm64 asset");
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-darwin-arm64.tar.gz",
+      "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-arm64.tar.gz",
     );
   });
 }
