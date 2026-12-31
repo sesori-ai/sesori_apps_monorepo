@@ -935,6 +935,45 @@ void main() {
       },
     );
 
+    // The request as Codex 0.180.0 sent it.
+    test("an added server's tool shows its name and every argument", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 0,
+          method: "mcpServer/elicitation/request",
+          params: {
+            "threadId": "t-3",
+            "turnId": "turn-1",
+            "serverName": "notes",
+            "environmentId": null,
+            "mode": "form",
+            "_meta": {
+              "codex_approval_kind": "mcp_tool_call",
+              "persist": ["session", "always"],
+              "tool_name": "delete_note",
+              "tool_description": "Deletes a note",
+              "tool_params": {"id": "n_1_", "note": "Keep *this*\nsecond line", "api_token": "made-up-value"},
+              "tool_params_display": [
+                {"name": "api_token", "value": "made-up-value", "display_name": "api_token"},
+                {"name": "id", "value": "n_1_", "display_name": "id"},
+                {"name": "note", "value": "Keep *this*\nsecond line", "display_name": "note"},
+              ],
+            },
+            "message": "Allow the notes MCP server to run tool \"delete_note\"?",
+            "requestedSchema": {"type": "object", "properties": <String, Object?>{}},
+          },
+        ),
+      );
+      await pump();
+      final asked = emitted.single as BridgeSsePermissionAsked;
+      expect(asked.tool, "notes: delete_note");
+      expect(
+        asked.description,
+        "Allow the notes MCP server to run tool \\\"delete\\_note\\\"\\?\n\n"
+        "    notes: delete_note\n    id: n_1_\n    note: Keep *this*\n      second line\n    api_token: [REDACTED]",
+      );
+    });
+
     test(
       "MCP tool approval without always persistence hides Always live and pending",
       () async {
