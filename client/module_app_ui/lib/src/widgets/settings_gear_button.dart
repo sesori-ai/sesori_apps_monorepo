@@ -69,7 +69,7 @@ class const HomeMoreButton({
       flat: true,
       placement: PregoMenuPlacement.belowRightAligned,
       // Widens with the text, so large text cuts no name.
-      menuWidth: MediaQuery.textScalerOf(context).scale(_menuWidth),
+      menuWidth: _menuWidth * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.medium),
       triggerBuilder: (context, toggle) => _UpdateDotButton(
         icon: TablerRegular.dots,
         size: PregoButtonsIconGlassSize.lg,
