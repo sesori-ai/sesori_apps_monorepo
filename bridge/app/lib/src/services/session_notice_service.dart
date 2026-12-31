@@ -341,7 +341,12 @@ class SessionNoticeService({
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
                   "well or a later notice",
                 );
-                await Future.any([cleanIdle.future, retry.future]);
+                final signal = Future.any([cleanIdle.future, retry.future]);
+                if (reach == PluginSesoriPromptReach.failed) {
+                  await _signalOrOutOfUsage(sessionId: sessionId, signal: signal);
+                } else {
+                  await signal;
+                }
                 // Its one try would fail with the turn that failed it.
                 if (reach == PluginSesoriPromptReach.failed) await _turnEnd(sessionId: sessionId, idle: idle);
                 place.retry = null;
@@ -378,6 +383,18 @@ class SessionNoticeService({
   Future<void> _turnEnd({required String sessionId, required Completer<void> idle}) async {
     if (idle.isCompleted) return;
     if (await _sessions.getSessionQuietness(sessionId: sessionId) == SessionQuietness.working) await idle.future;
+  }
+
+  /// Completes at [signal], or once the agent of [sessionId] turns out to be
+  /// out of usage: nothing signals the reset, which the next attempt awaits.
+  Future<void> _signalOrOutOfUsage({required String sessionId, required Future<void> signal}) async {
+    var isSignalled = false;
+    final signalled = signal.then((_) => isSignalled = true)..ignore();
+    while (!isSignalled) {
+      final session = await _promptableSession(sessionId: sessionId);
+      if (session == null || await _outOfUsageFor(session: session) != null) return;
+      await signalled.timeout(_heldRecheck, onTimeout: () => false);
+    }
   }
 
   /// The place that holds back every later one in [line], if any.

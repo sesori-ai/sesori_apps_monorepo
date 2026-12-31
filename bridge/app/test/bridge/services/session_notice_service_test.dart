@@ -2005,6 +2005,22 @@ void main() {
       });
     });
 
+    test("one its harness failed on, as the turn it waited in ran out, goes out after the reset too", () {
+      run((async) {
+        final reach = Completer<PluginSesoriPromptReach>();
+        prompts.reaches.add(reach.future);
+        notify(summary: "First");
+        async.flushMicrotasks();
+        reach.complete(PluginSesoriPromptReach.failed);
+        async.elapse(const Duration(seconds: 30));
+        usedUp(resetAt: reset);
+        async.elapse(const Duration(hours: 1));
+        expect(sent(), ["First"]);
+        async.elapse(const Duration(hours: 3));
+        expect(sent(), ["First", "First"]);
+      });
+    });
+
     test("a kept notice waits across a bridge restart and goes out once", () async {
       final db = createTestDatabase();
       addTearDown(db.close);

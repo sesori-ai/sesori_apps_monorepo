@@ -577,6 +577,8 @@ own, because there a session given one breaks the profile's own servers
     old one.
   - With no known reset, one waiting notice goes out every 30 minutes as a try, and the rest within about two minutes of
     a turn that ended well. A bridge restart begins a new 30 minutes.
+  - A notice that waited in the very turn that ran out, and that the harness surely never gave to its agent, waits the
+    same way and goes out again.
   - After a plain error nothing is held, nor for an agent on a model the limit doesn't cover.
   - Stored notices, messages, work-list changes and answers survive a bridge restart and go out once each; between these
     kinds the order can then differ. Known limits: a "learned a skill" or "added MCP server" notice is kept nowhere, so
