@@ -576,8 +576,11 @@ Cancellation first preserves an already-terminal result, then deletes the exact
 attempt and checks native status. A 404 after acknowledged deletion confirms
 removal; surviving pending state can be credential persistence, whose eventual
 native outcome wins. Cancellation failure cannot release ownership. An invalid
-challenge retains its returned handle for cleanup; malformed/lost start replies
-retain uncertainty without retry until runtime retirement. Disposal interrupts
+challenge retains its returned handle for cleanup. A start that is refused, lost
+or malformed, or has no answer after 90 seconds, ends as failed with Try again,
+and other sign-ins can start at once. An attempt OpenCode still returns later is
+deleted and never shown; a callback with its state is rejected by the next
+sign-in. Disposal interrupts
 local observation and attempts native cleanup within a three-second teardown
 budget before transport closes; unresolved cleanup remains logged. This is not
 an authentication deadline or proof of native cancellation.
@@ -650,10 +653,11 @@ result keys. V1 sends only the authorization code to the native callback API;
 it does not request the callback URI or open a browser on the bridge. The native
 callback's connected or disabled status completes sign-in; disabled is returned
 after native token persistence without enabling the server. Known failure states settle as
-failure, while unknown or lost responses retain uncertainty. The 1.17.7 explicit
+failure. A start without a usable answer within 90 seconds fails too, while an
+unknown or lost callback response retains uncertainty. The 1.17.7 explicit
 no-challenge result maps to already-authorized completion. On 1.14.17 the same
-native path returns a serialization failure; Sesori retains uncertainty until
-runtime retirement instead of guessing from inventory or retrying.
+native path returns a serialization failure; Sesori ends the sign-in as failed
+instead of guessing from inventory or retrying.
 
 No safe cancellation or pending-status/expiry endpoint exists for this native
 flow. Its DELETE auth endpoint also erases credentials and is reserved for

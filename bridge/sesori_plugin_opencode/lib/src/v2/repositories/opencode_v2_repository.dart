@@ -90,7 +90,6 @@ class OpenCodeV2Repository({
         methodId: target.methodId,
       );
     } on V2McpStartRejectedException catch (error, stackTrace) {
-      Log.w("[opencode-v2] Native MCP start rejected for ${target.integrationId}", error.innerError, stackTrace);
       Error.throwWithStackTrace(V2McpAuthenticationStartRejected(innerError: error.innerError), stackTrace);
     }
     try {

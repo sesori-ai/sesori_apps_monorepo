@@ -1,12 +1,12 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:opencode_plugin/src/models/open_code_mcp_login_challenge.dart";
 import "package:opencode_plugin/src/open_code_raw_http_client.dart";
 import "package:opencode_plugin/src/v2/api/opencode_v2_api.dart";
-import "package:opencode_plugin/src/v2/models/v2_mcp_authentication.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
@@ -24,10 +24,14 @@ const _authorization =
 final _callback = Uri.parse("http://127.0.0.1:3456/callback?state=fixture-state&code=fixture-code");
 
 http.Response _data({required Object data}) => http.Response(jsonEncode({"data": data}), 200);
-http.Response _attempt({required String mode}) => _data(
+http.Response _attempt({
+  required String mode,
+  String id = "attempt-fixture",
+  String state = "fixture-state",
+}) => _data(
   data: {
-    "attemptID": "attempt-fixture",
-    "url": _authorization,
+    "attemptID": id,
+    "url": _authorization.replaceFirst("fixture-state", state),
     "mode": mode,
     "instructions": "Fixture",
     "time": {"created": 1, "expires": 2},
@@ -83,16 +87,17 @@ class _Fixture({required final Future<http.Response>? Function(http.Request)? ov
         return _attempt(mode: "auto");
       }
       if (request.method == "DELETE") {
-        if (request.url.path.contains("/connect/oauth/")) removed = true;
+        if (request.url.path.endsWith("/connect/oauth/attempt-fixture")) removed = true;
         return http.Response("", 204);
       }
-      expect(request.url.path, "/api/integration/native-integration/connect/oauth/attempt-fixture");
-      if (removed) {
+      final late = request.url.path == "/api/integration/native-integration/connect/oauth/attempt-late";
+      if (!late) expect(request.url.path, "/api/integration/native-integration/connect/oauth/attempt-fixture");
+      if (removed || late) {
         return http.Response(
           jsonEncode({
             "_tag": "IntegrationAttemptNotFoundError",
             "integrationID": "native-integration",
-            "attemptID": "attempt-fixture",
+            "attemptID": request.url.pathSegments.last,
             "message": "Fixture attempt not found",
           }),
           404,
@@ -474,27 +479,82 @@ void main() {
     await observation.done.future;
   });
 
-  for (final body in ["not JSON", '''{"data":{}}''']) {
-    test("uncertain start retains ownership until runtime retirement: $body", () async {
-      final started = Completer<void>();
+  for (final (code, body) in [(200, "not JSON"), (200, '''{"data":{}}'''), (500, "Fixture native server error")]) {
+    test("a start answered without a usable attempt ends as failed at once: $code/$body", () async {
       final fixture = _Fixture(
-        override: (request) {
-          if (request.method != "POST") return null;
-          started.complete();
-          return Future.value(http.Response(body, 200));
-        },
+        override: (request) => request.method == "POST" ? Future.value(http.Response(body, code)) : null,
       );
       final operation = await fixture.begin();
       final observation = _Observation(operation: operation);
-      await started.future;
-      await expectLater(operation.cancel(), throwsA(isA<V2McpAuthenticationException>()));
-      expect(observation.done.isCompleted, isFalse);
-      await fixture.service.dispose();
-      expect(await observation.terminal.future, isA<PluginMcpAuthenticationFailed>());
       await observation.done.future;
+      expect(observation.events, [isA<PluginMcpAuthenticationFailed>()]);
+      await operation.cancel();
       expect(fixture.calls.where((request) => request.method == "POST"), hasLength(1));
+      expect(fixture.calls.any((request) => request.method == "DELETE"), isFalse);
     });
   }
+
+  test("an unanswered start fails after 90 s; its late attempt is cancelled and never reaches the next sign-in", () {
+    fakeAsync((async) {
+      final starts = <Completer<http.Response>>[];
+      final fixture = _Fixture(
+        override: (request) {
+          if (request.method != "POST") return null;
+          starts.add(Completer());
+          return starts.last.future;
+        },
+      );
+      _Observation begin() {
+        late final _Observation observation;
+        unawaited(fixture.begin().then((operation) => observation = _Observation(operation: operation)));
+        async.flushMicrotasks();
+        return observation;
+      }
+
+      final first = begin();
+      var cancelled = false;
+      unawaited(first.operation.cancel().then((_) => cancelled = true));
+      async.elapse(const Duration(seconds: 89));
+      expect(first.events, isEmpty);
+      expect(cancelled, isFalse);
+      async.elapse(const Duration(seconds: 1));
+      expect(first.events, [isA<PluginMcpAuthenticationFailed>()]);
+      expect(first.done.isCompleted, isTrue);
+      expect(cancelled, isTrue);
+
+      // The next sign-in starts while the first request is still open.
+      final second = begin();
+      expect(starts, hasLength(2));
+      starts.last.complete(_attempt(mode: "auto"));
+      async.elapse(const Duration(milliseconds: 5));
+      expect(second.events, [isA<PluginMcpAuthenticationChallenge>()]);
+
+      starts.first.complete(_attempt(mode: "auto", id: "attempt-late", state: "late-state"));
+      async.elapse(const Duration(milliseconds: 5));
+      expect(
+        fixture.calls.where((request) => request.method == "DELETE").map((request) => request.url.path),
+        ["/api/integration/native-integration/connect/oauth/attempt-late"],
+      );
+      expect(first.events, hasLength(1));
+      expect(second.events, hasLength(1));
+
+      Object? rejection;
+      unawaited(
+        second.operation
+            .submitCallback(
+              callbackUri: Uri.parse("http://127.0.0.1:3456/callback?state=late-state&code=fixture-code"),
+            )
+            .then<void>((_) {}, onError: (Object error) => rejection = error),
+      );
+      async.flushMicrotasks();
+      expect(rejection, isA<PluginMcpAuthenticationCallbackRejectedException>());
+      expect(fixture.calls.any((request) => request.url.port == 3456), isFalse);
+
+      fixture.status = "complete";
+      async.elapse(const Duration(milliseconds: 5));
+      expect(second.events.last, isA<PluginMcpAuthenticationCompleted>());
+    });
+  });
 
   test("invalid native challenge is cancelled using its retained handle", () async {
     final fixture = _Fixture(

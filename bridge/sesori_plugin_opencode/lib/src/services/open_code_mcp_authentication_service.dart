@@ -99,7 +99,7 @@ final class _OpenCodeMcpLogin({
 
   Future<void> _start() async {
     try {
-      final result = await _repository.startMcpAuthentication(target: _target);
+      final result = await _repository.startMcpAuthentication(target: _target).timeout(const Duration(seconds: 90));
       if (_state is _Retired) return;
       switch (result) {
         case OpenCodeMcpAlreadyAuthorized():
@@ -113,14 +113,10 @@ final class _OpenCodeMcpLogin({
             ),
           );
       }
-    } on OpenCodeMcpAuthenticationStartRejected catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       _finish(
         event: _failure(error: error, stackTrace: stackTrace),
       );
-    } on Object catch (error, stackTrace) {
-      if (_state is _Retired) return;
-      _state = const _Uncertain();
-      Log.w("[opencode-v1] MCP start uncertain for ${_target.name}; retaining native ownership", error, stackTrace);
     }
   }
 
