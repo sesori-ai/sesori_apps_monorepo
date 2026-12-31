@@ -29,7 +29,14 @@ class StubSignInServer._({required final HttpServer _server}) {
 
   /// What a client has to sign its token requests with; `none` needs nothing.
   String authMethod = "none";
-  String accessToken = "access-token-1";
+  String get accessToken => "access-token-$_tokens";
+
+  /// How many times it gave out tokens. Each renewal replaces both.
+  int _tokens = 1;
+  StubMcpServer? _protected;
+
+  /// Whether a renewal answers without a new renewal token, so the old stays.
+  bool keepsRenewalToken = false;
   final List<Map<String, Object?>> registrations = [];
   final List<Map<String, String>> tokenRequests = [];
   final List<String> paths = [];
@@ -43,6 +50,7 @@ class StubSignInServer._({required final HttpServer _server}) {
 
   /// Makes [mcp] take only this server's tokens and say so.
   void protects({required StubMcpServer mcp}) {
+    _protected = mcp;
     final description = mcp.address.replace(path: "/.well-known/oauth-protected-resource/mcp");
     mcp
       ..key = "Bearer $accessToken"
@@ -111,6 +119,21 @@ class StubSignInServer._({required final HttpServer _server}) {
           await request.response.close();
           return;
         }
+        if (fields["grant_type"] == "refresh_token") {
+          final isCurrent = fields["refresh_token"] == "renewal-token-${keepsRenewalToken ? 1 : _tokens}";
+          if (!isCurrent) return await _json(request: request, status: 400, body: {"error": "invalid_grant"});
+          _tokens++;
+          _protected?.key = "Bearer $accessToken";
+          return await _json(
+            request: request,
+            status: 200,
+            body: {
+              "access_token": accessToken,
+              if (!keepsRenewalToken) "refresh_token": "renewal-token-$_tokens",
+              "expires_in": 3600,
+            },
+          );
+        }
         final asked = _codes.remove(fields["code"])?.queryParameters;
         final challenge = base64UrlEncode(sha256.convert(ascii.encode(fields["code_verifier"] ?? "")).bytes);
         final isSigned = switch (authMethod) {
@@ -133,7 +156,7 @@ class StubSignInServer._({required final HttpServer _server}) {
           body: {
             "access_token": accessToken,
             "token_type": "Bearer",
-            "refresh_token": "renewal-token-1",
+            "refresh_token": "renewal-token-$_tokens",
             "expires_in": 3600,
           },
         );

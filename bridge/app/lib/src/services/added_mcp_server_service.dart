@@ -10,7 +10,20 @@ import "../repositories/models/added_mcp_server.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "added_mcp_token_service.dart";
 import "session_notice_service.dart";
+
+/// What became of a sign-in in the browser to an added MCP server.
+sealed class const AddedMcpSignInChange();
+
+/// [server] no longer takes the user's sign-in.
+final class const AddedMcpSignInEnded({required final AddedMcpServer server}) extends AddedMcpSignInChange;
+
+/// The server that the To-do [todoId] is about works again.
+final class const AddedMcpSignInWorksAgain({required final String todoId}) extends AddedMcpSignInChange;
+
+/// The server that the To-do [todoId] is about was removed.
+final class const AddedMcpSignInRemoved({required final String todoId}) extends AddedMcpSignInChange;
 
 /// Adds, changes, removes and uses the MCP servers the user added in Sesori.
 ///
@@ -20,6 +33,7 @@ import "session_notice_service.dart";
 class AddedMcpServerService({
   required final AddedMcpServerRepository _servers,
   required final AddedMcpConnectionRepository _connections,
+  required final AddedMcpTokenService _tokens,
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
 }) {
@@ -45,6 +59,12 @@ class AddedMcpServerService({
   /// Fires after a server was added, changed or removed, or its state or
   /// number of tools changed.
   Stream<void> get changes => _changes.stream;
+
+  final StreamController<AddedMcpSignInChange> _signInChanges = StreamController<AddedMcpSignInChange>.broadcast();
+
+  /// Fires when a sign-in in the browser ended, and when the To-do that asks
+  /// for a new one is no longer needed.
+  Stream<AddedMcpSignInChange> get signInChanges => _signInChanges.stream;
 
   /// The valid form of [name] and [address] for a new server in [profileId],
   /// without trying it. Throws [AddedMcpRefusedException] when a server like
@@ -138,7 +158,7 @@ class AddedMcpServerService({
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
     _tries[cancelled] = (attemptId: attemptId, todoId: null);
-    final AddedMcpServer changed;
+    final ({AddedMcpServer? before, AddedMcpServer after}) changed;
     try {
       final AddedMcpServer(:profileId, :name) = await _serverById(id: id);
       await _servers.checkStorable(id: id, profileId: profileId, name: name, signIn: signIn, access: null);
@@ -168,8 +188,12 @@ class AddedMcpServerService({
       _tries.remove(cancelled);
     }
     await _connections.close(serverId: id);
+    _todoNotNeeded(
+      server: changed.before,
+      change: (todoId) => AddedMcpSignInWorksAgain(todoId: todoId),
+    );
     _notifyChanged();
-    return changed;
+    return changed.after;
   }
 
   /// Stops the add or change [attemptId], so nothing of it stays stored. Does
@@ -261,9 +285,15 @@ class AddedMcpServerService({
       allowed: allowed,
       check: null,
     );
-    if (signIn != null || uri != current.address) await _connections.close(serverId: id);
+    if (signIn != null || uri != current.address) {
+      await _connections.close(serverId: id);
+      _todoNotNeeded(
+        server: changed.before,
+        change: (todoId) => AddedMcpSignInWorksAgain(todoId: todoId),
+      );
+    }
     _notifyChanged();
-    return changed;
+    return changed.after;
   }
 
   /// Gives the server [id] to the agents [giveTo] and takes it from
@@ -314,7 +344,11 @@ class AddedMcpServerService({
   /// Removes the server [id] with its sign-in and connection. Does nothing when
   /// it is gone already.
   Future<void> remove({required String id}) async {
-    await _servers.remove(id: id);
+    final removed = await _servers.remove(id: id);
+    _todoNotNeeded(
+      server: removed,
+      change: (todoId) => AddedMcpSignInRemoved(todoId: todoId),
+    );
     _notifyChanged();
     await _connections.close(serverId: id);
   }
@@ -374,23 +408,42 @@ class AddedMcpServerService({
         _connections.callTool(server: server, signInHeaders: headers, tool: tool, arguments: arguments),
   );
 
+  /// Records the To-do [todoId] that asks for a new sign-in to [server].
+  /// Returns whether that is still needed.
+  Future<bool> setSignInTodo({required AddedMcpServer server, required String todoId}) =>
+      _servers.setSignInTodo(server: server, todoId: todoId);
+
   /// Closes every connection. Later uses fail.
   Future<void> dispose() async {
     _cancel(tries: _tries.keys.toList());
     await _connections.dispose();
     await _changes.close();
+    await _signInChanges.close();
   }
 
   Future<T> _use<T>({
     required String id,
     required Future<T> Function({required AddedMcpServer server, required Map<String, String> headers}) work,
   }) async {
-    final server = await _serverById(id: id);
+    var server = await _serverById(id: id);
+    Future<T> attempt() async => await work(
+      server: server,
+      headers: await _servers.signInHeaders(server: server),
+    );
     try {
-      final result = await work(
-        server: server,
-        headers: await _servers.signInHeaders(server: server),
-      );
+      server = await _tokens.current(server: server);
+      T result;
+      try {
+        result = await attempt();
+      } on AddedMcpException catch (error) {
+        // Refused before anything ran, so the use may start over.
+        if (error.problem case AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized)) {
+          server = await _tokens.renewed(server: server) ?? (throw error);
+          result = await attempt();
+        } else {
+          rethrow;
+        }
+      }
       await _setState(server: server, state: AddedMcpServerState.ready);
       return result;
     } on AddedMcpRefusedException catch (error) {
@@ -488,8 +541,29 @@ class AddedMcpServerService({
 
   Future<void> _setState({required AddedMcpServer server, required AddedMcpServerState state}) async {
     if (server.state == state) return;
-    await _servers.setState(server: server, state: state);
+    final before = await _servers.setState(server: server, state: state);
+    if (before == null) return;
+    switch (state) {
+      case AddedMcpServerState.signInNeeded:
+        if (server.signIn is AddedMcpBrowserSignIn) _addSignInChange(change: AddedMcpSignInEnded(server: server));
+      case AddedMcpServerState.ready:
+        _todoNotNeeded(
+          server: before,
+          change: (todoId) => AddedMcpSignInWorksAgain(todoId: todoId),
+        );
+    }
     _notifyChanged();
+  }
+
+  void _todoNotNeeded({
+    required AddedMcpServer? server,
+    required AddedMcpSignInChange Function(String todoId) change,
+  }) {
+    if (server?.signIn case AddedMcpBrowserSignIn(:final todoId?)) _addSignInChange(change: change(todoId));
+  }
+
+  void _addSignInChange({required AddedMcpSignInChange change}) {
+    if (!_signInChanges.isClosed) _signInChanges.add(change);
   }
 
   /// A use may still end after [dispose].

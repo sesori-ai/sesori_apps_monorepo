@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -94,6 +95,7 @@ void main() {
         useLimit: _useLimit,
         idleLimit: const Duration(minutes: 1),
       ),
+      tokens: testAddedMcpTokens(servers: servers, clock: clock),
       agents: agents,
       notices: ScriptedSessionNotices(),
     );

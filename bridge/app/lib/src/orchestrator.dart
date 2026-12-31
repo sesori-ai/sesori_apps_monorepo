@@ -65,6 +65,7 @@ import "foundation/relay_client.dart";
 import "foundation/relay_plaintext_codec.dart";
 import "foundation/sesori_mcp_server.dart";
 import "foundation/streaming_process_runner.dart";
+import "listeners/added_mcp_sign_in_todo_listener.dart";
 import "listeners/agent_outage_listener.dart";
 import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
@@ -354,6 +355,7 @@ import "services/added_mcp_server_service.dart";
 import "services/added_mcp_setup_service.dart";
 import "services/added_mcp_setup_text_builder.dart";
 import "services/added_mcp_sign_in_service.dart";
+import "services/added_mcp_token_service.dart";
 import "services/added_tool_service.dart";
 import "services/agent_outage_service.dart";
 import "services/agent_outage_text_builder.dart";
@@ -1588,6 +1590,13 @@ class Orchestrator({
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );
+    final addedMcpSignInRepository = AddedMcpSignInRepository(
+      api: AddedMcpSignInApi(
+        limit: AddedMcpSignInApi.defaultLimit,
+        lookup: InternetAddress.lookup,
+      ),
+      clock: clock,
+    );
     final addedMcpServerService = AddedMcpServerService(
       servers: _addedMcpServers,
       connections: AddedMcpConnectionRepository(
@@ -1595,6 +1604,7 @@ class Orchestrator({
         useLimit: AddedMcpConnectionRepository.defaultUseLimit,
         idleLimit: AddedMcpConnectionRepository.defaultIdleLimit,
       ),
+      tokens: AddedMcpTokenService(servers: _addedMcpServers, signIns: addedMcpSignInRepository, clock: clock),
       agents: _sesoriAgents,
       notices: sessionNoticeService,
     );
@@ -1606,13 +1616,7 @@ class Orchestrator({
       texts: const AddedMcpSetupTextBuilder(text: PageAnswerTextBuilder()),
     );
     final addedMcpSignInService = AddedMcpSignInService(
-      signIns: AddedMcpSignInRepository(
-        api: AddedMcpSignInApi(
-          limit: AddedMcpSignInApi.defaultLimit,
-          lookup: InternetAddress.lookup,
-        ),
-        clock: clock,
-      ),
+      signIns: addedMcpSignInRepository,
       servers: addedMcpServerService,
       openLimit: AddedMcpSignInService.defaultOpenLimit,
     );
@@ -1986,6 +1990,7 @@ class Orchestrator({
         inbox: inboxService,
         toolApprovals: toolGroupApprovalService,
       ),
+      addedMcpSignInTodoListener: AddedMcpSignInTodoListener(servers: addedMcpServerService, inbox: inboxService),
       mcpSignInTodoListener: McpSignInTodoListener(
         completed: mcpAuthenticationService.completed,
         inbox: inboxService,
@@ -2228,6 +2233,7 @@ class OrchestratorSession._({
   required final List<SesoriToolGroup> _toolGroups,
   required final SesoriSkillBundleListener _skillBundleListener,
   required final InboxActionDecisionListener _inboxActionDecisionListener,
+  required final AddedMcpSignInTodoListener _addedMcpSignInTodoListener,
   required final McpSignInTodoListener _mcpSignInTodoListener,
   required final AddedMcpServerService _addedMcpServerService,
   required final AddedMcpSignInService _addedMcpSignInService,
@@ -2561,6 +2567,7 @@ class OrchestratorSession._({
     // Before _recoverSesori, whose deliveries emit the decisions a
     // restart left unclaimed.
     _inboxActionDecisionListener.start();
+    _addedMcpSignInTodoListener.start();
     _mcpSignInTodoListener.start();
     _secretExpiryListener.start();
     // Answers are heard before any approval is filed; filing starts once the
@@ -2980,6 +2987,7 @@ class OrchestratorSession._({
     await attempt(_inboxPushListener.dispose);
     await attempt(_inboxHandledPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);
+    await attempt(_addedMcpSignInTodoListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_secretExpiryListener.dispose);
     await attempt(_secretRunAnswerListener.dispose);

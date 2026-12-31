@@ -89,6 +89,9 @@ final class const AddedMcpBrowserSignIn({
 
   /// When the access token ends; null when the server didn't say.
   required final DateTime? expiresAt,
+
+  /// The To-do that asks the user to sign in again, once this one ended.
+  required final String? todoId,
 }) extends AddedMcpSignIn {
   @override
   Set<String> get secretIds => {?clientSecretId, accessTokenId, ?renewalTokenId};
@@ -157,7 +160,8 @@ enum AddedMcpRefusal() {
   /// The address changed, so its key or sign-in must be given anew.
   keyNeeded,
 
-  /// The key or token is gone from the secret store, so it must be given anew.
+  /// The key or token is gone from the secret store, or the server ended the
+  /// sign-in, so it must be given anew.
   keyMissing,
 
   /// A chosen agent is not on the profile's roster.

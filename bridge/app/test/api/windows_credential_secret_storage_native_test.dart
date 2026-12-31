@@ -144,7 +144,7 @@ void main() {
     );
     expect(await listedByWindows(), unorderedEquals(["sentinel", firstKeyId]));
 
-    final changed = await servers.change(
+    final (before: _, after: changed) = await servers.change(
       id: added.id,
       name: "tickets",
       address: address,

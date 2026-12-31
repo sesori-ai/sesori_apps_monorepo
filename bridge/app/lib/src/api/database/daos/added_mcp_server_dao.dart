@@ -59,6 +59,30 @@ class AddedMcpServerDao({required AppDatabase database})
     if (row != null) await into(addedMcpSignInsTable).insert(row);
   }
 
+  /// Replaces the tokens of the sign-in to the server [serverId].
+  Future<void> updateTokens({
+    required String serverId,
+    required String accessTokenId,
+    required String? renewalTokenId,
+    required int? expiresAt,
+  }) => _updateSignIn(
+    serverId: serverId,
+    columns: AddedMcpSignInsTableCompanion(
+      accessTokenId: Value(accessTokenId),
+      renewalTokenId: Value(renewalTokenId),
+      expiresAt: Value(expiresAt),
+    ),
+  );
+
+  Future<void> updateSignInTodo({required String serverId, required String? todoId}) => _updateSignIn(
+    serverId: serverId,
+    columns: AddedMcpSignInsTableCompanion(todoId: Value(todoId)),
+  );
+
+  Future<void> _updateSignIn({required String serverId, required AddedMcpSignInsTableCompanion columns}) async {
+    await (update(addedMcpSignInsTable)..where((row) => row.serverId.equals(serverId))).write(columns);
+  }
+
   Future<void> deleteServer({required String id}) async {
     await (delete(addedMcpServersTable)..where((row) => row.id.equals(id))).go();
   }

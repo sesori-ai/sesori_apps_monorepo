@@ -436,6 +436,7 @@ void main() {
             useLimit: const Duration(seconds: 1),
             idleLimit: const Duration(seconds: 1),
           ),
+          tokens: testAddedMcpTokens(servers: addedServers, clock: clock),
           agents: agents,
           notices: _UnusedNotices(),
         ),
