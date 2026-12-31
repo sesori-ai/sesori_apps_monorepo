@@ -32,6 +32,7 @@ const _todo = SesoriInboxTodo(
   lastReadAt: null,
   readAt: 1,
   snoozedUntil: null,
+  returnedAt: null,
   handedOverAt: null,
   result: null,
 );
