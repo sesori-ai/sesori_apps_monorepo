@@ -18,9 +18,9 @@ import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
-import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -1194,6 +1194,35 @@ void main() {
       expect(inbox.withdrawn, ["todo-1"]);
       expect(scripts.runs.single.environment["SESORI_SECRET"], key);
       expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test("a secret allowed for a time runs the script until the time is up, then the run asks", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      final start = DateTime.utc(2026, 5, 4, 10);
+      await withClock(Clock.fixed(start), () async {
+        await secrets.service.allowForTime(
+          id: "sec-key",
+          agentIds: {seo.id},
+          duration: const Duration(minutes: 30),
+        );
+        scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+        await runDueAt(at: now);
+      });
+      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+      expect(inbox.filed, isEmpty);
+
+      await withClock(
+        Clock.fixed(start.add(const Duration(minutes: 30))),
+        () => runDueAt(at: now.add(const Duration(minutes: 1))),
+      );
+      expect(scripts.runs, hasLength(1));
       expect(inbox.filed, hasLength(1));
     });
 

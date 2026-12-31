@@ -23,6 +23,8 @@ const _token = SesoriSecretSummary(
   expiresAt: 2,
   lastUsedAt: null,
   alwaysAllowed: true,
+  usableBy: null,
+  permission: null,
 );
 
 const _login = SesoriSecretSummary(
@@ -36,6 +38,8 @@ const _login = SesoriSecretSummary(
   expiresAt: 2,
   lastUsedAt: null,
   alwaysAllowed: false,
+  usableBy: null,
+  permission: null,
 );
 
 void main() {

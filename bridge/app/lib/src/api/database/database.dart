@@ -92,7 +92,7 @@ part "database.g.dart";
 )
 class AppDatabase(super.e) extends _$AppDatabase {
   static const fileName = "sesori.db";
-  static const currentSchemaVersion = 68;
+  static const currentSchemaVersion = 69;
   static const _readPoolSize = 4;
 
   @override
@@ -680,6 +680,11 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.announcedAt);
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.returnedAt);
         await m.addColumn(schema.sesoriTodos, schema.sesoriTodos.announcedAt);
+      },
+      from68To69: (m, schema) async {
+        // Every secret keeps its permission, without times or former names.
+        await m.addColumn(schema.persistentSecrets, schema.persistentSecrets.timePermissionsJson);
+        await m.addColumn(schema.persistentSecrets, schema.persistentSecrets.formerNames);
       },
     ),
     beforeOpen: (details) async {

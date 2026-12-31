@@ -15339,6 +15339,13 @@ mixin $PersistentSecretsTableTableToColumns implements Insertable<PersistentSecr
   int get receivedAt;
   bool get alwaysAllowed;
 
+  /// The agents that may use it without asking for a time, as JSON; null when
+  /// there are none.
+  String? get timePermissionsJson;
+
+  /// The names it had before, as `comparableSecretName` gives them.
+  Set<String> get formerNames;
+
   /// UTC milliseconds; null before its first run.
   int? get lastUsedAt;
   @override
@@ -15359,6 +15366,14 @@ mixin $PersistentSecretsTableTableToColumns implements Insertable<PersistentSecr
     }
     map['received_at'] = Variable<int>(receivedAt);
     map['always_allowed'] = Variable<bool>(alwaysAllowed);
+    if (!nullToAbsent || timePermissionsJson != null) {
+      map['time_permissions_json'] = Variable<String>(timePermissionsJson);
+    }
+    {
+      map['former_names'] = Variable<String>(
+        $PersistentSecretsTableTable.$converterformerNames.toSql(formerNames),
+      );
+    }
     if (!nullToAbsent || lastUsedAt != null) {
       map['last_used_at'] = Variable<int>(lastUsedAt);
     }
@@ -15444,6 +15459,27 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
       'CHECK ("always_allowed" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _timePermissionsJsonMeta = const VerificationMeta('timePermissionsJson');
+  @override
+  late final GeneratedColumn<String> timePermissionsJson = GeneratedColumn<String>(
+    'time_permissions_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Set<String>, String> formerNames =
+      GeneratedColumn<String>(
+        'former_names',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(""),
+      ).withConverter<Set<String>>(
+        $PersistentSecretsTableTable.$converterformerNames,
+      );
   static const VerificationMeta _lastUsedAtMeta = const VerificationMeta(
     'lastUsedAt',
   );
@@ -15464,6 +15500,8 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     receiverSessionIds,
     receivedAt,
     alwaysAllowed,
+    timePermissionsJson,
+    formerNames,
     lastUsedAt,
   ];
   @override
@@ -15524,6 +15562,15 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     } else if (isInserting) {
       context.missing(_alwaysAllowedMeta);
     }
+    if (data.containsKey('time_permissions_json')) {
+      context.handle(
+        _timePermissionsJsonMeta,
+        timePermissionsJson.isAcceptableOrUnknown(
+          data['time_permissions_json']!,
+          _timePermissionsJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_used_at')) {
       context.handle(
         _lastUsedAtMeta,
@@ -15572,6 +15619,16 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
         DriftSqlType.bool,
         data['${effectivePrefix}always_allowed'],
       )!,
+      timePermissionsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_permissions_json'],
+      ),
+      formerNames: $PersistentSecretsTableTable.$converterformerNames.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}former_names'],
+        )!,
+      ),
       lastUsedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_used_at'],
@@ -15584,7 +15641,8 @@ class $PersistentSecretsTableTable extends PersistentSecretsTable
     return $PersistentSecretsTableTable(attachedDatabase, alias);
   }
 
-  static TypeConverter<Set<String>, String> $converterreceiverSessionIds = const SessionIdsConverter();
+  static TypeConverter<Set<String>, String> $converterreceiverSessionIds = const TextLinesConverter();
+  static TypeConverter<Set<String>, String> $converterformerNames = const TextLinesConverter();
   @override
   bool get withoutRowId => true;
 }
@@ -15615,6 +15673,15 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
   @override
   final bool alwaysAllowed;
 
+  /// The agents that may use it without asking for a time, as JSON; null when
+  /// there are none.
+  @override
+  final String? timePermissionsJson;
+
+  /// The names it had before, as `comparableSecretName` gives them.
+  @override
+  final Set<String> formerNames;
+
   /// UTC milliseconds; null before its first run.
   @override
   final int? lastUsedAt;
@@ -15626,6 +15693,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
     required this.receiverSessionIds,
     required this.receivedAt,
     required this.alwaysAllowed,
+    this.timePermissionsJson,
+    required this.formerNames,
     this.lastUsedAt,
   });
   PersistentSecretsTableCompanion toCompanion(bool nullToAbsent) {
@@ -15637,6 +15706,10 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       receiverSessionIds: Value(receiverSessionIds),
       receivedAt: Value(receivedAt),
       alwaysAllowed: Value(alwaysAllowed),
+      timePermissionsJson: timePermissionsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timePermissionsJson),
+      formerNames: Value(formerNames),
       lastUsedAt: lastUsedAt == null && nullToAbsent ? const Value.absent() : Value(lastUsedAt),
     );
   }
@@ -15656,6 +15729,10 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       ),
       receivedAt: serializer.fromJson<int>(json['receivedAt']),
       alwaysAllowed: serializer.fromJson<bool>(json['alwaysAllowed']),
+      timePermissionsJson: serializer.fromJson<String?>(
+        json['timePermissionsJson'],
+      ),
+      formerNames: serializer.fromJson<Set<String>>(json['formerNames']),
       lastUsedAt: serializer.fromJson<int?>(json['lastUsedAt']),
     );
   }
@@ -15670,6 +15747,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       'receiverSessionIds': serializer.toJson<Set<String>>(receiverSessionIds),
       'receivedAt': serializer.toJson<int>(receivedAt),
       'alwaysAllowed': serializer.toJson<bool>(alwaysAllowed),
+      'timePermissionsJson': serializer.toJson<String?>(timePermissionsJson),
+      'formerNames': serializer.toJson<Set<String>>(formerNames),
       'lastUsedAt': serializer.toJson<int?>(lastUsedAt),
     };
   }
@@ -15682,6 +15761,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
     Set<String>? receiverSessionIds,
     int? receivedAt,
     bool? alwaysAllowed,
+    Value<String?> timePermissionsJson = const Value.absent(),
+    Set<String>? formerNames,
     Value<int?> lastUsedAt = const Value.absent(),
   }) => PersistentSecretDto(
     id: id ?? this.id,
@@ -15691,6 +15772,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
     receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
     receivedAt: receivedAt ?? this.receivedAt,
     alwaysAllowed: alwaysAllowed ?? this.alwaysAllowed,
+    timePermissionsJson: timePermissionsJson.present ? timePermissionsJson.value : this.timePermissionsJson,
+    formerNames: formerNames ?? this.formerNames,
     lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
   );
   PersistentSecretDto copyWithCompanion(PersistentSecretsTableCompanion data) {
@@ -15702,6 +15785,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
       receiverSessionIds: data.receiverSessionIds.present ? data.receiverSessionIds.value : this.receiverSessionIds,
       receivedAt: data.receivedAt.present ? data.receivedAt.value : this.receivedAt,
       alwaysAllowed: data.alwaysAllowed.present ? data.alwaysAllowed.value : this.alwaysAllowed,
+      timePermissionsJson: data.timePermissionsJson.present ? data.timePermissionsJson.value : this.timePermissionsJson,
+      formerNames: data.formerNames.present ? data.formerNames.value : this.formerNames,
       lastUsedAt: data.lastUsedAt.present ? data.lastUsedAt.value : this.lastUsedAt,
     );
   }
@@ -15716,6 +15801,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
           ..write('receiverSessionIds: $receiverSessionIds, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('alwaysAllowed: $alwaysAllowed, ')
+          ..write('timePermissionsJson: $timePermissionsJson, ')
+          ..write('formerNames: $formerNames, ')
           ..write('lastUsedAt: $lastUsedAt')
           ..write(')'))
         .toString();
@@ -15730,6 +15817,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
     receiverSessionIds,
     receivedAt,
     alwaysAllowed,
+    timePermissionsJson,
+    formerNames,
     lastUsedAt,
   );
   @override
@@ -15743,6 +15832,8 @@ class PersistentSecretDto extends DataClass with $PersistentSecretsTableTableToC
           other.receiverSessionIds == this.receiverSessionIds &&
           other.receivedAt == this.receivedAt &&
           other.alwaysAllowed == this.alwaysAllowed &&
+          other.timePermissionsJson == this.timePermissionsJson &&
+          other.formerNames == this.formerNames &&
           other.lastUsedAt == this.lastUsedAt);
 }
 
@@ -15754,6 +15845,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
   final Value<Set<String>> receiverSessionIds;
   final Value<int> receivedAt;
   final Value<bool> alwaysAllowed;
+  final Value<String?> timePermissionsJson;
+  final Value<Set<String>> formerNames;
   final Value<int?> lastUsedAt;
   const PersistentSecretsTableCompanion({
     this.id = const Value.absent(),
@@ -15763,6 +15856,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
     this.receiverSessionIds = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.alwaysAllowed = const Value.absent(),
+    this.timePermissionsJson = const Value.absent(),
+    this.formerNames = const Value.absent(),
     this.lastUsedAt = const Value.absent(),
   });
   PersistentSecretsTableCompanion.insert({
@@ -15773,6 +15868,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
     required Set<String> receiverSessionIds,
     required int receivedAt,
     required bool alwaysAllowed,
+    this.timePermissionsJson = const Value.absent(),
+    this.formerNames = const Value.absent(),
     this.lastUsedAt = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -15788,6 +15885,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
     Expression<String>? receiverSessionIds,
     Expression<int>? receivedAt,
     Expression<bool>? alwaysAllowed,
+    Expression<String>? timePermissionsJson,
+    Expression<String>? formerNames,
     Expression<int>? lastUsedAt,
   }) {
     return RawValuesInsertable({
@@ -15798,6 +15897,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
       if (receiverSessionIds != null) 'receiver_session_ids': receiverSessionIds,
       if (receivedAt != null) 'received_at': receivedAt,
       if (alwaysAllowed != null) 'always_allowed': alwaysAllowed,
+      if (timePermissionsJson != null) 'time_permissions_json': timePermissionsJson,
+      if (formerNames != null) 'former_names': formerNames,
       if (lastUsedAt != null) 'last_used_at': lastUsedAt,
     });
   }
@@ -15810,6 +15911,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
     Value<Set<String>>? receiverSessionIds,
     Value<int>? receivedAt,
     Value<bool>? alwaysAllowed,
+    Value<String?>? timePermissionsJson,
+    Value<Set<String>>? formerNames,
     Value<int?>? lastUsedAt,
   }) {
     return PersistentSecretsTableCompanion(
@@ -15820,6 +15923,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
       receiverSessionIds: receiverSessionIds ?? this.receiverSessionIds,
       receivedAt: receivedAt ?? this.receivedAt,
       alwaysAllowed: alwaysAllowed ?? this.alwaysAllowed,
+      timePermissionsJson: timePermissionsJson ?? this.timePermissionsJson,
+      formerNames: formerNames ?? this.formerNames,
       lastUsedAt: lastUsedAt ?? this.lastUsedAt,
     );
   }
@@ -15852,6 +15957,18 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
     if (alwaysAllowed.present) {
       map['always_allowed'] = Variable<bool>(alwaysAllowed.value);
     }
+    if (timePermissionsJson.present) {
+      map['time_permissions_json'] = Variable<String>(
+        timePermissionsJson.value,
+      );
+    }
+    if (formerNames.present) {
+      map['former_names'] = Variable<String>(
+        $PersistentSecretsTableTable.$converterformerNames.toSql(
+          formerNames.value,
+        ),
+      );
+    }
     if (lastUsedAt.present) {
       map['last_used_at'] = Variable<int>(lastUsedAt.value);
     }
@@ -15868,6 +15985,8 @@ class PersistentSecretsTableCompanion extends UpdateCompanion<PersistentSecretDt
           ..write('receiverSessionIds: $receiverSessionIds, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('alwaysAllowed: $alwaysAllowed, ')
+          ..write('timePermissionsJson: $timePermissionsJson, ')
+          ..write('formerNames: $formerNames, ')
           ..write('lastUsedAt: $lastUsedAt')
           ..write(')'))
         .toString();
@@ -30336,6 +30455,8 @@ typedef $$PersistentSecretsTableTableCreateCompanionBuilder = PersistentSecretsT
   required Set<String> receiverSessionIds,
   required int receivedAt,
   required bool alwaysAllowed,
+  Value<String?> timePermissionsJson,
+  Value<Set<String>> formerNames,
   Value<int?> lastUsedAt,
 });
 typedef $$PersistentSecretsTableTableUpdateCompanionBuilder = PersistentSecretsTableCompanion Function({
@@ -30346,6 +30467,8 @@ typedef $$PersistentSecretsTableTableUpdateCompanionBuilder = PersistentSecretsT
   Value<Set<String>> receiverSessionIds,
   Value<int> receivedAt,
   Value<bool> alwaysAllowed,
+  Value<String?> timePermissionsJson,
+  Value<Set<String>> formerNames,
   Value<int?> lastUsedAt,
 });
 
@@ -30390,6 +30513,16 @@ class $$PersistentSecretsTableTableFilterComposer extends Composer<_$AppDatabase
   ColumnFilters<bool> get alwaysAllowed => $composableBuilder(
     column: $table.alwaysAllowed,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timePermissionsJson => $composableBuilder(
+    column: $table.timePermissionsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Set<String>, Set<String>, String> get formerNames => $composableBuilder(
+    column: $table.formerNames,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<int> get lastUsedAt => $composableBuilder(
@@ -30441,6 +30574,16 @@ class $$PersistentSecretsTableTableOrderingComposer extends Composer<_$AppDataba
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get timePermissionsJson => $composableBuilder(
+    column: $table.timePermissionsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formerNames => $composableBuilder(
+    column: $table.formerNames,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lastUsedAt => $composableBuilder(
     column: $table.lastUsedAt,
     builder: (column) => ColumnOrderings(column),
@@ -30475,6 +30618,16 @@ class $$PersistentSecretsTableTableAnnotationComposer extends Composer<_$AppData
 
   GeneratedColumn<bool> get alwaysAllowed => $composableBuilder(
     column: $table.alwaysAllowed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timePermissionsJson => $composableBuilder(
+    column: $table.timePermissionsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Set<String>, String> get formerNames => $composableBuilder(
+    column: $table.formerNames,
     builder: (column) => column,
   );
 
@@ -30530,6 +30683,8 @@ class $$PersistentSecretsTableTableTableManager
                 Value<Set<String>> receiverSessionIds = const Value.absent(),
                 Value<int> receivedAt = const Value.absent(),
                 Value<bool> alwaysAllowed = const Value.absent(),
+                Value<String?> timePermissionsJson = const Value.absent(),
+                Value<Set<String>> formerNames = const Value.absent(),
                 Value<int?> lastUsedAt = const Value.absent(),
               }) => PersistentSecretsTableCompanion(
                 id: id,
@@ -30539,6 +30694,8 @@ class $$PersistentSecretsTableTableTableManager
                 receiverSessionIds: receiverSessionIds,
                 receivedAt: receivedAt,
                 alwaysAllowed: alwaysAllowed,
+                timePermissionsJson: timePermissionsJson,
+                formerNames: formerNames,
                 lastUsedAt: lastUsedAt,
               ),
           createCompanionCallback:
@@ -30550,6 +30707,8 @@ class $$PersistentSecretsTableTableTableManager
                 required Set<String> receiverSessionIds,
                 required int receivedAt,
                 required bool alwaysAllowed,
+                Value<String?> timePermissionsJson = const Value.absent(),
+                Value<Set<String>> formerNames = const Value.absent(),
                 Value<int?> lastUsedAt = const Value.absent(),
               }) => PersistentSecretsTableCompanion.insert(
                 id: id,
@@ -30559,6 +30718,8 @@ class $$PersistentSecretsTableTableTableManager
                 receiverSessionIds: receiverSessionIds,
                 receivedAt: receivedAt,
                 alwaysAllowed: alwaysAllowed,
+                timePermissionsJson: timePermissionsJson,
+                formerNames: formerNames,
                 lastUsedAt: lastUsedAt,
               ),
           withReferenceMapper: (p0) => p0
