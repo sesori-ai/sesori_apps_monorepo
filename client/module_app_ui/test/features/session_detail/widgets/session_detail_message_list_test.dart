@@ -2817,6 +2817,17 @@ void main() {
         final paragraph = tester.renderObject<RenderParagraph>(find.text(line, findRichText: true).last);
         expect(paragraph.didExceedMaxLines, isFalse, reason: line);
       }
+      // The last line is the short one, so its icon and its first line are easy to compare.
+      final firstLine = tester
+          .renderObject<RenderParagraph>(find.text("Sesori declined a form", findRichText: true).last)
+          .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 1))
+          .first
+          .toRect();
+      final textTop = tester.getTopLeft(find.text("Sesori declined a form", findRichText: true).last).dy;
+      expect(
+        tester.getCenter(find.byIcon(TablerRegular.forms).last).dy,
+        moreOrLessEquals(textTop + firstLine.center.dy, epsilon: 2),
+      );
       expect(find.byType(SesoriNoticeCard), findsNothing);
       expect(find.textContaining("The bridge's own text", findRichText: true), findsNothing);
     });
