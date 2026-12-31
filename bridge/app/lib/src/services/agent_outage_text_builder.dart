@@ -110,15 +110,10 @@ class const AgentOutageTextBuilder() {
     required String name,
     required DateTime? resetAt,
     required String? limitedModel,
-    required AgentOutageEnd end,
     required DateTime now,
   }) =>
-      "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}. Your message still goes into its conversation now and waits "
-      "there: $name can't act on it before the allowance is back. ${switch (end) {
-        AgentOutageEnd.continuesByItself => "It continues by itself after the reset, so don't send the message again.",
-        AgentOutageEnd.continuingIsOff => "Continuing after a reset is turned off in Settings › Check-ins, so send $name one short message after it.",
-        AgentOutageEnd.cannotContinue || AgentOutageEnd.resetUnknown => "It does not continue by itself, so send $name one short message then.",
-      }}";
+      "$name is ${outOfUsage(resetAt: resetAt, limitedModel: limitedModel, now: now)}. ${resetAt == null ? "Your message waits and goes out by itself once $name works again; until then, one waiting notice is tried every "
+                "30 minutes. Don't send it again." : "Your message waits and goes out by itself after the reset, so don't send it again."}";
 
   /// The phone notification when Sesori itself is out of usage; its sender,
   /// Sesori, stands before [title].

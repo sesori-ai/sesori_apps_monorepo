@@ -28,7 +28,8 @@ import "session_view_service.dart";
 ///
 /// Each session is judged by itself, [settleAfter] its last error or end: an
 /// agent that works again by then is in no outage. Until then nothing is
-/// stored. A turn the user stopped, or one that failed for a missing sign-in,
+/// stored, but what waits for the agent is held from the failure on
+/// ([AgentOutageRepository.usedUp]). A turn the user stopped, or one that failed for a missing sign-in,
 /// which `UnreachableAgentService` tells, says nothing.
 class AgentOutageService({
   required final SesoriAgentRepository _agents,
@@ -76,6 +77,7 @@ class AgentOutageService({
     watch
       ..isIgnored = true
       ..failure = null;
+    _outages.dropNoted(sessionId: sessionId);
   }
 
   /// Notes that the turn of [sessionId] failed for a missing sign-in.
@@ -108,6 +110,7 @@ class AgentOutageService({
   bool noteFailure({required String sessionId, required AgentOutage failure}) {
     final watch = _watchOf(sessionId: sessionId);
     if (watch == null || watch.isIgnored) return false;
+    if (failure is AgentOutageUsedUp) _outages.noteUsedUp(sessionId: sessionId, outage: failure);
     // The used-up allowance says more than the plain error beside it.
     final known = watch.failure is AgentOutageUsedUp ? watch.failure : failure;
     watch
@@ -131,6 +134,7 @@ class AgentOutageService({
       final failure = finished.failure;
       if (failure != null && watch.runs) return;
       watch.finished = null;
+      if (failure == null) _outages.dropNoted(sessionId: sessionId);
       final agent = await _agents.agentForSession(sessionId: sessionId);
       if (agent == null || agent.pause != null) return;
       await (failure == null ? _endOutage(agent: agent) : _startOutage(agent: agent, outage: failure));
@@ -164,7 +168,11 @@ class AgentOutageService({
       (AgentOutageUsedUp(limitedModel: final before), AgentOutageUsedUp(limitedModel: final now)) => before == now,
       (AgentOutageFailed() || AgentOutageUsedUp(), AgentOutageFailed()) => true,
     };
-    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) return;
+    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) {
+      // A reset the harness names only now still counts after a restart.
+      if (outage case AgentOutageUsedUp(resetAt: _?)) await _outages.write(sessionId: agent.sessionId, outage: outage);
+      return;
+    }
     // The allowance may have come back while this waited.
     if (!await _isCurrent(agent: agent, outage: outage)) return;
     switch (agent.role) {
@@ -207,11 +215,12 @@ class AgentOutageService({
   /// Whether the limit of [limitedModel] covers the model of [agent]'s next
   /// turn, as its harness says. True without one, or with no model picked.
   Future<bool> _isCovered({required SesoriAgent agent, required String? limitedModel}) async {
-    if (limitedModel == null) return true;
     final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
-    final modelId = session?.promptDefaults?.model?.modelID;
-    return modelId == null ||
-        _sessions.modelLimitCovers(pluginId: agent.pluginId, limitedModel: limitedModel, modelId: modelId);
+    return _sessions.modelLimitCovers(
+      pluginId: agent.pluginId,
+      limitedModel: limitedModel,
+      modelId: session?.promptDefaults?.model?.modelID,
+    );
   }
 
   Future<SessionNotice> _outageNotice({required SesoriAgent agent, required AgentOutage outage}) async {
@@ -298,13 +307,12 @@ class AgentOutageService({
   /// What becomes of a message to [agent] while it is out of usage; null when
   /// it is not known to be.
   Future<String?> messageWaits({required SesoriAgent agent}) async {
-    final outage = await _outages.read(sessionId: agent.sessionId);
-    if (outage is! AgentOutageUsedUp || !await _isCurrent(agent: agent, outage: outage)) return null;
+    final outage = await _outages.usedUp(sessionId: agent.sessionId);
+    if (outage == null || !await _isCurrent(agent: agent, outage: outage)) return null;
     return _texts.messageWaits(
       name: agent.name,
       resetAt: outage.resetAt,
       limitedModel: outage.limitedModel,
-      end: _endOf(agent: agent, resetAt: outage.resetAt),
       now: clock.now(),
     );
   }

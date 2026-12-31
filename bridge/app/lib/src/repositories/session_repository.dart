@@ -1338,8 +1338,11 @@ class SessionRepository({
   /// Whether [pluginId]'s history may be imported while a session runs a turn.
   bool replaysHistoryDuringTurn({required String pluginId}) => _runtime.replaysHistoryDuringTurn(pluginId: pluginId);
 
-  /// Whether [pluginId]'s used-up [limitedModel] keeps [modelId] from working too.
-  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+  /// Whether [pluginId]'s used-up [limitedModel] keeps [modelId] from working
+  /// too. True without one, or with no model picked.
+  bool modelLimitCovers({required String pluginId, required String? limitedModel, required String? modelId}) =>
+      limitedModel == null ||
+      modelId == null ||
       _runtime.modelLimitCovers(pluginId: pluginId, limitedModel: limitedModel, modelId: modelId);
 
   /// The id the harness history of [sessionId] gives the user message sent as
