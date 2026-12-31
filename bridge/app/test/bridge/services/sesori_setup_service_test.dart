@@ -162,7 +162,6 @@ void main() {
           ],
           supportsOrchestratorHarness: true,
           supportsAddedMcpServers: true,
-          supportsAddedMcpSignIn: true,
         ),
       );
 

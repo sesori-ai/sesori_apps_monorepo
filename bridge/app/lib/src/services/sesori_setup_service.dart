@@ -261,7 +261,6 @@ class SesoriSetupService({
       eligibleHarnesses: eligibleHarnesses(),
       supportsOrchestratorHarness: true,
       supportsAddedMcpServers: true,
-      supportsAddedMcpSignIn: true,
     );
   }
 

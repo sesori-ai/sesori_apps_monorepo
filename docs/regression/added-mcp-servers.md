@@ -56,7 +56,7 @@ are separate: see [MCP management](mcp-management.md).
 
 ### Signing in in the browser
 
-No released app offers this yet. `GET /sesori` says `supportsAddedMcpSignIn: true`; it is missing on older bridges.
+No released app offers this yet.
 
 - `POST /added-mcp-servers/sign-in/start` with an id of the app's own, for a new server or one in the list, answers the
   page to show and the exact address it returns to on the device that shows it. The app sends the return to
