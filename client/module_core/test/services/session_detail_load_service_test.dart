@@ -4,6 +4,7 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
@@ -580,11 +581,19 @@ void main() {
       _stubRepositorySnapshot(repository: repository);
       final children = Completer<ApiResponse<SessionListResponse>>();
       when(
-        () => repository.getChildren(sessionId: "session-1"),
+        () => repository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
       ).thenAnswer((_) => children.future);
 
       final load = _load(service: service, projectId: "project-1");
-      await untilCalled(() => repository.getChildren(sessionId: "session-1"));
+      await untilCalled(
+        () => repository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
+      );
 
       verifyNever(() => repository.getPendingQuestions(sessionId: "session-1"));
       verifyNever(() => repository.getPendingPermissions(sessionId: "session-1"));
@@ -614,7 +623,10 @@ void main() {
         () => repository.getPendingPermissions(sessionId: "session-1"),
       ).thenAnswer((_) async => ApiResponse.success(const PendingPermissionResponse(data: <PendingPermission>[])));
       when(
-        () => repository.getChildren(sessionId: "session-1"),
+        () => repository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
       when(() => repository.getSessionStatuses()).thenAnswer(
         (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
@@ -798,7 +810,12 @@ void main() {
     });
 
     test("counts the session's side chats", () async {
-      when(() => sideChatRepository.listSideChats(sessionId: "session-1")).thenAnswer(
+      when(
+        () => sideChatRepository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.success(
           const SideChatListResponse(
             sideChats: [
@@ -809,15 +826,30 @@ void main() {
         ),
       );
 
-      expect(await service.countSideChats(sessionId: "session-1"), 2);
+      expect(
+        await service.countSideChats(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "session-1",
+        ),
+        2,
+      );
     });
 
     test("counts none when the listing fails", () async {
       when(
-        () => sideChatRepository.listSideChats(sessionId: "session-1"),
+        () => sideChatRepository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
 
-      expect(await service.countSideChats(sessionId: "session-1"), 0);
+      expect(
+        await service.countSideChats(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "session-1",
+        ),
+        0,
+      );
     });
   });
 }
@@ -855,7 +887,10 @@ void _stubRepositorySnapshot({
     () => repository.getQueuedPrompts(sessionId: "session-1"),
   ).thenAnswer((_) async => ApiResponse.success(const QueuedPromptResponse(data: <QueuedSessionPrompt>[])));
   when(
-    () => repository.getChildren(sessionId: "session-1"),
+    () => repository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: "session-1",
+    ),
   ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
   when(() => repository.getSessionStatuses()).thenAnswer(
     (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),

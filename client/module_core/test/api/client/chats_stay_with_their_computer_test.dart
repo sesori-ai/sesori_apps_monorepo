@@ -1,5 +1,8 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/src/api/permission_api.dart";
+import "package:sesori_dart_core/src/api/side_chat_api.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
@@ -13,13 +16,91 @@ const _computer = OnlyComputer(bridgeId: "a");
 void main() {
   late TwoComputers computers;
   late SessionRepository sessions;
+  late PermissionRepository permissions;
+  late SideChatRepository sideChats;
 
   setUp(() {
     computers = TwoComputers();
     addTearDown(computers.dispose);
     sessions = SessionRepository(api: SessionApi(client: computers.client));
+    permissions = PermissionRepository(api: PermissionApi(client: computers.client));
+    sideChats = SideChatRepository(api: SideChatApi(client: computers.client));
     computers.switchToB();
   });
+
+  for (final (name, ask) in <(String, Future<Object?> Function())>[
+    (
+      "an edited message",
+      () => sessions.rewindSession(
+        computer: _computer,
+        sessionId: "chat",
+        messageId: "1",
+        promptId: "2",
+        text: "typed",
+        attachments: const [],
+        agent: null,
+        agentModel: null,
+        variant: null,
+        fastMode: false,
+      ),
+    ),
+    ("a retry", () => sessions.retryQueuedPrompt(computer: _computer, sessionId: "chat", promptId: "1")),
+    ("auto-continue", () => sessions.setAutoContinuation(computer: _computer, sessionId: "chat", enabled: true)),
+    ("a wake-up's end", () => sessions.cancelWakeUp(computer: _computer, sessionId: "chat", wakeUpId: "1")),
+    ("a command's end", () => sessions.stopBackgroundCommand(computer: _computer, sessionId: "chat", commandId: "1")),
+    (
+      "a watch's end",
+      () => sessions.stopPullRequestWatch(computer: _computer, sessionId: "chat", repository: "a/b", number: 1),
+    ),
+    (
+      "auto-merge",
+      () => sessions.setPullRequestWatchAutoMerge(
+        computer: _computer,
+        sessionId: "chat",
+        repository: "a/b",
+        number: 1,
+        enabled: true,
+      ),
+    ),
+    (
+      "the approval mode",
+      () => sessions.setApprovalOverride(computer: _computer, sessionId: "chat", approvalOverride: null),
+    ),
+    ("the end of accepted edits", () => sessions.stopAcceptingEdits(computer: _computer, sessionId: "chat")),
+    (
+      "a stop",
+      () => sessions.abortSession(
+        computer: _computer,
+        sessionId: "chat",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
+    ),
+    (
+      "an answer",
+      () => sessions.replyToQuestion(computer: _computer, requestId: "1", sessionId: "chat", answers: const []),
+    ),
+    ("a rejection", () => sessions.rejectQuestion(computer: _computer, requestId: "1", sessionId: "chat")),
+    (
+      "an approval",
+      () => permissions.replyToPermission(
+        computer: _computer,
+        requestId: "1",
+        sessionId: "chat",
+        reply: PermissionReply.once,
+      ),
+    ),
+    (
+      "a side question",
+      () => sideChats.askSideQuestion(computer: _computer, sessionId: "chat", sideChatId: null, question: "why?"),
+    ),
+    ("a side chat's merge", () => sideChats.mergeSideChat(computer: _computer, sessionId: "chat", sideChatId: "1")),
+  ]) {
+    test("$name is not asked of another computer", () async {
+      await ask();
+
+      expect(computers.changes, {"a": isEmpty, "b": isEmpty});
+    });
+  }
 
   test("a queued message taken back on another computer is kept, not taken for sent", () async {
     final drafts = _MockDrafts();

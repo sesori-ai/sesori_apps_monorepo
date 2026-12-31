@@ -1945,6 +1945,7 @@ class _App({
     });
     when(
       () => _repository.abortSession(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         subAgents: any(named: "subAgents"),
       ),

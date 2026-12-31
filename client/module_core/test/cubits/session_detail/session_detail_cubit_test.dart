@@ -451,7 +451,13 @@ void main() {
       }
 
       void replyWith({required SessionApprovalMode? sent}) {
-        when(() => mockSessionRepository.setApprovalOverride(sessionId: sessionId, approvalOverride: sent)).thenAnswer(
+        when(
+          () => mockSessionRepository.setApprovalOverride(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            approvalOverride: sent,
+          ),
+        ).thenAnswer(
           (_) async => ApiResponse.success(testSession(id: sessionId).copyWith(approvalOverride: sent)),
         );
       }
@@ -471,6 +477,7 @@ void main() {
 
         verify(
           () => mockSessionRepository.setApprovalOverride(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             approvalOverride: SessionApprovalMode.yolo,
           ),
@@ -489,7 +496,13 @@ void main() {
 
         await cubit.setApprovalMode(mode: SessionApprovalMode.yolo);
 
-        verify(() => mockSessionRepository.setApprovalOverride(sessionId: sessionId, approvalOverride: null)).called(1);
+        verify(
+          () => mockSessionRepository.setApprovalOverride(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            approvalOverride: null,
+          ),
+        ).called(1);
         expect(
           controlOf(cubit),
           isA<SessionApprovalPerSession>().having((c) => c.effective, "effective", SessionApprovalMode.yolo),
@@ -503,6 +516,7 @@ void main() {
 
         verifyNever(
           () => mockSessionRepository.setApprovalOverride(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             approvalOverride: any(named: "approvalOverride"),
           ),
@@ -512,6 +526,7 @@ void main() {
       test("keeps the acknowledged mode and reports a failed change", () async {
         when(
           () => mockSessionRepository.setApprovalOverride(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             approvalOverride: SessionApprovalMode.yolo,
           ),
@@ -622,14 +637,25 @@ void main() {
 
       test("waits for acknowledgement and ignores duplicate taps while saving", () async {
         final response = Completer<ApiResponse<Session>>();
-        when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: true))
-            .thenAnswer((_) => response.future);
+        when(
+          () => mockSessionRepository.setAutoContinuation(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            enabled: true,
+          ),
+        ).thenAnswer((_) => response.future);
         final cubit = await loadedCubit();
         final saving = cubit.setAutoContinuation(enabled: true);
         expect(cubit.state.autoContinuationUpdatePending, isTrue);
         expect(cubit.state.hydratedSession?.autoContinuation, disabled);
         await cubit.setAutoContinuation(enabled: true);
-        verify(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: true)).called(1);
+        verify(
+          () => mockSessionRepository.setAutoContinuation(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            enabled: true,
+          ),
+        ).called(1);
 
         response.complete(ApiResponse.success(testSession(id: sessionId).copyWith(autoContinuation: enabled)));
         await saving;
@@ -638,8 +664,13 @@ void main() {
       });
 
       test("keeps the last acknowledged setting and reports a failed update", () async {
-        when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: true))
-            .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        when(
+          () => mockSessionRepository.setAutoContinuation(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            enabled: true,
+          ),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
         final cubit = await loadedCubit();
         final notice = cubit.noticeStream.first;
         await cubit.setAutoContinuation(enabled: true);
@@ -651,8 +682,13 @@ void main() {
       for (final metadataFails in [false, true]) {
         test("preserves an acknowledgement during reload (metadata fails: $metadataFails)", () async {
           final response = Completer<ApiResponse<Session>>();
-          when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: true))
-              .thenAnswer((_) => response.future);
+          when(
+            () => mockSessionRepository.setAutoContinuation(
+              computer: any(named: "computer"),
+              sessionId: sessionId,
+              enabled: true,
+            ),
+          ).thenAnswer((_) => response.future);
           final cubit = await loadedCubit();
           final saving = cubit.setAutoContinuation(enabled: true);
           final metadata = Completer<ApiResponse<Session>>();
@@ -717,8 +753,13 @@ void main() {
             description: "unavailable shell",
           );
           final response = Completer<ApiResponse<Session>>();
-          when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: false))
-              .thenAnswer((_) => response.future);
+          when(
+            () => mockSessionRepository.setAutoContinuation(
+              computer: any(named: "computer"),
+              sessionId: sessionId,
+              enabled: false,
+            ),
+          ).thenAnswer((_) => response.future);
           final saving = cubit.setAutoContinuation(enabled: false);
           final metadata = Completer<ApiResponse<Session>>();
           when(() => mockSessionRepository.getSession(sessionId: sessionId)).thenAnswer((_) => metadata.future);
@@ -767,7 +808,13 @@ void main() {
           predicate: (state) => state.hydratedSession?.autoContinuation?.enabled ?? false,
           description: "enabled unavailable preference",
         );
-        when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: false)).thenAnswer(
+        when(
+          () => mockSessionRepository.setAutoContinuation(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            enabled: false,
+          ),
+        ).thenAnswer(
           (_) async => ApiResponse.success(
             testSession(id: sessionId).copyWith(
               autoContinuation: const SessionAutoContinuationView(
@@ -786,8 +833,13 @@ void main() {
 
       test("settles an in-flight update safely after the screen closes", () async {
         final response = Completer<ApiResponse<Session>>();
-        when(() => mockSessionRepository.setAutoContinuation(sessionId: sessionId, enabled: true))
-            .thenAnswer((_) => response.future);
+        when(
+          () => mockSessionRepository.setAutoContinuation(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            enabled: true,
+          ),
+        ).thenAnswer((_) => response.future);
         final cubit = await loadedCubit();
         final saving = cubit.setAutoContinuation(enabled: true);
         await cubit.close();
@@ -813,8 +865,13 @@ void main() {
       }
 
       test("cancel applies the session the bridge answers with", () async {
-        when(() => mockSessionRepository.cancelWakeUp(sessionId: sessionId, wakeUpId: "w-1"))
-            .thenAnswer((_) async => ApiResponse.success(testSession(id: sessionId)));
+        when(
+          () => mockSessionRepository.cancelWakeUp(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            wakeUpId: "w-1",
+          ),
+        ).thenAnswer((_) async => ApiResponse.success(testSession(id: sessionId)));
         final cubit = await loadedCubit();
         expect(cubit.state.hydratedSession?.wakeUps, [wakeUp]);
         await cubit.cancelWakeUp(wakeUpId: "w-1");
@@ -822,8 +879,13 @@ void main() {
       });
 
       test("a failed cancel keeps the wake-up and says so", () async {
-        when(() => mockSessionRepository.cancelWakeUp(sessionId: sessionId, wakeUpId: "w-1"))
-            .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        when(
+          () => mockSessionRepository.cancelWakeUp(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            wakeUpId: "w-1",
+          ),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
         final cubit = await loadedCubit();
         final notice = cubit.noticeStream.first;
         await cubit.cancelWakeUp(wakeUpId: "w-1");
@@ -870,6 +932,7 @@ void main() {
       test("stop marks every command stopping until the bridge stops listing it", () async {
         when(
           () => mockSessionRepository.stopBackgroundCommand(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             commandId: any(named: "commandId"),
           ),
@@ -879,8 +942,20 @@ void main() {
         // "gone" stands for a frozen row's command that already ended.
         await cubit.stopBackgroundCommands(commandIds: const ["b1", "b2", "gone"]);
         expect(stopping(cubit), {"b1", "b2"});
-        verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b1")).called(1);
-        verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b2")).called(1);
+        verify(
+          () => mockSessionRepository.stopBackgroundCommand(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            commandId: "b1",
+          ),
+        ).called(1);
+        verify(
+          () => mockSessionRepository.stopBackgroundCommand(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            commandId: "b2",
+          ),
+        ).called(1);
 
         tracker.emitSessionActivity({
           "project-1": {
@@ -896,13 +971,23 @@ void main() {
       });
 
       test("failed stops put Stop back and say why in one notice", () async {
-        when(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b1")).thenAnswer(
+        when(
+          () => mockSessionRepository.stopBackgroundCommand(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            commandId: "b1",
+          ),
+        ).thenAnswer(
           (_) async => ApiResponse.success(
             const StopBackgroundCommandResponse.refused(reason: "Claude Code refused to stop this command."),
           ),
         );
         when(
-          () => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b2"),
+          () => mockSessionRepository.stopBackgroundCommand(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            commandId: "b2",
+          ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
         final (cubit, _) = await loadedCubit();
         final notices = <SessionDetailNotice>[];
@@ -1177,7 +1262,11 @@ void main() {
         );
         expect(await cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop), isA<SessionAbortFailed>());
         verifyNever(
-          () => mockSessionRepository.abortSession(sessionId: sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+          () => mockSessionRepository.abortSession(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            subAgents: SessionAbortSubAgentPolicy.stop,
+          ),
         );
         expect(await cubit.replyToQuestion(requestId: "question", sessionId: sessionId, answers: const []), isFalse);
         expect(
@@ -2094,7 +2183,12 @@ void main() {
           ),
         ).called(1);
         verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(1);
-        verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(1);
+        verify(
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
+        ).called(1);
         verify(() => mockSourceRepository.getSessionStatuses()).called(1);
         verify(
           () => mockSessionApi.listAgents(
@@ -2169,7 +2263,12 @@ void main() {
           ),
         ).called(2);
         verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(2);
-        verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(2);
+        verify(
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
+        ).called(2);
         verify(() => mockSourceRepository.getSessionStatuses()).called(2);
         verify(
           () => mockSessionApi.listAgents(
@@ -3021,6 +3120,7 @@ void main() {
       verify: (_) {
         verify(
           () => mockSourceRepository.abortSession(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             subAgents: any(named: "subAgents"),
           ),
@@ -3031,7 +3131,11 @@ void main() {
     test("abort refuses every scope after archiving while stop confirmation is pending", () async {
       const rejection = SessionAbortRejection(runningSubAgentCount: 2, mainAgentRunning: true);
       when(
-        () => mockSessionRepository.abortSession(sessionId: sessionId, subAgents: SessionAbortSubAgentPolicy.confirm),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+          subAgents: SessionAbortSubAgentPolicy.confirm,
+        ),
       ).thenThrow(SessionAbortRejectedException(rejection: rejection, innerError: StateError("409")));
       final cubit = buildCubit();
       addTearDown(cubit.close);
@@ -3062,6 +3166,7 @@ void main() {
       expect(cubit.state, same(archivedState));
       verifyNever(
         () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           subAgents: any(named: "subAgents"),
         ),
@@ -3076,7 +3181,12 @@ void main() {
 
     test("abort skips legacy descendant fanout after bridge acknowledgment", () async {
       const childId = "child-1";
-      when(() => mockSourceRepository.getChildren(sessionId: sessionId)).thenAnswer(
+      when(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.success(
           SessionListResponse(
             items: [testSession(id: childId, parentID: sessionId)],
@@ -3090,6 +3200,7 @@ void main() {
       );
       when(
         () => mockSourceRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           subAgents: SessionAbortSubAgentPolicy.stop,
         ),
@@ -3102,6 +3213,7 @@ void main() {
       expect(outcome, isA<SessionAbortAccepted>());
       verifyNever(
         () => mockSourceRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: childId,
           subAgents: SessionAbortSubAgentPolicy.stop,
         ),
@@ -3111,7 +3223,12 @@ void main() {
 
     test("fallback reads fresh repository state while detail reloads", () async {
       const childId = "child-1";
-      when(() => mockSourceRepository.getChildren(sessionId: sessionId)).thenAnswer(
+      when(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.success(
           SessionListResponse(
             items: [testSession(id: childId, parentID: sessionId)],
@@ -3126,6 +3243,7 @@ void main() {
       final rootAbort = Completer<ApiResponse<bool>>();
       when(
         () => mockSourceRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: sessionId,
           subAgents: SessionAbortSubAgentPolicy.stop,
         ),
@@ -3152,6 +3270,7 @@ void main() {
       expect(await aborting, isA<SessionAbortAccepted>());
       verify(
         () => mockSourceRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: childId,
           subAgents: SessionAbortSubAgentPolicy.stop,
         ),
@@ -3450,7 +3569,10 @@ void main() {
 
         // Service returns children in ASC order (oldest first).
         when(
-          () => mockSourceRepository.getChildren(sessionId: sessionId),
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer((_) async => ApiResponse.success(SessionListResponse(items: [oldChild, midChild, newChild])));
 
         return buildCubit();
@@ -3470,7 +3592,10 @@ void main() {
         final existingChild = testSession(id: "child-1", parentID: sessionId, updatedAt: 1000);
 
         when(
-          () => mockSourceRepository.getChildren(sessionId: sessionId),
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer((_) async => ApiResponse.success(SessionListResponse(items: [existingChild])));
 
         return buildCubit();
@@ -3511,7 +3636,10 @@ void main() {
 
         // Initial load returns sorted newest-first.
         when(
-          () => mockSourceRepository.getChildren(sessionId: sessionId),
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer(
           (_) async => ApiResponse.success(SessionListResponse(items: [newChild, oldChild])),
         );
@@ -3525,7 +3653,10 @@ void main() {
         final oldChild = testSession(id: "child-old", parentID: sessionId, updatedAt: 1000);
         final newChild = testSession(id: "child-new", parentID: sessionId, updatedAt: 3000);
         when(
-          () => mockSourceRepository.getChildren(sessionId: sessionId),
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer(
           (_) async => ApiResponse.success(SessionListResponse(items: [oldChild, newChild])),
         );
@@ -3766,7 +3897,10 @@ void main() {
         final newChild = testSession(id: "child-new", parentID: sessionId, updatedAt: 3000);
 
         when(
-          () => mockSourceRepository.getChildren(sessionId: sessionId),
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer(
           (_) async => ApiResponse.success(SessionListResponse(items: [newChild, oldChild])),
         );
@@ -5393,7 +5527,10 @@ void _stubAllDefaults(
     ),
   );
   when(
-    () => sourceRepository.getChildren(sessionId: any(named: "sessionId")),
+    () => sourceRepository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: any(named: "sessionId"),
+    ),
   ).thenAnswer(
     (_) => Future<ApiResponse<SessionListResponse>>.value(
       ApiResponse.success(const SessionListResponse(items: <Session>[])),
@@ -5478,6 +5615,7 @@ void _stubAllDefaults(
   ).thenAnswer((_) async => ApiResponse<void>.success(null));
   when(
     () => sourceRepository.abortSession(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       subAgents: any(named: "subAgents"),
     ),

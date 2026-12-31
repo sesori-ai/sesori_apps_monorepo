@@ -394,6 +394,7 @@ void main() {
     KeyboardVisibilityTesting.setVisibilityForTesting(false);
     await GetIt.instance.reset();
     cubit = MockSessionDetailCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     voiceTranscriptionService = MockVoiceTranscriptionService();
 
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);

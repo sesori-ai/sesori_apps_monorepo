@@ -266,7 +266,6 @@ void main() {
     });
 
     group("a card open while the app moves to another computer", () {
-      const computerA = OnlyComputer(bridgeId: "a");
       late TwoComputers computers;
       late SessionDetailCubit cubit;
 
@@ -281,28 +280,32 @@ void main() {
         final replies = SessionRepository(api: SessionApi(client: computers.client));
         when(
           () => mockSessionRepository.replyToQuestion(
-            computer: computerA,
+            computer: any(named: "computer"),
             requestId: "question",
             sessionId: sessionId,
             answers: const [],
           ),
-        ).thenAnswer(
-          (_) => replies.replyToQuestion(
-            computer: computerA,
+        ).thenAnswer((call) {
+          final computer = call.namedArguments[#computer];
+          if (computer is! OnlyComputer) fail("no computer named");
+          return replies.replyToQuestion(
+            computer: computer,
             requestId: "question",
             sessionId: sessionId,
             answers: const [],
-          ),
-        );
+          );
+        });
         when(
           () => mockSessionRepository.rejectQuestion(
-            computer: computerA,
+            computer: any(named: "computer"),
             requestId: "question",
             sessionId: sessionId,
           ),
-        ).thenAnswer(
-          (_) => replies.rejectQuestion(computer: computerA, requestId: "question", sessionId: sessionId),
-        );
+        ).thenAnswer((call) {
+          final computer = call.namedArguments[#computer];
+          if (computer is! OnlyComputer) fail("no computer named");
+          return replies.rejectQuestion(computer: computer, requestId: "question", sessionId: sessionId);
+        });
         cubit = _buildCubit(
           sessionId: sessionId,
           projectId: "project-1",
@@ -436,7 +439,12 @@ void main() {
         ),
       ).called(1);
       verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(1);
-      verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(1);
+      verify(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).called(1);
       verify(() => mockSourceRepository.getSessionStatuses()).called(1);
       verify(
         () => mockSessionApi.listAgents(
@@ -629,6 +637,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
       when(
         () => mockSourceRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           subAgents: any(named: "subAgents"),
         ),
@@ -1059,7 +1068,12 @@ void main() {
 
       test("turning it off hides it at once and asks the bridge", () async {
         final reply = Completer<ApiResponse<SuccessEmptyResponse>>();
-        when(() => mockSessionRepository.stopAcceptingEdits(sessionId: sessionId)).thenAnswer((_) => reply.future);
+        when(
+          () => mockSessionRepository.stopAcceptingEdits(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
+        ).thenAnswer((_) => reply.future);
         final cubit = await loadedCubit(editsAutoAccepted: true);
 
         final stopping = cubit.stopAcceptingEdits();
@@ -1068,12 +1082,20 @@ void main() {
         await stopping;
 
         expect(editsAutoAcceptedOf(cubit), isFalse);
-        verify(() => mockSessionRepository.stopAcceptingEdits(sessionId: sessionId)).called(1);
+        verify(
+          () => mockSessionRepository.stopAcceptingEdits(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
+        ).called(1);
       });
 
       test("a turn-off the bridge refuses brings it back with a notice", () async {
         when(
-          () => mockSessionRepository.stopAcceptingEdits(sessionId: sessionId),
+          () => mockSessionRepository.stopAcceptingEdits(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
         final cubit = await loadedCubit(editsAutoAccepted: true);
         final notice = cubit.noticeStream.first;
@@ -1174,7 +1196,10 @@ void _stubLoadApis(
     ),
   );
   when(
-    () => sourceRepository.getChildren(sessionId: any(named: "sessionId")),
+    () => sourceRepository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: any(named: "sessionId"),
+    ),
   ).thenAnswer(
     (_) => Future<ApiResponse<SessionListResponse>>.value(
       ApiResponse.success(const SessionListResponse(items: <Session>[])),

@@ -1434,7 +1434,7 @@ class SessionDetailCubit(
   Future<void> _countArchivedSideChats({required SideQuestionAvailability sideQuestions}) async {
     switch (sideQuestions) {
       case SideQuestionAvailability.available || SideQuestionAvailability.harnessUnsupported:
-        final count = await _loadService.countSideChats(sessionId: _sessionId);
+        final count = await _loadService.countSideChats(computer: computer, sessionId: _sessionId);
         if (isClosed) return;
         final latest = state;
         if (latest is SessionDetailLoaded && latest.isArchived) emit(latest.copyWith(archivedSideChatCount: count));
@@ -2420,7 +2420,11 @@ class SessionDetailCubit(
     if (state case SessionDetailLoaded(isArchived: true)) return;
     _setAutoContinuationProgress(pending: true);
     try {
-      final updated = await _autoContinuationService.setEnabled(sessionId: _sessionId, enabled: enabled);
+      final updated = await _autoContinuationService.setEnabled(
+        computer: computer,
+        sessionId: _sessionId,
+        enabled: enabled,
+      );
       if (isClosed) return;
       _handleEvent(SesoriSessionUpdated(info: updated));
       if (!enabled && updated.autoContinuation?.status is SessionAutoContinuationSubmitted) {
@@ -2442,7 +2446,11 @@ class SessionDetailCubit(
   Future<void> cancelWakeUp({required String wakeUpId}) async {
     if (isClosed) return;
     try {
-      final updated = switch (await _sessionRepository.cancelWakeUp(sessionId: _sessionId, wakeUpId: wakeUpId)) {
+      final updated = switch (await _sessionRepository.cancelWakeUp(
+        computer: computer,
+        sessionId: _sessionId,
+        wakeUpId: wakeUpId,
+      )) {
         SuccessResponse(:final data) => data,
         ErrorResponse(:final error) => throw error,
       };
@@ -2491,7 +2499,11 @@ class SessionDetailCubit(
   /// with a null reason when the stop failed on the way.
   Future<({String? reason})?> _stopBackgroundCommand({required String commandId}) async {
     try {
-      return switch (await _sessionRepository.stopBackgroundCommand(sessionId: _sessionId, commandId: commandId)) {
+      return switch (await _sessionRepository.stopBackgroundCommand(
+        computer: computer,
+        sessionId: _sessionId,
+        commandId: commandId,
+      )) {
         SuccessResponse(data: StopBackgroundCommandRefused(:final reason)) => (reason: reason),
         // An unknown answer is a newer bridge's: the summary still says
         // whether the command runs.
@@ -2517,6 +2529,7 @@ class SessionDetailCubit(
     _setApprovalProgress(pending: true);
     try {
       final updated = await _approvalService.setOverride(
+        computer: computer,
         sessionId: _sessionId,
         approvalOverride: change.approvalOverride,
       );
@@ -2537,7 +2550,7 @@ class SessionDetailCubit(
     if (isClosed || current is! SessionDetailLoaded || !current.editsAutoAccepted) return;
     emit(current.copyWith(editsAutoAccepted: false));
     try {
-      await _approvalService.stopAcceptingEdits(sessionId: _sessionId);
+      await _approvalService.stopAcceptingEdits(computer: computer, sessionId: _sessionId);
     } on Object catch (error, stackTrace) {
       loge("Failed to stop accepting edits for session $_sessionId", error, stackTrace);
       if (isClosed) return;
@@ -2845,7 +2858,11 @@ class SessionDetailCubit(
     } else {
       return;
     }
-    final result = await _sessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: promptId);
+    final result = await _sessionRepository.retryQueuedPrompt(
+      computer: computer,
+      sessionId: _sessionId,
+      promptId: promptId,
+    );
     if (isClosed) return;
     if (result case ErrorResponse(:final error)) {
       logw("Queued prompt retry was not confirmed for $_sessionId/$promptId", error);
@@ -4648,6 +4665,7 @@ class SessionDetailCubit(
     _setEdit(edit: attempt.withPhase(phase: SessionEditPhase.sending));
     final agentModel = current.selectedAgentModel;
     final result = await _sessionRepository.rewindSession(
+      computer: computer,
       sessionId: _sessionId,
       messageId: attempt.messageId,
       promptId: attempt.promptId,
@@ -5298,7 +5316,7 @@ class SessionDetailCubit(
     final queuedAtStop = _unsentQueuedPrompts();
     final bridgeListedAtStop = _bridgeListedPromptIds;
     try {
-      await _sessionAbortService.abortSession(sessionId: _sessionId, subAgents: subAgents);
+      await _sessionAbortService.abortSession(computer: computer, sessionId: _sessionId, subAgents: subAgents);
       _returnQueuedToComposer(queuedAtStop: queuedAtStop, bridgeListedAtStop: bridgeListedAtStop, bridgeDropped: true);
       _reportProductEvent(event: const ProductAnalyticsEvent.sessionAbortSucceeded());
       return const SessionAbortOutcome.aborted();

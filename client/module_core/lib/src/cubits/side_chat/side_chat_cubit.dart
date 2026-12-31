@@ -5,6 +5,7 @@ import "package:collection/collection.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../foundation/models/side_question_availability.dart";
 import "../../logging/logging.dart";
@@ -24,6 +25,9 @@ import "side_chat_state.dart";
 class SideChatCubit({
   required final SideChatRepository _repository,
   required final ProductAnalyticsService _productAnalyticsService,
+
+  /// The computer the chat is on.
+  required final OnlyComputer _computer,
   required final String _sessionId,
   required final String _pluginId,
   required final SideQuestionAvailability _availability,
@@ -78,7 +82,11 @@ class SideChatCubit({
     if (current.mergeSupport == SideChatMergeSupport.bridgeUpdateRequired) {
       return SideChatMergeOutcome.bridgeUpdateRequired;
     }
-    final response = await _repository.mergeSideChat(sessionId: _sessionId, sideChatId: sideChatId);
+    final response = await _repository.mergeSideChat(
+      computer: _computer,
+      sessionId: _sessionId,
+      sideChatId: sideChatId,
+    );
     switch (response) {
       case SuccessResponse():
         return SideChatMergeOutcome.merged;
@@ -115,6 +123,7 @@ class SideChatCubit({
       SideChatExistingThread(:final chat) => chat.id,
     };
     final response = await _repository.askSideQuestion(
+      computer: _computer,
       sessionId: _sessionId,
       sideChatId: sideChatId,
       question: question,
@@ -189,7 +198,7 @@ class SideChatCubit({
   }
 
   Future<void> _load() async {
-    final response = await _repository.listSideChats(sessionId: _sessionId);
+    final response = await _repository.listSideChats(computer: _computer, sessionId: _sessionId);
     if (isClosed) return;
     switch (response) {
       case SuccessResponse(:final data):

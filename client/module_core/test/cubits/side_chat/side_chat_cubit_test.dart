@@ -37,7 +37,10 @@ void main() {
     repository = _MockSideChatRepository();
     productAnalyticsService = stubbedProductAnalyticsService();
     when(
-      () => repository.listSideChats(sessionId: any(named: "sessionId")),
+      () => repository.listSideChats(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(SideChatListResponse(sideChats: [_newerChat, _olderChat])));
   });
 
@@ -48,6 +51,7 @@ void main() {
     String? initialQuestion,
   }) {
     final cubit = SideChatCubit(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       repository: repository,
       productAnalyticsService: productAnalyticsService,
       sessionId: "session-1",
@@ -69,6 +73,7 @@ void main() {
 
   void answerAsk(Future<ApiResponse<AskSideQuestionResponse>> Function() answer) => when(
     () => repository.askSideQuestion(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       sideChatId: any(named: "sideChatId"),
       question: any(named: "question"),
@@ -92,18 +97,29 @@ void main() {
       expect(state.thread, const SideChatThread.newChat());
       expect(state.earlierChats, [_newerChat, _olderChat]);
       expect(state.ask, const SideQuestionAsk.idle());
-      verify(() => repository.listSideChats(sessionId: "session-1")).called(1);
+      verify(
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+        ),
+      ).called(1);
     });
 
     test("a failed load offers reload, which loads again", () async {
       when(
-        () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final cubit = createCubit();
       await cubit.stream.firstWhere((state) => state is SideChatLoadFailed);
 
       when(
-        () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SideChatListResponse(sideChats: [])));
       final states = <SideChatState>[];
       final subscription = cubit.stream.listen(states.add);
@@ -137,7 +153,14 @@ void main() {
         ),
       );
       expect(state.earlierChats, [_newerChat, _olderChat]);
-      verify(() => repository.askSideQuestion(sessionId: "session-1", sideChatId: null, question: "why?")).called(1);
+      verify(
+        () => repository.askSideQuestion(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: null,
+          question: "why?",
+        ),
+      ).called(1);
 
       final second = _exchange(id: "e2", answeredAt: 400);
       answerAsk(
@@ -153,7 +176,12 @@ void main() {
         ),
       );
       verify(
-        () => repository.askSideQuestion(sessionId: "session-1", sideChatId: "chat-1", question: "and then?"),
+        () => repository.askSideQuestion(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: "chat-1",
+          question: "and then?",
+        ),
       ).called(1);
     });
 
@@ -173,6 +201,7 @@ void main() {
 
       verify(
         () => repository.askSideQuestion(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
           question: any(named: "question"),
@@ -201,8 +230,14 @@ void main() {
       await cubit.retry();
 
       expect((cubit.state as SideChatReady).ask, const SideQuestionAsk.idle());
-      verify(() => repository.askSideQuestion(sessionId: "session-1", sideChatId: null, question: "long one"))
-          .called(2);
+      verify(
+        () => repository.askSideQuestion(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: null,
+          question: "long one",
+        ),
+      ).called(2);
     });
 
     test("a response kind from a newer bridge reads as an unknown refusal", () async {
@@ -233,7 +268,12 @@ void main() {
       final answer = Completer<ApiResponse<AskSideQuestionResponse>>();
       answerAsk(() => answer.future);
       final chats = Completer<ApiResponse<SideChatListResponse>>();
-      when(() => repository.listSideChats(sessionId: any(named: "sessionId"))).thenAnswer((_) => chats.future);
+      when(
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
+      ).thenAnswer((_) => chats.future);
 
       final cubit = createCubit(initialQuestion: "from btw");
       expect(
@@ -246,8 +286,14 @@ void main() {
         ),
         reason: "the sheet opens on the question, not a spinner",
       );
-      verify(() => repository.askSideQuestion(sessionId: "session-1", sideChatId: null, question: "from btw"))
-          .called(1);
+      verify(
+        () => repository.askSideQuestion(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: null,
+          question: "from btw",
+        ),
+      ).called(1);
 
       answer.complete(ApiResponse.success(AskSideQuestionResponse.answered(sideChatId: "chat-1", exchange: exchange)));
       await cubit.stream.firstWhere((state) => state is SideChatReady && state.thread is SideChatExistingThread);
@@ -262,7 +308,10 @@ void main() {
 
     test("an initial question stays on screen when the chats fail to load", () async {
       when(
-        () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final answer = Completer<ApiResponse<AskSideQuestionResponse>>();
       answerAsk(() => answer.future);
@@ -376,6 +425,7 @@ void main() {
       expect((cubit.state as SideChatReady).thread, SideChatThread.existing(chat: _olderChat));
       verifyNever(
         () => repository.askSideQuestion(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
           question: any(named: "question"),
@@ -390,6 +440,7 @@ void main() {
 
       verifyNever(
         () => repository.askSideQuestion(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
           question: any(named: "question"),
@@ -411,7 +462,10 @@ void main() {
   group("merging", () {
     void listChats({required bool supportsMerge}) =>
         when(
-          () => repository.listSideChats(sessionId: any(named: "sessionId")),
+          () => repository.listSideChats(
+            computer: any(named: "computer"),
+            sessionId: any(named: "sessionId"),
+          ),
         ).thenAnswer(
           (_) async => ApiResponse.success(
             SideChatListResponse(sideChats: [_newerChat, _olderChat], supportsMerge: supportsMerge),
@@ -420,6 +474,7 @@ void main() {
 
     void answerMerge(ApiResponse<SuccessEmptyResponse> response) => when(
       () => repository.mergeSideChat(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         sideChatId: any(named: "sideChatId"),
       ),
@@ -435,7 +490,10 @@ void main() {
 
     test("a chat answered before the list loads can still be merged", () async {
       when(
-        () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       answerAsk(
         () async => ApiResponse.success(
@@ -451,7 +509,13 @@ void main() {
 
       expect((cubit.state as SideChatReady).mergeSupport, SideChatMergeSupport.unknown);
       expect(await cubit.merge(), SideChatMergeOutcome.merged, reason: "the bridge decides when support is unknown");
-      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: "chat-1")).called(1);
+      verify(
+        () => repository.mergeSideChat(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: "chat-1",
+        ),
+      ).called(1);
     });
 
     test("only a stored chat with exchanges, where asking can, is mergeable", () async {
@@ -477,7 +541,13 @@ void main() {
       cubit.openChat(id: _olderChat.id);
 
       expect(await cubit.merge(), SideChatMergeOutcome.merged);
-      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: _olderChat.id)).called(1);
+      verify(
+        () => repository.mergeSideChat(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: _olderChat.id,
+        ),
+      ).called(1);
     });
 
     test("an older bridge needs an update and nothing is sent", () async {
@@ -489,6 +559,7 @@ void main() {
       expect(await cubit.merge(), SideChatMergeOutcome.bridgeUpdateRequired);
       verifyNever(
         () => repository.mergeSideChat(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
         ),

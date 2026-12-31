@@ -2725,6 +2725,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(null));
       when(
         () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: _sessionId,
           subAgents: any(named: "subAgents"),
         ),
@@ -2760,7 +2761,11 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(null));
       const rejection = SessionAbortRejection(runningSubAgentCount: 2, mainAgentRunning: true);
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.confirm),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.confirm,
+        ),
       ).thenThrow(SessionAbortRejectedException(rejection: rejection, innerError: StateError("409")));
       final cubit = await createLoadedCubit();
       await cubit.sendMessage(text: "parked", command: null, inputMode: ComposerInputMode.typed, attachments: const []);
@@ -2777,6 +2782,7 @@ void main() {
       final abortCompleter = Completer<ApiResponse<bool>>();
       when(
         () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: _sessionId,
           subAgents: SessionAbortSubAgentPolicy.confirm,
         ),
@@ -2850,7 +2856,11 @@ void main() {
         createdAt: 103,
       );
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(true));
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt, dictated, dispatched, command]);
       cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
@@ -2881,7 +2891,11 @@ void main() {
         createdAt: 101,
       );
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(true));
       final cubit = await createLoadedCubit(snapshotQueue: const [summaryRequest]);
 
@@ -2897,7 +2911,11 @@ void main() {
     test("a stop returns a message staged while it runs, with its images and the composer's", () async {
       final abortCompleter = Completer<ApiResponse<bool>>();
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+        ),
       ).thenAnswer((_) => abortCompleter.future);
       final staged = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
       final held = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([2]), filename: null);
@@ -2935,7 +2953,11 @@ void main() {
     test("a stop does not return a queued prompt the transcript shows delivered", () async {
       final abortCompleter = Completer<ApiResponse<bool>>();
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+        ),
       ).thenAnswer((_) => abortCompleter.future);
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
       final aborting = cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
@@ -2965,7 +2987,11 @@ void main() {
     test("a stop returns a queued prompt whose echo has no words yet", () async {
       final abortCompleter = Completer<ApiResponse<bool>>();
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.stop,
+        ),
       ).thenAnswer((_) => abortCompleter.future);
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
       final aborting = cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
@@ -2995,7 +3021,11 @@ void main() {
     test("a refused stop leaves the queue queued and the composer as it was", () async {
       const rejection = SessionAbortRejection(runningSubAgentCount: 1, mainAgentRunning: true);
       when(
-        () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.confirm),
+        () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          subAgents: SessionAbortSubAgentPolicy.confirm,
+        ),
       ).thenThrow(SessionAbortRejectedException(rejection: rejection, innerError: StateError("409")));
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
       cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half typed"));
@@ -3012,6 +3042,7 @@ void main() {
       final abortCompleter = Completer<ApiResponse<bool>>();
       when(
         () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: _sessionId,
           subAgents: SessionAbortSubAgentPolicy.stop,
         ),
@@ -3083,8 +3114,13 @@ void main() {
       test("Retry reads as sending, sends once, and is ${waiting.name} again when it fails", () async {
         final prompt = _queuedPrompt.copyWith(dispatchState: waiting);
         final response = Completer<ApiResponse<void>>();
-        when(() => mockSessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-            .thenAnswer((_) => response.future);
+        when(
+          () => mockSessionRepository.retryQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).thenAnswer((_) => response.future);
         final cubit = await createLoadedCubit(snapshotQueue: [prompt]);
         QueuedPromptDispatchState shown() =>
             (cubit.state as SessionDetailLoaded).bridgeQueuedPrompts.single.dispatchState;
@@ -3092,7 +3128,13 @@ void main() {
         final retry = cubit.retryBridgeQueuedPrompt(promptId: "prm_1");
         expect(shown(), QueuedPromptDispatchState.dispatched);
         await cubit.retryBridgeQueuedPrompt(promptId: "prm_1");
-        verify(() => mockSessionRepository.retryQueuedPrompt(sessionId: _sessionId, promptId: "prm_1")).called(1);
+        verify(
+          () => mockSessionRepository.retryQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).called(1);
 
         response.complete(ApiResponse.error(ApiError.nonSuccessCode(errorCode: 502, rawErrorString: null)));
         await retry;
@@ -3477,6 +3519,7 @@ void main() {
     test("abort drops locally staged sends", () async {
       when(
         () => mockSessionRepository.abortSession(
+          computer: any(named: "computer"),
           sessionId: _sessionId,
           subAgents: any(named: "subAgents"),
         ),
@@ -3548,6 +3591,7 @@ void main() {
         });
         when(
           () => mockSessionRepository.abortSession(
+            computer: any(named: "computer"),
             sessionId: _sessionId,
             subAgents: any(named: "subAgents"),
           ),
@@ -3787,7 +3831,11 @@ void main() {
         test("keeps a send as one row when it lands while a stop that then $outcome is in flight", () async {
           final stop = Completer<ApiResponse<bool>>();
           when(
-            () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+            () => mockSessionRepository.abortSession(
+              computer: any(named: "computer"),
+              sessionId: _sessionId,
+              subAgents: SessionAbortSubAgentPolicy.stop,
+            ),
           ).thenAnswer((_) => stop.future);
           final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [_queuedPrompt]);
           final aborting = cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop);
@@ -3805,7 +3853,11 @@ void main() {
 
       test("does not return again what an ambiguous stop returned while the bridge still lists it", () async {
         when(
-          () => mockSessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+          () => mockSessionRepository.abortSession(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            subAgents: SessionAbortSubAgentPolicy.stop,
+          ),
         ).thenAnswer((_) async => throw StateError("502 after cancellation"));
         final cubit = await createLoadedCubit(managementSnapshots: snapshots, snapshotQueue: const [_queuedPrompt]);
         expect(await cubit.abort(subAgents: SessionAbortSubAgentPolicy.stop), isA<SessionAbortFailed>());
@@ -4062,6 +4114,7 @@ void main() {
       test("abort drops the launch bubble", () async {
         when(
           () => mockSessionRepository.abortSession(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             subAgents: any(named: "subAgents"),
           ),
@@ -4104,6 +4157,7 @@ void main() {
           });
           when(
             () => mockSessionRepository.abortSession(
+              computer: any(named: "computer"),
               sessionId: _sessionId,
               subAgents: any(named: "subAgents"),
             ),

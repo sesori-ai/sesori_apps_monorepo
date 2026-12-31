@@ -450,8 +450,12 @@ class SesoriAgentsService({
 
   /// Cancels the wake-up [wakeUpId] of the agent session [sessionId], and
   /// returns the session's wake-ups left, soonest first.
-  Future<ApiResponse<List<SessionWakeUp>>> cancelWakeUp({required String sessionId, required String wakeUpId}) async =>
-      switch (await _sessionRepository.cancelWakeUp(sessionId: sessionId, wakeUpId: wakeUpId)) {
+  Future<ApiResponse<List<SessionWakeUp>>> cancelWakeUp({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String wakeUpId,
+  }) async =>
+      switch (await _sessionRepository.cancelWakeUp(computer: computer, sessionId: sessionId, wakeUpId: wakeUpId)) {
         SuccessResponse(data: final session) => ApiResponse.success(session.wakeUps),
         ErrorResponse(:final error) => ApiResponse.error(error),
       };

@@ -134,19 +134,23 @@ void _openSideChat({
   required SideQuestionAvailability availability,
   required bool isArchived,
   required String? initialQuestion,
-}) => showSideChatSheet(
-  context: context,
-  pluginId: pluginId,
-  createCubit: () => SideChatCubit(
-    repository: getIt<SideChatRepository>(),
-    productAnalyticsService: getIt<ProductAnalyticsService>(),
-    sessionId: sessionId,
+}) {
+  final computer = context.read<SessionDetailCubit>().computer;
+  showSideChatSheet(
+    context: context,
     pluginId: pluginId,
-    availability: availability,
-    isArchived: isArchived,
-    initialQuestion: initialQuestion,
-  ),
-);
+    createCubit: () => SideChatCubit(
+      repository: getIt<SideChatRepository>(),
+      computer: computer,
+      productAnalyticsService: getIt<ProductAnalyticsService>(),
+      sessionId: sessionId,
+      pluginId: pluginId,
+      availability: availability,
+      isArchived: isArchived,
+      initialQuestion: initialQuestion,
+    ),
+  );
+}
 
 class const _MobileSessionDetailBody({
   required final String projectId,

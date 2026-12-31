@@ -35,36 +35,48 @@ class SessionRepository({
 }) {
   final StreamController<AcceptedMessage> _acceptedMessages = StreamController.broadcast();
 
-  Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
-    return _api.setAutoContinuation(sessionId: sessionId, enabled: enabled);
+  Future<ApiResponse<Session>> setAutoContinuation({
+    required OnlyComputer computer,
+    required String sessionId,
+    required bool enabled,
+  }) {
+    return _api.setAutoContinuation(computer: computer, sessionId: sessionId, enabled: enabled);
   }
 
-  Future<ApiResponse<Session>> cancelWakeUp({required String sessionId, required String wakeUpId}) {
-    return _api.cancelWakeUp(sessionId: sessionId, wakeUpId: wakeUpId);
+  Future<ApiResponse<Session>> cancelWakeUp({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String wakeUpId,
+  }) {
+    return _api.cancelWakeUp(computer: computer, sessionId: sessionId, wakeUpId: wakeUpId);
   }
 
   Future<ApiResponse<StopBackgroundCommandResponse>> stopBackgroundCommand({
+    required OnlyComputer computer,
     required String sessionId,
     required String commandId,
   }) {
-    return _api.stopBackgroundCommand(sessionId: sessionId, commandId: commandId);
+    return _api.stopBackgroundCommand(computer: computer, sessionId: sessionId, commandId: commandId);
   }
 
   Future<ApiResponse<Session>> stopPullRequestWatch({
+    required OnlyComputer computer,
     required String sessionId,
     required String repository,
     required int number,
   }) {
-    return _api.stopPullRequestWatch(sessionId: sessionId, repository: repository, number: number);
+    return _api.stopPullRequestWatch(computer: computer, sessionId: sessionId, repository: repository, number: number);
   }
 
   Future<PullRequestWatchAutoMergeResult> setPullRequestWatchAutoMerge({
+    required OnlyComputer computer,
     required String sessionId,
     required String repository,
     required int number,
     required bool enabled,
   }) async {
     final response = await _api.setPullRequestWatchAutoMerge(
+      computer: computer,
       sessionId: sessionId,
       repository: repository,
       number: number,
@@ -91,23 +103,28 @@ class SessionRepository({
   }
 
   Future<ApiResponse<Session>> setApprovalOverride({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) {
-    return _api.setApprovalOverride(sessionId: sessionId, approvalOverride: approvalOverride);
+    return _api.setApprovalOverride(computer: computer, sessionId: sessionId, approvalOverride: approvalOverride);
   }
 
-  Future<ApiResponse<SuccessEmptyResponse>> stopAcceptingEdits({required String sessionId}) {
-    return _api.stopAcceptingEdits(sessionId: sessionId);
+  Future<ApiResponse<SuccessEmptyResponse>> stopAcceptingEdits({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
+    return _api.stopAcceptingEdits(computer: computer, sessionId: sessionId);
   }
 
   /// Throws typed exceptions only for exact non-mutating 409 outcomes.
   Future<ApiResponse<bool>> abortSession({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
   }) async {
     try {
-      return switch (await _api.abortSession(sessionId: sessionId, subAgents: subAgents)) {
+      return switch (await _api.abortSession(computer: computer, sessionId: sessionId, subAgents: subAgents)) {
         SuccessResponse(:final data) => ApiResponse.success(data.subAgentsHandled),
         ErrorResponse(:final error) => ApiResponse.error(error),
       };
@@ -334,8 +351,8 @@ class SessionRepository({
     return _api.getPendingPermissions(sessionId: sessionId);
   }
 
-  Future<ApiResponse<SessionListResponse>> getChildren({required String sessionId}) {
-    return _api.getChildren(sessionId: sessionId);
+  Future<ApiResponse<SessionListResponse>> getChildren({required OnlyComputer computer, required String sessionId}) {
+    return _api.getChildren(computer: computer, sessionId: sessionId);
   }
 
   Future<ApiResponse<SessionStatusResponse>> getSessionStatuses() {
@@ -488,6 +505,7 @@ class SessionRepository({
   /// Edits [messageId], a user message that opens a turn: the bridge removes
   /// it and every later message, then sends [text] and [attachments] instead.
   Future<SessionRewindResult> rewindSession({
+    required OnlyComputer computer,
     required String sessionId,
     required String messageId,
     required String promptId,
@@ -499,6 +517,7 @@ class SessionRepository({
     required bool fastMode,
   }) async {
     final response = await _api.rewindSession(
+      computer: computer,
       sessionId: sessionId,
       messageId: messageId,
       promptId: promptId,
@@ -613,7 +632,11 @@ class SessionRepository({
     return _api.cancelQueuedPrompt(computer: computer, sessionId: sessionId, promptId: promptId);
   }
 
-  Future<ApiResponse<void>> retryQueuedPrompt({required String sessionId, required String promptId}) {
-    return _api.retryQueuedPrompt(sessionId: sessionId, promptId: promptId);
+  Future<ApiResponse<void>> retryQueuedPrompt({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String promptId,
+  }) {
+    return _api.retryQueuedPrompt(computer: computer, sessionId: sessionId, promptId: promptId);
   }
 }

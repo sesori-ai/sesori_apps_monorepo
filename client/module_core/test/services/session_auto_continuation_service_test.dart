@@ -51,7 +51,14 @@ void main() {
       final parse = invocation.namedArguments[#fromJson] as Session Function(Map<String, dynamic>);
       return ApiResponse.success(parse(session.toJson()));
     });
-    expect(await service.setEnabled(sessionId: "session-1", enabled: true), session);
+    expect(
+      await service.setEnabled(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        enabled: true,
+      ),
+      session,
+    );
     verify(
       () => client.patch<Session>(
         "/session/auto-continuation",
@@ -67,7 +74,11 @@ void main() {
       final error = ApiError.nonSuccessCode(errorCode: code, rawErrorString: null);
       reply(response: ApiResponse.error(error));
       await expectLater(
-        service.setEnabled(sessionId: "session-1", enabled: true),
+        service.setEnabled(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "session-1",
+          enabled: true,
+        ),
         throwsA(isA<SessionAutoContinuationUnavailableException>().having((e) => e.innerError, "cause", same(error))),
       );
     });
@@ -80,7 +91,11 @@ void main() {
     );
     reply(response: ApiResponse.error(error));
     await expectLater(
-      service.setEnabled(sessionId: "session-1", enabled: true),
+      service.setEnabled(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        enabled: true,
+      ),
       throwsA(isA<SessionAutoContinuationUnavailableException>().having((e) => e.innerError, "cause", same(error))),
     );
   });
@@ -88,12 +103,26 @@ void main() {
   test("retains a missing-session failure from a supported route", () async {
     final error = ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "session session-1 was not found");
     reply(response: ApiResponse.error(error));
-    await expectLater(service.setEnabled(sessionId: "session-1", enabled: true), throwsA(same(error)));
+    await expectLater(
+      service.setEnabled(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        enabled: true,
+      ),
+      throwsA(same(error)),
+    );
   });
 
   test("retains transport failures", () async {
     final error = ApiError.generic();
     reply(response: ApiResponse.error(error));
-    await expectLater(service.setEnabled(sessionId: "session-1", enabled: false), throwsA(same(error)));
+    await expectLater(
+      service.setEnabled(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        enabled: false,
+      ),
+      throwsA(same(error)),
+    );
   });
 }

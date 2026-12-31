@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/testing/test_helpers.dart";
@@ -18,6 +19,7 @@ class _FakeRepository() extends SessionRepository {
 
   @override
   Future<ApiResponse<bool>> abortSession({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
   }) {
@@ -26,7 +28,10 @@ class _FakeRepository() extends SessionRepository {
   }
 
   @override
-  Future<ApiResponse<SessionListResponse>> getChildren({required String sessionId}) async {
+  Future<ApiResponse<SessionListResponse>> getChildren({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) async {
     childrenReads.add(sessionId);
     return ApiResponse.success(SessionListResponse(items: children[sessionId] ?? const []));
   }
@@ -36,9 +41,11 @@ class _FakeRepository() extends SessionRepository {
       ApiResponse.success(statusResponses.removeAt(0));
 }
 
-Future<void> _abort(_FakeRepository repository) =>
-    SessionAbortService(repository: repository)
-        .abortSession(sessionId: "root", subAgents: SessionAbortSubAgentPolicy.stop);
+Future<void> _abort(_FakeRepository repository) => SessionAbortService(repository: repository).abortSession(
+  computer: const OnlyComputer(bridgeId: "bridge-a"),
+  sessionId: "root",
+  subAgents: SessionAbortSubAgentPolicy.stop,
+);
 
 void main() {
   test("fresh traversal settles sibling, preserves failure details, and prunes handled branches", () async {

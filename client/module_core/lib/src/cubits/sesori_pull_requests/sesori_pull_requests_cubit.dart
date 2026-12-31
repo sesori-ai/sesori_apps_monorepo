@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/pull_request_watch_auto_merge_result.dart";
 import "../../repositories/session_repository.dart";
@@ -50,6 +51,10 @@ class SesoriPullRequestsCubit({
 
   /// The pull requests as the bridge last listed them.
   List<SesoriPullRequest> _pullRequests = const [];
+
+  /// The computer that listed [_pullRequests].
+  OnlyComputer? _listedOn;
+  OnlyComputer get _computer => _listedOn ?? _connectionService.currentComputer;
 
   /// Auto-merge positions sent but not yet answered, by
   /// [sesoriPullRequestKey]. They override [_pullRequests], so a reload that
@@ -120,6 +125,7 @@ class SesoriPullRequestsCubit({
     final profileId = _profileId;
     if (profileId == null) return true;
     final load = ++_loads;
+    final askedOn = _connectionService.currentComputer;
     final pullRequests = await _agentsService.loadPullRequests(profileId: profileId);
     if (isClosed) return true;
     // A newer load replaced this one; its outcome is the one that shows.
@@ -128,6 +134,7 @@ class SesoriPullRequestsCubit({
     switch (pullRequests) {
       case SuccessResponse(:final data):
         _pullRequests = data;
+        _listedOn = askedOn;
         _emitLoaded();
         return true;
       case ErrorResponse(:final error):
@@ -176,6 +183,7 @@ class SesoriPullRequestsCubit({
   }) async {
     final SesoriPullRequest(:watch, :sessionId, :otherSessionIds) = pullRequest;
     final sessionIds = [sessionId, ...otherSessionIds];
+    final computer = _computer;
     var confirmed = 0;
     SesoriAutoMergeOutcome? stopped;
     for (final id in sessionIds) {
@@ -183,6 +191,7 @@ class SesoriPullRequestsCubit({
       if (isClosed || profileChanges != _profileChanges || _pendingAutoMerge[key] != pending) break;
       stopped = _autoMergeFailure(
         answer: await _sessionRepository.setPullRequestWatchAutoMerge(
+          computer: computer,
           sessionId: id,
           repository: watch.repository,
           number: watch.number,
@@ -264,9 +273,15 @@ class SesoriPullRequestsCubit({
     final profileChanges = _profileChanges;
     _emitChanged();
     final SesoriPullRequest(:watch, :sessionId, :otherSessionIds) = pullRequest;
+    final computer = _computer;
     final responses = await [
       for (final id in [sessionId, ...otherSessionIds])
-        _sessionRepository.stopPullRequestWatch(sessionId: id, repository: watch.repository, number: watch.number),
+        _sessionRepository.stopPullRequestWatch(
+          computer: computer,
+          sessionId: id,
+          repository: watch.repository,
+          number: watch.number,
+        ),
     ].wait;
     var stopped = true;
     for (final response in responses) {

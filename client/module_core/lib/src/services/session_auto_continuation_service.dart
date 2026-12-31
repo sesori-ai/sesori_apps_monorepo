@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../repositories/session_repository.dart";
 
 final class const SessionAutoContinuationUnavailableException({required final ApiError innerError})
@@ -10,8 +11,8 @@ final class const SessionAutoContinuationUnavailableException({required final Ap
 /// Only a bridge acknowledgement changes the session's continuation preference.
 @lazySingleton
 class SessionAutoContinuationService({required final SessionRepository _repository}) {
-  Future<Session> setEnabled({required String sessionId, required bool enabled}) async {
-    return switch (await _repository.setAutoContinuation(sessionId: sessionId, enabled: enabled)) {
+  Future<Session> setEnabled({required OnlyComputer computer, required String sessionId, required bool enabled}) async {
+    return switch (await _repository.setAutoContinuation(computer: computer, sessionId: sessionId, enabled: enabled)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final NonSuccessCodeError error) when error.errorCode == 501 =>
         throw SessionAutoContinuationUnavailableException(innerError: error),

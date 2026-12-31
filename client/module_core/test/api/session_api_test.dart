@@ -503,7 +503,11 @@ void main() {
       stubAbortError(transportError);
 
       await expectLater(
-        api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.confirm),
+        api.abortSession(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "session-1",
+          subAgents: SessionAbortSubAgentPolicy.confirm,
+        ),
         throwsA(
           isA<SessionAbortApiNotAcceptedException>()
               .having((error) => error.innerError, "cause", same(transportError))
@@ -523,6 +527,7 @@ void main() {
         stubAbortError(transportError);
 
         final result = await api.abortSession(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
           sessionId: "session-1",
           subAgents: SessionAbortSubAgentPolicy.confirm,
         );

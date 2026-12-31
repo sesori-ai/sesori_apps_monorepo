@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../foundation/models/side_question_availability.dart";
 import "../logging/logging.dart";
@@ -145,8 +146,8 @@ class SessionDetailLoadService({
   /// How many side chats the session has, for an archived session's notice to
   /// offer them read-only. A failed listing counts none, so the notice offers
   /// nothing to tap.
-  Future<int> countSideChats({required String sessionId}) async {
-    switch (await _sideChatRepository.listSideChats(sessionId: sessionId)) {
+  Future<int> countSideChats({required OnlyComputer computer, required String sessionId}) async {
+    switch (await _sideChatRepository.listSideChats(computer: computer, sessionId: sessionId)) {
       case SuccessResponse(:final data):
         return data.sideChats.length;
       case ErrorResponse(:final error):
@@ -179,6 +180,7 @@ class SessionDetailLoadService({
     }
 
     try {
+      final computer = _connectionService.currentComputer;
       final sessionId = session.id;
       final effectiveProjectId = projectId.normalize() ?? session.projectID;
       final pluginId = session.pluginId;
@@ -190,7 +192,7 @@ class SessionDetailLoadService({
         before: null,
         storedOnly: storedOnly,
       );
-      final childrenFuture = _repository.getChildren(sessionId: sessionId);
+      final childrenFuture = _repository.getChildren(computer: computer, sessionId: sessionId);
       final isArchived = session.time?.archived != null;
       // An archived session cannot prompt; its options only name what it ran
       // with, so a cached catalog is enough and never wakes the harness.
