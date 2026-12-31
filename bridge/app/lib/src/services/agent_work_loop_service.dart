@@ -4,6 +4,7 @@ import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice, SesoriWorkItemRef;
 
+import "../repositories/models/one_off_task.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_notice.dart";
@@ -21,8 +22,8 @@ import "session_notice_service.dart";
 /// Keeps Sesori's agents working through their lists: an agent that sits
 /// idle for [idleGrace] with open, unblocked items is woken, after its turn,
 /// to continue them. It is not woken while it is paused, has a turn
-/// running, waits out a model's usage limit or waits for a one-off task's
-/// answer, and each wake needs [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
+/// running, or waits out a model's usage limit, and each wake needs
+/// [CheckInService.allowAutoWake]. When [wakesWithoutProgress] wakes in a
 /// row left its list unchanged, it is not woken again until the list
 /// changes, and its orchestrator is told once. While the computer is offline
 /// no wake could move an agent on, so it gets one more wake instead.
@@ -77,8 +78,7 @@ class AgentWorkLoopService({
     if (_pending.contains(agent.id)) return;
     if (agent.pause != null ||
         await _interruptions.hasRunningTurn(sessionId: agent.sessionId) ||
-        await _waitsOnModelLimit(sessionId: agent.sessionId, now: now) ||
-        await _oneOffTasks.isAwaitedBy(agentId: agent.id)) {
+        await _waitsOnModelLimit(sessionId: agent.sessionId, now: now)) {
       _idleSince.remove(agent.id);
       return;
     }
@@ -137,14 +137,12 @@ class AgentWorkLoopService({
       build: () async {
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null || current.pause != null) return null;
-        if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now()) ||
-            await _oneOffTasks.isAwaitedBy(agentId: current.id)) {
-          return null;
-        }
+        if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now())) return null;
         final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
         if (open.isEmpty) return null;
+        final tasks = await _oneOffTasks.unreportedOf(agentId: current.id);
         counted = _checkIns.allowAutoWake();
-        return counted ? _continueNotice(agent: current, items: open) : null;
+        return counted ? _continueNotice(agent: current, items: open, tasks: tasks) : null;
       },
       onSent: null,
     );
@@ -225,19 +223,25 @@ class AgentWorkLoopService({
       if (item.isActionable) SesoriWorkItemRef(id: item.id, name: item.name),
   ];
 
-  static SessionNotice _continueNotice({required SesoriAgent agent, required List<SesoriWorkItemRef> items}) =>
-      SessionNotice(
-        summary: [
-          "Sesori woke ${agent.name} to continue its open work:",
-          for (final item in items) "- ${item.name}",
-        ].join("\n"),
-        guidance:
-            "These items on your work list are open and not blocked: ${_itemList(items: items)}. Continue with "
-            "them. Block one that can't move (block_work_item, saying what it waits on), and complete one that is "
-            "done.",
-        reference: null,
-        detail: SesoriNotice.continueWork(agentId: agent.id, agentName: agent.name, items: items),
-      );
+  /// [tasks] are the one-off tasks it still waits for, named so that it starts
+  /// none of them twice.
+  static SessionNotice _continueNotice({
+    required SesoriAgent agent,
+    required List<SesoriWorkItemRef> items,
+    required List<OneOffTask> tasks,
+  }) => SessionNotice(
+    summary: [
+      "Sesori woke ${agent.name} to continue its open work:",
+      for (final item in items) "- ${item.name}",
+    ].join("\n"),
+    guidance:
+        "These items on your work list are open and not blocked: ${_itemList(items: items)}. Continue with "
+        "them. Block one that can't move (block_work_item, saying what it waits on), and complete one that is "
+        "done."
+        "${tasks.isEmpty ? "" : " You still wait for the answer of your one-off task ${tasks.map((task) => "“${task.name}”").join(", ")}. Don't start it again."}",
+    reference: null,
+    detail: SesoriNotice.continueWork(agentId: agent.id, agentName: agent.name, items: items),
+  );
 
   static String _itemList({required List<SesoriWorkItemRef> items}) =>
       items.map((item) => "“${item.name}” (id: ${item.id})").join(", ");

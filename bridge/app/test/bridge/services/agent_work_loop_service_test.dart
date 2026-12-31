@@ -177,7 +177,7 @@ void main() {
     );
   });
 
-  test("leaves an agent alone while it waits for a one-off task's answer", () async {
+  test("a one-off task it waits for doesn't hold up an agent's open work, and the wake names it", () async {
     final seo = await addMember(sessionId: "seo", role: SesoriAgentRole.agent);
     await addWork(agent: seo);
     await insertTestSession(
@@ -198,12 +198,17 @@ void main() {
       task: OneOffTask(sessionId: "task", agentId: seo.id, name: "Check it", createdAt: now),
     );
 
-    await passesFrom(0, to: 30);
-    expect(woken(), isEmpty);
+    await passesFrom(0, to: 10);
+    expect(woken(), ["seo"]);
+    expect(
+      notices.sent.single.notice.guidance,
+      contains("still wait for the answer of your one-off task “Check it”. Don't start it again."),
+    );
 
     await oneOffTasks.markReported(sessionId: "task", at: now);
-    await passesFrom(31, to: 41);
-    expect(woken(), ["seo"]);
+    await passesFrom(11, to: 21);
+    expect(woken(), ["seo", "seo"]);
+    expect(notices.sent.last.notice.guidance, isNot(contains("one-off task")));
   });
 
   test("never wakes an agent whose items are all blocked or completed, nor the orchestrator", () async {

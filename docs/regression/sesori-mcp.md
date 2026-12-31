@@ -136,7 +136,8 @@ own, because there a session given one breaks the profile's own servers
   the task's session tells nobody.
 - A task that hit a usage limit waits for the reset when the computer's auto-continue switch was on at its start, and
   takes none of the 3 places meanwhile. With the switch off, or no known reset, its asker is told it didn't finish.
-- The 10-minute wake for idle agents skips an agent that waits for a task's answer.
+- A task an agent waits for doesn't hold up its other work: with open items it gets the 10-minute wake as usual, and the
+  wake names the task so it isn't started twice.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
   including the orchestrator's), a label over 40 characters, a blank role or one over 4 KB, a harness that cannot run
   an agent, cannot start now or, once started, turns out not to carry the tools, a `model` or `effort` the harness does not offer (an

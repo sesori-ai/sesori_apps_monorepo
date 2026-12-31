@@ -25,9 +25,11 @@ class OneOffTaskRepository({required final OneOffTaskDao _dao}) {
       ),
   ];
 
-  /// Whether the member [agentId] waits for a task's answer.
-  Future<bool> isAwaitedBy({required String agentId}) async =>
-      (await _dao.listUnreported()).any((row) => row.agentId == agentId);
+  /// The [unreported] tasks the member [agentId] waits for.
+  Future<List<OneOffTask>> unreportedOf({required String agentId}) async => [
+    for (final task in await unreported())
+      if (task.agentId == agentId) task,
+  ];
 
   Future<void> markReported({required String sessionId, required DateTime at}) =>
       _dao.markReported(sessionId: sessionId, reportedAt: at.millisecondsSinceEpoch);
