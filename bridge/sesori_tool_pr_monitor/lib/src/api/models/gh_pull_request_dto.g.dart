@@ -363,11 +363,23 @@ _GhLabelConnectionDto _$GhLabelConnectionDtoFromJson(Map json) =>
 _GhLabelDto _$GhLabelDtoFromJson(Map json) =>
     _GhLabelDto(name: json['name'] as String);
 
-_GhThreadReplyDto _$GhThreadReplyDtoFromJson(Map json) => _GhThreadReplyDto(
-  comment: GhThreadReplyCommentDto.fromJson(
-    Map<String, dynamic>.from(json['comment'] as Map),
+_GhReplyThreadDto _$GhReplyThreadDtoFromJson(Map json) => _GhReplyThreadDto(
+  comments: GhReplyThreadCommentConnectionDto.fromJson(
+    Map<String, dynamic>.from(json['comments'] as Map),
   ),
 );
 
-_GhThreadReplyCommentDto _$GhThreadReplyCommentDtoFromJson(Map json) =>
-    _GhThreadReplyCommentDto(url: json['url'] as String);
+_GhReplyThreadCommentConnectionDto _$GhReplyThreadCommentConnectionDtoFromJson(
+  Map json,
+) => _GhReplyThreadCommentConnectionDto(
+  nodes: (json['nodes'] as List<dynamic>)
+      .map(
+        (e) => GhReplyThreadCommentDto.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+);
+
+_GhReplyThreadCommentDto _$GhReplyThreadCommentDtoFromJson(Map json) =>
+    _GhReplyThreadCommentDto(databaseId: (json['databaseId'] as num).toInt());

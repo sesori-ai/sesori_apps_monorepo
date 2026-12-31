@@ -314,20 +314,42 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     return stdout.trim();
   }
 
-  /// Replies in the review thread [threadId] as [token]'s account, or
-  /// `gh`'s own when null, and returns the reply's URL.
-  Future<String> replyToThread({required String threadId, required String body, required String? token}) async {
-    final data = await _graphQl(
-      query: _threadReplyMutation,
-      fields: {"thread": threadId, "body": body},
-      number: null,
+  /// The first comment of the review thread [threadId], read as [token]'s
+  /// account, or `gh`'s own when null.
+  Future<GhReplyThreadDto> fetchReplyThread({required String threadId, required String? token}) async {
+    final data = await _graphQl(query: _replyThreadQuery, fields: {"thread": threadId}, number: null, token: token);
+    final thread = asStringKeyedMap(value: data["node"]);
+    if (thread == null) throw GhCliNotFoundException(detail: "$threadId is not in the GraphQL response");
+    return _decode<GhReplyThreadDto>(() => GhReplyThreadDto.fromJson(thread));
+  }
+
+  /// Replies to the review comment [commentId], the first of its thread, as
+  /// [token]'s account, or `gh`'s own when null, and returns the reply's URL.
+  ///
+  /// The `addPullRequestReviewThreadReply` mutation won't do: it attaches the
+  /// reply to any draft review of the account, including the short-lived one
+  /// GitHub makes for a parallel reply, and the reply stays unpublished.
+  Future<String> replyToReviewComment({
+    required PullRequestTarget target,
+    required int commentId,
+    required String body,
+    required String? token,
+  }) async {
+    final stdout = await _runIn(
+      workingDirectory: null,
       token: token,
+      arguments: [
+        "api",
+        "--hostname",
+        "github.com",
+        "${_pullRequestPath(target: target)}/comments/$commentId/replies",
+        "-f",
+        "body=$body",
+        "--jq",
+        ".html_url",
+      ],
     );
-    final reply = asStringKeyedMap(value: data["addPullRequestReviewThreadReply"]);
-    if (reply == null) {
-      throw GhCliInvalidResponseException(innerError: FormatException("GitHub did not confirm the reply to $threadId"));
-    }
-    return _decode<GhThreadReplyDto>(() => GhThreadReplyDto.fromJson(reply)).comment.url;
+    return stdout.trim();
   }
 
   String _pullRequestPath({required PullRequestTarget target}) =>
@@ -604,9 +626,13 @@ $_reviewThreadNodes
   }
 }""";
 
-const String _threadReplyMutation = r"""
-mutation($thread: ID!, $body: String!) {
-  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { url } }
+const String _replyThreadQuery = r"""
+query($thread: ID!) {
+  node(id: $thread) {
+    ... on PullRequestReviewThread {
+      comments(first: 1) { nodes { databaseId } }
+    }
+  }
 }""";
 
 const String _labelsPageQuery = r"""

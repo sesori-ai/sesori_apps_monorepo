@@ -350,17 +350,24 @@ sealed class GhLabelDto with _$GhLabelDto {
   factory fromJson(Map<String, dynamic> json) => _$GhLabelDtoFromJson(json);
 }
 
-/// The `addPullRequestReviewThreadReply` mutation's payload.
+/// A review thread as a reply needs it: only its first comment.
 @Freezed(fromJson: true, toJson: false)
-sealed class GhThreadReplyDto with _$GhThreadReplyDto {
-  const factory({required GhThreadReplyCommentDto comment}) = _GhThreadReplyDto;
+sealed class GhReplyThreadDto with _$GhReplyThreadDto {
+  const factory({required GhReplyThreadCommentConnectionDto comments}) = _GhReplyThreadDto;
 
-  factory fromJson(Map<String, dynamic> json) => _$GhThreadReplyDtoFromJson(json);
+  factory fromJson(Map<String, dynamic> json) => _$GhReplyThreadDtoFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false)
-sealed class GhThreadReplyCommentDto with _$GhThreadReplyCommentDto {
-  const factory({required String url}) = _GhThreadReplyCommentDto;
+sealed class GhReplyThreadCommentConnectionDto with _$GhReplyThreadCommentConnectionDto {
+  const factory({required List<GhReplyThreadCommentDto> nodes}) = _GhReplyThreadCommentConnectionDto;
 
-  factory fromJson(Map<String, dynamic> json) => _$GhThreadReplyCommentDtoFromJson(json);
+  factory fromJson(Map<String, dynamic> json) => _$GhReplyThreadCommentConnectionDtoFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false)
+sealed class GhReplyThreadCommentDto with _$GhReplyThreadCommentDto {
+  const factory({required int databaseId}) = _GhReplyThreadCommentDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhReplyThreadCommentDtoFromJson(json);
 }

@@ -4474,75 +4474,75 @@ as String,
 
 
 /// @nodoc
-mixin _$GhThreadReplyDto {
+mixin _$GhReplyThreadDto {
 
- GhThreadReplyCommentDto get comment;
-/// Create a copy of GhThreadReplyDto
+ GhReplyThreadCommentConnectionDto get comments;
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$GhThreadReplyDtoCopyWith<GhThreadReplyDto> get copyWith => _$GhThreadReplyDtoCopyWithImpl<GhThreadReplyDto>(this as GhThreadReplyDto, _$identity);
+$GhReplyThreadDtoCopyWith<GhReplyThreadDto> get copyWith => _$GhReplyThreadDtoCopyWithImpl<GhReplyThreadDto>(this as GhReplyThreadDto, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as GhThreadReplyDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhThreadReplyDto&&(identical(other.comment, _this.comment) || other.comment == _this.comment));
+  final _this = this as GhReplyThreadDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReplyThreadDto&&(identical(other.comments, _this.comments) || other.comments == _this.comments));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-  final _this = this as GhThreadReplyDto;
-  return Object.hash(runtimeType,_this.comment);
+  final _this = this as GhReplyThreadDto;
+  return Object.hash(runtimeType,_this.comments);
 }
 
 @override
 String toString() {
-  final _this = this as GhThreadReplyDto;
-  return 'GhThreadReplyDto(comment: ${_this.comment})';
+  final _this = this as GhReplyThreadDto;
+  return 'GhReplyThreadDto(comments: ${_this.comments})';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $GhThreadReplyDtoCopyWith<$Res>  {
-  factory $GhThreadReplyDtoCopyWith(GhThreadReplyDto value, $Res Function(GhThreadReplyDto) _then) = _$GhThreadReplyDtoCopyWithImpl;
+abstract mixin class $GhReplyThreadDtoCopyWith<$Res>  {
+  factory $GhReplyThreadDtoCopyWith(GhReplyThreadDto value, $Res Function(GhReplyThreadDto) _then) = _$GhReplyThreadDtoCopyWithImpl;
 @useResult
 $Res call({
- GhThreadReplyCommentDto comment
+ GhReplyThreadCommentConnectionDto comments
 });
 
 
-$GhThreadReplyCommentDtoCopyWith<$Res> get comment;
+$GhReplyThreadCommentConnectionDtoCopyWith<$Res> get comments;
 
 }
 /// @nodoc
-class _$GhThreadReplyDtoCopyWithImpl<$Res>
-    implements $GhThreadReplyDtoCopyWith<$Res> {
-  _$GhThreadReplyDtoCopyWithImpl(this._self, this._then);
+class _$GhReplyThreadDtoCopyWithImpl<$Res>
+    implements $GhReplyThreadDtoCopyWith<$Res> {
+  _$GhReplyThreadDtoCopyWithImpl(this._self, this._then);
 
-  final GhThreadReplyDto _self;
-  final $Res Function(GhThreadReplyDto) _then;
+  final GhReplyThreadDto _self;
+  final $Res Function(GhReplyThreadDto) _then;
 
-/// Create a copy of GhThreadReplyDto
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? comment = null,}) {
-  return _then(GhThreadReplyDto(
-comment: null == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
-as GhThreadReplyCommentDto,
+@pragma('vm:prefer-inline') @override $Res call({Object? comments = null,}) {
+  return _then(GhReplyThreadDto(
+comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
+as GhReplyThreadCommentConnectionDto,
   ));
 }
-/// Create a copy of GhThreadReplyDto
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$GhThreadReplyCommentDtoCopyWith<$Res> get comment {
+$GhReplyThreadCommentConnectionDtoCopyWith<$Res> get comments {
   
-  return $GhThreadReplyCommentDtoCopyWith<$Res>(_self.comment, (value) {
-    return _then(_self.copyWith(comment: value));
+  return $GhReplyThreadCommentConnectionDtoCopyWith<$Res>(_self.comments, (value) {
+    return _then(_self.copyWith(comments: value));
   });
 }
 }
@@ -4552,121 +4552,121 @@ $GhThreadReplyCommentDtoCopyWith<$Res> get comment {
 /// @nodoc
 @JsonSerializable(createToJson: false)
 
-class _GhThreadReplyDto implements GhThreadReplyDto {
-  const _GhThreadReplyDto({required this.comment});
-  factory _GhThreadReplyDto.fromJson(Map<String, dynamic> json) => _$GhThreadReplyDtoFromJson(json);
+class _GhReplyThreadDto implements GhReplyThreadDto {
+  const _GhReplyThreadDto({required this.comments});
+  factory _GhReplyThreadDto.fromJson(Map<String, dynamic> json) => _$GhReplyThreadDtoFromJson(json);
 
-@override final  GhThreadReplyCommentDto comment;
+@override final  GhReplyThreadCommentConnectionDto comments;
 
-/// Create a copy of GhThreadReplyDto
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$GhThreadReplyDtoCopyWith<_GhThreadReplyDto> get copyWith => __$GhThreadReplyDtoCopyWithImpl<_GhThreadReplyDto>(this, _$identity);
+_$GhReplyThreadDtoCopyWith<_GhReplyThreadDto> get copyWith => __$GhReplyThreadDtoCopyWithImpl<_GhReplyThreadDto>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhThreadReplyDto&&(identical(other.comment, comment) || other.comment == comment));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReplyThreadDto&&(identical(other.comments, comments) || other.comments == comments));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,comment);
+    return Object.hash(runtimeType,comments);
 }
 
 @override
 String toString() {
-    return 'GhThreadReplyDto(comment: $comment)';
+    return 'GhReplyThreadDto(comments: $comments)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$GhThreadReplyDtoCopyWith<$Res> implements $GhThreadReplyDtoCopyWith<$Res> {
-  factory _$GhThreadReplyDtoCopyWith(_GhThreadReplyDto value, $Res Function(_GhThreadReplyDto) _then) = __$GhThreadReplyDtoCopyWithImpl;
+abstract mixin class _$GhReplyThreadDtoCopyWith<$Res> implements $GhReplyThreadDtoCopyWith<$Res> {
+  factory _$GhReplyThreadDtoCopyWith(_GhReplyThreadDto value, $Res Function(_GhReplyThreadDto) _then) = __$GhReplyThreadDtoCopyWithImpl;
 @override @useResult
 $Res call({
- GhThreadReplyCommentDto comment
+ GhReplyThreadCommentConnectionDto comments
 });
 
 
-@override $GhThreadReplyCommentDtoCopyWith<$Res> get comment;
+@override $GhReplyThreadCommentConnectionDtoCopyWith<$Res> get comments;
 
 }
 /// @nodoc
-class __$GhThreadReplyDtoCopyWithImpl<$Res>
-    implements _$GhThreadReplyDtoCopyWith<$Res> {
-  __$GhThreadReplyDtoCopyWithImpl(this._self, this._then);
+class __$GhReplyThreadDtoCopyWithImpl<$Res>
+    implements _$GhReplyThreadDtoCopyWith<$Res> {
+  __$GhReplyThreadDtoCopyWithImpl(this._self, this._then);
 
-  final _GhThreadReplyDto _self;
-  final $Res Function(_GhThreadReplyDto) _then;
+  final _GhReplyThreadDto _self;
+  final $Res Function(_GhReplyThreadDto) _then;
 
-/// Create a copy of GhThreadReplyDto
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? comment = null,}) {
-  return _then(_GhThreadReplyDto(
-comment: null == comment ? _self.comment : comment // ignore: cast_nullable_to_non_nullable
-as GhThreadReplyCommentDto,
+@override @pragma('vm:prefer-inline') $Res call({Object? comments = null,}) {
+  return _then(_GhReplyThreadDto(
+comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
+as GhReplyThreadCommentConnectionDto,
   ));
 }
 
-/// Create a copy of GhThreadReplyDto
+/// Create a copy of GhReplyThreadDto
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$GhThreadReplyCommentDtoCopyWith<$Res> get comment {
+$GhReplyThreadCommentConnectionDtoCopyWith<$Res> get comments {
   
-  return $GhThreadReplyCommentDtoCopyWith<$Res>(_self.comment, (value) {
-    return _then(_self.copyWith(comment: value));
+  return $GhReplyThreadCommentConnectionDtoCopyWith<$Res>(_self.comments, (value) {
+    return _then(_self.copyWith(comments: value));
   });
 }
 }
 
 
 /// @nodoc
-mixin _$GhThreadReplyCommentDto {
+mixin _$GhReplyThreadCommentConnectionDto {
 
- String get url;
-/// Create a copy of GhThreadReplyCommentDto
+ List<GhReplyThreadCommentDto> get nodes;
+/// Create a copy of GhReplyThreadCommentConnectionDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$GhThreadReplyCommentDtoCopyWith<GhThreadReplyCommentDto> get copyWith => _$GhThreadReplyCommentDtoCopyWithImpl<GhThreadReplyCommentDto>(this as GhThreadReplyCommentDto, _$identity);
+$GhReplyThreadCommentConnectionDtoCopyWith<GhReplyThreadCommentConnectionDto> get copyWith => _$GhReplyThreadCommentConnectionDtoCopyWithImpl<GhReplyThreadCommentConnectionDto>(this as GhReplyThreadCommentConnectionDto, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-  final _this = this as GhThreadReplyCommentDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhThreadReplyCommentDto&&(identical(other.url, _this.url) || other.url == _this.url));
+  final _this = this as GhReplyThreadCommentConnectionDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReplyThreadCommentConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _this.nodes));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-  final _this = this as GhThreadReplyCommentDto;
-  return Object.hash(runtimeType,_this.url);
+  final _this = this as GhReplyThreadCommentConnectionDto;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.nodes));
 }
 
 @override
 String toString() {
-  final _this = this as GhThreadReplyCommentDto;
-  return 'GhThreadReplyCommentDto(url: ${_this.url})';
+  final _this = this as GhReplyThreadCommentConnectionDto;
+  return 'GhReplyThreadCommentConnectionDto(nodes: ${_this.nodes})';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $GhThreadReplyCommentDtoCopyWith<$Res>  {
-  factory $GhThreadReplyCommentDtoCopyWith(GhThreadReplyCommentDto value, $Res Function(GhThreadReplyCommentDto) _then) = _$GhThreadReplyCommentDtoCopyWithImpl;
+abstract mixin class $GhReplyThreadCommentConnectionDtoCopyWith<$Res>  {
+  factory $GhReplyThreadCommentConnectionDtoCopyWith(GhReplyThreadCommentConnectionDto value, $Res Function(GhReplyThreadCommentConnectionDto) _then) = _$GhReplyThreadCommentConnectionDtoCopyWithImpl;
 @useResult
 $Res call({
- String url
+ List<GhReplyThreadCommentDto> nodes
 });
 
 
@@ -4674,19 +4674,19 @@ $Res call({
 
 }
 /// @nodoc
-class _$GhThreadReplyCommentDtoCopyWithImpl<$Res>
-    implements $GhThreadReplyCommentDtoCopyWith<$Res> {
-  _$GhThreadReplyCommentDtoCopyWithImpl(this._self, this._then);
+class _$GhReplyThreadCommentConnectionDtoCopyWithImpl<$Res>
+    implements $GhReplyThreadCommentConnectionDtoCopyWith<$Res> {
+  _$GhReplyThreadCommentConnectionDtoCopyWithImpl(this._self, this._then);
 
-  final GhThreadReplyCommentDto _self;
-  final $Res Function(GhThreadReplyCommentDto) _then;
+  final GhReplyThreadCommentConnectionDto _self;
+  final $Res Function(GhReplyThreadCommentConnectionDto) _then;
 
-/// Create a copy of GhThreadReplyCommentDto
+/// Create a copy of GhReplyThreadCommentConnectionDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? url = null,}) {
-  return _then(GhThreadReplyCommentDto(
-url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
-as String,
+@pragma('vm:prefer-inline') @override $Res call({Object? nodes = null,}) {
+  return _then(GhReplyThreadCommentConnectionDto(
+nodes: null == nodes ? _self.nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhReplyThreadCommentDto>,
   ));
 }
 
@@ -4697,45 +4697,51 @@ as String,
 /// @nodoc
 @JsonSerializable(createToJson: false)
 
-class _GhThreadReplyCommentDto implements GhThreadReplyCommentDto {
-  const _GhThreadReplyCommentDto({required this.url});
-  factory _GhThreadReplyCommentDto.fromJson(Map<String, dynamic> json) => _$GhThreadReplyCommentDtoFromJson(json);
+class _GhReplyThreadCommentConnectionDto implements GhReplyThreadCommentConnectionDto {
+  const _GhReplyThreadCommentConnectionDto({required  List<GhReplyThreadCommentDto> nodes}): _nodes = nodes;
+  factory _GhReplyThreadCommentConnectionDto.fromJson(Map<String, dynamic> json) => _$GhReplyThreadCommentConnectionDtoFromJson(json);
 
-@override final  String url;
+ final  List<GhReplyThreadCommentDto> _nodes;
+@override List<GhReplyThreadCommentDto> get nodes {
+  if (_nodes is EqualUnmodifiableListView) return _nodes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_nodes);
+}
 
-/// Create a copy of GhThreadReplyCommentDto
+
+/// Create a copy of GhReplyThreadCommentConnectionDto
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-_$GhThreadReplyCommentDtoCopyWith<_GhThreadReplyCommentDto> get copyWith => __$GhThreadReplyCommentDtoCopyWithImpl<_GhThreadReplyCommentDto>(this, _$identity);
+_$GhReplyThreadCommentConnectionDtoCopyWith<_GhReplyThreadCommentConnectionDto> get copyWith => __$GhReplyThreadCommentConnectionDtoCopyWithImpl<_GhReplyThreadCommentConnectionDto>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhThreadReplyCommentDto&&(identical(other.url, url) || other.url == url));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReplyThreadCommentConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _nodes));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,url);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_nodes));
 }
 
 @override
 String toString() {
-    return 'GhThreadReplyCommentDto(url: $url)';
+    return 'GhReplyThreadCommentConnectionDto(nodes: $nodes)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class _$GhThreadReplyCommentDtoCopyWith<$Res> implements $GhThreadReplyCommentDtoCopyWith<$Res> {
-  factory _$GhThreadReplyCommentDtoCopyWith(_GhThreadReplyCommentDto value, $Res Function(_GhThreadReplyCommentDto) _then) = __$GhThreadReplyCommentDtoCopyWithImpl;
+abstract mixin class _$GhReplyThreadCommentConnectionDtoCopyWith<$Res> implements $GhReplyThreadCommentConnectionDtoCopyWith<$Res> {
+  factory _$GhReplyThreadCommentConnectionDtoCopyWith(_GhReplyThreadCommentConnectionDto value, $Res Function(_GhReplyThreadCommentConnectionDto) _then) = __$GhReplyThreadCommentConnectionDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String url
+ List<GhReplyThreadCommentDto> nodes
 });
 
 
@@ -4743,19 +4749,155 @@ $Res call({
 
 }
 /// @nodoc
-class __$GhThreadReplyCommentDtoCopyWithImpl<$Res>
-    implements _$GhThreadReplyCommentDtoCopyWith<$Res> {
-  __$GhThreadReplyCommentDtoCopyWithImpl(this._self, this._then);
+class __$GhReplyThreadCommentConnectionDtoCopyWithImpl<$Res>
+    implements _$GhReplyThreadCommentConnectionDtoCopyWith<$Res> {
+  __$GhReplyThreadCommentConnectionDtoCopyWithImpl(this._self, this._then);
 
-  final _GhThreadReplyCommentDto _self;
-  final $Res Function(_GhThreadReplyCommentDto) _then;
+  final _GhReplyThreadCommentConnectionDto _self;
+  final $Res Function(_GhReplyThreadCommentConnectionDto) _then;
 
-/// Create a copy of GhThreadReplyCommentDto
+/// Create a copy of GhReplyThreadCommentConnectionDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? url = null,}) {
-  return _then(_GhThreadReplyCommentDto(
-url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
-as String,
+@override @pragma('vm:prefer-inline') $Res call({Object? nodes = null,}) {
+  return _then(_GhReplyThreadCommentConnectionDto(
+nodes: null == nodes ? _self._nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhReplyThreadCommentDto>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$GhReplyThreadCommentDto {
+
+ int get databaseId;
+/// Create a copy of GhReplyThreadCommentDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhReplyThreadCommentDtoCopyWith<GhReplyThreadCommentDto> get copyWith => _$GhReplyThreadCommentDtoCopyWithImpl<GhReplyThreadCommentDto>(this as GhReplyThreadCommentDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhReplyThreadCommentDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReplyThreadCommentDto&&(identical(other.databaseId, _this.databaseId) || other.databaseId == _this.databaseId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhReplyThreadCommentDto;
+  return Object.hash(runtimeType,_this.databaseId);
+}
+
+@override
+String toString() {
+  final _this = this as GhReplyThreadCommentDto;
+  return 'GhReplyThreadCommentDto(databaseId: ${_this.databaseId})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhReplyThreadCommentDtoCopyWith<$Res>  {
+  factory $GhReplyThreadCommentDtoCopyWith(GhReplyThreadCommentDto value, $Res Function(GhReplyThreadCommentDto) _then) = _$GhReplyThreadCommentDtoCopyWithImpl;
+@useResult
+$Res call({
+ int databaseId
+});
+
+
+
+
+}
+/// @nodoc
+class _$GhReplyThreadCommentDtoCopyWithImpl<$Res>
+    implements $GhReplyThreadCommentDtoCopyWith<$Res> {
+  _$GhReplyThreadCommentDtoCopyWithImpl(this._self, this._then);
+
+  final GhReplyThreadCommentDto _self;
+  final $Res Function(GhReplyThreadCommentDto) _then;
+
+/// Create a copy of GhReplyThreadCommentDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? databaseId = null,}) {
+  return _then(GhReplyThreadCommentDto(
+databaseId: null == databaseId ? _self.databaseId : databaseId // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhReplyThreadCommentDto implements GhReplyThreadCommentDto {
+  const _GhReplyThreadCommentDto({required this.databaseId});
+  factory _GhReplyThreadCommentDto.fromJson(Map<String, dynamic> json) => _$GhReplyThreadCommentDtoFromJson(json);
+
+@override final  int databaseId;
+
+/// Create a copy of GhReplyThreadCommentDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhReplyThreadCommentDtoCopyWith<_GhReplyThreadCommentDto> get copyWith => __$GhReplyThreadCommentDtoCopyWithImpl<_GhReplyThreadCommentDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReplyThreadCommentDto&&(identical(other.databaseId, databaseId) || other.databaseId == databaseId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,databaseId);
+}
+
+@override
+String toString() {
+    return 'GhReplyThreadCommentDto(databaseId: $databaseId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhReplyThreadCommentDtoCopyWith<$Res> implements $GhReplyThreadCommentDtoCopyWith<$Res> {
+  factory _$GhReplyThreadCommentDtoCopyWith(_GhReplyThreadCommentDto value, $Res Function(_GhReplyThreadCommentDto) _then) = __$GhReplyThreadCommentDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ int databaseId
+});
+
+
+
+
+}
+/// @nodoc
+class __$GhReplyThreadCommentDtoCopyWithImpl<$Res>
+    implements _$GhReplyThreadCommentDtoCopyWith<$Res> {
+  __$GhReplyThreadCommentDtoCopyWithImpl(this._self, this._then);
+
+  final _GhReplyThreadCommentDto _self;
+  final $Res Function(_GhReplyThreadCommentDto) _then;
+
+/// Create a copy of GhReplyThreadCommentDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? databaseId = null,}) {
+  return _then(_GhReplyThreadCommentDto(
+databaseId: null == databaseId ? _self.databaseId : databaseId // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
