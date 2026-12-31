@@ -63,22 +63,19 @@ class const _ApprovalTags({required final SesoriInboxTodo todo, required final S
   Widget build(BuildContext context) {
     final prego = context.prego;
     final from = _approvalFrom(todo: todo, approval: approval);
-    return Row(
+    return Wrap(
+      spacing: PregoSpacing.sm,
+      runSpacing: PregoSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _PriorityTag(priority: todo.priority),
-        const SizedBox(width: PregoSpacing.sm),
         PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
         if (from.isNotEmpty)
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.md),
-              child: Text(
-                from,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
-              ),
-            ),
+          Text(
+            from,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
           ),
       ],
     );

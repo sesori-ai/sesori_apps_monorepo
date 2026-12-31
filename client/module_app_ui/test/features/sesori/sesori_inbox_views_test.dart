@@ -2340,21 +2340,97 @@ void main() {
       expect(opened, ["run"]);
     });
 
-    testWidgets("their rows fit 320 wide with large text", (tester) async {
+    testWidgets("rows and the opened request fit 320 wide with large text, every button in reach", (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      when(() => cubit.state).thenReturn(loaded(open: const [_approval]));
-      await pump(
-        tester,
-        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
+      const command = "./tools/export-sales --day yesterday --output /Users/ana/Documents/reports/sales-of-the-day.csv";
+      const folder = "/Users/ana/Documents/projects/bakery-booking-site";
+      const session = "Send the daily sales report to the accountant";
+      final run = _approval.copyWith(
+        priority: SesoriInboxPriority.urgent,
+        forAgent: const SesoriInboxAgentTag(id: "long", name: "Newsletter and customer announcements"),
       );
-      final row = tester.getRect(find.byKey(const Key("sesori-todo-run")));
-      expect(row.left, greaterThanOrEqualTo(0));
-      expect(row.right, lessThanOrEqualTo(320));
-      expect(inRow(text: "Approval"), findsOneWidget);
+      for (final (kind, answers) in [
+        (
+          const SesoriInboxApproval.secretRun(
+            command: command,
+            folder: folder,
+            secretId: "s1",
+            secretTitle: "Read-only sales database password",
+            form: PageSecretForm.usernamePassword,
+            retention: PageSecretRetention.persistent,
+            sessionId: "ses",
+            sessionTitle: session,
+          ),
+          ["approve", "deny", "always-allow"],
+        ),
+        (
+          const SesoriInboxApproval.secretSave(
+            command: command,
+            folder: folder,
+            secretTitle: "Read-only sales database password",
+            retention: PageSecretRetention.persistent,
+            sessionId: "ses",
+            sessionTitle: session,
+          ),
+          ["approve", "deny"],
+        ),
+        (
+          const SesoriInboxApproval.replyTokenCommand(command: command, sessionId: "ses", sessionTitle: session),
+          ["approve", "deny"],
+        ),
+        (const SesoriInboxApproval.unknown(), <String>[]),
+      ]) {
+        final todo = run.copyWith(kind: kind);
+        when(() => cubit.state).thenReturn(
+          loaded(
+            open: [
+              todo,
+              run.copyWith(id: "high", priority: SesoriInboxPriority.high),
+            ],
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          child: Builder(
+            builder: (context) => SesoriInboxView(
+              onOpenPage: ({required page}) {},
+              onOpenTodo: ({required todo}) => unawaited(
+                showSesoriTodo(
+                  context: context,
+                  todo: todo,
+                  openExternalLink: _noLinks,
+                  createFilePreviewCubit: _noPreview,
+                  knownClosed: false,
+                  createMcpSignInCubit: _noMcp,
+                  openIssueReportEditor: _noIssueReport,
+                  openSender: _noSender,
+                ),
+              ),
+              showsHeading: true,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: "$kind: the row");
+
+        await tester.tap(find.byKey(const Key("sesori-todo-run")));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: "$kind: the request");
+        for (final answer in answers) {
+          final button = find.byKey(Key("sesori-approval-$answer-run"));
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          expect(button.hitTestable(), findsOneWidget, reason: "$kind: $answer");
+          final rect = tester.getRect(button);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+        if (answers.isEmpty) expect(find.byKey(const Key("sesori-approval-unsupported")), findsOneWidget);
+      }
     });
 
     testWidgets("a failed answer says so under the actions", (tester) async {
