@@ -1,8 +1,8 @@
 import "package:meta/meta.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../session_detail/prompt_turn_shape_calculator.dart";
 import "../session_detail/prompt_turn_shape.dart";
+import "../session_detail/prompt_turn_shape_calculator.dart";
 
 @immutable
 sealed class const MessageWindowState();
