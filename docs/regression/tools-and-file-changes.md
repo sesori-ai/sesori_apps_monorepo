@@ -355,6 +355,9 @@ sub-agent parts.
   command and why it was refused.
   A Hermes shell step shows its command and output without Hermes's
   `terminal result` frame, and answering an approval adds no nameless tool row.
+  An Oh My Pi `bash` step shows its command, and what it printed once; a failed
+  one shows its output and exit code, a refused one OMP's reason, live and after
+  a bridge restart. Sesori's own tools run through `bash` keep their own row.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.
