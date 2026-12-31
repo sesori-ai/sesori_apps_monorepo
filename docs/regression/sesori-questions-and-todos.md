@@ -36,8 +36,13 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   bridge's 30-second check-in pass brings it back unread once that time came, with that moment as `returnedAt` (schema v68; null when it never came back, and from an older bridge; a second snooze replaces it) (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
-- The app shows an unread waiting page or To-do with a red dot on its glyph and a bold title, an approval until it is answered; settled
-  rows never do. One the user read and Sesori changed since has an orange dot and an orange "Updated" tag
+- The app shows an unread waiting page or To-do with a red dot on its glyph and its title and second line bold in the
+  full text colour, over a slightly lighter background from edge to edge (an approval keeps its card), an approval until
+  it is answered. Every other row, in all four lists, has both in regular weight and
+  grey, its priority bar faded and its Urgent tag outlined instead of filled. The time and the plain tags are a step
+  quieter than the title in both. A row that turns read fades (at once with reduced motion) and keeps its height and
+  place: the Updated or Back from snooze tag goes but its place stays while the list is open, and at large text sizes
+  the title takes the lines it needs in regular weight, two at most, and a bold one is cut off instead of taking one more. Settled and snoozed rows never show as unread. One the user read and Sesori changed since has an orange dot and an orange "Updated" tag
   instead, until it is read again; no other row or detail has that tag. One changed before the user ever read it, or
   marked unread by hand, is red without the tag. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page
   reads it too. A To-do Sesori changes while its detail is in front of the user is read right away; behind another

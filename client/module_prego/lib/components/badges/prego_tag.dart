@@ -19,6 +19,9 @@ class const PregoTag({
 
   /// The colour of an accent tag; null for the plain, tertiary one.
   required final Color? accent,
+
+  /// The caption's colour on a plain tag; null for the tertiary one.
+  final Color? foreground,
 }) extends StatelessWidget {
   /// How strongly an accent tag's fill and border show its colour.
   static const double _accentFillAlpha = 0.12;
@@ -29,7 +32,7 @@ class const PregoTag({
     final prego = context.prego;
     final icon = this.icon;
     final accent = this.accent;
-    final foreground = accent ?? prego.colors.textTertiary;
+    final foreground = accent ?? this.foreground ?? prego.colors.textTertiary;
 
     return DecoratedBox(
       decoration: BoxDecoration(

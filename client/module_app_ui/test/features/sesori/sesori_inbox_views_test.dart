@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:clock/clock.dart";
@@ -862,6 +863,218 @@ void main() {
     expect(weight("Unread one"), isNot(FontWeight.w700));
   });
 
+  group("a row that turns read", () {
+    // The app's own font, whose bold is wider than its regular.
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Bold"]) {
+        final file = File("../module_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf");
+        font.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+      }
+      await font.load();
+    });
+
+    final light = PregoDesignSystem.light.colors;
+    final row = find.byKey(const Key("sesori-todo-turning"));
+    final item = _dns.copyWith(
+      id: "turning",
+      title: "Call baker",
+      summary: "Six cakes",
+      priority: SesoriInboxPriority.urgent,
+    );
+    final next = _dns.copyWith(id: "next", title: "Next one", createdAt: 0, readAt: 5);
+
+    TextStyle? styleOf(WidgetTester tester, {required String text}) =>
+        tester.widget<Text>(find.descendant(of: row, matching: find.text(text))).style;
+    Color? fillOf(WidgetTester tester, {required Finder box}) => switch (tester.widget<DecoratedBox>(box).decoration) {
+      BoxDecoration(:final color) => color,
+      _ => null,
+    };
+
+    /// Shows [unread] over another row, and returns what makes it read.
+    Future<VoidCallback> pumpUnread(WidgetTester tester, {required SesoriInboxTodo unread}) async {
+      final states = StreamController<InboxState>();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: loaded(open: [unread, next], tracksRead: true));
+      await pump(
+        tester,
+        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+      );
+      return () => states.add(
+        loaded(open: [unread.copyWith(readAt: 50, lastReadAt: 50), next], tracksRead: true),
+      );
+    }
+
+    testWidgets("fades from bold and full strength to regular and grey, its priority toned down", (tester) async {
+      final turnRead = await pumpUnread(tester, unread: item);
+      final time = find.byKey(const Key("sesori-inbox-time-turning"));
+      final bar = find.byKey(const Key("sesori-priority-bar-turning"));
+      final urgent = find.ancestor(of: find.text("Urgent"), matching: find.byType(DecoratedBox)).first;
+      for (final text in ["Call baker", "Six cakes"]) {
+        expect(styleOf(tester, text: text)?.fontWeight, FontWeight.w700, reason: text);
+        expect(styleOf(tester, text: text)?.color, light.textPrimary, reason: text);
+      }
+      expect(tester.widget<Text>(time).style?.color, light.textSecondary);
+      expect(styleOf(tester, text: "for SEO")?.color, light.textSecondary);
+      expect(fillOf(tester, box: bar)?.a, 1);
+      expect(fillOf(tester, box: urgent)?.a, 1);
+      expect(find.bySemanticsLabel(RegExp("Call baker, unread")), findsOneWidget);
+
+      turnRead();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(styleOf(tester, text: "Call baker")?.color, isNot(anyOf(light.textPrimary, light.textSecondary)));
+
+      await tester.pumpAndSettle();
+      for (final text in ["Call baker", "Six cakes"]) {
+        expect(styleOf(tester, text: text)?.fontWeight, FontWeight.w400, reason: text);
+        expect(styleOf(tester, text: text)?.color, light.textSecondary, reason: text);
+      }
+      expect(tester.widget<Text>(time).style?.color, light.textTertiary);
+      expect(styleOf(tester, text: "for SEO")?.color, light.textTertiary);
+      expect(fillOf(tester, box: bar)?.a, closeTo(0.4, 0.01));
+      expect(fillOf(tester, box: urgent)?.a, 0);
+      expect(find.bySemanticsLabel(RegExp("unread")), findsNothing);
+      expect(find.bySemanticsLabel(RegExp("Call baker")), findsOneWidget);
+    });
+
+    for (final (showsHeading, barStart) in [(true, PregoSpacing.xs), (false, 0.0)]) {
+      testWidgets("loses its lighter background, from edge to edge, heading: $showsHeading", (tester) async {
+        final states = StreamController<InboxState>();
+        addTearDown(states.close);
+        whenListen(cubit, states.stream, initialState: loaded(open: [item, next], tracksRead: true));
+        await pump(
+          tester,
+          child: SesoriInboxView(
+            onOpenPage: ({required page}) {},
+            onOpenTodo: ({required todo}) {},
+            showsHeading: showsHeading,
+          ),
+        );
+        final background = find.ancestor(of: row, matching: find.byType(Material)).first;
+        expect(tester.widget<Material>(background).color, light.bgSurface2);
+        final list = tester.getRect(find.byType(SesoriInboxView));
+        expect(
+          (tester.getRect(background).left, tester.getRect(background).right),
+          (list.left, list.right),
+        );
+        expect(tester.getRect(find.byKey(const Key("sesori-priority-bar-turning"))).left, list.left + barStart);
+
+        states.add(loaded(open: [item.copyWith(readAt: 50, lastReadAt: 50), next], tracksRead: true));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Material>(background).color?.a, 0);
+      });
+    }
+
+    testWidgets("switches at once with reduced motion", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final turnRead = await pumpUnread(tester, unread: item);
+      turnRead();
+      await tester.pump();
+      await tester.pump();
+      expect(styleOf(tester, text: "Call baker")?.color, light.textSecondary);
+      expect(styleOf(tester, text: "Call baker")?.fontWeight, FontWeight.w400);
+    });
+
+    for (final scale in [1.0, 1.3, 3.12]) {
+      for (final (name, unread) in [
+        ("new", item),
+        ("updated", item.copyWith(lastReadAt: 2, updatedAt: 3)),
+        (
+          "updated, with no other tag",
+          item.copyWith(
+            lastReadAt: 2,
+            updatedAt: 3,
+            priority: SesoriInboxPriority.normal,
+            forAgent: null,
+          ),
+        ),
+        ("back from a snooze", item.copyWith(lastReadAt: 2, returnedAt: 3)),
+      ]) {
+        testWidgets("keeps its height and place at text size $scale: $name", (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.physicalSize = const Size(390, 2400);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          // From short to cut off; at the largest size one fits a line in regular but not in bold.
+          for (var length = 8; length < 40; length++) {
+            final turnRead = await pumpUnread(tester, unread: unread.copyWith(title: "Pay ${"i" * length}"));
+            final before = tester.getRect(row);
+            final nextBefore = tester.getRect(find.byKey(const Key("sesori-todo-next")));
+            turnRead();
+            await tester.pumpAndSettle();
+            expect(tester.getRect(row), before, reason: "$length letters");
+            expect(tester.getRect(find.byKey(const Key("sesori-todo-next"))), nextBefore, reason: "$length letters");
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
+          }
+          expect(find.bySemanticsLabel(RegExp("Updated|Back from snooze")), findsNothing);
+        });
+      }
+    }
+
+    testWidgets("at the largest text size a title takes the lines it needs in regular, bold no more", (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      ({double height, bool cut}) title({required String text}) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        );
+        return (height: paragraph.size.height, cut: paragraph.didExceedMaxLines);
+      }
+
+      final heights = <String, double>{};
+      for (final (text, cutInBold, cutInRegular) in [
+        ("Pay", false, false),
+        ("Pay ${"i" * 19}", true, false),
+        ("Pay the florist's invoice before the end of the week", true, true),
+      ]) {
+        final turnRead = await pumpUnread(tester, unread: item.copyWith(title: text));
+        final bold = title(text: text);
+        expect(bold.cut, cutInBold, reason: text);
+        turnRead();
+        await tester.pumpAndSettle();
+        expect(title(text: text), (height: bold.height, cut: cutInRegular), reason: text);
+        heights[text] = bold.height;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+      final [short, justFits, long] = heights.values.toList();
+      expect(justFits, short, reason: "no empty or extra line");
+      expect(long, greaterThan(short * 1.5));
+    });
+  });
+
+  testWidgets("snoozed items have the read look, opened before or not", (tester) async {
+    final snoozed = _dns.copyWith(snoozedUntil: DateTime.now().millisecondsSinceEpoch + 3600000);
+    when(() => cubit.state).thenReturn(
+      loaded(
+        open: [
+          snoozed.copyWith(title: "Never opened"),
+          snoozed.copyWith(id: "opened", title: "Opened", readAt: 5, lastReadAt: 5),
+        ],
+        tracksRead: true,
+        filter: InboxFilter.snoozed,
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+    for (final title in ["Never opened", "Opened"]) {
+      final style = tester.widget<Text>(find.text(title)).style;
+      expect((style?.fontWeight, style?.color), (FontWeight.w400, PregoDesignSystem.light.colors.textSecondary));
+    }
+  });
+
   testWidgets("a To-do changed since the user read it has an orange dot and an Updated tag until it is read again", (
     tester,
   ) async {
@@ -903,6 +1116,7 @@ void main() {
           todo(id: "unknown", priority: SesoriInboxPriority.unknown, createdAt: 3),
           todo(id: "later", priority: SesoriInboxPriority.whenever, createdAt: 4),
         ],
+        tracksRead: true,
       ).copyWith(waitingPages: [_refund.copyWith(createdAt: 1)]),
     );
     await pump(
@@ -2696,6 +2910,7 @@ void main() {
         for (final count in [4, 75, 120]) {
           for (final textScaler in const [TextScaler.noScaling, TextScaler.linear(1.3), _UnevenTextScaler()]) {
             await tester.pumpWidget(const SizedBox());
+            await tester.pumpAndSettle();
             await pumpList(
               tester,
               initial: loaded(open: [for (var i = 0; i < count; i++) _dns.copyWith(id: "$i")]),

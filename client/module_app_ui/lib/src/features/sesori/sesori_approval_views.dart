@@ -69,7 +69,7 @@ class const _ApprovalTags({required final SesoriInboxTodo todo, required final S
       runSpacing: PregoSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _PriorityTag(priority: todo.priority),
+        _PriorityTag(priority: todo.priority, emphasis: 1, quietColor: prego.colors.textTertiary),
         PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
         if (from.isNotEmpty)
           Text(
