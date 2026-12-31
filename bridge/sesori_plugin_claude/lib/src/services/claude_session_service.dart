@@ -1519,10 +1519,11 @@ final class ClaudeSessionService({
   /// as busy/idle exactly like an enqueued turn.
   ///
   /// Only frames that prove turn activity begin one: token stream, assistant
-  /// content, or the completion of a background task the main agent launched
-  /// (the CLI follows it with a wake-up turn, so busy spans launch → task →
-  /// wake-up without a transient idle). Bookkeeping frames (`init`, `status`,
-  /// unknown types) do not, so post-turn stragglers cannot re-busy a session,
+  /// content, a compaction (a wake-up turn that compacts first sends nothing
+  /// else until it is done, minutes later), or the completion of a background
+  /// task the main agent launched (the CLI follows it with a wake-up turn, so
+  /// busy spans launch → task → wake-up without a transient idle). Bookkeeping
+  /// frames (`init`, any other `status`, unknown types) do not, so post-turn stragglers cannot re-busy a session,
   /// and forwarded sub-agent frames do not either: they are task activity,
   /// already held by [_SessionTurnState.runningTaskIds]. Neither does a
   /// permission ask: the main agent's own follows its assistant frame, and
@@ -1555,6 +1556,7 @@ final class ClaudeSessionService({
       case ClaudeStreamEventMessage() ||
           ClaudeAssistantMessage() ||
           ClaudeTaskNotificationMessage() ||
+          ClaudeStatusMessage(isCompacting: true) ||
           ClaudeUserMessage():
         if (state.selfStartedTurn != null || state.pending > 0) return;
         state.selfStartedTurn = Completer<void>();

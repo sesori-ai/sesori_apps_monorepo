@@ -885,6 +885,100 @@ void main() {
       await subscription.cancel();
     });
 
+    // Frames as Claude Code 2.1.358 sent them when a scheduled wake-up compacted
+    // first: nothing but the status, repeated every 30 seconds, says it works.
+    test("keeps one compaction row when a message arrives while a wake-up turn compacts", () async {
+      await harness.createSession();
+      final first = harness.processes.single;
+      final opener = await waitForFrame(first, "user");
+      first.emit(_replayOf(opener, uuid: opener.field<String>("uuid")));
+      first.emit(_result());
+      await pump();
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+      await pump();
+      expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+      events.clear();
+      Map<String, Object?> status({required String uuid, required String? status, required String? result}) => {
+        "type": "system",
+        "subtype": "status",
+        "status": status,
+        "compact_result": ?result,
+        "session_id": testSessionId,
+        "uuid": uuid,
+      };
+
+      first.emit(status(uuid: "compact-start", status: "compacting", result: null));
+      await pump();
+      expect(events.whereType<BridgeSseSessionStatus>().map((event) => event.status), [
+        const PluginSessionStatus.busy(),
+      ], reason: "the wake-up turn has begun");
+      await harness.plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prompt-1",
+        sessionId: testSessionId,
+        parts: const [PluginPromptPart.text(text: "meanwhile")],
+        variant: null,
+        agent: "Agent",
+        model: (providerID: "anthropic", modelID: "default"),
+      );
+      await _waitForUserText(first, "meanwhile");
+      final written = first.written.lastWhere((frame) => frame["type"] == "user");
+      final uuid = written.field<String>("uuid");
+      first.emit(status(uuid: "compact-repeat", status: "compacting", result: null));
+      await pump();
+      first.emit(status(uuid: "compact-end", status: null, result: "success"));
+      first.emit({
+        "type": "system",
+        "subtype": "compact_boundary",
+        "session_id": testSessionId,
+        "uuid": "boundary",
+        "compact_metadata": {"trigger": "auto", "pre_tokens": 190000, "post_tokens": 3000},
+      });
+      first.emit({
+        "type": "user",
+        "session_id": testSessionId,
+        "uuid": "summary",
+        "isSynthetic": true,
+        "message": {
+          "role": "user",
+          "content": [
+            {"type": "text", "text": "The summary."},
+          ],
+        },
+      });
+      first.emit(_replayOf(written, uuid: uuid));
+      first.emit(_result());
+      await pump();
+
+      expect(
+        [
+          for (final event in events)
+            if (event is BridgeSseMessageUpdated) event.info.id,
+        ],
+        ["compact-start", "compact-start", uuid],
+        reason: "one compaction row, its settled update, then the message",
+      );
+      expect(
+        events
+            .whereType<BridgeSseMessagePartUpdated>()
+            .map((event) => event.part)
+            .whereType<PluginMessagePartCompaction>()
+            .last
+            .compactionState,
+        const PluginCompactionState.completed(
+          summary: "The summary.",
+          freedTokens: 187000,
+          trigger: PluginCompactionTrigger.auto,
+        ),
+      );
+      expect(await harness.plugin.getQueuedPrompts(sessionId: testSessionId), isEmpty);
+      expect(events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+      await subscription.cancel();
+    });
+
     test("stamps an unmarked re-encoded image echo and consumes its queued entry", () async {
       await harness.createSession();
       final first = harness.processes.single;
