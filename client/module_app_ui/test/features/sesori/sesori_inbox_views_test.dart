@@ -3148,6 +3148,12 @@ void main() {
         expect(find.text("Checks the new release every ten minutes."), findsOneWidget);
         expect(labelled("allow-for-time", "Allow for 24 hours"), findsOneWidget);
         expect(labelled("approve", "Allow once"), findsOneWidget);
+        expect(
+          find.textContaining(
+            "For 24 hours, every command from Builder with this secret runs without asking, also those waiting now.",
+          ),
+          findsOneWidget,
+        );
         final main = tester.getRect(answer("allow-for-time"));
         final once = tester.getRect(answer("approve"));
         final always = tester.getRect(answer("always-allow"));
@@ -3181,6 +3187,29 @@ void main() {
         await tester.tap(find.text("Allow for 4 hours"));
         await tester.pumpAndSettle();
         expect(detail, findsNothing);
+      });
+
+      testWidgets("shows its end from now on, also while the choice stays open", (tester) async {
+        var now = DateTime(2026, 5, 4, 9, 0, 30);
+        await withClock(Clock(() => now), () async {
+          await open(tester, todo: asking(askedMinutes: null, secretExpiresAt: null));
+          await tester.tap(answer("allow-for-time"));
+          await tester.pumpAndSettle();
+          expect(find.textContaining(RegExp("10:00.* today")), findsOneWidget);
+
+          now = DateTime(2026, 5, 4, 9, 1);
+          await tester.pump(const Duration(seconds: 30));
+          expect(find.textContaining(RegExp("10:01.* today")), findsOneWidget);
+          now = DateTime(2026, 5, 4, 9, 2);
+          await tester.pump(const Duration(minutes: 1));
+          expect(find.textContaining(RegExp("10:02.* today")), findsOneWidget);
+
+          sends(allowFor: const Duration(hours: 1));
+          await tester.tap(find.byKey(const Key("sesori-secret-time-allow")));
+          // A timer left behind would fail the test here.
+          await tester.pumpAndSettle();
+          expect(detail, findsNothing);
+        });
       });
 
       testWidgets("is cut to the secret's own life", (tester) async {

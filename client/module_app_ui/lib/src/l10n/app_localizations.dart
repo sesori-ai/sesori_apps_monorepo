@@ -10330,11 +10330,17 @@ abstract class AppLocalizations {
   /// **'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.'**
   String get sesoriApprovalRunsOnce;
 
-  /// Right above the answers of a request to use a saved secret for a time: what allowing the time covers.
+  /// No description provided for @sesoriApprovalCoversTime.
   ///
   /// In en, this message translates to:
-  /// **'For {time}, this agent\'s commands with this secret, waiting or later, run without asking.'**
-  String sesoriApprovalCoversTime(String time);
+  /// **'For {time}, every command from {agent} with this secret runs without asking, also those waiting now.'**
+  String sesoriApprovalCoversTime(String time, String agent);
+
+  /// No description provided for @sesoriApprovalFromSesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori'**
+  String get sesoriApprovalFromSesori;
 
   /// No description provided for @sesoriApprovalStopInSettings.
   ///

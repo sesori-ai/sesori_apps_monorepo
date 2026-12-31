@@ -198,7 +198,11 @@ class const _ApprovalActions({
         ),
         _TimeAsked(:final time) => (
           [
-            loc.sesoriApprovalCoversTime(secretTimeLabel(time: time, loc: loc)),
+            loc.sesoriApprovalCoversTime(
+              secretTimeLabel(time: time, loc: loc),
+              // No agent stands for Sesori itself.
+              todo.forAgent?.name ?? loc.sesoriApprovalFromSesori,
+            ),
             if (!_hasLargeText(context)) loc.sesoriApprovalStopInSettings,
           ].join(" "),
           button(
@@ -242,18 +246,24 @@ class const _ApprovalActions({
       ),
     };
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.xl, PregoSpacing.xl),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        PregoSpacing.xl,
+        PregoSpacing.xs,
+        PregoSpacing.xl,
+        // The screen's own bottom inset is room enough, and leaves the request more.
+        MediaQuery.viewPaddingOf(context).bottom > 0 ? 0 : PregoSpacing.xl,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (covers != null) ...[_InfoLine(text: covers), const SizedBox(height: PregoSpacing.lg)],
+          if (covers != null) ...[_InfoLine(text: covers), const SizedBox(height: PregoSpacing.md)],
           main,
           if (others.isNotEmpty) ...[
             const SizedBox(height: PregoSpacing.md),
             _SideBySide(children: others),
           ],
           if (approval is! SesoriApprovalUnknown && approval is! SesoriApprovalMcpServerSetup) ...[
-            const SizedBox(height: PregoSpacing.x2l),
+            const SizedBox(height: PregoSpacing.xl),
             button(
               key: "deny",
               label: loc.sesoriApprovalDeny,
@@ -461,12 +471,12 @@ class const _ApprovalDetail({
         Text(loc.sesoriApprovalCommand, style: labelStyle),
         const SizedBox(height: PregoSpacing.sm),
         _CommandBox(command: command),
-        const SizedBox(height: PregoSpacing.lg),
+        const SizedBox(height: PregoSpacing.md),
       ],
     };
     final commandFirst = _hasLargeText(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.lg),
+      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -475,7 +485,7 @@ class const _ApprovalDetail({
             alignment: AlignmentDirectional.centerStart,
             child: _ApprovalTags(todo: todo, approval: approval),
           ),
-          const SizedBox(height: PregoSpacing.md),
+          const SizedBox(height: PregoSpacing.sm),
           PregoReadableSelectionArea(
             child: _column(
               children: [
@@ -483,10 +493,13 @@ class const _ApprovalDetail({
                   markdownLinePlainText(line: todo.title),
                   style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
                 ),
-                const SizedBox(height: PregoSpacing.lg),
-                if (facts.isNotEmpty) ...[_ApprovalFacts(facts: facts), const SizedBox(height: PregoSpacing.lg)],
+                const SizedBox(height: PregoSpacing.md),
+                if (facts.isNotEmpty) ...[_ApprovalFacts(facts: facts), const SizedBox(height: PregoSpacing.md)],
                 if (!commandFirst) ...command,
-                for (final text in runsAsYou) ...[_InfoLine(text: text), const SizedBox(height: PregoSpacing.sm)],
+                for (final (index, text) in runsAsYou.indexed) ...[
+                  if (index > 0) const SizedBox(height: PregoSpacing.sm),
+                  _InfoLine(text: text),
+                ],
                 // The bridge describes an action this app does not know.
                 if (approval is SesoriApprovalUnknown || approval is SesoriApprovalMcpServerSetup)
                   QuestionPageMarkdown(data: todo.details, textStyle: null, linkStyle: null),
@@ -528,9 +541,9 @@ class const _ApprovalFacts({required final List<(String, String)> facts}) extend
         border: Border.all(color: prego.colors.borderSecondary),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(PregoSpacing.lg),
+        padding: const EdgeInsets.all(PregoSpacing.md),
         child: Column(
-          spacing: PregoSpacing.md,
+          spacing: PregoSpacing.sm,
           children: [
             for (final (label, value) in facts)
               _Fact(

@@ -6251,9 +6251,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
 
   @override
-  String sesoriApprovalCoversTime(String time) {
-    return 'For $time, this agent\'s commands with this secret, waiting or later, run without asking.';
+  String sesoriApprovalCoversTime(String time, String agent) {
+    return 'For $time, every command from $agent with this secret runs without asking, also those waiting now.';
   }
+
+  @override
+  String get sesoriApprovalFromSesori => 'Sesori';
 
   @override
   String get sesoriApprovalStopInSettings => 'You can stop it in Settings › Secrets.';

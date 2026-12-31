@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:ui" as ui;
 
 import "package:clock/clock.dart";
@@ -36,6 +37,27 @@ class const _SecretTimeOptions({required final List<Duration> choices}) extends 
 
 class _SecretTimeOptionsState() extends State<_SecretTimeOptions> {
   late Duration _selected = widget.choices.first;
+
+  /// Redraws at each full minute, so the ends move on with the clock: a time
+  /// counts from the answer, not from when the sheet opened.
+  late Timer _minute;
+
+  Timer _nextMinute() => Timer(
+    Duration(seconds: 60 - clock.now().second),
+    () => setState(() => _minute = _nextMinute()),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _minute = _nextMinute();
+  }
+
+  @override
+  void dispose() {
+    _minute.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
