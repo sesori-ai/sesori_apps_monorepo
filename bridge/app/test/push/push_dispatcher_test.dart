@@ -189,7 +189,7 @@ void main() {
       expect(keys, everyElement(equals(expected)));
     });
 
-    test("collapseKey falls back to a category-scoped global key without a session", () {
+    test("OpenCode's own update sends no push", () {
       final harness = _newHarness();
 
       harness.dispatcher.dispatchImmediateIfApplicable(
@@ -197,11 +197,7 @@ void main() {
         permissionAsker: null,
       );
 
-      expect(harness.client.sentPayloads, hasLength(1));
-      expect(
-        harness.client.sentPayloads.single.collapseKey,
-        equals("${NotificationCategory.systemUpdate.id}-global"),
-      );
+      expect(harness.client.sentPayloads, isEmpty);
     });
 
     test("a can't-start push carries its task and is collapsed per task", () {

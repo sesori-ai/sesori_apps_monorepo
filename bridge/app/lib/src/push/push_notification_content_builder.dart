@@ -33,7 +33,7 @@ class const PushNotificationContentBuilder() {
     NotificationEventType eventType,
     String title,
     String body,
-    ({String displaySessionId, String ownerSessionId})? session,
+    ({String displaySessionId, String ownerSessionId}) session,
   })?
   extractNotificationData({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
     return switch (event) {
@@ -51,15 +51,8 @@ class const PushNotificationContentBuilder() {
         body: _permissionBody(asker: permissionAsker, tool: tool),
         session: (displaySessionId: displaySessionId ?? sessionID, ownerSessionId: sessionID),
       ),
-      SesoriInstallationUpdateAvailable(:final version) => (
-        category: NotificationCategory.systemUpdate,
-        eventType: NotificationEventType.installationUpdateAvailable,
-        title: "Bridge update available",
-        body: (version != null && version.isNotEmpty)
-            ? "Version $version is available."
-            : "A new bridge version is available.",
-        session: null,
-      ),
+      // OpenCode's own update, not the bridge's.
+      SesoriInstallationUpdateAvailable() ||
       SesoriServerConnected() ||
       SesoriServerHeartbeat() ||
       SesoriServerInstanceDisposed() ||

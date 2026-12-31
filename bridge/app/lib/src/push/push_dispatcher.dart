@@ -168,29 +168,23 @@ class PushDispatcher({
     // child request surfaced on its root may arrive before the root's project is
     // known to the tracker, while the owner (which just triggered the event)
     // shares the same project and is reliably tracked.
-    final (String? sessionId, String? projectId) = switch (notificationData.session) {
-      (:final displaySessionId, :final ownerSessionId) => (
-        displaySessionId,
+    final (:displaySessionId, :ownerSessionId) = notificationData.session;
+    final projectId =
         _tracker.getSessionProjectId(sessionId: displaySessionId) ??
-            _tracker.getSessionProjectId(sessionId: ownerSessionId),
-      ),
-      null => (null, null),
-    };
+        _tracker.getSessionProjectId(sessionId: ownerSessionId);
 
     // Session-scoped identity: every notification for a session collapses to one
     // (replace + dismiss key), independent of category. The auth server maps this
     // collapseKey to the Android notification.tag and the iOS apns-collapse-id, and
     // mobile derives the same value via sessionNotificationId for local rendering.
-    final collapseKey = sessionId != null
-        ? sessionNotificationId(sessionId: sessionId).toString()
-        : "${notificationData.category.id}-global";
+    final collapseKey = sessionNotificationId(sessionId: displaySessionId).toString();
 
     _sendNotification(
       category: notificationData.category,
       eventType: notificationData.eventType,
       title: notificationData.title,
       body: notificationData.body,
-      sessionId: sessionId,
+      sessionId: displaySessionId,
       projectId: projectId,
       taskId: null,
       collapseKey: collapseKey,

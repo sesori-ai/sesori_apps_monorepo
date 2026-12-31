@@ -3,7 +3,7 @@
 ## Capability
 
 The bridge turns session activity into push notifications so a mobile user away from the app learns that an agent asked
-a question, requested permission, or that a bridge update exists. A finished turn never pushes. Mobile registers its device, honors
+a question or requested permission. A finished turn never pushes. Mobile registers its device, honors
 per-category preferences, renders foreground messages, and opens the right session on tap. Desktop never registers for
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
@@ -18,7 +18,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 
 - Mobile Settings places the Notifications entry first under Preferences, above Default input. Tapping it opens the
   existing notification settings page without changing notification preferences.
-- Session notifications exist only for question-asked and permission-asked events, plus installation-update events.
+- Session notifications exist only for question-asked and permission-asked events. OpenCode 1.x's own
+  update event sends none, and a bridge update shows in the app and terminal, never as a push.
   No session, 1.x or Sesori's, pushes when a turn finishes, and the app has no "Session messages" setting. Pushes an
   older bridge still sends under the retired `session_message` category decode as `unknown` in the app.
 - A child prompt is attributed to its display (root) session. The bridge has no push cooldown: a rapid
@@ -226,7 +227,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 | L2 Routine | Bridge-push and desktop attention coverage detailed below. |
 | L3 Release | Mobile client end to end on the release-target platform with a fake messaging source: FID registration including the device ID, a changed FID, logout, preference-gated foreground rendering, per-account persistence, notification-open routing including deferral and a switch to another computer, cancellation on open. Desktop automated coverage: hidden/unfocused local alert, click-to-focus/session navigation, resolve cancellation, toggle silence, logout isolation, and no push registration. |
 | L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session, a tap on an Inbox push opening its item from the closed, background and open app. |
-| L5 Full | Both mobile platforms end to end: OS permission denied then granted, collapse and replace across repeated notifications for one session, system-update notifications, and long-run maintenance pruning under many sessions. |
+| L5 Full | Both mobile platforms end to end: OS permission denied then granted, collapse and replace across repeated notifications for one session, and long-run maintenance pruning under many sessions. |
 
 L2 bridge-push coverage uses automated and headless bridge tests, a representative plugin, and a fake push client:
 current event-to-payload content mapping, collapse identity, project attribution, the computer id, rapid
