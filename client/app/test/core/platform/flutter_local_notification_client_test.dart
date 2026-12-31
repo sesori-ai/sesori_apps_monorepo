@@ -186,6 +186,7 @@ void main() {
         accountId: null,
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       );
 
       verify(
@@ -212,6 +213,7 @@ void main() {
         accountId: null,
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       );
       await Future<void>.delayed(const Duration(milliseconds: 2));
       await client.show(
@@ -224,6 +226,7 @@ void main() {
         accountId: null,
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       );
 
       final capturedIds = verify(
@@ -253,6 +256,7 @@ void main() {
         accountId: null,
         bridgeId: "br_workstation",
         agentId: null,
+        inboxItem: null,
       );
 
       final captured = verify(
@@ -287,6 +291,7 @@ void main() {
         accountId: null,
         bridgeId: "br_workstation",
         agentId: null,
+        inboxItem: null,
       );
       final payload =
           verify(
@@ -318,6 +323,7 @@ void main() {
         accountId: null,
         bridgeId: "br_workstation",
         agentId: "agt_reviewer",
+        inboxItem: null,
       );
       final payload =
           verify(
@@ -335,6 +341,39 @@ void main() {
 
       expect(request?.target, const NotificationOpenTarget.agent(agentId: "agt_reviewer"));
     });
+
+    test("a shown Inbox notification opens its item when tapped", () async {
+      const item = NotificationOpenInboxItem(kind: SesoriInboxItemKind.page, itemId: "page-1", profileId: "main");
+      stubPluginShow();
+
+      await client.show(
+        title: "Sesori",
+        body: "Body",
+        category: NotificationCategory.sesoriInbox,
+        sessionId: null,
+        projectId: null,
+        sessionTitle: null,
+        accountId: null,
+        bridgeId: "br_workstation",
+        agentId: null,
+        inboxItem: item,
+      );
+      final payload =
+          verify(
+                () => mockPlugin.show(
+                  id: any(named: "id"),
+                  title: any(named: "title"),
+                  body: any(named: "body"),
+                  notificationDetails: any(named: "notificationDetails"),
+                  payload: captureAny(named: "payload"),
+                ),
+              ).captured.single
+              as String;
+
+      final request = client.notificationOpenFromPayloadForTesting(payload: payload);
+
+      expect(request?.target, item);
+    });
   });
 
   group("LocalNotificationPayload serialization", () {
@@ -346,6 +385,9 @@ void main() {
         accountId: null,
         bridgeId: null,
         agentId: null,
+        inboxItemId: null,
+        inboxItemKind: null,
+        profileId: null,
       );
 
       expect(

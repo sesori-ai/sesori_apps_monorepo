@@ -9814,6 +9814,24 @@ abstract class AppLocalizations {
   /// **'Still saving your last change to this. Try again in a moment.'**
   String get sesoriInboxItemChangeBusy;
 
+  /// The user tapped the notification of a question page or To-do that Sesori has by now; it opens under this.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is already working on this.'**
+  String get sesoriInboxItemWithSesori;
+
+  /// The user tapped the notification of a question page that was answered meanwhile; it opens read-only under this.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is already answered.'**
+  String get sesoriPageAlreadyAnswered;
+
+  /// The user tapped the notification of a question page that was rejected or withdrawn meanwhile; it opens read-only under this.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is already closed.'**
+  String get sesoriPageAlreadyClosed;
+
   /// The user picked a menu action on an Inbox item that was answered or closed meanwhile, such as on another device.
   ///
   /// In en, this message translates to:

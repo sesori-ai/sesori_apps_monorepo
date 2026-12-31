@@ -5841,6 +5841,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxItemChangeBusy => 'Still saving your last change to this. Try again in a moment.';
 
   @override
+  String get sesoriInboxItemWithSesori => 'Sesori is already working on this.';
+
+  @override
+  String get sesoriPageAlreadyAnswered => 'This page is already answered.';
+
+  @override
+  String get sesoriPageAlreadyClosed => 'This page is already closed.';
+
+  @override
   String get sesoriInboxItemGone => 'This is no longer waiting in your Inbox.';
 
   @override

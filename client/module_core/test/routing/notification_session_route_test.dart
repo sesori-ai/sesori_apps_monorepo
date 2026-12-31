@@ -87,7 +87,13 @@ void main() {
       location: null,
       keepIfAlreadyShown: true,
       request: NotificationOpenRequest(
-        target: NotificationOpenTarget.of(projectId: null, sessionId: null, sessionTitle: null, agentId: "agt_1"),
+        target: NotificationOpenTarget.of(
+          projectId: null,
+          sessionId: null,
+          sessionTitle: null,
+          inboxItem: null,
+          agentId: "agt_1",
+        ),
         accountId: null,
         bridgeId: null,
       ),
@@ -101,7 +107,7 @@ void main() {
 
   test("a notification's session wins over its agent", () {
     expect(
-      NotificationOpenTarget.of(projectId: "p", sessionId: "s", sessionTitle: null, agentId: "agt_1"),
+      NotificationOpenTarget.of(projectId: "p", sessionId: "s", sessionTitle: null, inboxItem: null, agentId: "agt_1"),
       const NotificationOpenTarget.session(projectId: "p", sessionId: "s", sessionTitle: null),
     );
   });

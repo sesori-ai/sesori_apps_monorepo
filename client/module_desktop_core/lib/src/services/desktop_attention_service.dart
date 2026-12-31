@@ -598,7 +598,7 @@ class DesktopAttentionService({
         sessionId: sessionId,
         bridgeId: request.bridgeId,
       ),
-      NotificationOpenAgent() || NotificationOpenHome() => null,
+      NotificationOpenInboxItem() || NotificationOpenAgent() || NotificationOpenHome() => null,
     };
     // A newer tap during the wait owns the window now.
     if (open != _opens || !_isNotificationOpenAllowed(request: request)) {

@@ -174,6 +174,7 @@ void main() {
       accountId: "user-1",
       bridgeId: null,
       agentId: null,
+      inboxItem: null,
     );
 
     final verification = verify(

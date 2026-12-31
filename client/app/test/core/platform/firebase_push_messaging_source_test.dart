@@ -8,6 +8,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/core/platform/firebase/firebase_messaging_static_adapter.dart";
 import "package:sesori_mobile/core/platform/firebase_push_messaging_source.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 class MockFirebaseMessaging() extends Mock implements FirebaseMessaging;
 
@@ -88,6 +89,27 @@ void main() {
       final request = source.notificationOpenFromMessage(message: message);
 
       expect(request?.target, const NotificationOpenTarget.agent(agentId: "agt_reviewer"));
+    });
+
+    test("opens the Inbox item a push names, and the home for a kind this app doesn't know", () {
+      RemoteMessage message({required String kind}) => RemoteMessage(
+        data: {
+          "category": "sesori_inbox",
+          "eventType": "inbox_item",
+          "inboxItemId": "todo-1",
+          "inboxItemKind": kind,
+          "profileId": "main",
+        },
+      );
+
+      expect(
+        source.notificationOpenFromMessage(message: message(kind: "todo"))?.target,
+        const NotificationOpenTarget.inboxItem(kind: SesoriInboxItemKind.todo, itemId: "todo-1", profileId: "main"),
+      );
+      expect(
+        source.notificationOpenFromMessage(message: message(kind: "poll"))?.target,
+        const NotificationOpenTarget.home(),
+      );
     });
 
     test("opens Sesori's home when projectId is missing", () {

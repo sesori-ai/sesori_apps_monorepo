@@ -87,11 +87,12 @@ class ForegroundNotificationDispatcher({
     );
   }
 
-  static NotificationOpenInboxItem? _inboxItemOf({required NotificationData data}) => NotificationOpenTarget.inboxItemOf(
-    itemId: data.inboxItemId,
-    kind: data.inboxItemKind,
-    profileId: data.profileId,
-  );
+  static NotificationOpenInboxItem? _inboxItemOf({required NotificationData data}) =>
+      NotificationOpenTarget.inboxItemOf(
+        itemId: data.inboxItemId,
+        kind: data.inboxItemKind,
+        profileId: data.profileId,
+      );
 
   /// Whether the person is looking at the session, Sesori chat or agent
   /// page the notification would open: with a live connection to its computer, nothing over

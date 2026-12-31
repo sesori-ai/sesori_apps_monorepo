@@ -76,6 +76,7 @@ void main() {
       connectionService: connectionService,
       setupStore: setupStore,
       chatService: SesoriChatService(profileService: profileService, routeSource: MockRouteSource()),
+      inboxItemOpenService: InboxItemOpenService(profileService: profileService),
     );
     addTearDown(cubit.close);
     return cubit;

@@ -886,17 +886,17 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
     _home.setInboxItemOpen(itemId: todo.id, isOpen: true);
     unawaited(
-    showSesoriTodo(
-      context: context,
-      todo: todo,
-      openExternalLink: openExternalLink,
-      createFilePreviewCubit: _createFilePreviewCubit,
-      knownClosed: knownClosed,
-      createMcpSignInCubit: _createMcpSignInCubit,
-      openIssueReportEditor: _openIssueReportEditor,
-      openSender: _openSender,
-    ).then((_) => _home.setInboxItemOpen(itemId: todo.id, isOpen: false)),
-  );
+      showSesoriTodo(
+        context: context,
+        todo: todo,
+        openExternalLink: openExternalLink,
+        createFilePreviewCubit: _createFilePreviewCubit,
+        knownClosed: knownClosed,
+        createMcpSignInCubit: _createMcpSignInCubit,
+        openIssueReportEditor: _openIssueReportEditor,
+        openSender: _openSender,
+      ).then((_) => _home.setInboxItemOpen(itemId: todo.id, isOpen: false)),
+    );
   }
 
   /// Opens a notification's sender: [agent]'s page, or Sesori's chat.
