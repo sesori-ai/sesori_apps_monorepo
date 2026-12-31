@@ -680,6 +680,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
         knownClosed: knownClosed,
         createMcpSignInCubit: createDesktopMcpSignInCubit,
+        createMcpServerSetupCubit: createDesktopMcpServerSetupCubit,
         openIssueReportEditor: openDesktopIssueReportEditor,
         openSender: _openSender,
       ),
@@ -706,6 +707,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
             createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
             knownClosed: false,
             createMcpSignInCubit: createDesktopMcpSignInCubit,
+            createMcpServerSetupCubit: createDesktopMcpServerSetupCubit,
             openIssueReportEditor: openDesktopIssueReportEditor,
             // The list would still cover the chat the sender's chat opens over.
             openSender: ({required agent}) {

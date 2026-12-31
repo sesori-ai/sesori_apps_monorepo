@@ -504,7 +504,8 @@ class const _ApprovalDetail({
                   if (index > 0) const SizedBox(height: PregoSpacing.sm),
                   _InfoLine(text: text),
                 ],
-                // The bridge describes an action this app does not know.
+                // The bridge describes an action, or a setup request with a part, this
+                // app does not know.
                 if (approval is SesoriApprovalUnknown || approval is SesoriApprovalMcpServerSetup)
                   QuestionPageMarkdown(data: todo.details, textStyle: null, linkStyle: null),
               ],

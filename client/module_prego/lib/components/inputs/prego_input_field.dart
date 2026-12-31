@@ -160,6 +160,8 @@ class const PregoInputField({
             enabled: enabled,
             obscureText: obscureText,
             autocorrect: autocorrect,
+            // A keyboard learns nothing from a hidden value.
+            enableSuggestions: !obscureText,
             autofocus: autofocus,
             keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
             textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),
@@ -202,6 +204,7 @@ class const PregoInputField({
                         enabled: enabled,
                         obscureText: obscureText,
                         autocorrect: autocorrect,
+                        enableSuggestions: !obscureText,
                         autofocus: autofocus,
                         keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
                         textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),

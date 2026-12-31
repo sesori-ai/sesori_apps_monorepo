@@ -10432,6 +10432,162 @@ abstract class AppLocalizations {
   /// **'Denied'**
   String get sesoriApprovalOutcomeDenied;
 
+  /// Tag on the Inbox row of Sesori's request to set up an MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup'**
+  String get sesoriSetupTag;
+
+  /// Who may use the requested MCP server, in the middle of the row's line.
+  ///
+  /// In en, this message translates to:
+  /// **'for {agents}'**
+  String sesoriSetupFor(String agents);
+
+  /// As sesoriSetupFor, when every agent may use it.
+  ///
+  /// In en, this message translates to:
+  /// **'for all agents'**
+  String get sesoriSetupForAll;
+
+  /// End of the row's line when the user has to enter a key.
+  ///
+  /// In en, this message translates to:
+  /// **'needs a key'**
+  String get sesoriSetupNeedsKey;
+
+  /// Why Sesori asks for the server, in its own words.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori: “{why}”'**
+  String sesoriSetupWhy(String why);
+
+  /// Label over the address the server has now.
+  ///
+  /// In en, this message translates to:
+  /// **'Old web address'**
+  String get sesoriSetupOldAddress;
+
+  /// Label over the address Sesori asks to change the server to.
+  ///
+  /// In en, this message translates to:
+  /// **'New web address'**
+  String get sesoriSetupNewAddress;
+
+  /// Label over Sesori's line on what the server is for.
+  ///
+  /// In en, this message translates to:
+  /// **'What it\'s for'**
+  String get sesoriSetupPurpose;
+
+  /// Label over how the server's tools may be used.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get sesoriSetupTools;
+
+  /// How the tools of the requested server may be used.
+  ///
+  /// In en, this message translates to:
+  /// **'All its tools run without asking'**
+  String get sesoriSetupToolsRun;
+
+  /// Label of the field for the requested server's key.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} key'**
+  String sesoriSetupKey(String server);
+
+  /// Above the key field when the server had a key at its old address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the key again for the new address.'**
+  String get sesoriSetupKeyAgain;
+
+  /// Under the key field.
+  ///
+  /// In en, this message translates to:
+  /// **'The key is kept safely on your computer. Agents never see it.'**
+  String get sesoriSetupKeyPrivacy;
+
+  /// Label of the note sent with either answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Note to Sesori (optional)'**
+  String get sesoriSetupNote;
+
+  /// Button that has the computer try and add the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow and add'**
+  String get sesoriSetupAllow;
+
+  /// Button that has the computer try the new address and change the server to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow and change'**
+  String get sesoriSetupAllowChange;
+
+  /// Button that turns the request down.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get sesoriSetupDecline;
+
+  /// Shown when a server requested without a key wants one.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} asks for a key, but this request is for a server without one. Nothing was added. Decline it and tell Sesori that a key is needed.'**
+  String sesoriSetupKeyNeeded(String server);
+
+  /// As sesoriSetupKeyNeeded, for an address change.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} asks for a key, but this request is for a server without one. Nothing was changed. Decline it and tell Sesori that a key is needed.'**
+  String sesoriSetupKeyNeededChange(String server);
+
+  /// Shown when the requested address redirects.
+  ///
+  /// In en, this message translates to:
+  /// **'This address leads to a different one. Nothing was added. Decline it and ask Sesori for the final address.'**
+  String get sesoriSetupRedirect;
+
+  /// As sesoriSetupRedirect, for an address change.
+  ///
+  /// In en, this message translates to:
+  /// **'This address leads to a different one. Nothing was changed. Decline it and ask Sesori for the final address.'**
+  String get sesoriSetupRedirectChange;
+
+  /// A failed try of a new address: the sentence on why, then this.
+  ///
+  /// In en, this message translates to:
+  /// **'{problem} The old address stays.'**
+  String sesoriSetupOldAddressStays(String problem);
+
+  /// Shown when the computer's answer to Allow never arrived.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to your computer was lost. The server may have been added. If it was, this request closes by itself once you\'re connected again.'**
+  String get sesoriSetupUnconfirmed;
+
+  /// As sesoriSetupUnconfirmed, for an address change.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to your computer was lost. The address may have been changed. If it was, this request closes by itself once you\'re connected again.'**
+  String get sesoriSetupUnconfirmedChange;
+
+  /// Tag of a setup request the user allowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get sesoriSetupOutcomeAllowed;
+
+  /// Tag of a setup request the user declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get sesoriSetupOutcomeDeclined;
+
   /// A secret that is a single key or token.
   ///
   /// In en, this message translates to:

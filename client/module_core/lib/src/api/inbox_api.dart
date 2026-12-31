@@ -102,14 +102,17 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<TodoSettleResult>> answerApproval({required AnswerApprovalRequest request}) =>
-      _client.postWithTimeout(
-        "/todo/approval",
-        fromJson: TodoSettleResult.fromJson,
-        body: request,
-        timeout: const Duration(seconds: 30),
-        computer: const ConnectedComputer(),
-      );
+  Future<ApiResponse<TodoSettleResult>> answerApproval({
+    required RequestComputer computer,
+    required AnswerApprovalRequest request,
+    required Duration timeout,
+  }) => _client.postWithTimeout(
+    "/todo/approval",
+    fromJson: TodoSettleResult.fromJson,
+    body: request,
+    timeout: timeout,
+    computer: computer,
+  );
 
   Future<ApiResponse<TodoSettleResult>> askTodo({required AskTodoRequest request}) => _client.postWithTimeout(
     "/todo/ask",

@@ -244,6 +244,7 @@ Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => 
 FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
     throw UnimplementedError();
+McpServerSetupCubit _noSetup({required String todoId}) => throw UnimplementedError();
 void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
@@ -323,6 +324,7 @@ void main() {
     ExternalLinkOpener openExternalLink = _noLinks,
     bool knownClosed = false,
     McpSignInCubitFactory createMcpSignInCubit = _noMcp,
+    McpServerSetupCubitFactory createMcpServerSetupCubit = _noSetup,
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
     FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
@@ -358,6 +360,7 @@ void main() {
       createFilePreviewCubit: createFilePreviewCubit,
       knownClosed: knownClosed,
       createMcpSignInCubit: createMcpSignInCubit,
+      createMcpServerSetupCubit: createMcpServerSetupCubit,
       openIssueReportEditor: openIssueReportEditor,
       openSender: openSender,
     );
@@ -2071,6 +2074,7 @@ void main() {
                 createFilePreviewCubit: _noPreview,
                 knownClosed: false,
                 createMcpSignInCubit: _noMcp,
+                createMcpServerSetupCubit: _noSetup,
                 openIssueReportEditor: _noIssueReport,
                 openSender: _noSender,
               ),
@@ -3089,6 +3093,7 @@ void main() {
                   createFilePreviewCubit: _noPreview,
                   knownClosed: false,
                   createMcpSignInCubit: _noMcp,
+                  createMcpServerSetupCubit: _noSetup,
                   openIssueReportEditor: _noIssueReport,
                   openSender: _noSender,
                 ),
@@ -3151,32 +3156,13 @@ void main() {
       expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
     });
 
-    for (final (name, kind) in [
-      ("this app does not know", const SesoriInboxApproval.unknown()),
-      (
-        "to set up an MCP server",
-        const SesoriInboxApproval.mcpServerSetup(
-          serverName: "Posts",
-          connection: McpServerSetupConnection.web(
-            address: "https://posts.example/mcp",
-            signIn: AddedMcpServerSignIn.none,
-          ),
-          replaces: null,
-          access: McpServerSetupAccess.allAgents(),
-          purpose: "Social posts",
-          why: "For the launch.",
-        ),
-      ),
-    ]) {
-      testWidgets("an approval $name can't be answered", (tester) async {
-        final unanswerable = _approval.copyWith(kind: kind);
-        when(() => cubit.state).thenReturn(loaded(open: [unanswerable]));
-        await pumpDetail(tester, todo: unanswerable);
-        expect(find.byKey(const Key("sesori-approval-unsupported")), findsOneWidget);
-        expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
-        expect(find.byKey(const Key("sesori-approval-deny-run")), findsNothing);
-      });
-    }
+    testWidgets("an approval this app does not know can't be answered", (tester) async {
+      final unknown = _approval.copyWith(kind: const SesoriInboxApproval.unknown());
+      when(() => cubit.state).thenReturn(loaded(open: [unknown]));
+      await pumpDetail(tester, todo: unknown);
+      expect(find.text("Update the Sesori app to answer this."), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
+    });
 
     testWidgets("in full it says what runs and closes once answered", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [_approval]));

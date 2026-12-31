@@ -6307,6 +6307,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriApprovalOutcomeDenied => 'Denied';
 
   @override
+  String get sesoriSetupTag => 'Setup';
+
+  @override
+  String sesoriSetupFor(String agents) {
+    return 'for $agents';
+  }
+
+  @override
+  String get sesoriSetupForAll => 'for all agents';
+
+  @override
+  String get sesoriSetupNeedsKey => 'needs a key';
+
+  @override
+  String sesoriSetupWhy(String why) {
+    return 'Sesori: “$why”';
+  }
+
+  @override
+  String get sesoriSetupOldAddress => 'Old web address';
+
+  @override
+  String get sesoriSetupNewAddress => 'New web address';
+
+  @override
+  String get sesoriSetupPurpose => 'What it\'s for';
+
+  @override
+  String get sesoriSetupTools => 'Tools';
+
+  @override
+  String get sesoriSetupToolsRun => 'All its tools run without asking';
+
+  @override
+  String sesoriSetupKey(String server) {
+    return '$server key';
+  }
+
+  @override
+  String get sesoriSetupKeyAgain => 'Enter the key again for the new address.';
+
+  @override
+  String get sesoriSetupKeyPrivacy => 'The key is kept safely on your computer. Agents never see it.';
+
+  @override
+  String get sesoriSetupNote => 'Note to Sesori (optional)';
+
+  @override
+  String get sesoriSetupAllow => 'Allow and add';
+
+  @override
+  String get sesoriSetupAllowChange => 'Allow and change';
+
+  @override
+  String get sesoriSetupDecline => 'Decline';
+
+  @override
+  String sesoriSetupKeyNeeded(String server) {
+    return '$server asks for a key, but this request is for a server without one. Nothing was added. Decline it and tell Sesori that a key is needed.';
+  }
+
+  @override
+  String sesoriSetupKeyNeededChange(String server) {
+    return '$server asks for a key, but this request is for a server without one. Nothing was changed. Decline it and tell Sesori that a key is needed.';
+  }
+
+  @override
+  String get sesoriSetupRedirect =>
+      'This address leads to a different one. Nothing was added. Decline it and ask Sesori for the final address.';
+
+  @override
+  String get sesoriSetupRedirectChange =>
+      'This address leads to a different one. Nothing was changed. Decline it and ask Sesori for the final address.';
+
+  @override
+  String sesoriSetupOldAddressStays(String problem) {
+    return '$problem The old address stays.';
+  }
+
+  @override
+  String get sesoriSetupUnconfirmed =>
+      'The connection to your computer was lost. The server may have been added. If it was, this request closes by itself once you\'re connected again.';
+
+  @override
+  String get sesoriSetupUnconfirmedChange =>
+      'The connection to your computer was lost. The address may have been changed. If it was, this request closes by itself once you\'re connected again.';
+
+  @override
+  String get sesoriSetupOutcomeAllowed => 'Allowed';
+
+  @override
+  String get sesoriSetupOutcomeDeclined => 'Declined';
+
+  @override
   String get sesoriSecretFormKey => 'Key';
 
   @override
