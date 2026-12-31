@@ -374,10 +374,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(capture.openedLinks, [Uri.parse("https://example.com/guide")]);
 
-      await tester.longPress(find.byType(MarkdownMessageImage));
+      await tester.tap(find.byType(MarkdownMessageImage), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(find.text("Copy link"), findsOneWidget);
-    });
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
   }
 
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
