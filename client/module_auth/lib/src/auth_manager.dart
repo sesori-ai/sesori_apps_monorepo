@@ -167,7 +167,7 @@ class AuthManager(
         uri,
         body: AuthInitRequest(clientType: descriptor.clientType, device: descriptor.device).toJson(),
         headers: {_sessionTokenHeader: sessionToken},
-      );
+      ).timeout(_defaultRequestTimeout);
       _ensureSuccess(response, context: "Failed to start ${provider.label} auth flow");
 
       final initResponse = AuthInitResponse.fromJson(jsonDecodeMap(response.body));
@@ -745,7 +745,7 @@ class AuthManager(
     final response = await _post(
       uri,
       body: {"email": email, "password": password},
-    );
+    ).timeout(_defaultRequestTimeout);
 
     if (response.statusCode == 401) {
       throw Exception("Invalid email or password");
@@ -766,7 +766,7 @@ class AuthManager(
     final response = await _post(
       uri,
       body: {"idToken": idToken, "nonce": nonce},
-    );
+    ).timeout(_defaultRequestTimeout);
 
     _ensureSuccess(response, context: "Apple Sign-In failed");
 
