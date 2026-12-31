@@ -47,6 +47,9 @@ class const SesoriHomeHeader({
   /// Opens a voice conversation about the chat; null hides its row.
   required final VoidCallback? onVoice,
 
+  /// Shows the Chat tab, which the chat's search then opens over.
+  required final VoidCallback onShowChat,
+
   /// A full-width line under the title and buttons, such as the weekly
   /// allowance left. The header grows by its height.
   required final Widget? subtitle,
@@ -81,6 +84,7 @@ class const SesoriHomeHeader({
                   onCalendar: onCalendar,
                   onSettings: onSettings,
                   onVoice: onVoice,
+                  onShowChat: onShowChat,
                 ),
               ],
             ),

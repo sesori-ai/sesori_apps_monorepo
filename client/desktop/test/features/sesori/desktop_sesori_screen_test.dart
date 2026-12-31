@@ -407,6 +407,29 @@ void main() {
     verify(projectList.refreshIfFailed).called(1);
   });
 
+  testWidgets("the toolbar's search button comes and goes with the chat's offer, and nothing beside it moves", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final search = find.byKey(const Key("desktop-sesori-search"));
+    expect(search, findsNothing);
+    final toggleAt = tester.getRect(toggle);
+
+    final opened = <Offset>[];
+    final offer = SesoriChatSearchHost.maybeOf(tester.element(chat)) ?? fail("no host over the chat");
+    offer.value = ({required origin}) => opened.add(origin);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(toggle), toggleAt);
+    expect(tester.getRect(search).right, lessThan(toggleAt.left));
+    await tester.tap(search);
+    expect(opened, hasLength(1));
+
+    offer.value = null;
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    expect(tester.getRect(toggle), toggleAt);
+  });
+
   /// The local bridge settled and the computer still unnamed, as a lost
   /// computer's recovery reads them.
   List<BlocProvider<StateStreamableSource<Object?>>> recoveryProviders() {

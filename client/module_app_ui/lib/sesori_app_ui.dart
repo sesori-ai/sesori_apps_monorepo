@@ -24,6 +24,7 @@ export "src/features/sesori/sesori_ai_sheet.dart" show showSesoriAiSheet;
 export "src/features/sesori/sesori_calendar_view.dart";
 export "src/features/sesori/sesori_chat_actions.dart";
 export "src/features/sesori/sesori_chat_placeholder.dart";
+export "src/features/sesori/sesori_chat_search.dart";
 export "src/features/sesori/sesori_first_run_view.dart";
 export "src/features/sesori/sesori_home_chrome.dart";
 export "src/features/sesori/sesori_inbox_views.dart";

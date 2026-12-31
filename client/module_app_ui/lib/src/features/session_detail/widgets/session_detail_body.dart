@@ -13,6 +13,7 @@ import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "../../sesori/sesori_chat_placeholder.dart";
+import "../../sesori/sesori_chat_search.dart";
 import "../../session_prompts/chat_prompts_view.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
@@ -65,6 +66,9 @@ class const SessionDetailPageChrome({
   /// Whether the session is Sesori's own chat, whose Prompts screen reads the
   /// history a page at a time, since that chat only ever grows.
   required final bool isSesoriChat,
+
+  /// The size of the chips that narrow a search of Sesori's chat.
+  required final PregoFilterChipSize searchChipSize,
 });
 
 /// What a header action is drawn with, which decides how it comes and goes.
@@ -242,6 +246,10 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
   StreamSubscription<SesoriPermissionAsked>? _permissionSub;
   StreamSubscription<SessionDetailNotice>? _noticeSub;
   StreamSubscription<void>? _promptSentSub;
+  StreamSubscription<SessionDetailState>? _searchOfferSub;
+
+  /// Where this chat's search is on offer; null while it is not.
+  ValueNotifier<SesoriChatSearchOpener?>? _searchHost;
 
   /// The prompt the transcript is on, as it last laid out.
   final _currentPromptId = ValueNotifier<String?>(null);
@@ -300,6 +308,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
           _gesture = null;
         });
         context.read<SessionDetailCubit>().setPromptsOpen(isOpen: false);
+        _offerSearch();
       }
     });
     final cubit = context.read<SessionDetailCubit>();
@@ -309,8 +318,32 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     _permissionSub = cubit.permissionStream.listen((permission) => mounted ? _showPermissionModal(permission) : null);
     _noticeSub = cubit.noticeStream.listen((notice) => mounted ? _showNotice(notice) : null);
     _promptSentSub = cubit.promptSentStream.listen((_) => mounted ? _returnToLatest() : null);
+    if (_isSesoriChat) {
+      _searchOfferSub = cubit.stream.listen((_) => _offerSearch());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _offerSearch());
+    }
     cubit.clearNotifications();
   }
+
+  /// Lets the header above Sesori's chat open its search, while it can open.
+  /// Only a change is told, so a chat fading out never takes the header back
+  /// from the one that replaces it.
+  void _offerSearch() {
+    if (!mounted || !_isSesoriChat) return;
+    final canOpen = _prompts == null && context.read<SessionDetailCubit>().state is SessionDetailLoaded;
+    if (canOpen == (_searchHost != null)) return;
+    if (!canOpen) return _withdrawSearch();
+    _searchHost = SesoriChatSearchHost.maybeOf(context)?..value = _openSearch;
+  }
+
+  void _withdrawSearch() {
+    final host = _searchHost;
+    _searchHost = null;
+    if (host?.value == _openSearch) host?.value = null;
+  }
+
+  // Not reported: the analytics know no such way in yet.
+  void _openSearch({required Offset origin}) => _openPrompts(origin: origin, entry: null);
 
   @override
   void dispose() {
@@ -318,6 +351,9 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     _permissionSub?.cancel();
     _noticeSub?.cancel();
     _promptSentSub?.cancel();
+    _searchOfferSub?.cancel();
+    // The header can't rebuild while the tree is being torn down.
+    if (_searchHost != null) WidgetsBinding.instance.addPostFrameCallback((_) => _withdrawSearch());
     _currentPromptId.dispose();
     _jumpNotifier.dispose();
     _shown.dispose();
@@ -328,7 +364,8 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
 
   /// Opens the Prompts screen on the prompt the transcript is on, growing it
   /// from [origin], in global coordinates, and reports the [entry] it came from.
-  void _openPrompts({required Offset origin, required AnalyticsPromptsEntry entry}) {
+  void _openPrompts({required Offset origin, required AnalyticsPromptsEntry? entry}) {
+    if (!mounted) return;
     final cubit = context.read<SessionDetailCubit>();
     final state = cubit.state;
     if (_prompts != null || state is! SessionDetailLoaded) return;
@@ -343,7 +380,8 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
       ),
     );
     _transition.forward();
-    cubit.reportPromptsOpened(entry: entry);
+    _offerSearch();
+    if (entry != null) cubit.reportPromptsOpened(entry: entry);
     if (!_isSesoriChat) cubit.setPromptsOpen(isOpen: true);
   }
 
@@ -825,6 +863,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
                                 sessionId: _body.sessionId,
                                 anchorMessageId: prompts.anchorMessageId,
                                 maxWidth: pageChrome?.columnWidths.transcript,
+                                filterChipSize: pageChrome?.searchChipSize ?? PregoFilterChipSize.regular,
                                 autofocusSearch: pageChrome != null,
                                 onLoadThrough: _loadForPrompts,
                                 onMessageTap: _returnToPrompt,

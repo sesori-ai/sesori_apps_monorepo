@@ -9327,6 +9327,26 @@ void main() {
       expect(pinnedIds(), contains("u3f"));
     });
 
+    testWidgets("a jump lands an unbuilt reply right under its prompt's pin", (tester) async {
+      final harness = await _pumpTurns(tester, messages: _turns(count: 20, promptLines: 6, answers: 2, paragraphs: 12));
+      final pins = tester.renderObject<RenderTranscriptStickyPrompts>(find.byType(TranscriptStickyPromptOverlay));
+      for (final reply in ["a3-1", "a9-0", "a3-0"]) {
+        expect(_messageKey(reply).evaluate(), isEmpty);
+        var landed = false;
+        unawaited(harness.jumpNotifier.jumpTo(messageId: reply).then((_) => landed = true));
+        await tester.pumpAndSettle();
+
+        expect(landed, isTrue);
+        final pin = pins.stickyLayout.pinned.last;
+        expect(pin.openerId, "u${reply.substring(1, 2)}");
+        // Clear of the pin, and no farther than its gap.
+        expect(
+          _topOf(tester, reply),
+          inInclusiveRange(pin.top + pin.height, pin.top + pin.height + transcriptStickyGap + 0.5),
+        );
+      }
+    });
+
     testWidgets("a jump reaches a prompt that arrived after the reader scrolled away", (tester) async {
       final harness = await _pumpTurns(tester, messages: withFollowUp);
       _position(tester).jumpTo(_position(tester).pixels + 2000);

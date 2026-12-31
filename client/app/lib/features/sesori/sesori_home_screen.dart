@@ -484,6 +484,7 @@ class const _PendingChatShell({
             onSettings: () => unawaited(context.pushRoute<void>(const AppRoute.settings())),
             // Voice needs the chat, which waits for the computer.
             onVoice: null,
+            onShowChat: explain,
           ),
           // The offline status says the computer is offline itself.
           _AnimatedBanner(show: reason != SesoriChatPendingReason.offline || refused),
@@ -1001,145 +1002,148 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       child: SesoriRingHost(
         sessionId: orchestrator?.sessionId,
         chatInView: tab == SesoriTab.chat,
-        child: PregoTopBarOverlay(
-          backgroundColor: context.prego.colors.bgSurface1,
-          bar: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SesoriHomeHeader(
-                profileName: profile.name,
-                othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
-                onProfiles: widget.onProfiles,
-                onAgents: () => unawaited(_openAgents()),
-                onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
-                onSwitchComputer: widget.onSwitchComputer,
-                onManageComputers: widget.onManageComputers,
-                subtitle: const WeeklyAllowanceLine(),
-                onSettings: () => unawaited(_openSettings()),
-                onVoice: switch ((voiceEnabled, orchestrator)) {
-                  (true, final orchestrator?) => () => unawaited(
-                    showOmnioVoiceSheet(
-                      context: context,
-                      createCubit: () => OmnioVoiceCubit(
-                        repository: getIt<OmnioRepository>(),
-                        summaryRepository: getIt<VoiceSummaryRepository>(),
-                        orchestratorService: getIt<OmnioOrchestratorService>(),
-                        lifecycleSource: getIt<LifecycleSource>(),
-                        sessionId: orchestrator.sessionId,
+        child: SesoriChatSearchHost(
+          child: PregoTopBarOverlay(
+            backgroundColor: context.prego.colors.bgSurface1,
+            bar: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SesoriHomeHeader(
+                  profileName: profile.name,
+                  othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
+                  onProfiles: widget.onProfiles,
+                  onAgents: () => unawaited(_openAgents()),
+                  onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+                  onSwitchComputer: widget.onSwitchComputer,
+                  onManageComputers: widget.onManageComputers,
+                  subtitle: const WeeklyAllowanceLine(),
+                  onSettings: () => unawaited(_openSettings()),
+                  onVoice: switch ((voiceEnabled, orchestrator)) {
+                    (true, final orchestrator?) => () => unawaited(
+                      showOmnioVoiceSheet(
+                        context: context,
+                        createCubit: () => OmnioVoiceCubit(
+                          repository: getIt<OmnioRepository>(),
+                          summaryRepository: getIt<VoiceSummaryRepository>(),
+                          orchestratorService: getIt<OmnioOrchestratorService>(),
+                          lifecycleSource: getIt<LifecycleSource>(),
+                          sessionId: orchestrator.sessionId,
+                        ),
+                      ),
+                    ),
+                    _ => null,
+                  },
+                  onShowChat: () => _select(tab: SesoriTab.chat),
+                ),
+                const _AnimatedBanner(show: true),
+              ],
+            ),
+            // The tabs scroll behind the header, which gives them their top safe area.
+            child: Builder(
+              builder: (context) => Stack(
+                children: [
+                  Positioned.fill(
+                    child: MediaQuery(
+                      data: _tabsMedia(media: MediaQuery.of(context), strip: strip),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _TabPage(
+                            isSelected: tab == SesoriTab.chat,
+                            child: SessionDetailRouteVisibility(
+                              isVisible: tab == SesoriTab.chat,
+                              // A profile switch cross-fades to the other chat
+                              // rather than cutting to it.
+                              child: AnimatedSwitcher(
+                                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                                switchInCurve: Curves.easeOut,
+                                switchOutCurve: Curves.easeIn,
+                                layoutBuilder: (current, previous) =>
+                                    Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                                // The chat fading out takes no taps, says nothing
+                                // to screen readers and no longer counts as seen.
+                                transitionBuilder: (child, animation) => FadeTransition(
+                                  opacity: animation,
+                                  child: AnimatedBuilder(
+                                    animation: animation,
+                                    builder: (context, _) {
+                                      final leaving = animation.status == AnimationStatus.reverse;
+                                      return IgnorePointer(
+                                        ignoring: leaving,
+                                        child: ExcludeSemantics(
+                                          excluding: leaving,
+                                          child: SessionDetailRouteVisibility(
+                                            isVisible: !leaving && tab == SesoriTab.chat,
+                                            child: child,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                child: orchestrator == null
+                                    ? SesoriStatusView(
+                                        key: ValueKey("restarting-${profile.id}"),
+                                        leading: const PregoActivityIndicator(color: null),
+                                        title: loc.sesoriRestartingTitle,
+                                        body: loc.sesoriRestartingBody,
+                                        actions: const [],
+                                      )
+                                    : KeyedSubtree(
+                                        key: ValueKey(orchestrator.sessionId),
+                                        child: SesoriChatActions(
+                                          openAnsweredPages: _openAnswered,
+                                          openTodo: _openTodoById,
+                                          openSettledTodos: _openSettledTodos,
+                                          undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                          createPendingPageCubit: _createPageCubit,
+                                          // Focusing would raise the keyboard over the chat.
+                                          composerTakesKeyboard: false,
+                                          child: widget.chatBuilder(
+                                            projectId: orchestrator.projectId,
+                                            sessionId: orchestrator.sessionId,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                          _TabPage(
+                            isSelected: tab == SesoriTab.inbox,
+                            // Clear of a cutout or, on a foldable, the clock beside the page.
+                            child: SafeArea(
+                              top: false,
+                              bottom: false,
+                              child: SesoriInboxView(onOpenPage: _openPage, onOpenTodo: _openTodo, showsHeading: true),
+                            ),
+                          ),
+                          _TabPage(
+                            isSelected: tab == SesoriTab.pullRequests,
+                            child: const SafeArea(
+                              top: false,
+                              bottom: false,
+                              child: SesoriPullRequestsView(openExternalLink: openExternalLink),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  _ => null,
-                },
-              ),
-              const _AnimatedBanner(show: true),
-            ],
-          ),
-          // The tabs scroll behind the header, which gives them their top safe area.
-          child: Builder(
-            builder: (context) => Stack(
-              children: [
-                Positioned.fill(
-                  child: MediaQuery(
-                    data: _tabsMedia(media: MediaQuery.of(context), strip: strip),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _TabPage(
-                          isSelected: tab == SesoriTab.chat,
-                          child: SessionDetailRouteVisibility(
-                            isVisible: tab == SesoriTab.chat,
-                            // A profile switch cross-fades to the other chat
-                            // rather than cutting to it.
-                            child: AnimatedSwitcher(
-                              duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOut,
-                              switchOutCurve: Curves.easeIn,
-                              layoutBuilder: (current, previous) =>
-                                  Stack(fit: StackFit.expand, children: [...previous, ?current]),
-                              // The chat fading out takes no taps, says nothing
-                              // to screen readers and no longer counts as seen.
-                              transitionBuilder: (child, animation) => FadeTransition(
-                                opacity: animation,
-                                child: AnimatedBuilder(
-                                  animation: animation,
-                                  builder: (context, _) {
-                                    final leaving = animation.status == AnimationStatus.reverse;
-                                    return IgnorePointer(
-                                      ignoring: leaving,
-                                      child: ExcludeSemantics(
-                                        excluding: leaving,
-                                        child: SessionDetailRouteVisibility(
-                                          isVisible: !leaving && tab == SesoriTab.chat,
-                                          child: child,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              child: orchestrator == null
-                                  ? SesoriStatusView(
-                                      key: ValueKey("restarting-${profile.id}"),
-                                      leading: const PregoActivityIndicator(color: null),
-                                      title: loc.sesoriRestartingTitle,
-                                      body: loc.sesoriRestartingBody,
-                                      actions: const [],
-                                    )
-                                  : KeyedSubtree(
-                                      key: ValueKey(orchestrator.sessionId),
-                                      child: SesoriChatActions(
-                                        openAnsweredPages: _openAnswered,
-                                        openTodo: _openTodoById,
-                                        openSettledTodos: _openSettledTodos,
-                                        undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
-                                        createPendingPageCubit: _createPageCubit,
-                                        // Focusing would raise the keyboard over the chat.
-                                        composerTakesKeyboard: false,
-                                        child: widget.chatBuilder(
-                                          projectId: orchestrator.projectId,
-                                          sessionId: orchestrator.sessionId,
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ),
-                        _TabPage(
-                          isSelected: tab == SesoriTab.inbox,
-                          // Clear of a cutout or, on a foldable, the clock beside the page.
-                          child: SafeArea(
-                            top: false,
-                            bottom: false,
-                            child: SesoriInboxView(onOpenPage: _openPage, onOpenTodo: _openTodo, showsHeading: true),
-                          ),
-                        ),
-                        _TabPage(
-                          isSelected: tab == SesoriTab.pullRequests,
-                          child: const SafeArea(
-                            top: false,
-                            bottom: false,
-                            child: SesoriPullRequestsView(openExternalLink: openExternalLink),
-                          ),
-                        ),
-                      ],
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: strip == null ? null : 0,
+                    bottom: 0,
+                    child: SesoriTabBar(
+                      strip: strip,
+                      selected: tab,
+                      counts: counts,
+                      showsPullRequests: showsPullRequests,
+                      onSelect: (tab) => _select(tab: tab),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: strip == null ? null : 0,
-                  bottom: 0,
-                  child: SesoriTabBar(
-                    strip: strip,
-                    selected: tab,
-                    counts: counts,
-                    showsPullRequests: showsPullRequests,
-                    onSelect: (tab) => _select(tab: tab),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

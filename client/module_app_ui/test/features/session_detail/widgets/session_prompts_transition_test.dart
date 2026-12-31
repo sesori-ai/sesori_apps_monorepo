@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:ui" show GestureSettings, PointerDeviceKind;
 
 import "package:bloc_test/bloc_test.dart";
@@ -823,6 +824,7 @@ void main() {
           ),
       columnWidths: const SessionDetailColumnWidths(transcript: 760, composer: 680),
       isSesoriChat: true,
+      searchChipSize: PregoFilterChipSize.regular,
     );
 
     setUp(() {
@@ -867,6 +869,60 @@ void main() {
       expect(find.byType(ChatPromptsView), findsOneWidget);
       expect(find.text("Only the bridge knows this one"), findsOneWidget);
       verifyNever(() => cubit.setPromptsOpen(isOpen: true));
+    });
+
+    testWidgets("offers its search to the header while the chat is loaded and the search is closed", (tester) async {
+      answerPage(const SessionPromptPageAvailable(entries: [], olderCursor: null, newerCursor: null, total: 0));
+      final states = StreamController<SessionDetailState>();
+      addTearDown(states.close);
+      whenListen(
+        cubit,
+        states.stream,
+        initialState: const SessionDetailState.loading(launchHandoff: null, seededComposer: null),
+      );
+      await tester.pumpWidget(
+        SesoriChatSearchHost(
+          child: _buildApp(cubit: cubit, pageChrome: chrome, sessionRepository: repository),
+        ),
+      );
+      await tester.pump();
+      SesoriChatSearchOpener? offered() =>
+          SesoriChatSearchHost.maybeOf(tester.element(find.byType(SessionDetailBody)))?.value;
+      expect(offered(), isNull);
+
+      states.add(_loadedState(messages: const []));
+      await tester.pumpAndSettle();
+      final open = offered();
+      if (open == null) fail("not offered");
+      open(origin: Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatPromptsView), findsOneWidget);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(offered(), isNull);
+
+      await tester.tap(find.byTooltip("Close prompts"));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatPromptsView), findsNothing);
+      expect(offered(), isNotNull);
+
+      // The chat goes, as when Sesori restarts, and its offer with it.
+      final offer = SesoriChatSearchHost.maybeOf(tester.element(find.byType(SessionDetailBody)));
+      await tester.pumpWidget(const SesoriChatSearchHost(child: SizedBox()));
+      await tester.pump();
+      expect(offer?.value, isNull);
+    });
+
+    testWidgets("its offer may go together with the header", (tester) async {
+      await tester.pumpWidget(
+        SesoriChatSearchHost(
+          child: _buildApp(cubit: cubit, pageChrome: chrome, sessionRepository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(SesoriChatSearchHost.maybeOf(tester.element(find.byType(SessionDetailBody)))?.value, isNotNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("lists all of them on a bridge without pages", (tester) async {

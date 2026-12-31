@@ -2137,9 +2137,21 @@
   "@transcriptPromptsLoadFailed": {
     "description": "Shown when the list of the user's own prompts, or the part of it at a picked day, could not be loaded."
   },
+  "transcriptSearchHint": "Search messages",
+  "@transcriptSearchHint": {
+    "description": "Placeholder of the search field over Sesori's chat, which searches everything the user and Sesori wrote."
+  },
+  "transcriptSearchAll": "All",
+  "@transcriptSearchAll": {
+    "description": "Filter chip over the search results of Sesori's chat that shows the messages of both the user and Sesori."
+  },
   "transcriptSearchAuthorYou": "You",
   "@transcriptSearchAuthorYou": {
-    "description": "Names the user as the author of a message a search of Sesori's chat found."
+    "description": "Names the user as the author of a message a search of Sesori's chat found, and the filter chip that shows only those."
+  },
+  "transcriptSearchRepliesPending": "Only your messages can be searched right now.",
+  "@transcriptSearchRepliesPending": {
+    "description": "Under the search field of Sesori's chat while the computer still prepares Sesori's replies for searching."
   },
   "transcriptPromptsNoDate": "No date",
   "@transcriptPromptsNoDate": {
@@ -4843,6 +4855,10 @@
   "@sesoriNotificationAskBody": {"description": "The one line under sesoriNotificationAskTitle, in Sesori's own voice: why notifications help."},
   "sesoriNotificationAskContinue": "Continue",
   "@sesoriNotificationAskContinue": {"description": "The only button of the notifications sheet; the system's permission prompt follows."},
+  "sesoriHomeSearch": "Search",
+  "@sesoriHomeSearch": {
+    "description": "First row of the three-dot menu in the phone's Sesori home header, and the tooltip of the button in Sesori's toolbar on the computer. Opens the search over the messages of Sesori's chat."
+  },
   "sesoriVoice": "Talk by voice",
   "@sesoriVoice": {"description": "Label of the Sesori home header button that opens the developer-only Omnio voice conversation."},
   "settingsSectionDeveloper": "Developer",
