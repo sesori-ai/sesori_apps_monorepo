@@ -315,6 +315,9 @@ class _FakeHostJsonStore() implements HostJsonStore {
   Future<String?> readRestricted({required String name}) => read(name: name);
 
   @override
+  Future<void> deleteRestricted({required String name}) => delete(name: name);
+
+  @override
   Future<String?> read({required String name}) async {
     calls.add("read:$name");
     return files[name];

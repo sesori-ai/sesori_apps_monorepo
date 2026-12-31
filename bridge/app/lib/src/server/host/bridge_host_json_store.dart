@@ -35,13 +35,32 @@ class BridgeHostJsonStore({
   @override
   Future<void> writeRestricted({required String name, required String contents}) {
     _validateName(name);
-    return _fileApi.writeRestrictedFile(name: name, contents: contents);
+    return switch (_restrictedValues) {
+      final values? => values.write(name: name, contents: contents, files: _fileApi),
+      null => _fileApi.writeRestrictedFile(name: name, contents: contents),
+    };
   }
 
-  /// The file wins: a sign-in always writes it.
   @override
-  Future<String?> readRestricted({required String name}) async =>
-      await read(name: name) ?? await _restrictedValues?.read(name: name);
+  Future<String?> readRestricted({required String name}) {
+    _validateName(name);
+    return switch (_restrictedValues) {
+      final values? => values.read(name: name, files: _fileApi),
+      null => _fileApi.readFile(name: name),
+    };
+  }
+
+  @override
+  Future<void> deleteRestricted({required String name}) {
+    _validateName(name);
+    return switch (_restrictedValues) {
+      final values? => values.delete(name: name, files: _fileApi),
+      null => _fileApi.deleteFile(name: name),
+    };
+  }
+
+  /// See [RestrictedValueRepository.finishDeletes].
+  Future<void> finishRestrictedDeletes() async => await _restrictedValues?.finishDeletes(files: _fileApi);
 
   @override
   Future<void> delete({required String name}) {

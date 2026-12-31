@@ -81,8 +81,12 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   - A session on an account launches with the token in its environment. If the token is missing, the launch fails
     with a hint to sign the account in again. An idle process whose account was signed in again, or switched, is
     replaced on its next prompt, side question or start. A process with a turn in progress is kept.
-  - On macOS an account's token is read from its file, and from the Mac's keychain when there is no file. This version
-    only writes the file. While the keychain is locked and there is no file, queued work waits: the chat shows "This
+  - On macOS an account's token moves from its file to the Mac's keychain. A sign-in writes the file and copies it to the
+    keychain; the file goes only once a bridge reads the same token back after a later restart of the computer. A
+    keychain that is locked, fails or can't be used keeps the file, and macOS never asks for anything. While there is a
+    file, it wins. Removing an account deletes both; what a locked keychain keeps is deleted at a later bridge start. A
+    step back to the version before this move still finds the account; a further one asks for a new sign-in.
+  - While the keychain is locked and there is no file, queued work waits: the chat shows "This
     Mac's keychain is locked, so Claude Code can't use this account right now. Unlock the Mac. Waiting work then
     continues by itself." The bridge looks again every 30 seconds, and each waiting message goes out once. A Stop or
     cancelling the message ends the wait at once. A new session's first prompt, an edit, a side question and a start

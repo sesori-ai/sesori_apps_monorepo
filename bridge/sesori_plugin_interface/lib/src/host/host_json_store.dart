@@ -39,6 +39,9 @@ abstract class HostJsonStore() {
   /// knows whether it does.
   Future<String?> readRestricted({required String name});
 
+  /// Deletes what [writeRestricted] saved as [name], wherever it is by now.
+  Future<void> deleteRestricted({required String name});
+
   /// Moves a corrupt [name] aside to [quarantinedName] (same directory) so a
   /// fresh file can be started without destroying the evidence. A no-op when
   /// [name] does not exist.

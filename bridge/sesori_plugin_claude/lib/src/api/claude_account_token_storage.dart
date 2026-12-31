@@ -16,7 +16,7 @@ final class ClaudeAccountTokenStorage({required final HostJsonStore _store}) {
   );
 
   /// A no-op when [accountId] has no token.
-  Future<void> delete({required String accountId}) => _store.delete(name: _name(accountId: accountId));
+  Future<void> delete({required String accountId}) => _store.deleteRestricted(name: _name(accountId: accountId));
 
   static String _name({required String accountId}) => "account-token-$accountId";
 }

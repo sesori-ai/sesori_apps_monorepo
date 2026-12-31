@@ -21,7 +21,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
         BridgePluginDescriptor,
         Console,
-        HostJsonStore,
         Log,
         PluginAccountsDescriptor,
         PluginConfig,
@@ -48,6 +47,7 @@ import "../api/app_onboarding_state_storage.dart";
 import "../api/archived_session_storage.dart";
 import "../api/attachment_spill_storage.dart";
 import "../api/bridge_settings_api.dart";
+import "../api/computer_boot_api.dart";
 import "../api/control_secret_api.dart";
 import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
@@ -339,10 +339,11 @@ class const BridgeRuntimeRunner._() {
     final restrictedValues = switch (platform) {
       PlatformOs.macos => RestrictedValueRepository(
         openStorage: () => Orchestrator.accountTokenStorage(platform: platform, dataDirectory: options.dataDirectory),
+        bootApi: ComputerBootApi(processRunner: processRunner),
       ),
       PlatformOs.windows || PlatformOs.linux => null,
     };
-    final pluginStoresByStateDirectory = <String, HostJsonStore>{
+    final pluginStoresByStateDirectory = <String, BridgeHostJsonStore>{
       runtimeDirectory: BridgeHostJsonStore(fileApi: runtimeFileApi, restrictedValues: restrictedValues),
     };
     final systemProcessApi = SystemProcessApi(
@@ -792,6 +793,9 @@ class const BridgeRuntimeRunner._() {
             store: store,
           ),
         );
+      }
+      for (final store in pluginStoresByStateDirectory.values) {
+        unawaited(store.finishRestrictedDeletes());
       }
       // Bound before any plugin starts, so every launch can name its URL.
       final sesoriMcpServer = await SesoriMcpServer.bindLoopback();

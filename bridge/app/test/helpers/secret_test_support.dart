@@ -106,7 +106,6 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
 
   @override
   Future<Uint8List?> read({required String id}) async {
-    if (isLocked) throw const OsSecretStorageException(status: -25308);
     _fail(id: id);
     return values[id];
   }
@@ -122,6 +121,7 @@ class FakeOsSecretStorageApi({required bool available}) implements OsSecretStora
   Future<Set<String>> ids() async => values.keys.toSet();
 
   void _fail({required String id}) {
+    if (isLocked) throw const OsSecretStorageException(status: -25308);
     if (failing.contains(id)) throw const OsSecretStorageException(status: -1);
   }
 }
