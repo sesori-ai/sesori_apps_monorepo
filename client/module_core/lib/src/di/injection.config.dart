@@ -137,6 +137,8 @@ import 'package:sesori_dart_core/src/foundation/platform/plugin_authentication_b
     as _i732;
 import 'package:sesori_dart_core/src/foundation/platform/temporary_directory_provider.dart'
     as _i800;
+import 'package:sesori_dart_core/src/foundation/platform/video_playback.dart'
+    as _i443;
 import 'package:sesori_dart_core/src/foundation/platform/voice_mode_config_source.dart'
     as _i172;
 import 'package:sesori_dart_core/src/migrations/deprecated_native_storage_v1/api/legacy_native_storage_migration_api.dart'
@@ -950,19 +952,20 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i703.FilePreviewRepository>(
-      () => _i703.FilePreviewRepository(
-        api: gh<_i1068.FilesystemApi>(),
-        files: gh<_i559.PreviewFileStorage>(),
-        diskSpace: gh<_i133.FreeDiskSpace>(),
-      ),
-    );
     gh.lazySingleton<_i322.AgentsRepository>(
       () => _i322.AgentsRepository(api: gh<_i611.AgentsApi>()),
     );
     gh.lazySingleton<_i7.SessionRepository>(
       () => _i7.SessionRepository(api: gh<_i603.SessionApi>()),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i703.FilePreviewRepository>(
+      () => _i703.FilePreviewRepository(
+        api: gh<_i1068.FilesystemApi>(),
+        files: gh<_i559.PreviewFileStorage>(),
+        diskSpace: gh<_i133.FreeDiskSpace>(),
+        videoPlayback: gh<_i443.VideoPlayback>(),
+      ),
     );
     gh.lazySingleton<_i881.LargeFileLoadService>(
       () => _i881.LargeFileLoadService(

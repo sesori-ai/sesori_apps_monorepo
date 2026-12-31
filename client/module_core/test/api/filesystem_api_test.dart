@@ -33,13 +33,14 @@ void main() {
     await api.readFilePreview(
       path: "/a/report.pdf",
       computer: const OnlyComputer(bridgeId: "bridge"),
+      acceptsVideo: false,
     );
 
     verify(
       () => client.postDecodedInBackground<FilePreviewResponse>(
         path: "/filesystem/file",
         fromJson: any(named: "fromJson"),
-        body: FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true, acceptsVideo: FilesystemApi.playsVideo),
+        body: const FilePreviewRequest(path: "/a/report.pdf", acceptsPdf: true, acceptsVideo: false),
         sensitiveResponse: true,
         timeout: const Duration(minutes: 2),
         computer: any(named: "computer"),

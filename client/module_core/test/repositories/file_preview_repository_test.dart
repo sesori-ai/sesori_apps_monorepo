@@ -11,25 +11,36 @@ class _MockPreviewFileStorage() extends Mock implements PreviewFileStorage;
 
 class _MockFreeDiskSpace() extends Mock implements FreeDiskSpace;
 
+class _MockVideoPlayback() extends Mock implements VideoPlayback;
+
 void main() {
   setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
 
   late MockFilesystemApi api;
   late _MockPreviewFileStorage files;
   late _MockFreeDiskSpace diskSpace;
+  late _MockVideoPlayback videoPlayback;
   late FilePreviewRepository repository;
 
   setUp(() {
     api = MockFilesystemApi();
     files = _MockPreviewFileStorage();
     diskSpace = _MockFreeDiskSpace();
-    repository = FilePreviewRepository(api: api, files: files, diskSpace: diskSpace);
+    videoPlayback = _MockVideoPlayback();
+    when(() => videoPlayback.isSupported).thenReturn(true);
+    repository = FilePreviewRepository(
+      api: api,
+      files: files,
+      diskSpace: diskSpace,
+      videoPlayback: videoPlayback,
+    );
   });
 
   void answer(ApiResponse<FilePreviewResponse> response) => when(
     () => api.readFilePreview(
       path: "/a/b.txt",
       computer: any(named: "computer"),
+      acceptsVideo: any(named: "acceptsVideo"),
     ),
   ).thenAnswer((_) async => response);
 
@@ -140,7 +151,11 @@ void main() {
       ("/a/orders.csv", isA<LargeTextFile>()),
     ]) {
       when(
-        () => api.readFilePreview(path: path, computer: computer),
+        () => api.readFilePreview(
+          path: path,
+          computer: computer,
+          acceptsVideo: any(named: "acceptsVideo"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const FilePreviewResponse.tooLarge(byteLength: 68000000)));
 
       expect(
@@ -151,6 +166,23 @@ void main() {
         reason: path,
       );
     }
+  });
+
+  test("refuses a large video at once where none plays", () async {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    when(() => videoPlayback.isSupported).thenReturn(false);
+    when(
+      () => api.readFilePreview(path: "/a/tour.m4v", computer: computer, acceptsVideo: false),
+    ).thenAnswer((_) async => ApiResponse.success(const FilePreviewResponse.tooLarge(byteLength: 68000000)));
+
+    expect(
+      await repository.load(path: "/a/tour.m4v", computer: computer),
+      isA<FilePreviewContentUnavailable>().having(
+        (result) => result.reason,
+        "reason",
+        FilePreviewUnavailableReason.unsupported,
+      ),
+    );
   });
 
   group("readPart", () {

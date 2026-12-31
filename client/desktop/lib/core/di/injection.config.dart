@@ -62,6 +62,8 @@ import 'package:sesori_desktop/core/platform/desktop_route_source.dart'
     as _i911;
 import 'package:sesori_desktop/core/platform/desktop_url_launcher.dart'
     as _i137;
+import 'package:sesori_desktop/core/platform/desktop_video_playback.dart'
+    as _i378;
 import 'package:sesori_desktop/core/platform/flutter_desktop_application_support_directory.dart'
     as _i11;
 import 'package:sesori_desktop/core/platform/flutter_system_tray.dart' as _i81;
@@ -142,6 +144,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.singleton<_i948.LifecycleSource>(() => _i670.DesktopLifecycleObserver());
+    gh.lazySingleton<_i948.VideoPlayback>(
+      () => const _i378.DesktopVideoPlayback(),
+    );
     gh.lazySingleton<_i948.FreeDiskSpace>(
       () => const _i1065.DesktopFreeDiskSpace(),
     );

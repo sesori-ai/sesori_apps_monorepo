@@ -288,16 +288,18 @@ String _sizeOf({required AppLocalizations loc, required int bytes}) => bytes < _
     ? loc.filePreviewMegabytes((bytes / _megabyte).round().toString())
     : loc.filePreviewGigabytes((bytes / _gigabyte).toStringAsFixed(1));
 
-/// [text] with [loadedBytes] in the unit [byteLength] shows in, never rounded
-/// up to more than is loaded.
+/// [text] with [loadedBytes] in the unit [byteLength] shows in, or with its own
+/// while it is smaller, never rounded up to more than is loaded.
 String _loadedOf({
   required AppLocalizations loc,
   required int loadedBytes,
   required int byteLength,
   required String Function(String loaded, String total) text,
 }) => text(
-  byteLength < _gigabyte
-      ? (loadedBytes ~/ _megabyte).toString()
-      : (loadedBytes ~/ (_gigabyte ~/ 10) / 10).toStringAsFixed(1),
+  switch (loadedBytes ~/ _megabyte) {
+    final megabytes when byteLength < _gigabyte => megabytes.toString(),
+    final megabytes when loadedBytes < _gigabyte => loc.filePreviewMegabytes(megabytes.toString()),
+    _ => (loadedBytes ~/ (_gigabyte ~/ 10) / 10).toStringAsFixed(1),
+  },
   _sizeOf(loc: loc, bytes: byteLength),
 );

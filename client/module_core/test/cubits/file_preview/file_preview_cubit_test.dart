@@ -256,6 +256,36 @@ void main() {
       expect(events.hasListener, isFalse);
     });
 
+    test("a cancel while the loaded file is about to show drops it", () async {
+      final cubit = await openLarge(
+        path: "/a/s.png",
+        kind: const LargeImageFile(mime: "image/png"),
+      );
+      final read = Completer<Uint8List>();
+      when(() => repository.readFile(filePath: "/tmp/p/file.png")).thenAnswer((_) => read.future);
+      when(() => repository.discardFile(filePath: "/tmp/p/file.png")).thenAnswer((_) async {});
+      cubit.loadAnyway();
+      events.add(const LargeFileFinished(filePath: "/tmp/p/file.png"));
+      await pumpEventQueue();
+
+      cubit.cancelLoading();
+      read.complete(Uint8List(1));
+      await pumpEventQueue();
+
+      expect(cubit.state, isA<FilePreviewOverLimit>());
+      verify(() => repository.discardFile(filePath: "/tmp/p/file.png")).called(1);
+    });
+
+    test("a second tap leaves only one load running", () async {
+      final cubit = await openLarge(path: "/a/tour.mp4", kind: const LargeVideoFile());
+      cubit.loadAnyway();
+      final first = events;
+      cubit.loadAnyway();
+
+      expect(first.hasListener, isFalse);
+      expect(events.hasListener, isTrue);
+    });
+
     test("explains why it stopped, and tries again with the changed size", () async {
       final cubit = await openLarge(path: "/a/tour.mp4", kind: const LargeVideoFile());
       for (final (event, state) in [

@@ -150,6 +150,20 @@ void main() {
       verify(cubit.loadMore).called(1);
     });
 
+    testWidgets("tells a small first part of gigabytes in megabytes", (tester) async {
+      await _pump(
+        tester,
+        path: "/a/server.log",
+        state: const FilePreviewShowsLongText(
+          content: "alpha",
+          loadedBytes: 1048576,
+          byteLength: 2100 * _megabyte,
+          more: LongTextIdle(),
+        ),
+      );
+      expect(find.text("First 1 MB of 2.1 GB"), findsOneWidget);
+    });
+
     testWidgets("keeps showing it while the connection is lost, and once it changed", (tester) async {
       await _pump(
         tester,

@@ -62,6 +62,8 @@ class FilePreviewCubit({
   /// Loads a file over the preview limit from its start, or the first part of
   /// a text. Also tries again after an interruption.
   void loadAnyway() {
+    // A second tap while the button fades out would leave the first running.
+    unawaited(_loading?.cancel());
     switch (_large) {
       case null:
         return;
@@ -80,6 +82,11 @@ class FilePreviewCubit({
   void cancelLoading() {
     final large = _large;
     if (large == null) return;
+    // Loaded just now, and about to show.
+    if (_filePath case final filePath?) {
+      _filePath = null;
+      unawaited(_discardFile(filePath: filePath));
+    }
     _stop(next: FilePreviewOverLimit(byteLength: large.byteLength));
   }
 
@@ -136,7 +143,8 @@ class FilePreviewCubit({
     } on Object catch (error, stackTrace) {
       next = _failed(error: error, stackTrace: stackTrace);
     }
-    if (!isClosed) emit(next);
+    // Closed or cancelled meanwhile.
+    if (!isClosed && _filePath == filePath) emit(next);
   }
 
   void _loadText() {

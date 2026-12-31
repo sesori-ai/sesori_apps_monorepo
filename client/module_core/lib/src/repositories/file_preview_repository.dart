@@ -14,6 +14,7 @@ import "../foundation/io/preview_file_storage.dart";
 import "../foundation/models/file_preview/file_load_event.dart";
 import "../foundation/models/file_preview/file_preview_result.dart";
 import "../foundation/platform/free_disk_space.dart";
+import "../foundation/platform/video_playback.dart";
 import "../logging/logging.dart";
 
 /// Loads read-only file previews from the connected bridge. Nothing is cached:
@@ -24,6 +25,7 @@ class FilePreviewRepository({
   required final FilesystemApi _api,
   required final PreviewFileStorage _files,
   required final FreeDiskSpace _diskSpace,
+  required final VideoPlayback _videoPlayback,
 }) {
   /// The images the bridge serves, by extension, with their MIME types.
   static const _imageMimeTypes = {
@@ -35,7 +37,12 @@ class FilePreviewRepository({
   };
 
   Future<FilePreviewResult> load({required OnlyComputer computer, required String path}) async {
-    return switch (await _api.readFilePreview(path: path, computer: computer)) {
+    final response = await _api.readFilePreview(
+      path: path,
+      computer: computer,
+      acceptsVideo: _videoPlayback.isSupported,
+    );
+    return switch (response) {
       SuccessResponse(:final data) => await _resultFor(path: path, response: data),
       // COMPATIBILITY 2026-10-27 (v1.10.2): a bridge without the
       // /filesystem/file route answers 404, while every outcome of a bridge
@@ -175,10 +182,12 @@ class FilePreviewRepository({
       case FilePreviewMissing():
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing);
       case FilePreviewTooLarge(:final byteLength?):
-        return FilePreviewOverLimitContent(
-          byteLength: byteLength,
-          kind: _kindOf(path: path),
-        );
+        final kind = _kindOf(path: path);
+        // The bridge calls a large .m4v too large also when it can't be played.
+        if (kind is LargeVideoFile && !_videoPlayback.isSupported) {
+          return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.unsupported);
+        }
+        return FilePreviewOverLimitContent(byteLength: byteLength, kind: kind);
       // A bridge that sends no size can't read the file in parts either.
       case FilePreviewTooLarge():
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge);

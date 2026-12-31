@@ -24,6 +24,11 @@ class _FreeSpace({required int free}) implements FreeDiskSpace {
   Future<int> freeBytes({required String folder}) async => _free;
 }
 
+class const _NoVideos() implements VideoPlayback {
+  @override
+  bool get isSupported => false;
+}
+
 const _computer = OnlyComputer(bridgeId: "bridge");
 const _path = "/a/tour.mp4";
 const _config = ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "bridge");
@@ -63,6 +68,7 @@ void main() {
           ),
         ),
         diskSpace: space,
+        videoPlayback: const _NoVideos(),
       ),
     );
   });

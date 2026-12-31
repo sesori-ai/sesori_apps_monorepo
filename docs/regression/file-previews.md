@@ -276,6 +276,7 @@ opens it in the system's default app; otherwise it shows a read-only preview.
 - `client/module_core/lib/src/foundation/io/preview_file_storage.dart`
 - `client/app/lib/core/platform/channel_free_disk_space.dart`
 - `client/desktop/lib/core/platform/desktop_free_disk_space.dart`
+- `client/module_core/lib/src/foundation/platform/video_playback.dart`
 - `client/module_app_ui/lib/src/features/session_detail/file_preview/large_file_views.dart`
 - `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`
 - `client/module_app_ui/lib/src/features/session_detail/file_preview/`
