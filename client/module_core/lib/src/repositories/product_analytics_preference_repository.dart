@@ -37,6 +37,8 @@ class ProductAnalyticsPreferenceRepository({
     };
   }
 
+  Future<void> deleteLocal({required String userId}) => _storage.delete(userId: userId);
+
   Future<ProductAnalyticsPreferenceRepositoryResult> fetch({required String userId}) async {
     final result = await _api.getPreference(userId: userId);
     return await (switch (result) {

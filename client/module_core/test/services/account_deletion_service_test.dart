@@ -1,0 +1,341 @@
+import "dart:async";
+import "dart:convert";
+import "dart:io" show ContentType;
+
+import "package:fake_async/fake_async.dart";
+import "package:http/http.dart" as http;
+import "package:http/testing.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/src/capabilities/relay/relay_device_signer.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  late _Server server;
+  late _AuthSession authSession;
+  late _AnalyticsPreferences analyticsPreferences;
+  late _DeviceSigner deviceSigner;
+  late MockUrlLauncher urlLauncher;
+  late AccountDeletionService service;
+
+  setUpAll(registerCoreFallbackValues);
+
+  setUp(() {
+    server = _Server();
+    authSession = _AuthSession();
+    analyticsPreferences = _AnalyticsPreferences();
+    when(() => analyticsPreferences.deleteLocal(userId: any(named: "userId"))).thenAnswer((_) async {});
+    deviceSigner = _DeviceSigner();
+    when(deviceSigner.forgetDeviceKey).thenAnswer((_) async {});
+    final tokenProvider = _TokenProvider();
+    when(() => tokenProvider.getFreshAccessToken(minTtl: any(named: "minTtl"))).thenAnswer((_) async => "token");
+    urlLauncher = MockUrlLauncher();
+    when(() => urlLauncher.launch(any())).thenAnswer((_) async => true);
+    service = AccountDeletionService(
+      repository: AccountDeletionRepository(
+        api: AccountDeletionApi(client: server),
+        deviceDescriptorProvider: _DeviceDescriptor(),
+      ),
+      analyticsPreferenceRepository: analyticsPreferences,
+      deviceSigner: deviceSigner,
+      authSession: authSession,
+      authTokenProvider: tokenProvider,
+      urlLauncher: urlLauncher,
+    );
+  });
+
+  group("offer", () {
+    for (final (name, status, extra, offered) in [
+      ("a server that has it", 200, {"accountDeletion": true}, true),
+      ("a server that switched it off", 200, {"accountDeletion": false}, false),
+      ("a server from before it", 200, <String, bool>{}, false),
+      ("a failing server", 500, {"accountDeletion": true}, false),
+    ]) {
+      test("$name: $offered", () async {
+        server.answers.add((status, {"user": testAuthUser().toJson(), ...extra}));
+        expect(await service.isOffered(), offered);
+      });
+    }
+  });
+
+  group("browser proof", () {
+    void answerStart() => server.answers.add((200, {"authUrl": "https://example.com/confirm", "expiresIn": 600}));
+
+    AccountProof? prove() => fakeAsync((async) {
+      AccountProof? result;
+      unawaited(service.proveInBrowser(isCancelled: () => false).then((value) => result = value));
+      async.elapse(const Duration(minutes: 1));
+      return result;
+    });
+
+    test("opens the page, waits through no result and a restart, and returns the pass", () {
+      answerStart();
+      server.answers.addAll([
+        (200, {"status": "pending"}),
+        (503, {"status": "error", "message": "service_restarting"}),
+        null,
+        (200, {"status": "complete", "deletionPass": "pass-1", "expiresIn": 600}),
+      ]);
+
+      expect(prove(), isA<AccountProofPassed>().having((it) => it.deletionPass, "pass", "pass-1"));
+
+      verify(() => urlLauncher.launch(Uri.parse("https://example.com/confirm"))).called(1);
+      final start = server.requests.first;
+      expect((start.method, start.url.path), ("POST", "/auth/account-deletion/browser"));
+      expect(jsonDecode(start.body), {
+        "clientType": "app_ios",
+        "device": {"name": "Test iPhone", "osVersion": "iOS 26.1", "appVersion": "2.0.4"},
+      });
+      final tokens = {for (final request in server.requests) request.headers["X-Sesori-Session-Token"]};
+      expect(tokens.single, matches(RegExp(r"^[0-9a-f]{64}$")));
+
+      // A finished attempt's token stays finished, so the next one is new.
+      server.requests.clear();
+      answerStart();
+      server.answers.add((200, {"status": "denied"}));
+      expect(prove(), isA<AccountProofWithdrawn>());
+      expect(tokens, isNot(contains(server.requests.first.headers["X-Sesori-Session-Token"])));
+    });
+
+    test("tells the results apart", () {
+      for (final (status, matcher) in [
+        ("different_account", isA<AccountProofDifferentAccount>()),
+        ("denied", isA<AccountProofWithdrawn>()),
+        ("expired", isA<AccountProofWithdrawn>()),
+        ("error", isA<AccountProofFailed>()),
+        ("something_new", isA<AccountProofFailed>()),
+      ]) {
+        answerStart();
+        server.answers.add((200, {"status": status}));
+        expect(prove(), matcher, reason: status);
+      }
+    });
+
+    test("a server without the route, and a page that didn't open, fail", () {
+      server.answers.add((404, {"error": "not_found"}));
+      expect(prove(), isA<AccountProofFailed>());
+
+      answerStart();
+      when(() => urlLauncher.launch(any())).thenAnswer((_) async => false);
+      expect(prove(), isA<AccountProofFailed>());
+    });
+
+    test(
+      "stops asking once cancelled or expired",
+      () => fakeAsync((async) {
+        server.answers.add((200, {"authUrl": "https://example.com/confirm", "expiresIn": 60}));
+        server.fallback = (200, {"status": "pending"});
+        var cancelled = false;
+        AccountProof? result;
+        unawaited(service.proveInBrowser(isCancelled: () => cancelled).then((value) => result = value));
+        async.elapse(const Duration(seconds: 10));
+        cancelled = true;
+        async.elapse(const Duration(seconds: 2));
+        expect(result, isA<AccountProofWithdrawn>());
+
+        server.answers.add((200, {"authUrl": "https://example.com/confirm", "expiresIn": 60}));
+        cancelled = false;
+        result = null;
+        unawaited(service.proveInBrowser(isCancelled: () => cancelled).then((value) => result = value));
+        async.elapse(const Duration(seconds: 62));
+        expect(result, isA<AccountProofWithdrawn>());
+      }),
+    );
+  });
+
+  group("direct proofs", () {
+    const appleProof = AppleSignInProof(idToken: "id-token", nonce: "nonce", authorizationCode: "code");
+
+    test("the password and Apple's sheet give a pass", () async {
+      server.answers.addAll([
+        (200, {"deletionPass": "pass-1", "expiresIn": 600}),
+        (200, {"deletionPass": "pass-2", "expiresIn": 600}),
+      ]);
+      expect(await service.proveWithPassword(password: "secret"), isA<AccountProofPassed>());
+      expect(await service.proveWithApple(proof: appleProof), isA<AccountProofPassed>());
+      expect(
+        {for (final request in server.requests) request.url.path: jsonDecode(request.body)},
+        {
+          "/auth/account-deletion/password": {"password": "secret"},
+          "/auth/account-deletion/apple": {"idToken": "id-token", "nonce": "nonce", "authorizationCode": "code"},
+        },
+      );
+    });
+
+    test("a rejected proof is a wrong password, but a failed Apple sign-in", () async {
+      server.fallback = (403, {"error": "proof_rejected"});
+      expect(await service.proveWithPassword(password: "wrong"), isA<AccountProofWrongPassword>());
+      expect(await service.proveWithApple(proof: appleProof), isA<AccountProofFailed>());
+    });
+
+    test("another Apple account, too many tries, an unknown code and no answer", () async {
+      server.answers.addAll([
+        (409, {"error": "different_account"}),
+        (429, {"error": "too_many_requests"}),
+        (400, {"error": "something_new"}),
+        null,
+      ]);
+      expect(await service.proveWithApple(proof: appleProof), isA<AccountProofDifferentAccount>());
+      expect(await service.proveWithPassword(password: "secret"), isA<AccountProofFailed>());
+      expect(await service.proveWithPassword(password: "secret"), isA<AccountProofFailed>());
+      expect(await service.proveWithPassword(password: "secret"), isA<AccountProofFailed>());
+    });
+  });
+
+  group("delete", () {
+    AccountDeletionOutcome? delete() => fakeAsync((async) {
+      AccountDeletionOutcome? result;
+      unawaited(service.deleteAccount(deletionPass: "pass-1").then((value) => result = value));
+      async.elapse(const Duration(minutes: 3));
+      return result;
+    });
+
+    void expectCleared({required bool cleared}) {
+      expect(authSession.cleared, cleared ? ["user-1"] : isEmpty);
+      if (cleared) {
+        verify(deviceSigner.forgetDeviceKey).called(1);
+        verify(() => analyticsPreferences.deleteLocal(userId: "user-1")).called(1);
+      } else {
+        verifyNever(deviceSigner.forgetDeviceKey);
+        verifyNever(() => analyticsPreferences.deleteLocal(userId: any(named: "userId")));
+        expect(service.deleted.value, isNull);
+      }
+    }
+
+    test("clears this device and announces it before the sign-out", () {
+      server.answers.add((200, {"status": "deleted", "appleAccess": "not_removed"}));
+      authSession.onClear = () => expect(service.deleted.value, AppleAccess.notRemoved);
+
+      expect(delete(), AccountDeletionOutcome.deleted);
+
+      expect(jsonDecode(server.requests.single.body), {"deletionPass": "pass-1"});
+      expectCleared(cleared: true);
+      service.dismissDeleted();
+      expect(service.deleted.value, isNull);
+    });
+
+    test("one clean-up that fails doesn't stop the others", () {
+      server.answers.add((200, {"status": "deleted", "appleAccess": "something_new"}));
+      when(deviceSigner.forgetDeviceKey).thenThrow(StateError("keychain"));
+      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(service.deleted.value, AppleAccess.unknown);
+      expectCleared(cleared: true);
+    });
+
+    test("sends it again when there was no answer", () {
+      server.answers.addAll([
+        null,
+        (200, {"status": "deleted", "appleAccess": "not_applicable"}),
+      ]);
+      expect(delete(), AccountDeletionOutcome.deleted);
+      expect(server.requests, hasLength(2));
+      expectCleared(cleared: true);
+    });
+
+    test("a session that ends after an unanswered request means it's deleted", () {
+      server.answers.add(null);
+      server.onRequest = () {
+        if (server.requests.length > 1) authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+      };
+      server.fallback = (401, {"error": "unauthorized"});
+      expect(delete(), AccountDeletionOutcome.deleted);
+      expectCleared(cleared: true);
+    });
+
+    test("a session that ended elsewhere before any request arrived isn't a deletion", () {
+      server.onRequest = () => authSession.state = const AuthState.unauthenticated(sessionEnded: true);
+      server.fallback = (401, {"error": "unauthorized"});
+      expect(delete(), AccountDeletionOutcome.failed);
+      expectCleared(cleared: false);
+    });
+
+    test("a refusal deletes nothing here, and says whether the pass still counts", () {
+      for (final (status, code, outcome) in [
+        (403, "deletion_pass_invalid", AccountDeletionOutcome.passInvalid),
+        (500, "internal", AccountDeletionOutcome.failed),
+        (404, "not_found", AccountDeletionOutcome.failed),
+      ]) {
+        server.requests.clear();
+        server.answers.add((status, {"error": code}));
+        expect(delete(), outcome, reason: code);
+        expect(server.requests, hasLength(1));
+        expectCleared(cleared: false);
+      }
+    });
+
+    test("gives up after a while without any answer", () {
+      expect(delete(), AccountDeletionOutcome.failed);
+      expect(server.requests, hasLength(4));
+      expectCleared(cleared: false);
+    });
+  });
+}
+
+/// Answers in order; null and an empty list are a lost connection.
+class _Server() extends Fake implements AuthenticatedHttpApiClient {
+  final List<(int, Map<String, Object?>)?> answers = [];
+  final List<http.Request> requests = [];
+  (int, Map<String, Object?>)? fallback;
+  void Function()? onRequest;
+
+  late final HttpApiClient _client = HttpApiClient(
+    MockClient((request) async {
+      requests.add(request);
+      onRequest?.call();
+      final answer = answers.isEmpty ? fallback : answers.removeAt(0);
+      if (answer == null) throw http.ClientException("no answer");
+      return http.Response(jsonEncode(answer.$2), answer.$1);
+    }),
+  );
+
+  @override
+  Future<ApiResponse<T>> get<T>(
+    Uri url, {
+    required T Function(dynamic json) fromJson,
+    Map<String, String>? headers,
+    ContentType? contentType,
+    bool logBody = false,
+  }) => _client.get(url, fromJson: fromJson, headers: headers);
+
+  @override
+  Future<ApiResponse<T>> post<T>(
+    Uri url, {
+    required T Function(dynamic json) fromJson,
+    Map<String, String>? headers,
+    required Object? body,
+    ContentType? contentType,
+    bool logBody = false,
+  }) => _client.post(url, fromJson: fromJson, headers: headers, body: body);
+}
+
+class _AuthSession() extends Fake implements AuthSession {
+  AuthState state = AuthState.authenticated(user: testAuthUser());
+  final List<String> cleared = [];
+  void Function()? onClear;
+
+  @override
+  AuthState get currentState => state;
+
+  @override
+  Future<void> clearDeletedAccount({required String userId}) async {
+    onClear?.call();
+    cleared.add(userId);
+  }
+}
+
+class _AnalyticsPreferences() extends Mock implements ProductAnalyticsPreferenceRepository;
+
+class _DeviceSigner() extends Mock implements RelayDeviceSigner;
+
+class _TokenProvider() extends Mock implements AuthTokenProvider;
+
+class _DeviceDescriptor() implements OAuthDeviceDescriptorProvider {
+  @override
+  Future<OAuthDeviceDescriptor> describe() async => const OAuthDeviceDescriptor(
+    clientType: AuthClientType.appIos,
+    device: DeviceInfo(name: "Test iPhone", osVersion: "iOS 26.1", appVersion: "2.0.4"),
+  );
+}

@@ -72,4 +72,11 @@ abstract interface class AuthSession() {
   /// Does NOT call the auth server — other devices remain authenticated.
   /// Use for simple sign-out on this device.
   Future<void> logoutCurrentDevice();
+
+  /// Signs out of the account [userId], which the server has just deleted, and
+  /// removes what logout keeps: the last sign-in provider and the id kept after
+  /// a session that ended. Another account signed in meanwhile stays.
+  ///
+  /// Never throws: the account is gone, so this always ends signed out.
+  Future<void> clearDeletedAccount({required String userId});
 }

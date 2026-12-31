@@ -53,7 +53,14 @@ class DesktopLogoutOrchestrator({
   final AuthSession _authSession = authSession;
   Future<DesktopLogoutOutcome>? _activeLogout;
 
-  Future<DesktopLogoutOutcome> logoutCurrentDevice() {
+  Future<DesktopLogoutOutcome> logoutCurrentDevice() => _run(accountDeleted: false);
+
+  /// Ends what is left of an account the server deleted and this app has
+  /// already signed out of: the supervised bridge and its registration here.
+  /// Nothing about it stops at a failure, as there is no session to go back to.
+  Future<void> finishAccountDeletion() => _run(accountDeleted: true);
+
+  Future<DesktopLogoutOutcome> _run({required bool accountDeleted}) {
     final Future<DesktopLogoutOutcome>? existing = _activeLogout;
     if (existing != null) {
       return existing;
@@ -62,6 +69,7 @@ class DesktopLogoutOrchestrator({
     final attentionCleanup = _suspendAndClearAttentionForLogout();
     final Future<DesktopLogoutOutcome> rawOperation = _performLogout(
       attentionCleanup: attentionCleanup,
+      accountDeleted: accountDeleted,
     );
     final joinedOperation = _joinAttentionCleanup(
       logoutOperation: rawOperation,
@@ -109,13 +117,16 @@ class DesktopLogoutOrchestrator({
     }
   }
 
-  Future<DesktopLogoutOutcome> _performLogout({required Future<void> attentionCleanup}) async {
+  Future<DesktopLogoutOutcome> _performLogout({
+    required Future<void> attentionCleanup,
+    required bool accountDeleted,
+  }) async {
     _instanceService.cancelPendingBridgeRestore();
     try {
       await _instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off);
     } on Object catch (error, stackTrace) {
-      logw("Desktop logout stopped because bridge Off could not be persisted", error, stackTrace);
-      return DesktopLogoutOutcome.desiredStatePersistenceFailed;
+      logw("Desktop logout: bridge Off could not be persisted", error, stackTrace);
+      if (!accountDeleted) return DesktopLogoutOutcome.desiredStatePersistenceFailed;
     }
 
     bool bridgeStopped = false;
@@ -150,7 +161,13 @@ class DesktopLogoutOrchestrator({
       await stopRequest.completion;
       bridgeStopped = true;
     } on Object catch (error, stackTrace) {
-      logw("Desktop logout stopped because the supervised bridge could not stop", error, stackTrace);
+      logw("Desktop logout: the supervised bridge could not stop", error, stackTrace);
+    }
+
+    if (accountDeleted) {
+      await _forgetRegisteredBridge();
+      await attentionCleanup;
+      return DesktopLogoutOutcome.completed;
     }
 
     // This attempt is intentionally independent of both the control command
@@ -199,6 +216,17 @@ class DesktopLogoutOrchestrator({
       await _productAnalyticsService.resumeAfterFailedLogout();
     } on Object catch (error, stackTrace) {
       logw("Failed to resume product analytics after desktop logout failed", error, stackTrace);
+    }
+  }
+
+  /// The server deleted the registration together with its account.
+  Future<void> _forgetRegisteredBridge() async {
+    final BridgeRegistrationRecord? registration = _statusTracker.registeredBridge;
+    if (registration == null) return;
+    try {
+      await _statusTracker.clearBridgeId(registration: registration);
+    } on Object catch (error, stackTrace) {
+      logw("Failed to clear the deleted account's desktop bridge id", error, stackTrace);
     }
   }
 

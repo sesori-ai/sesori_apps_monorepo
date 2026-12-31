@@ -19,6 +19,9 @@ final class _MapSecureStorage() implements SecureStorageRepository {
   }
 
   @override
+  Future<void> delete({required SecretStorageKey key}) async => values.remove(key);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -35,6 +38,19 @@ final class _RecordingEnrollment() implements DeviceKeyEnrollment {
 
 void main() {
   final crypto = RelayCryptoService();
+
+  test("a forgotten device key is gone, and the next exchange creates another", () async {
+    final storage = _MapSecureStorage();
+    final signer = DeviceKeyRelaySigner(storage: storage, enrollment: _RecordingEnrollment(), cryptoService: crypto);
+    final phoneEphemeralKey = await (await crypto.generateKeyPair()).extractPublicKey();
+    final first = await signer.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey, forceEnrollment: false);
+
+    await signer.forgetDeviceKey();
+    expect(storage.values, isEmpty);
+
+    final second = await signer.signKeyExchange(phoneEphemeralKey: phoneEphemeralKey, forceEnrollment: false);
+    expect(second.deviceKey, isNot(first.deviceKey));
+  });
 
   test("creates the device key seed once, reuses it, and enrolls the key before signing", () async {
     final storage = _MapSecureStorage();

@@ -104,6 +104,31 @@ void main() {
     expect(statusTracker.status.bridgeId, isNull);
   });
 
+  for (final stops in [true, false]) {
+    test("a deleted account's bridge stops and is forgotten without asking the server (stops: $stops)", () async {
+      statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: _userA.id);
+      await pumpEventQueue();
+      when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+      when(() => controlCommandService.unregisterAndExit()).thenAnswer((_) {});
+      if (stops) {
+        when(() => processService.requestStopForLogout()).thenReturn(_unregisterStopRequest());
+      } else {
+        when(() => processService.requestStopForLogout()).thenThrow(StateError("helper remained alive"));
+      }
+
+      final finished = orchestrator.finishAccountDeletion();
+      expect(logoutTracker.status, DesktopLogoutStatus.inProgress);
+      await finished;
+
+      verify(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off)).called(1);
+      verify(() => processService.requestStopForLogout()).called(1);
+      expect(bridgeIdStorage.bridgeId, isNull);
+      verifyNever(() => bridgeRepository.deleteBridge(bridgeId: any(named: "bridgeId")));
+      verifyNever(() => authSession.logoutCurrentDevice());
+      expect(logoutTracker.status, DesktopLogoutStatus.idle);
+    });
+  }
+
   test("falls back to ordinary shutdown when unregister delivery fails", () async {
     final List<String> operations = <String>[];
     statusTracker.handleRegistered(bridgeId: "bridge-delivery-failed", accountId: _userA.id);

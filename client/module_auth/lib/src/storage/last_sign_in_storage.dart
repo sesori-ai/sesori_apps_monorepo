@@ -25,6 +25,8 @@ class LastSignInStorage({required final SecureStorageRepository _storage}) {
     }
   }
 
+  Future<void> clear() => _storage.delete(key: AuthSecretKey.lastSignInProvider);
+
   Future<AuthProvider?> read() async {
     try {
       return AuthProvider.fromKey(await _storage.read(key: AuthSecretKey.lastSignInProvider));

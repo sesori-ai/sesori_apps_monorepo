@@ -887,6 +887,34 @@ class AuthManager(
     await _clearLocalAuthState(generation: generation);
   }
 
+  @override
+  Future<void> clearDeletedAccount({required String userId}) async {
+    if (_authState.value case AuthAuthenticated(:final user) when user.id != userId) return;
+    final int generation = _beginLocalLogout();
+    try {
+      await _clearLocalAuthState(generation: generation);
+    } on Object catch (error, stackTrace) {
+      developer.log(
+        "Failed to clear the deleted account's session",
+        error: error,
+        stackTrace: stackTrace,
+        name: "sesori_auth",
+      );
+      if (_isCurrentGeneration(generation: generation)) _authState.add(const AuthState.unauthenticated());
+    }
+    await _keyDirectory.forgetEnrolledKey();
+    try {
+      await _lastSignInStorage.clear();
+    } on Object catch (error, stackTrace) {
+      developer.log(
+        "Failed to clear the deleted account's sign-in provider",
+        error: error,
+        stackTrace: stackTrace,
+        name: "sesori_auth",
+      );
+    }
+  }
+
   Future<void> _clearLocalAuthState({required int generation}) {
     return _mutationLock.run(
       action: () async {
