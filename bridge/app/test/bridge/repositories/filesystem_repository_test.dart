@@ -647,16 +647,13 @@ void main() {
     test("judges and reads one opened file, even when another takes its path", () {
       large("core", first: 0);
       File("${tempDir.path}/other").writeAsBytesSync(Uint8List(maxFilePreviewBytes + 1)..fillRange(0, 9, 1));
-      final swapped = FilesystemRepository(
-        filesystemApi: _SwappingFilesystemApi(replacement: "${tempDir.path}/other"),
-        permissionValidator: const FilesystemPermissionValidator(),
-        driveRootsApi: windowsDriveRootsApi,
+
+      final result = IOOverrides.runWithIOOverrides(
+        () => part("core", part: 3),
+        _SwappingFiles(replacement: "${tempDir.path}/other"),
       );
 
-      expect(
-        swapped.readFilePart(absolutePath: "${tempDir.path}/core", part: 3),
-        const FilePartResponse.unsupported(),
-      );
+      expect(result, const FilePartResponse.unsupported());
       expect(File("${tempDir.path}/core").lengthSync(), maxFilePreviewBytes + 1);
       // Windows does not replace a file that is open.
     }, testOn: "!windows");
@@ -779,14 +776,26 @@ void main() {
   });
 }
 
-/// Moves the file at [replacement] over each file it opens.
-class _SwappingFilesystemApi({required final String replacement}) extends FilesystemApi {
+/// Moves the file at [replacement] over each file right after it is opened.
+final class _SwappingFiles({required final String replacement}) extends IOOverrides {
   @override
-  RandomAccessFile openFileForReading({required String path}) {
-    final file = super.openFileForReading(path: path);
-    File(replacement).renameSync(path);
-    return file;
+  File createFile(String path) =>
+      _SwappingFile(file: super.createFile(path), replacement: super.createFile(replacement));
+}
+
+class _SwappingFile({required final File file, required final File replacement}) implements File {
+  @override
+  FileStat statSync() => file.statSync();
+
+  @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) {
+    final opened = file.openSync(mode: mode);
+    replacement.renameSync(file.path);
+    return opened;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Fake whose link resolution answers with [resolve].
@@ -927,10 +936,10 @@ class _PermissionDeniedFilesystemApi() implements FilesystemApi {
   int fileLength({required String path}) => throw UnimplementedError();
 
   @override
-  FileStat fileStat({required String path}) => throw UnimplementedError();
-
-  @override
-  RandomAccessFile openFileForReading({required String path}) => throw UnimplementedError();
+  ({int byteLength, DateTime modified, List<Uint8List> ranges}) readFileRanges({
+    required String path,
+    required List<({int start, int length})> ranges,
+  }) => throw UnimplementedError();
 
   @override
   String resolveDirectoryPath({required String path}) => throw UnimplementedError();

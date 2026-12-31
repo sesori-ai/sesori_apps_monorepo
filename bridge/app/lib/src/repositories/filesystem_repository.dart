@@ -1,7 +1,6 @@
 import "dart:async" show TimeoutException;
 import "dart:convert";
 import "dart:io";
-import "dart:math" show max, min;
 import "dart:typed_data";
 
 import "package:path/path.dart" as p;
@@ -342,47 +341,26 @@ class FilesystemRepository({
       read: () {
         if (!isMedia && _isBinary(extension: extension, bytes: const [])) return const FilePartResponse.unsupported();
 
-        // Right before opening: a file that changes from here on has another
-        // mark in the next part.
-        final modified = _filesystemApi.fileStat(path: absolutePath).modified;
-        // The size and all bytes come from this one opened file, so a file
-        // swapped in meanwhile is never judged by the other's content.
-        final file = _filesystemApi.openFileForReading(path: absolutePath);
-        try {
-          final byteLength = file.lengthSync();
-          if (byteLength <= _previewLimitOf(extension: extension)) return const FilePartResponse.withinLimit();
-          final bytes = _readPart(file: file, part: part, byteLength: byteLength);
-          if (!isMedia) {
-            final first = part == 0 ? bytes : _readPart(file: file, part: 0, byteLength: byteLength);
-            if (_isBinary(extension: extension, bytes: first) || _isBinary(extension: extension, bytes: bytes)) {
-              return const FilePartResponse.unsupported();
-            }
-          }
-          return FilePartResponse.part(
-            base64: base64Encode(bytes),
-            byteLength: byteLength,
-            changeMark: "$byteLength-${modified.millisecondsSinceEpoch}",
-          );
-        } finally {
-          file.closeSync();
+        ({int start, int length}) rangeOf({required int part}) => (start: part * filePartBytes, length: filePartBytes);
+        // Read before the limit is known; what may not be shown is dropped.
+        final (:byteLength, :modified, :ranges) = _filesystemApi.readFileRanges(
+          path: absolutePath,
+          ranges: [
+            if (!isMedia && part != 0) rangeOf(part: 0),
+            rangeOf(part: part),
+          ],
+        );
+        if (byteLength <= _previewLimitOf(extension: extension)) return const FilePartResponse.withinLimit();
+        if (!isMedia && ranges.any((bytes) => _isBinary(extension: extension, bytes: bytes))) {
+          return const FilePartResponse.unsupported();
         }
+        return FilePartResponse.part(
+          base64: base64Encode(ranges.last),
+          byteLength: byteLength,
+          changeMark: "$byteLength-${modified.millisecondsSinceEpoch}",
+        );
       },
     );
-  }
-
-  /// All bytes of part [part] of [file], which is [byteLength] long. One read
-  /// may return fewer than asked for.
-  Uint8List _readPart({required RandomAccessFile file, required int part, required int byteLength}) {
-    final start = part * filePartBytes;
-    final bytes = Uint8List(min(filePartBytes, max(0, byteLength - start)));
-    file.setPositionSync(start);
-    var filled = 0;
-    while (filled < bytes.length) {
-      final count = file.readIntoSync(bytes, filled);
-      if (count == 0) break;
-      filled += count;
-    }
-    return Uint8List.sublistView(bytes, 0, filled);
   }
 
   /// The largest file with [extension] that a preview returns whole.
