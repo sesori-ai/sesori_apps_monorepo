@@ -107,6 +107,10 @@ reaches the backend so the turn continues.
   last: until the answer ends, and for that chat until it has been idle for a while
   or Codex restarts. When Codex asked for nothing the card says "Codex didn't say
   which access it wants". Failure signal: an internal method name on the card.
+- A Codex approval for an added server's tool is labelled `server: tool`. It shows
+  Codex's question, then the tool and every argument, whole, with secret-named ones
+  as `[REDACTED]`. Failure signal: `mcpServer/elicitation/request` on the card, or a
+  question without the arguments.
 - MCP typed form requests use one shared overlay on both shells. Numeric typing
   remains raw until submission; optional omission stays distinct from false, zero
   and empty text. Validation retains drafts and focus, while closing sends no reply.

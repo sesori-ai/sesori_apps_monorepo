@@ -912,7 +912,10 @@ void main() {
 
         final asked = emitted.single as BridgeSsePermissionAsked;
         expect(asked.sessionID, equals("t-3"));
-        expect(asked.description, equals("    Allow Calendar to create an event?"));
+        expect(
+          asked.description,
+          equals("Allow Calendar to create an event\\?\n\n    codex_apps: calendar_create_event"),
+        );
         expect(asked.allowAlways, isTrue);
         expect(registry.pendingPermissionsForSession(sessionId: "t-3"), hasLength(1));
         expect(registry.pendingPermissionsForSession(sessionId: "t-3").single.allowAlways, isTrue);
@@ -959,7 +962,7 @@ void main() {
                 {"name": "note", "value": "Keep *this*\nsecond line", "display_name": "note"},
               ],
             },
-            "message": "Allow the notes MCP server to run tool \"delete_note\"?",
+            "message": 'Allow the notes MCP server to run tool "delete_note"?',
             "requestedSchema": {"type": "object", "properties": <String, Object?>{}},
           },
         ),
@@ -967,9 +970,10 @@ void main() {
       await pump();
       final asked = emitted.single as BridgeSsePermissionAsked;
       expect(asked.tool, "notes: delete_note");
+      expect(registry.pendingPermissionsForSession(sessionId: "t-3").single.tool, "notes: delete_note");
       expect(
         asked.description,
-        "Allow the notes MCP server to run tool \\\"delete\\_note\\\"\\?\n\n"
+        'Allow the notes MCP server to run tool \\"delete\\_note\\"\\?\n\n'
         "    notes: delete_note\n    id: n_1_\n    note: Keep *this*\n      second line\n    api_token: [REDACTED]",
       );
     });
