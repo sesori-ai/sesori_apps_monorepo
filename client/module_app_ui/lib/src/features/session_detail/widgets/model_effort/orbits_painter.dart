@@ -407,7 +407,7 @@ final class OrbitsPainter({
         );
       }
       final label = labels.rays[levelIndex];
-      final start = geometry.pointAt(radius: radii.first + OrbitGeometry.labelGap * geometry.scale, angle: angle);
+      final start = geometry.pointAt(radius: geometry.wordRadii[levelIndex], angle: angle);
       canvas
         ..save()
         ..translate(start.dx, start.dy)

@@ -144,6 +144,7 @@ OrbitGeometry _geometry(WidgetTester tester, {required ModelOrbits orbits}) {
     accountRect: null,
     // Only dots are located through this geometry.
     nameLengths: [for (final _ in orbits.rings) 0],
+    wordLengths: [for (final _ in orbits.levels) 23],
   );
 }
 

@@ -17,6 +17,7 @@ OrbitGeometry _geometry({required ModelOrbits orbits, Size size = const Size(393
   fastToggleRect: Rect.fromLTWH(size.width - 14 - 88, 592, 88, 36),
   accountRect: null,
   nameLengths: [for (final _ in orbits.rings) 60],
+  wordLengths: [for (final _ in orbits.levels) 23],
 );
 
 void main() {
@@ -37,6 +38,53 @@ void main() {
       expect(seven.first, 10);
       expect(seven.last, closeTo(84, 1e-9));
       expect(OrbitGeometry.rayAnglesFor(levelCount: 0), isEmpty);
+    });
+  });
+
+  group("level words", () {
+    const levels = EffortLevel.values;
+    final everyLevel = orbits.copyWith(levels: levels);
+    // The word lengths the app draws, from OFF to PERSISTENT, rounded up.
+    const wordLengths = [22.0, 48.0, 25.0, 45.0, 29.0, 38.0, 23.0, 36.0, 67.0];
+
+    for (final (name, size, origin) in [
+      ("a 393 pt phone", const Size(393, 700), const Offset(33.5, 610)),
+      ("a 320 pt phone", const Size(320, 520), const Offset(33.5, 430.5)),
+      ("a phone in landscape", const Size(852, 393), const Offset(33.5, 303.5)),
+      ("a low phone in landscape", const Size(780, 360), const Offset(33.5, 270.5)),
+    ]) {
+      test("stay on screen and clear of the dots on $name", () {
+        final geometry = OrbitGeometry(
+          orbits: everyLevel,
+          origin: origin,
+          size: size,
+          fastToggleRect: null,
+          accountRect: null,
+          nameLengths: [for (final _ in orbits.rings) 60],
+          wordLengths: wordLengths,
+        );
+        for (final (index, angle) in geometry.rayAngles.indexed) {
+          final start = geometry.wordRadii[index];
+          expect(start - geometry.ringRadii.first, greaterThanOrEqualTo(12 - 1e-9));
+          final end = geometry.pointAt(radius: start + wordLengths[index], angle: angle);
+          expect((Offset.zero & size).contains(end), isTrue, reason: levels[index].wireId);
+        }
+      });
+    }
+
+    test("shorten the gap rather than move the rings on a 393 pt phone", () {
+      final geometry = OrbitGeometry(
+        orbits: everyLevel,
+        origin: const Offset(33.5, 610),
+        size: const Size(393, 700),
+        fastToggleRect: null,
+        accountRect: null,
+        nameLengths: [for (final _ in orbits.rings) 60],
+        wordLengths: wordLengths,
+      );
+      expect(geometry.scale, 1);
+      expect(geometry.wordRadii.first, 335);
+      expect(geometry.wordRadii[1], lessThan(335));
     });
   });
 

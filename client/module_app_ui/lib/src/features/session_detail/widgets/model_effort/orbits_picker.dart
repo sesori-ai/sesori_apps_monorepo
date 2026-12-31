@@ -131,6 +131,9 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
   static const Size _fastToggleSize = Size(88, 36);
   static const Size _accountSize = Size(200, 36);
 
+  /// The largest text the fixed-size corner pills have room for.
+  static const double _maxPillTextScale = 1.5;
+
   late final AnimationController _hotFade = AnimationController(vsync: this, duration: OrbitsMotion.hotFade);
 
   /// The fast-mode state as toggled here, since the route does not rebuild
@@ -183,6 +186,7 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
     size: size,
     // The bold face is the longer one.
     nameLengths: [for (final name in labels.chosenNames) name.length],
+    wordLengths: [for (final word in labels.rays) word.width],
     fastToggleRect: _showsFastToggle
         ? Rect.fromLTWH(
             size.width - widget.anchorRect.left - _fastToggleSize.width,
@@ -404,7 +408,10 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
                   rect: fastToggleRect,
                   child: FadeTransition(
                     opacity: widget.animation,
-                    child: _FastToggleFace(control: _fastMode, palette: palette),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _maxPillTextScale,
+                      child: _FastToggleFace(control: _fastMode, palette: palette),
+                    ),
                   ),
                 ),
               if (accountRect != null && account != null)
@@ -412,7 +419,10 @@ class _OrbitsPickerState() extends State<OrbitsPicker> with SingleTickerProvider
                   rect: accountRect,
                   child: FadeTransition(
                     opacity: widget.animation,
-                    child: _AccountFace(label: account.label, palette: palette),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _maxPillTextScale,
+                      child: _AccountFace(label: account.label, palette: palette),
+                    ),
                   ),
                 ),
               ..._semanticTargets(geometry: geometry),

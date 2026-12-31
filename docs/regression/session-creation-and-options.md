@@ -249,8 +249,10 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   The strongest level sits near the vertical, right after the name, the weakest near the horizontal; five levels fan
   from 10° to 82°, about 47 pt apart on the innermost ring. The choice is an ink ring with a centre dot; a trail runs
   from the weakest level up to it with solid dots, every other dot hollow. Dark mode tints hollow dots and the "All N
-  models" pill as beads lighter than the track. Up to eight levels fit a ring. Entry is a ripple of about 0.34 s with
-  no overshoot, a plain fade under reduced motion; small overlays shrink the rings.
+  models" pill as beads lighter than the track. Up to nine levels fit a ring. Entry is a ripple of about 0.34 s with
+  no overshoot, a plain fade under reduced motion; small overlays shrink the rings. Every level word stays on screen,
+  also in landscape down to about 360 pt high: a word near the edge first moves closer to the rings, then the rings
+  shrink. The fast toggle and the account pill keep their text inside at every text size.
 - The rings are the latest model of each family, up to four, in order of first appearance, the same representatives
   the model list shows; the selected model joins when absent, taking the fourth's place if needed. A catalog without
   families (Claude Code today) gets its first four models.
