@@ -416,6 +416,13 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     };
   }
 
+  /// Loads for a tap on the Prompts screen. Closing the screen cancels the move.
+  Future<LoadThroughOutcome> _loadForPrompts({required String messageId, required int seq}) async {
+    final outcome = await _loadMessage(messageId: messageId, seq: seq);
+    if (mounted && _prompts == null) context.read<MessageWindowCubit>().cancelOpening();
+    return outcome;
+  }
+
   /// Opens the part around the prompt pinned above an old part.
   Future<LoadThroughOutcome> _openPromptAbove({required String messageId, required int seq}) async {
     final outcome = await _loadMessage(messageId: messageId, seq: seq);
@@ -798,7 +805,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
                           isLoadEarlierBusy: promptsState.isLoadingOlderMessages || promptsState.isRefreshing,
                           autofocusSearch: pageChrome != null,
                           onPromptTap: _returnToPrompt,
-                          onLoadThrough: _loadMessage,
+                          onLoadThrough: _loadForPrompts,
                           onClose: _closePrompts,
                         ),
                       ),

@@ -65,7 +65,7 @@ class const MessageWindowSwitcher({
             child: window == null
                 ? const SizedBox.shrink()
                 : MessageWindowTranscript(
-                    key: ValueKey(window.loaded.messageId),
+                    key: ValueKey(window.loaded.opening),
                     window: window,
                     builder: windowBuilder,
                   ),
