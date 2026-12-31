@@ -230,14 +230,18 @@ class DutyScriptService({
           secret = found;
       }
       final stateDirectory = await _states.prepare(profileId: duty.profileId, dutyId: duty.id);
+      final outputKey = "duty-script-${duty.id}";
+      if (secret != null) await _markUsed(secretId: secret.id);
+      final outputFolder = await _commands.reserveOutput(outputKey: outputKey);
       if (secret != null) {
-        await _markUsed(secretId: secret.id);
+        // The last thing awaited before the script starts.
         final cleared = await _secretRuns.secretToStartWith(
           agentId: due.owner.id,
           secretId: secret.id,
           approved: approved,
         );
         if (cleared == null) {
+          await _commands.deleteOutput(outputKey: outputKey);
           // The next run asks for a new owner, or says the secret is gone.
           final asksAgain =
               await _agents.agentById(agentId: due.owner.id) != null && _secrets.find(id: secret.id) != null;
@@ -246,7 +250,8 @@ class DutyScriptService({
         }
       }
       final result = await _commands.runForResult(
-        outputKey: "duty-script-${duty.id}",
+        outputKey: outputKey,
+        folder: outputFolder,
         command: due.script,
         workingDirectory: folder,
         timeout: timeout,

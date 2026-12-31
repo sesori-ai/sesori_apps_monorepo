@@ -36,14 +36,31 @@ class ScheduledCommandService({
     );
   }
 
-  /// Runs [command] in [workingDirectory] with [environment] added to the
-  /// bridge's own, kills it after [timeout], and returns how it ended, for a
-  /// caller that reads the output itself. Nothing names its output files, so
-  /// they are deleted with the [outputKey] folder once it ends: no other run
-  /// may use that key meanwhile. Never throws, like [run]. With [redactor],
-  /// its output is redacted before anything writes or keeps it.
+  /// Makes the folder under [outputKey] that [runForResult] writes a command's
+  /// output to. Apart from it, so a caller can decide whether the command may
+  /// run at the last moment; one that doesn't run it calls [deleteOutput].
+  Future<String> reserveOutput({required String outputKey}) => _outputs.reserveFolder(sessionId: outputKey);
+
+  /// Best-effort: deletes the [outputKey] folder and only logs a failure.
+  Future<void> deleteOutput({required String outputKey}) async {
+    try {
+      await _outputs.deleteSessions(sessionIds: [outputKey]);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not delete the command output of $outputKey", error, stackTrace);
+    }
+  }
+
+  /// Runs [command] in [workingDirectory] with its output in [folder], which
+  /// [reserveOutput] made for [outputKey], and [environment] added to the
+  /// bridge's own. It starts at once, with nothing awaited before. Kills it
+  /// after [timeout], and returns how it ended, for a caller that reads the
+  /// output itself. Nothing names its output files, so they are deleted with
+  /// the [outputKey] folder once it ends: no other run may use that key
+  /// meanwhile. Never throws, like [run]. With [redactor], its output is
+  /// redacted before anything writes or keeps it.
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -53,6 +70,7 @@ class ScheduledCommandService({
     return _tracked(
       run: _runThenDelete(
         outputKey: outputKey,
+        folder: folder,
         command: command,
         workingDirectory: workingDirectory,
         timeout: timeout,
@@ -95,6 +113,7 @@ class ScheduledCommandService({
   }) async {
     final result = await _runOrFailure(
       outputKey: outputKey,
+      folder: null,
       command: command,
       workingDirectory: workingDirectory,
       timeout: timeout,
@@ -107,6 +126,7 @@ class ScheduledCommandService({
 
   Future<ScheduledCommandResult> _runThenDelete({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -115,22 +135,21 @@ class ScheduledCommandService({
   }) async {
     final result = await _runOrFailure(
       outputKey: outputKey,
+      folder: folder,
       command: command,
       workingDirectory: workingDirectory,
       timeout: timeout,
       environment: environment,
       redactor: redactor,
     );
-    try {
-      await _outputs.deleteSessions(sessionIds: [outputKey]);
-    } on Object catch (error, stackTrace) {
-      Log.w("Could not delete the command output of $outputKey", error, stackTrace);
-    }
+    await deleteOutput(outputKey: outputKey);
     return result;
   }
 
+  /// Makes a folder for the output when [folder] is null.
   Future<ScheduledCommandResult> _runOrFailure({
     required String outputKey,
+    required String? folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -138,9 +157,8 @@ class ScheduledCommandService({
     required OutputRedactor? redactor,
   }) async {
     try {
-      final folder = await _outputs.reserveFolder(sessionId: outputKey);
       return await _commands.run(
-        folder: folder,
+        folder: folder ?? await reserveOutput(outputKey: outputKey),
         command: command,
         workingDirectory: workingDirectory,
         environment: environment,

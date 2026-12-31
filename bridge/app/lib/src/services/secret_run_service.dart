@@ -464,8 +464,10 @@ class SecretRunService({
     required bool approved,
   }) async {
     if (await _agents.agentById(agentId: agentId) == null) return null;
-    if (!approved && !await _secrets.runsWithoutAsking(id: secretId, agentId: agentId)) return null;
-    return _secrets.find(id: secretId);
+    // Nothing is awaited from here to a start.
+    if (approved || _secrets.isAllowedNow(id: secretId, agentId: agentId)) return _secrets.find(id: secretId);
+    await _secrets.endOverTimes(id: secretId);
+    return null;
   }
 
   /// Whether the agent that asked for [run] was retired since, as when the

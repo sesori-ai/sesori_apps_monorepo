@@ -1281,6 +1281,52 @@ void main() {
       expect(inbox.filed, hasLength(1));
     });
 
+    for (final (name, end) in [
+      ("time runs out", (void Function() expire) async => expire()),
+      (
+        "Always allow is taken back",
+        (void Function() _) => secrets.service.setAlwaysAllowed(id: "sec-key", alwaysAllowed: false),
+      ),
+      ("owner is retired", (void Function() _) => agents.retire(agentId: seo.id)),
+    ]) {
+      test("a run whose $name while its output folder is made starts nothing and leaves no folder", () async {
+        final isTimed = name == "time runs out";
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: !isTimed,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        final start = DateTime.utc(2026, 5, 4, 10);
+        var time = start;
+        final reserved = <String>[];
+        await withClock(Clock(() => time), () async {
+          if (isTimed) {
+            await secrets.service.allowForTime(
+              id: "sec-key",
+              agentIds: {seo.id},
+              duration: const Duration(hours: 1),
+            );
+          }
+          scripts.whileReserving = () async {
+            reserved.addAll(scripts.reserved);
+            await end(() => time = start.add(const Duration(hours: 1)));
+          };
+          await runDueAt(at: now);
+        });
+
+        expect(reserved, ["duty-script-${duty.id}"]);
+        expect(scripts.runs, isEmpty);
+        expect(scripts.reserved, isEmpty);
+        expect(
+          inbox.filed,
+          hasLength(name == "owner is retired" ? 0 : 1),
+          reason: "asks again while its owner is there",
+        );
+      });
+    }
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
@@ -1677,9 +1723,24 @@ class _ScriptCommands() implements ScheduledCommandService {
   final List<OutputRedactor?> redactors = [];
   Future<void>? hold;
 
+  /// The output folders made and not deleted yet, by their keys.
+  final Set<String> reserved = {};
+  Future<void> Function() whileReserving = () async {};
+
+  @override
+  Future<String> reserveOutput({required String outputKey}) async {
+    reserved.add(outputKey);
+    await whileReserving();
+    return "/output/$outputKey";
+  }
+
+  @override
+  Future<void> deleteOutput({required String outputKey}) async => reserved.remove(outputKey);
+
   @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -1710,8 +1771,15 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
   Duration? shortTimeout;
 
   @override
+  Future<String> reserveOutput({required String outputKey}) => _commands.reserveOutput(outputKey: outputKey);
+
+  @override
+  Future<void> deleteOutput({required String outputKey}) => _commands.deleteOutput(outputKey: outputKey);
+
+  @override
   Future<ScheduledCommandResult> runForResult({
     required String outputKey,
+    required String folder,
     required String command,
     required String workingDirectory,
     required Duration timeout,
@@ -1720,6 +1788,7 @@ class _AwaitableCommands({required final ScheduledCommandService _commands}) imp
   }) {
     final run = _commands.runForResult(
       outputKey: outputKey,
+      folder: folder,
       command: command,
       workingDirectory: workingDirectory,
       timeout: shortTimeout ?? timeout,

@@ -223,6 +223,12 @@ class SecretService({
   /// [id], may run with it now without asking the user.
   Future<bool> runsWithoutAsking({required String id, required String agentId}) async {
     await endOverTimes(id: id);
+    return isAllowedNow(id: id, agentId: agentId);
+  }
+
+  /// [runsWithoutAsking] with nothing awaited, for a last look right before a
+  /// start. It does not keep that a time is over; [endOverTimes] does.
+  bool isAllowedNow({required String id, required String agentId}) {
     final secret = find(id: id);
     return switch (secret?.permission) {
       null => false,
