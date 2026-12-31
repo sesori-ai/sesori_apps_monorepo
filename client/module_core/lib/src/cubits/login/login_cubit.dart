@@ -1,6 +1,8 @@
 import "dart:async";
+import "dart:io" show TlsException;
 
 import "package:bloc/bloc.dart";
+import "package:http/http.dart" show ClientException;
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -192,6 +194,10 @@ class LoginCubit({
     }
     loge("$description failed", error, stackTrace);
     switch (error) {
+      // No flow has started yet, so the request itself timed out, not the user.
+      case TimeoutException() when attempt is _PendingLoginAttempt:
+        _reportFailedAttempt(attempt: attempt, cause: LoginAttemptFailureCause.unknown);
+        emit(const LoginState.failed(reason: LoginFailedReason.serverUnreachable));
       case TimeoutException() || OAuthFlowExpired():
         _reportFailedAttempt(
           attempt: attempt,
@@ -203,9 +209,17 @@ class LoginCubit({
         emit(const LoginState.failed(reason: LoginFailedReason.declined));
       default:
         _reportFailedAttempt(attempt: attempt, cause: LoginAttemptFailureCause.unknown);
-        emit(const LoginState.failed(reason: LoginFailedReason.unknown));
+        emit(LoginState.failed(reason: _requestFailureReason(error: error)));
     }
   }
+
+  /// Why a sign-in request failed: whether the server never answered, or
+  /// anything else.
+  LoginFailedReason _requestFailureReason({required Object error}) => switch (error) {
+    // package:http wraps a lost connection, but not one lost during the TLS handshake.
+    ClientException() || TlsException() || TimeoutException() => LoginFailedReason.serverUnreachable,
+    _ => LoginFailedReason.unknown,
+  };
 
   void onMissingFormKey() {
     emit(const LoginState.failed(reason: LoginFailedReason.unknown));
@@ -267,7 +281,7 @@ class LoginCubit({
       loge("Apple login failed", e, st);
       if (!_ownsAttempt(attempt: loginAttempt)) return false;
       _reportFailedAttempt(attempt: loginAttempt, cause: LoginAttemptFailureCause.authentication);
-      emit(const LoginState.failed(reason: LoginFailedReason.unknown));
+      emit(LoginState.failed(reason: _requestFailureReason(error: e)));
       return false;
     }
   }
@@ -298,7 +312,7 @@ class LoginCubit({
       loge("Email login failed", e, st);
       if (!_ownsAttempt(attempt: attempt)) return false;
       _reportFailedAttempt(attempt: attempt, cause: LoginAttemptFailureCause.authentication);
-      emit(const LoginState.failed(reason: LoginFailedReason.unknown));
+      emit(LoginState.failed(reason: _requestFailureReason(error: e)));
       return false;
     }
   }

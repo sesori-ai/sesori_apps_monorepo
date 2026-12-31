@@ -1,6 +1,8 @@
 import "dart:async";
+import "dart:io" show HandshakeException;
 
 import "package:bloc_test/bloc_test.dart";
+import "package:http/http.dart" show ClientException;
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart"
     show AuthLoginResult, OAuthFlowDenied, OAuthFlowExpired, OAuthFlowProvider, OAuthHandoff, SavedOAuthFlow;
@@ -564,6 +566,82 @@ void main() {
         verifyFailedCause(LoginAttemptFailureCause.cancelled);
         await cubit.close();
       });
+    });
+
+    group("Why a sign-in request failed", () {
+      final cases = <({String name, Exception error, LoginFailedReason reason})>[
+        (
+          name: "a lost connection",
+          error: ClientException("Connection refused"),
+          reason: LoginFailedReason.serverUnreachable,
+        ),
+        (
+          name: "a connection lost in the TLS handshake",
+          error: const HandshakeException("Connection terminated during handshake"),
+          reason: LoginFailedReason.serverUnreachable,
+        ),
+        (
+          name: "a request timeout",
+          error: TimeoutException("request timeout"),
+          reason: LoginFailedReason.serverUnreachable,
+        ),
+        (name: "a server error", error: Exception("HTTP 500"), reason: LoginFailedReason.unknown),
+      ];
+
+      for (final (:name, :error, :reason) in cases) {
+        void expectFailed({
+          required LoginCubit cubit,
+          required AuthProvider provider,
+          required LoginAttemptFailureCause cause,
+        }) {
+          expect(cubit.state, isA<LoginFailed>().having((state) => state.reason, "reason", reason));
+          verify(
+            () => mockInstallationAnalyticsService.loginAttemptFailed(provider: provider, cause: cause),
+          ).called(1);
+        }
+
+        test("browser: $name is ${reason.name}", () async {
+          when(
+            () => mockOAuthFlowProvider.startOAuthFlow(provider: any(named: "provider")),
+          ).thenAnswer((_) => Future.error(error));
+          final cubit = buildCubit();
+
+          await cubit.loginWithProvider(AuthProvider.google);
+
+          expectFailed(cubit: cubit, provider: AuthProvider.google, cause: LoginAttemptFailureCause.unknown);
+          await cubit.close();
+        });
+
+        test("native Apple: $name is ${reason.name}", () async {
+          when(
+            () => mockAuthSession.loginWithApple(
+              idToken: any(named: "idToken"),
+              nonce: any(named: "nonce"),
+            ),
+          ).thenAnswer((_) => Future.error(error));
+          final cubit = buildCubit();
+
+          await cubit.loginWithApple(attempt: cubit.beginAppleLoginAttempt(), idToken: "token", nonce: "nonce");
+
+          expectFailed(cubit: cubit, provider: AuthProvider.apple, cause: LoginAttemptFailureCause.authentication);
+          await cubit.close();
+        });
+
+        test("email: $name is ${reason.name}", () async {
+          when(
+            () => mockAuthSession.loginWithEmail(
+              email: any(named: "email"),
+              password: any(named: "password"),
+            ),
+          ).thenAnswer((_) => Future.error(error));
+          final cubit = buildCubit();
+
+          await cubit.loginWithEmail(email: "test@example.com", password: "password123");
+
+          expectFailed(cubit: cubit, provider: AuthProvider.email, cause: LoginAttemptFailureCause.authentication);
+          await cubit.close();
+        });
+      }
     });
 
     group("Email Login", () {

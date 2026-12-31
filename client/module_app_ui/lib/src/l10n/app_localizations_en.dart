@@ -2888,10 +2888,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signIn => 'Sign in';
 
   @override
-  String get loginAuthenticationFailedTitle => 'Authentication failed';
+  String get loginAuthenticationFailedTitle => 'Sign-in failed';
 
   @override
-  String get loginError => 'Sign in failed. Please try again.';
+  String get loginError => 'Please try again.';
+
+  @override
+  String get loginServerUnreachable => 'Couldn\'t reach Sesori. Check your connection and try again.';
 
   @override
   String get loginAuthenticating => 'Signing in...';

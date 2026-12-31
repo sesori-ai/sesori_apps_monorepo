@@ -6,5 +6,8 @@ enum LoginFailedReason() {
   emailRequired,
   passwordRequired,
   appleIdTokenMissing,
+
+  /// The request never got an answer from the sign-in server.
+  serverUnreachable,
   unknown,
 }

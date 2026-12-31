@@ -4855,14 +4855,20 @@ abstract class AppLocalizations {
   /// No description provided for @loginAuthenticationFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Authentication failed'**
+  /// **'Sign-in failed'**
   String get loginAuthenticationFailedTitle;
 
   /// No description provided for @loginError.
   ///
   /// In en, this message translates to:
-  /// **'Sign in failed. Please try again.'**
+  /// **'Please try again.'**
   String get loginError;
+
+  /// No description provided for @loginServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Sesori. Check your connection and try again.'**
+  String get loginServerUnreachable;
 
   /// No description provided for @loginAuthenticating.
   ///

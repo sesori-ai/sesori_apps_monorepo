@@ -246,11 +246,16 @@ void main() {
       ),
       (
         const LoginState.failed(reason: LoginFailedReason.unknown),
-        "Authentication failed",
-        "Sign in failed. Please try again.",
+        "Sign-in failed",
+        "Please try again.",
+      ),
+      (
+        const LoginState.failed(reason: LoginFailedReason.serverUnreachable),
+        "Sign-in failed",
+        "Couldn't reach Sesori. Check your connection and try again.",
       ),
     ]) {
-      testWidgets("“$title” shows above the re-enabled buttons without moving them", (tester) async {
+      testWidgets("“$title: $message” shows above the re-enabled buttons without moving them", (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpLogin(tester, state: const LoginState.idle());
         final github = find.widgetWithText(PregoButtonsSolid, "Continue with GitHub");
@@ -498,7 +503,7 @@ void main() {
 
       expect(find.byType(EmailLoginForm), findsNothing);
       expect(find.text("Continue with GitHub"), findsOneWidget);
-      expect(find.text("Sign in failed. Please try again."), findsNothing);
+      expect(find.text("Please try again."), findsNothing);
       verify(() => cubit.onDismissedLoginFailureError()).called(2);
     });
   });
