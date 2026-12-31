@@ -337,6 +337,28 @@ void main() {
       expect(emitted.single, isA<BridgeSsePermissionAsked>());
     });
 
+    test("a command shows without Cursor's backticks around it", () async {
+      for (final (id, title) in const [(31, "`echo `date``"), (32, "`"), (33, "a `b`")]) {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": id,
+          "method": "session/request_permission",
+          "params": {
+            "sessionId": "s1",
+            "toolCall": {"kind": "execute", "title": title},
+            "options": [
+              {"optionId": "ok", "kind": "allow_once"},
+            ],
+          },
+        });
+      }
+      await pump();
+      expect(
+        emitted.whereType<BridgeSsePermissionAsked>().map((event) => event.description),
+        ["    echo `date`", "    `", "    a `b`"],
+      );
+    });
+
     test("cursor/generate_image request is acked and forwarded as a notification", () async {
       // Live cursor-agent calls connection.extMethod("cursor/generate_image", …)
       // which is a JSON-RPC *request* (with id), not a notification — despite the

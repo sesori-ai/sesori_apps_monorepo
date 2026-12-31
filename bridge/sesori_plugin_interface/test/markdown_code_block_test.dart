@@ -1,3 +1,7 @@
+import "dart:convert";
+import "dart:math";
+
+import "package:markdown/markdown.dart" as md;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -23,9 +27,51 @@ void main() {
     "tag characters": ("a\u{E0041}b", "    a⟨U+E0041⟩b"),
     "other scripts and emoji": ("echo șțâ 日本 שלום 🚀", "    echo șțâ 日本 שלום 🚀"),
     "only hidden characters": ("\ufeff", "    ⟨U+FEFF⟩"),
+    "a table divider under the first line": (
+      "\n\necho a\n-|\nls | wc\n-|",
+      "    \n    \n    echo a\n    -⟨U+007C⟩\n    ls | wc\n    -|",
+    ),
+    "a table divider as the first line": ("-|\necho a", "    -⟨U+007C⟩\n    echo a"),
     "blank text": (" \n ", ""),
   };
   for (final MapEntry(key: name, value: (text, block)) in cases.entries) {
     test(name, () => expect(markdownCodeBlock(text: text), block));
   }
+
+  test("the app's reader shows any text as one code block, character for character", () {
+    const pieces = [
+      ..._words,
+      ..._words,
+      "\n", "\n", "\n", " ", "    ", "\t", "-", "|", "|", ":", "-|", ":-:|", "|---|---|", "- | -", //
+      "`", "```", "~~~", "*", "_", "#", ">", "- ", "1. ", "===", "---", "<b>", "<!--", "</script>", "<pre>", "&amp;",
+      "[a]: b", "[^1]: c", r"\", r"\|", "[ ]", "https://a.b", ":x:", "\r\n", "\r", "\u202e", "\u2028", "\f", "\u0085",
+    ];
+    final random = Random(3934);
+    for (var i = 0; i < 20000; i++) {
+      final text = [for (var n = random.nextInt(14) + 1; n > 0; n--) pieces[random.nextInt(pieces.length)]].join();
+      final block = markdownCodeBlock(text: text);
+      if (block.isEmpty) {
+        expect(text.trim(), isEmpty);
+        continue;
+      }
+      final before = i.isEven;
+      // Set up like the app's Markdown view.
+      final nodes = md.Document(
+        encodeHtml: false,
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+      ).parseLines(const LineSplitter().convert("${before ? "Words before.\n\n" : ""}$block\n\nWords after."));
+      expect(nodes, hasLength(before ? 3 : 2), reason: jsonEncode(text));
+      final node = nodes[before ? 1 : 0];
+      expect(node, isA<md.Element>().having((element) => element.tag, "tag", "pre"), reason: jsonEncode(text));
+      expect(_comparable(node.textContent), _comparable(visibleText(text: text)), reason: jsonEncode(text));
+    }
+  });
 }
+
+const _words = ["echo", "a", "ls", "rm x", "touch made-up"];
+
+/// Blank lines around the text don't show, and a divider's `|` is written out.
+String _comparable(String text) => text
+    .replaceAll("⟨U+007C⟩", "|")
+    .replaceFirst(RegExp(r"^([ \t]*\n)+"), "")
+    .replaceFirst(RegExp(r"(\n[ \t]*)+$"), "");

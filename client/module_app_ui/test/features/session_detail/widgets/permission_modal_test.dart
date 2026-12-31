@@ -256,7 +256,9 @@ void main() {
   testWidgets("shows a command block character for character", (tester) async {
     const command =
         "echo *a* _b_ `c` ~~d~~ [x](y) <b> &amp; \\* https://example.com\n"
+        "-⟨U+007C⟩\n"
         "```\n"
+        "-|\n"
         "\n"
         "# e\n"
         "\tif | f |⟨U+202E⟩\n"

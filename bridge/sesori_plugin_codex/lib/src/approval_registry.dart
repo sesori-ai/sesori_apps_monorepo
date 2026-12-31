@@ -614,10 +614,15 @@ class ApprovalRegistry({
     final cwd = entry.params["cwd"];
     return [
       markdownCodeBlock(text: command),
-      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: visibleText(text: cwd))}",
-      if (reason != null && reason.isNotEmpty) visibleText(text: reason),
+      if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: _oneLine(text: cwd))}",
+      if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
     ].join("\n\n");
   }
+
+  /// [text] with its line breaks and tabs written out too: a blank line would
+  /// end the code span.
+  static String _oneLine({required String text}) =>
+      visibleText(text: text).replaceAll("\n", "⟨U+000A⟩").replaceAll("\t", "⟨U+0009⟩");
 
   /// Wraps [text] in a Markdown code span whose backtick fence is longer than
   /// any backtick run inside it, so the text renders literally.

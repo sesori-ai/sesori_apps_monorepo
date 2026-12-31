@@ -117,15 +117,16 @@ void main() {
             "itemId": "i-1",
             "startedAtMs": 0,
             "command": "ls\u00a0-a",
-            "cwd": "/work\u200b",
-            "reason": "look\u202e around",
+            "cwd": "/work\u200b\n\n    rm x",
+            "reason": "    look\u202e *around*",
           },
         ),
       );
       await pump();
       expect(
         (emitted.single as BridgeSsePermissionAsked).description,
-        "    ls⟨U+00A0⟩-a\n\nWorking directory: `/work⟨U+200B⟩`\n\nlook⟨U+202E⟩ around",
+        "    ls⟨U+00A0⟩-a\n\nWorking directory: `/work⟨U+200B⟩⟨U+000A⟩⟨U+000A⟩    rm x`\n\n"
+        r"look⟨U\+202E⟩ \*around\*",
       );
     });
 

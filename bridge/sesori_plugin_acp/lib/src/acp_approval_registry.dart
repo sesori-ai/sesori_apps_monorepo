@@ -1,3 +1,4 @@
+import "package:meta/meta.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "acp_pending_registry.dart";
@@ -310,9 +311,16 @@ class AcpApprovalRegistry({
     }
   }
 
+  /// What a permission request is about, from its tool call's [title].
+  @protected
+  String permissionSubject({required String title, required String? kind}) => title;
+
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
-    final subject = _str(toolCall["title"]) ?? _str(toolCall["toolCallId"]);
+    final title = _str(toolCall["title"]);
+    final subject = title == null
+        ? _str(toolCall["toolCallId"])
+        : permissionSubject(title: title, kind: _str(toolCall["kind"]));
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
       description: subject == null ? "permission requested" : markdownCodeBlock(text: subject),
