@@ -60,6 +60,7 @@ void main() {
     sessionId: "seo-session",
     pause: null,
     retiredAt: null,
+    outage: null,
   );
 
   const profile = SesoriProfileSummary(
@@ -157,6 +158,7 @@ void main() {
       const Stream<AgentsState>.empty(),
       initialState: const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
+        sesoriOutage: null,
         agents: [AgentsRow(agent: seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
         retired: [],
       ),

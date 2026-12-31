@@ -43,6 +43,7 @@ class AgentDetailCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _agentsSubscription;
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
   late final StreamSubscription<SesoriAiShown> _aiSubscription;
@@ -97,6 +98,9 @@ class AgentDetailCubit({
     _statusSubscription = _connectionService.status
         .skip(1)
         .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(_load()));
+    _agentsSubscription = _connectionService.events
+        .where((event) => event.data is SesoriProfilesChanged)
         .listen((_) => unawaited(_load()));
     _pullRequestsSubscription = _connectionService.events
         .where((event) => event.data is SesoriPullRequestWatchesChanged)
@@ -544,6 +548,7 @@ class AgentDetailCubit({
     await _accountSubscription?.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
+    await _agentsSubscription.cancel();
     await _pullRequestsSubscription.cancel();
     await _workSubscription.cancel();
     await _aiSubscription.cancel();

@@ -342,6 +342,7 @@ void main() {
             sessionId: "codex-session",
             pause: null,
             retiredAt: null,
+            outage: null,
           ),
         ),
       );
@@ -445,6 +446,7 @@ void main() {
           sessionNumber: sessionNumber,
           pause: null,
           retiredAt: null,
+          outage: null,
         );
 
     test(
@@ -458,7 +460,8 @@ void main() {
           (_) async => ApiResponse.success(sesoriSession(id: "seo-codex", pluginId: "codex", model: null)),
         );
         when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
-          (_) async => ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true)),
+          (_) async =>
+              ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, orchestratorOutage: null)),
         );
         final writes = createService().of(target: "seo");
         await writes.reload();

@@ -24,6 +24,7 @@ const _seo = SesoriAgentSummary(
   sessionId: "s-seo",
   pause: null,
   retiredAt: null,
+  outage: null,
 );
 const _support = SesoriAgentSummary(
   id: "support",
@@ -34,6 +35,7 @@ const _support = SesoriAgentSummary(
   sessionId: "s-support",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "waiting on your to-do"),
   retiredAt: null,
+  outage: null,
 );
 
 SesoriSkill _skill({required String name, required String? learnedBy}) => SesoriSkill(

@@ -15,6 +15,8 @@ final _billing = agentSummary(
   pause: const SesoriAgentPauseSummary(pausedAt: 1, reason: "waiting on your to-do"),
 );
 
+SesoriAgentList _list(List<SesoriAgentSummary> agents) => SesoriAgentList(agents: agents, orchestratorOutage: null);
+
 void main() {
   late MockSesoriProfileService profileService;
   late MockAgentsRepository agentsRepository;
@@ -56,10 +58,11 @@ void main() {
     when(() => connectionService.events).thenAnswer((_) => events.stream);
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success([_seo, _billing]),
+    when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(_list([_seo, _billing])),
     );
-    when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
+    when(() => agentsRepository.loadAgentList(profileId: "work"))
+        .thenAnswer((_) async => ApiResponse.success(_list([])));
     when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
       (_) async => ApiResponse.success(
         SesoriCalendar(
@@ -101,6 +104,7 @@ void main() {
       cubit.state,
       AgentsState.loaded(
         sesori: const SesoriAgentActivity.working(backgroundTasks: 2),
+        sesoriOutage: null,
         agents: [
           AgentsRow(agent: _seo, activity: const SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: 20),
           AgentsRow(agent: _billing, activity: const SesoriAgentActivity.idle(), nextDueAt: null),
@@ -112,8 +116,8 @@ void main() {
 
   test("lists retired agents apart, without an activity or duties", () async {
     final retired = _billing.copyWith(retiredAt: 7);
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success([_seo, retired]),
+    when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(_list([_seo, retired])),
     );
     final cubit = createCubit();
     await pumpEventQueue();
@@ -148,15 +152,15 @@ void main() {
 
     sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
     await pumpEventQueue();
-    verifyNever(() => agentsRepository.listAgents(profileId: "main"));
+    verifyNever(() => agentsRepository.loadAgentList(profileId: "main"));
 
     sseEventTracker.emitSessionActivity(runningSessions(["billing-session"]));
     await pumpEventQueue();
-    verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
+    verify(() => agentsRepository.loadAgentList(profileId: "main")).called(1);
 
     sseEventTracker.emitSessionActivity(const {});
     await pumpEventQueue();
-    verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
+    verify(() => agentsRepository.loadAgentList(profileId: "main")).called(1);
   });
 
   test("shows an agent's new name and label once the Sesori turn that changed them ends", () async {
@@ -166,8 +170,8 @@ void main() {
     await pumpEventQueue();
 
     final renamed = _seo.copyWith(name: "Search", label: "growth");
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success([renamed, _billing]),
+    when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(_list([renamed, _billing])),
     );
     sseEventTracker.emitSessionActivity(const {});
     await pumpEventQueue();
@@ -177,17 +181,43 @@ void main() {
 
   test("lists an agent created while the Sesori turn that created it still runs", () async {
     sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
+    when(() => agentsRepository.loadAgentList(profileId: "main"))
+        .thenAnswer((_) async => ApiResponse.success(_list([_seo])));
     final cubit = createCubit();
     await pumpEventQueue();
 
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success([_seo, _billing]),
+    when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(_list([_seo, _billing])),
     );
     events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
     await pumpEventQueue();
 
     expect([for (final row in (cubit.state as AgentsLoaded).agents) row.agent], [_seo, _billing]);
+  });
+
+  test("shows why Sesori and an agent can't work, until the bridge says that changed", () async {
+    const usedUp = SesoriAgentOutage.usedUp(resetAt: 5, limitedModel: null);
+    final cubit = createCubit();
+    await pumpEventQueue();
+    (SesoriAgentOutage?, SesoriAgentOutage?) shown() => switch (cubit.state) {
+      AgentsLoaded(:final sesoriOutage, :final agents) => (sesoriOutage, agents.first.agent.outage),
+      AgentsLoading() || AgentsLoadFailed() => fail("the list is loaded"),
+    };
+    expect(shown(), (null, null));
+
+    for (final (sesori, agent) in [(usedUp, const SesoriAgentOutage.failed()), (null, null)]) {
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async => ApiResponse.success(
+          SesoriAgentList(
+            agents: [_seo.copyWith(outage: agent)],
+            orchestratorOutage: sesori,
+          ),
+        ),
+      );
+      events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+      await pumpEventQueue();
+      expect(shown(), (sesori, agent));
+    }
   });
 
   test("lists the agents without next fires when the calendar fails", () async {
@@ -201,17 +231,18 @@ void main() {
   });
 
   test("shows a failed first load until a refresh succeeds, then keeps the list through failures", () async {
-    when(() => agentsRepository.listAgents(profileId: "main"))
+    when(() => agentsRepository.loadAgentList(profileId: "main"))
         .thenAnswer((_) async => ApiResponse.error(GenericError()));
     final cubit = createCubit();
     await pumpEventQueue();
     expect(cubit.state, const AgentsState.loadFailed());
 
-    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
+    when(() => agentsRepository.loadAgentList(profileId: "main"))
+        .thenAnswer((_) async => ApiResponse.success(_list([_seo])));
     expect(await cubit.refresh(), isTrue);
     expect(cubit.state, isA<AgentsLoaded>());
 
-    when(() => agentsRepository.listAgents(profileId: "main"))
+    when(() => agentsRepository.loadAgentList(profileId: "main"))
         .thenAnswer((_) async => ApiResponse.error(GenericError()));
     status.add(connectedStatus());
     await pumpEventQueue();
@@ -234,7 +265,7 @@ void main() {
 
     expect(states, [
       const AgentsState.loading(),
-      const AgentsState.loaded(sesori: null, agents: [], retired: []),
+      const AgentsState.loaded(sesori: null, sesoriOutage: null, agents: [], retired: []),
     ]);
   });
 }

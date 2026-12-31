@@ -39,6 +39,7 @@ const _seo = SesoriAgentSummary(
   sessionId: "s-seo",
   pause: null,
   retiredAt: null,
+  outage: null,
 );
 
 final _consoleSkill = SesoriSkill(

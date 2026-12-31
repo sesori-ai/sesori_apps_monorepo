@@ -32,6 +32,7 @@ import "package:sesori_bridge/src/repositories/home_folder_access_repository.dar
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
@@ -3626,6 +3627,11 @@ void main() {
 
   test("GET /agents lists one profile's agents, and needs the profile", () async {
     final seo = await createAgent(name: "SEO");
+    final resetAt = DateTime.utc(2026, 12, 8, 18, 30);
+    outages.listed.addAll({
+      "orchestrator-a": AgentOutage.usedUp(resetAt: resetAt, limitedModel: "Opus"),
+      seo.sessionId: const AgentOutage.failed(),
+    });
     await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Done for now"});
     final handler = GetAgentsHandler(agents: service);
 
@@ -3656,6 +3662,7 @@ void main() {
               reason: "Done for now",
             ),
             retiredAt: null,
+            outage: const SesoriAgentOutage.failed(),
           ),
         ],
         supportsSetModel: true,
@@ -3664,6 +3671,10 @@ void main() {
           SesoriEligibleHarness(pluginId: "other", name: "other", available: true, unavailableReason: null),
         ],
         supportsSetAccount: true,
+        orchestratorOutage: SesoriAgentOutage.usedUp(
+          resetAt: resetAt.millisecondsSinceEpoch,
+          limitedModel: "Opus",
+        ),
       ),
     );
     final other = await get("/agents?profile=$profileB");

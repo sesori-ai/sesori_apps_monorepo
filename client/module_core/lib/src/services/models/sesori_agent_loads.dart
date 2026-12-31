@@ -32,6 +32,10 @@ abstract class SesoriAgentRoster with _$SesoriAgentRoster {
   const factory({
     required List<SesoriAgentSummary> agents,
     required Map<String, int> nextDueAt,
+
+    /// Why Sesori, the profile's orchestrator, can't work right now, if the
+    /// bridge knows of anything.
+    required SesoriAgentOutage? orchestratorOutage,
   }) = _SesoriAgentRoster;
 }
 

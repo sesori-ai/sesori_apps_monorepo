@@ -18,6 +18,9 @@ sealed class AgentsState with _$AgentsState {
     /// restarts.
     required SesoriAgentActivity? sesori,
 
+    /// Why Sesori can't work right now, if the bridge knows of anything.
+    required SesoriAgentOutage? sesoriOutage,
+
     /// The agents on the roster, oldest first.
     required List<AgentsRow> agents,
 

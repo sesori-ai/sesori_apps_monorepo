@@ -50,6 +50,31 @@ class AgentOutageService({
   /// One write after the other, so a [settle] never brings back what [forget] deletes.
   Future<void> _lastWrite = Future.value();
 
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires once the outage of Sesori or an agent began, ended or passed its
+  /// reset, so every surface lists the agents anew.
+  Stream<void> get changes => _changes.stream;
+
+  /// Fires [changes] at the reset of each outage [outageOf] answered with last.
+  final Map<String, Timer> _resets = {};
+
+  Future<void> dispose() async {
+    for (final timer in _resets.values) {
+      timer.cancel();
+    }
+    _resets.clear();
+    await _changes.close();
+  }
+
+  void _noteChange() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  /// Notes that the user or Sesori picked a model for a session: one model's
+  /// limit may no longer cover its agent, or cover it again.
+  void noteModelPicked() => _noteChange();
+
   _Watch? _watchOf({required String sessionId}) =>
       _agents.isPivotSession(sessionId: sessionId) ? _watches.putIfAbsent(sessionId, _Watch.new) : null;
 
@@ -147,7 +172,10 @@ class AgentOutageService({
     _watches.remove(sessionId);
     return _write(
       sessionId: sessionId,
-      body: () => _outages.remove(sessionId: sessionId),
+      body: () async {
+        await _outages.remove(sessionId: sessionId);
+        _noteChange();
+      },
     );
   }
 
@@ -180,9 +208,11 @@ class AgentOutageService({
         // After a push that failed, the next failed turn tries it again.
         if (outage is! AgentOutageUsedUp || !await _notifyPhone(sesori: agent, outage: outage)) return;
         await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
       case SesoriAgentRole.agent:
         final notice = await _outageNotice(agent: agent, outage: outage);
         await _outages.write(sessionId: agent.sessionId, outage: outage);
+        _noteChange();
         await _tell(agent: agent, notice: notice);
     }
   }
@@ -191,6 +221,7 @@ class AgentOutageService({
     final known = await _outages.read(sessionId: agent.sessionId);
     if (known == null) return;
     await _outages.remove(sessionId: agent.sessionId);
+    _noteChange();
     // On another model it never stopped working.
     if (known is AgentOutageUsedUp && !await _isCovered(agent: agent, limitedModel: known.limitedModel)) return;
     switch (agent.role) {
@@ -293,14 +324,24 @@ class AgentOutageService({
         : AgentOutageEnd.continuingIsOff;
   }
 
+  /// What keeps [agent] from working right now, if anything is known to.
+  /// [changes] fires once its reset passes.
+  Future<AgentOutage?> outageOf({required SesoriAgent agent}) async {
+    final known = await _outages.read(sessionId: agent.sessionId);
+    final outage = known != null && await _isCurrent(agent: agent, outage: known) ? known : null;
+    _resets.remove(agent.sessionId)?.cancel();
+    if (outage case AgentOutageUsedUp(:final resetAt?) when !_changes.isClosed) {
+      _resets[agent.sessionId] = Timer(resetAt.difference(clock.now()), _noteChange);
+    }
+    return outage;
+  }
+
   /// What list_agents says of [agent]'s login, and of its outage if any.
   Future<({String account, String? outage})> statusOf({required SesoriAgent agent}) async {
-    final outage = await _outages.read(sessionId: agent.sessionId);
+    final outage = await outageOf(agent: agent);
     return (
       account: await _accountName(agent: agent),
-      outage: outage != null && await _isCurrent(agent: agent, outage: outage)
-          ? _texts.status(outage: outage, now: clock.now())
-          : null,
+      outage: outage == null ? null : _texts.status(outage: outage, now: clock.now()),
     );
   }
 

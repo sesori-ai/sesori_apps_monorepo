@@ -199,8 +199,10 @@ class _AgentPageState() extends State<_AgentPage> {
       titleMode: PregoTopNavigationTitleMode.inline,
       subtitleText: switch (state) {
         AgentDetailLoaded(:final agent, :final activity) => [
-          ...sesoriAgentStateParts(loc: loc, agent: agent, activity: activity),
-          PregoBrandLogo.displayNameFor(agent.pluginId),
+          ...sesoriAgentStateParts(context: context, agent: agent, activity: activity),
+          // The one line has little room; the AI chip below names the harness too.
+          if (!SesoriAgentState.ofAgent(agent: agent, activity: activity).isOutage)
+            PregoBrandLogo.displayNameFor(agent.pluginId),
         ].join(" · "),
         AgentDetailLoading() || AgentDetailLoadFailed() || AgentDetailMissing() => null,
       },

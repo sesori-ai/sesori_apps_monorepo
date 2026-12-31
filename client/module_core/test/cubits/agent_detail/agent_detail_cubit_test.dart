@@ -217,12 +217,16 @@ void main() {
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
     when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
-      (_) async =>
-          ApiResponse.success(SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude])),
+      (_) async => ApiResponse.success(
+        SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude], orchestratorOutage: null),
+      ),
     );
     when(
       () => agentsRepository.loadAgentList(profileId: "work"),
-    ).thenAnswer((_) async => ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true)));
+    ).thenAnswer(
+      (_) async =>
+          ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true, orchestratorOutage: null)),
+    );
     when(() => agentsRepository.loadWork(agentId: "seo"))
         .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
     when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
@@ -409,8 +413,14 @@ void main() {
       () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work"),
     ).thenAnswer((_) async {
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
-        (_) async =>
-            ApiResponse.success(SesoriAgentList(agents: [moved], supportsSetModel: true, harnesses: [_codex, _claude])),
+        (_) async => ApiResponse.success(
+          SesoriAgentList(
+            agents: [moved],
+            supportsSetModel: true,
+            harnesses: [_codex, _claude],
+            orchestratorOutage: null,
+          ),
+        ),
       );
       return AgentHarnessSwitched(agent: moved);
     });
@@ -455,7 +465,12 @@ void main() {
         // The bridge now lists the agent on its new session.
         when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
           (_) async => ApiResponse.success(
-            SesoriAgentList(agents: [moved], supportsSetModel: true, harnesses: [_codex, _claude]),
+            SesoriAgentList(
+              agents: [moved],
+              supportsSetModel: true,
+              harnesses: [_codex, _claude],
+              orchestratorOutage: null,
+            ),
           ),
         );
         when(() => sessionRepository.getSession(sessionId: "seo-moved")).thenAnswer(
@@ -530,7 +545,12 @@ void main() {
         await switched;
         when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
           (_) async => ApiResponse.success(
-            SesoriAgentList(agents: [moved], supportsSetModel: true, harnesses: [_codex, _claude]),
+            SesoriAgentList(
+              agents: [moved],
+              supportsSetModel: true,
+              harnesses: [_codex, _claude],
+              orchestratorOutage: null,
+            ),
           ),
         );
         when(() => sessionRepository.getSession(sessionId: "seo-moved")).thenAnswer(
@@ -597,6 +617,20 @@ void main() {
       expect((page.ai?.current.accountId, page.account), (null, null));
       expect(aiWrites.shown?.current.accountId, isNull, reason: "what a sheet opened now starts on");
     });
+  });
+
+  test("shows that the agent ran out of allowance once the bridge says its agents changed", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    const outage = SesoriAgentOutage.usedUp(resetAt: 5, limitedModel: null);
+    when(() => agentsRepository.loadAgentList(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriAgentList(agents: [_seo.copyWith(outage: outage)], supportsSetModel: true, orchestratorOutage: null),
+      ),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.sesoriProfilesChanged()));
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).agent.outage, outage);
   });
 
   test("shows a model Sesori sets for the agent while its page is open", () async {
@@ -701,7 +735,12 @@ void main() {
         (_) async => ++lists == 1
             ? ApiResponse<SesoriAgentList>.error(GenericError())
             : ApiResponse.success(
-                SesoriAgentList(agents: [_seo], supportsSetModel: true, harnesses: [_codex, _claude]),
+                SesoriAgentList(
+                  agents: [_seo],
+                  supportsSetModel: true,
+                  harnesses: [_codex, _claude],
+                  orchestratorOutage: null,
+                ),
               ),
       );
       when(() => sessionRepository.getSession(sessionId: "seo-session")).thenAnswer((_) {
@@ -1114,6 +1153,7 @@ void main() {
             supportsSetModel: true,
             harnesses: const [_codex, _claude],
             supportsSetAccount: supported,
+            orchestratorOutage: null,
           ),
         ),
       );

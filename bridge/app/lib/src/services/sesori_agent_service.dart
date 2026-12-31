@@ -648,15 +648,22 @@ class SesoriAgentService({
 
   /// The agents of [profileId], retired ones included, oldest first, as the
   /// app reads them. An unknown profile has none.
-  Future<SesoriAgentList> agentList({required String profileId}) async => SesoriAgentList(
-    agents: [
-      for (final member in await _agents.membersIncludingRetired(profileId: profileId))
-        if (member.role == SesoriAgentRole.agent) member.toSummary(),
-    ],
-    supportsSetModel: true,
-    harnesses: _setup.eligibleHarnesses(),
-    supportsSetAccount: true,
-  );
+  Future<SesoriAgentList> agentList({required String profileId}) async {
+    final orchestrator = await _agents.orchestratorOf(profileId: profileId);
+    return SesoriAgentList(
+      agents: [
+        for (final member in await _agents.membersIncludingRetired(profileId: profileId))
+          if (member.role == SesoriAgentRole.agent) await _summaryOf(agent: member),
+      ],
+      supportsSetModel: true,
+      harnesses: _setup.eligibleHarnesses(),
+      supportsSetAccount: true,
+      orchestratorOutage: orchestrator == null ? null : (await _outages.outageOf(agent: orchestrator))?.toShared(),
+    );
+  }
+
+  Future<SesoriAgentSummary> _summaryOf({required SesoriAgent agent}) async =>
+      agent.toSummary(outage: agent.retiredAt == null ? await _outages.outageOf(agent: agent) : null);
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
     for (final member in await _agents.membersOfProfile(profileId: profileId))
@@ -724,7 +731,7 @@ class SesoriAgentService({
     final agent = await _rosterAgent(agentId: agentId);
     if (agent == null) return null;
     await _pauseAndStop(agent: agent, reason: _pausedFromApp, pausedBy: SesoriAgentPauser.user);
-    return (await _rosterAgent(agentId: agentId))?.toSummary();
+    return await _rosterSummary(agentId: agentId);
   }
 
   /// Resumes the agent [agentId] for the user, from the app, whoever paused
@@ -734,8 +741,14 @@ class SesoriAgentService({
     final agent = await _rosterAgent(agentId: agentId);
     if (agent == null) return null;
     if (agent.pause != null) await _resume(agent: agent);
-    return (await _rosterAgent(agentId: agentId))?.toSummary();
+    return await _rosterSummary(agentId: agentId);
   }
+
+  Future<SesoriAgentSummary?> _rosterSummary({required String agentId}) async =>
+      switch (await _rosterAgent(agentId: agentId)) {
+        final agent? => await _summaryOf(agent: agent),
+        null => null,
+      };
 
   /// Sets the model and effort the agent [agentId] of the calling
   /// orchestrator's profile runs its next turns on. A [variant] left out runs
@@ -1221,7 +1234,7 @@ class SesoriAgentService({
     required SessionVariant? variant,
   }) async {
     final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
-    return await _prompts.selectModel(
+    final defaults = await _prompts.selectModel(
       sessionId: agent.sessionId,
       model: await _offeredModel(
         pluginId: agent.pluginId,
@@ -1230,6 +1243,8 @@ class SesoriAgentService({
         variant: variant,
       ),
     );
+    _outages.noteModelPicked();
+    return defaults;
   }
 
   /// [model] at [variant], or at its default effort, once [pluginId]'s list

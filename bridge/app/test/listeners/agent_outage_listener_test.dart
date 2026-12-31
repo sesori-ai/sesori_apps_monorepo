@@ -674,6 +674,60 @@ void main() {
     });
   });
 
+  test("lists what keeps an agent or Sesori from working, and says when that changed", () {
+    run((async, bridge) {
+      final sesori =
+          resultOf(
+            async: async,
+            future: agents.orchestratorOf(profileId: seo.profileId),
+          ) ??
+          fail("no Sesori");
+      final service = bridge.service;
+      var changes = 0;
+      final subscription = service.changes.listen((_) => changes++);
+      AgentOutage? shown({required SesoriAgent agent}) => resultOf(
+        async: async,
+        future: service.outageOf(agent: agent),
+      );
+      final usedUp = AgentOutage.usedUp(resetAt: _today, limitedModel: null);
+
+      bridge
+        ..turn(usedUpUntil: () => _today)
+        ..turn(sessionId: "Sesori", usedUpUntil: () => _today)
+        ..turn(sessionId: "Docs", fails: true);
+      async.elapse(AgentOutageService.settleAfter);
+      expect(changes, 3);
+      for (var again = 0; again < 2; again++) {
+        expect(shown(agent: seo), usedUp);
+        expect(shown(agent: sesori), usedUp);
+        expect(shown(agent: docs), const AgentOutage.failed());
+      }
+
+      async.elapse(_today.difference(clock.now()) - const Duration(milliseconds: 1));
+      expect(changes, 3);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(changes, 5, reason: "one for each reset listed last, not for each listing");
+      expect((shown(agent: seo), shown(agent: sesori)), (null, null));
+
+      bridge.turn(sessionId: "Docs");
+      async.elapse(AgentOutageService.settleAfter);
+      expect(changes, 6);
+      expect(shown(agent: docs), null);
+      unawaited(service.forget(sessionId: "SEO"));
+      async.flushMicrotasks();
+      expect(changes, 7);
+
+      // Nothing is left to fire once the bridge stops.
+      bridge.turn(usedUpUntil: () => _today.add(const Duration(days: 1)));
+      async.elapse(AgentOutageService.settleAfter);
+      expect(shown(agent: seo), isNotNull);
+      unawaited(subscription.cancel());
+      unawaited(service.dispose());
+      async.flushMicrotasks();
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
   test("offers a move only to where the agent can go", () {
     run((async, bridge) {
       var day = _today;

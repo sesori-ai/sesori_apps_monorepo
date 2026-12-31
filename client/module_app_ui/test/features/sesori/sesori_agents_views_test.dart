@@ -46,6 +46,7 @@ const _seo = SesoriAgentSummary(
   sessionId: "seo-session",
   pause: null,
   retiredAt: null,
+  outage: null,
 );
 
 const _billing = SesoriAgentSummary(
@@ -57,6 +58,7 @@ const _billing = SesoriAgentSummary(
   sessionId: "billing-session",
   pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired", pausedBy: SesoriAgentPausedBy.sesori),
   retiredAt: null,
+  outage: null,
 );
 
 SesoriCalendarDuty _duty({
@@ -236,6 +238,7 @@ void main() {
     when(() => cubit.state).thenReturn(
       const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
+        sesoriOutage: null,
         agents: [
           AgentsRow(agent: _seo, activity: SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: null),
           AgentsRow(agent: _billing, activity: SesoriAgentActivity.idle(), nextDueAt: null),
@@ -289,6 +292,7 @@ void main() {
     when(() => cubit.state).thenReturn(
       AgentsState.loaded(
         sesori: null,
+        sesoriOutage: null,
         agents: [
           const AgentsRow(agent: _seo, activity: SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: null),
           AgentsRow(
@@ -348,11 +352,100 @@ void main() {
     }
   });
 
+  testWidgets("an outage shows in the place of idle only, in words beside its dot, in the list and on the page", (
+    tester,
+  ) async {
+    final resetAt = DateTime.now().copyWith(hour: 18, minute: 30).millisecondsSinceEpoch;
+    final usedUp = SesoriAgentOutage.usedUp(resetAt: resetAt, limitedModel: null);
+    AgentsRow row({
+      required String id,
+      required SesoriAgentOutage outage,
+      SesoriAgentActivity activity = const SesoriAgentActivity.idle(),
+      SesoriAgentPauseSummary? pause,
+    }) => AgentsRow(
+      agent: _seo.copyWith(id: id, name: id, outage: outage, pause: pause),
+      activity: activity,
+      nextDueAt: null,
+    );
+    final cubit = _MockAgentsCubit();
+    when(() => cubit.state).thenReturn(
+      AgentsState.loaded(
+        sesori: const SesoriAgentActivity.idle(),
+        sesoriOutage: const SesoriAgentOutage.usedUp(resetAt: null, limitedModel: null),
+        agents: [
+          row(id: "all", outage: usedUp),
+          row(
+            id: "model",
+            outage: const SesoriAgentOutage.usedUp(resetAt: null, limitedModel: "Opus"),
+          ),
+          row(id: "failed", outage: const SesoriAgentOutage.failed()),
+          row(id: "newer", outage: const SesoriAgentOutage.unknown()),
+          row(id: "works", outage: usedUp, activity: const SesoriAgentActivity.working(backgroundTasks: 0)),
+          row(id: "paused", outage: usedUp, pause: _billing.pause),
+        ],
+        retired: [],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(
+          createCubit: () => cubit,
+          onOpenAgent: ({required agent}) {},
+          onOpenSesori: () {},
+          onOpenSesoriWork: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final colors = PregoDesignSystem.light.colors;
+    for (final (key, color, filled, line) in [
+      ("sesori-agents-sesori", colors.waitingDot, false, "no allowance left · Orchestrator"),
+      ("sesori-agent-all", colors.waitingDot, false, "no allowance left · resets 6:30 PM · Codex"),
+      ("sesori-agent-model", colors.waitingDot, false, "no allowance left for Opus · Codex"),
+      ("sesori-agent-failed", colors.fgErrorPrimary, true, "in an error · Codex"),
+      ("sesori-agent-newer", colors.fgQuaternary, true, "idle · Codex"),
+      ("sesori-agent-works", colors.fgSuccessSecondary, true, "working · Codex"),
+      ("sesori-agent-paused", colors.fgQuaternary, false, "paused by Sesori · card expired · Codex"),
+    ]) {
+      Finder inRow(Finder finder) => find.descendant(of: find.byKey(Key(key)), matching: finder);
+      final dot = tester.widget<PregoStatusDot>(inRow(find.byType(PregoStatusDot)));
+      expect((dot.color, dot.filled), (color, filled), reason: key);
+      expect(inRow(find.text(line)), findsOneWidget, reason: key);
+    }
+
+    final page = switch (_page) {
+      final AgentDetailLoaded loaded => loaded,
+      _ => fail("the agent page fixture is loaded"),
+    };
+    final pageCubit = _MockAgentDetailCubit();
+    when(() => pageCubit.state).thenReturn(
+      page.copyWith(
+        agent: _seo.copyWith(outage: usedUp),
+        activity: const SesoriAgentActivity.idle(),
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          aiWrites: testAiWrites(),
+          loadModels: _noModels,
+          createCubit: () => pageCubit,
+          name: "SEO",
+          openSession: _noSession,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("no allowance left · resets 6:30 PM"), findsOneWidget);
+  });
+
   testWidgets("Agents lists retired agents under Retired, and each still opens its page", (tester) async {
     final cubit = _MockAgentsCubit();
     when(() => cubit.state).thenReturn(
       AgentsState.loaded(
         sesori: const SesoriAgentActivity.idle(),
+        sesoriOutage: null,
         agents: const [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
         retired: [_billing.copyWith(retiredAt: 7)],
       ),
@@ -385,6 +478,7 @@ void main() {
     when(() => listCubit.state).thenReturn(
       const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
+        sesoriOutage: null,
         agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.awaitingInput(), nextDueAt: null)],
         retired: [],
       ),
@@ -1950,6 +2044,7 @@ void main() {
     when(() => cubit.state).thenReturn(
       const AgentsState.loaded(
         sesori: SesoriAgentActivity.idle(),
+        sesoriOutage: null,
         agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
         retired: [],
       ),

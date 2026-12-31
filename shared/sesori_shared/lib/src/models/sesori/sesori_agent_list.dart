@@ -31,6 +31,12 @@ sealed class SesoriAgentList with _$SesoriAgentList {
     // COMPATIBILITY 2026-12-15 (v2.0.0): Older bridges omit this capability because they have no account route.
     // Remove @Default and require the field once all supported production bridges send it.
     @Default(false) bool supportsSetAccount,
+
+    /// Why the profile's orchestrator can't work right now; null when nothing
+    /// is known to keep it from working.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): Older bridges omit it, which reads as null.
+    // Remove this note once all supported production bridges send it.
+    required SesoriAgentOutage? orchestratorOutage,
   }) = _SesoriAgentList;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
@@ -59,9 +65,40 @@ sealed class SesoriAgentSummary with _$SesoriAgentSummary {
     /// When Sesori retired it, in UTC milliseconds; null while it is on the
     /// roster. A retired agent takes no more work; its history stays readable.
     required int? retiredAt,
+
+    /// Why it can't work right now; null when nothing is known to keep it
+    /// from working.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): Older bridges omit it, which reads as null.
+    // Remove this note once all supported production bridges send it.
+    required SesoriAgentOutage? outage,
   }) = _SesoriAgentSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);
+}
+
+/// Why an agent, or the orchestrator, can't work although nobody paused it.
+/// The bridge leaves out one that is over, and says so with
+/// `SesoriProfilesChanged` when it ends.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriAgentOutage with _$SesoriAgentOutage {
+  /// The allowance of its login is used up.
+  const factory usedUp({
+    /// When it comes back, in UTC milliseconds; null when the harness did not
+    /// say.
+    required int? resetAt,
+
+    /// The one model it is used up for, as the harness names it; null when it
+    /// is used up for all of them.
+    required String? limitedModel,
+  }) = SesoriAgentOutageUsedUp;
+
+  /// Its last turn ended in an error.
+  const factory failed() = SesoriAgentOutageFailed;
+
+  /// A newer bridge's reason this app does not know.
+  const factory unknown() = SesoriAgentOutageUnknown;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriAgentOutageFromJson(json);
 }
 
 /// Who paused an agent.
