@@ -20,8 +20,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   on each `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the
   newest load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
   the shown lists.
-- Waiting pages and open To-dos sort by priority (Urgent, High, Normal, Whenever; an unknown one last), then oldest
-  first. The settled items show below, newest first, in a section that folds them (see Settled sections).
+- Waiting pages, open To-dos and bug reports are one list, newest filed first, whatever their priority. An update
+  keeps an item's place. The settled items show below, newest first, in a section that folds them (see Settled sections).
 - Every new page and To-do pushes to the phone with its priority; the auth server delivers it only to devices whose
   threshold lets that priority through (high and urgent by default). See [Notifications](notifications.md).
 - The Inbox badge (the phone's tab bar, the desktop panel's tab strip) is the sum of the bridge's question and To-do
@@ -54,11 +54,11 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   second change to the same item while the first is still on its way says "Still saving your last change to this.
   Try again in a moment."; a choice made in a menu whose item has left the waiting list since says "This is no
   longer waiting in your Inbox." and changes nothing. With a bridge that has no read state, rows have no menu.
-- A snoozed item leaves its priority group for a folded "Snoozed · <n>" list, between the waiting items and
+- A snoozed item leaves the open list for a folded "Snoozed · <n>" list, between the waiting items and
   Answered, first back first; its muted row says "Back at <time>", "Back tomorrow <time>", "Back <weekday> <time>"
   or "Back <date> <time>" with its summary, opens the item, and has the same menu (no Mark as unread). Only snoozed
-  items left: "Nothing waits for you." stays above the list. Once the bridge wakes it, the item is back in its group,
-  unread.
+  items left: "Nothing waits for you." stays above the list. Once the bridge wakes it, the item is back in the list at
+  the place of its filing date, unread.
 - With nothing waiting, the Inbox says "Nothing waits for you."; the line stays above the With Sesori,
   Answered and Closed sections when they have items. Rows grow in and out as items come and go, and a page or To-do that settles
   leaves its waiting row and appears as a new settled row.
@@ -66,16 +66,18 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 ### Inbox tab
 
 - Approvals pin on top under "Waiting for your approval" (see Approvals). Below them, every waiting page and every
-  other open To-do is one flat row, sorted together by priority, then oldest first, under a heading per priority:
-  "Urgent · <n>", "High · <n>", "Normal · <n>" (an unknown priority joins it) and "Whenever · <n>". With Sesori
+  other open To-do is one flat row in one list, newest filed first, with no headings between them. An update turns a
+  row unread and tags it "Updated" but never moves it. Bug reports are in the same list with their chip. With Sesori
   (both), Answered (pages) and Closed (To-dos) follow as folded sections.
-- Urgent is orange and High blue, never red (red stands for unread): their headings are bold in that colour on a band
-  of it at about 14% opacity, and each of their rows has a 3px bar in it at its leading edge. Dark uses
-  `fgWarningPrimary` and `borderBrand`; light uses `smallWarningText`/`textBrandSecondary` for text and
-  `pointerWarningFill`/`fgBrandPrimary` for bands and bars. Normal's heading is plain, Whenever's grey, and Whenever
-  rows are dimmed to 75%; neither has a bar.
+- Priority is only styling: Urgent, High and Whenever have a tag, and Urgent and High a 3px bar at the row's leading
+  edge. Urgent's bar is orange and High's blue, never red (red stands for unread): `fgWarningPrimary` and
+  `borderBrand` in dark, `pointerWarningFill` and `fgBrandPrimary` in light. Normal and an unknown priority show
+  nothing.
+- A row says when its item was filed: the time of day for today, else the date, with the year when it isn't this
+  one. It sits at the end of the title's line; at large text sizes it moves before the tags and the title gets two
+  lines.
 - A row shows a glyph for its kind (a question mark for a page, a checklist for a To-do), the title, a one-line
-  summary, then tags (no priority: its heading says it), and a chevron. The whole row opens the item; its text is selectable on desktop.
+  summary, then tags, the priority's first. The whole row opens the item; its text is selectable on desktop.
 - A page's summary is its one question's title when that differs from the page title; otherwise, for a page with one
   choice question, "Answer: <option> / <option>"; otherwise "<n> questions". Its tags are "from <agent>" when
   Sesori filed it for an agent, and "Updated" while it has the orange dot.
@@ -251,7 +253,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
   field and not sent. While a send is in flight, its button spins and the others and the field are disabled.
-- An issue report To-do reads as an **Agent bug report for Sesori**: it waits in its own Inbox section, counts in
+- An issue report To-do reads as an **Agent bug report for Sesori**: it waits in the Inbox list by date, counts in
   no open count or badge, and offers **Send report to Sesori** and **Don't send** instead of Done, Reject and
   Refine; see `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,

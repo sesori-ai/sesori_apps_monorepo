@@ -584,54 +584,94 @@ void main() {
     expect(find.bySemanticsLabel(RegExp("Never read, unread")), findsOneWidget);
   });
 
-  testWidgets("open items group under coloured priority headings, with a bar for urgent and high", (tester) async {
-    SesoriInboxTodo todo({required String id, required SesoriInboxPriority priority}) =>
-        _dns.copyWith(id: id, title: "Title of $id", priority: priority);
+  testWidgets("open items are one list, newest first, with priority only as a tag and a bar", (tester) async {
+    SesoriInboxTodo todo({required String id, required SesoriInboxPriority priority, required int createdAt}) =>
+        _dns.copyWith(id: id, title: "Title of $id", priority: priority, createdAt: createdAt);
     when(() => cubit.state).thenReturn(
       loaded(
         open: [
-          todo(id: "high", priority: SesoriInboxPriority.high),
-          todo(id: "normal", priority: SesoriInboxPriority.normal),
-          todo(id: "newer", priority: SesoriInboxPriority.unknown),
-          todo(id: "later", priority: SesoriInboxPriority.whenever),
+          todo(id: "high", priority: SesoriInboxPriority.high, createdAt: 2),
+          todo(id: "normal", priority: SesoriInboxPriority.normal, createdAt: 5),
+          todo(id: "unknown", priority: SesoriInboxPriority.unknown, createdAt: 3),
+          todo(id: "later", priority: SesoriInboxPriority.whenever, createdAt: 4),
         ],
-      ).copyWith(waitingPages: [_refund]),
+      ).copyWith(waitingPages: [_refund.copyWith(createdAt: 1)]),
     );
     await pump(
       tester,
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
     );
 
-    expect(find.text("Urgent · 1"), findsOneWidget);
-    expect(find.text("High · 1"), findsOneWidget);
-    expect(find.text("Normal · 2"), findsOneWidget, reason: "an unknown priority joins Normal");
-    expect(find.text("Whenever · 1"), findsOneWidget);
-    for (final chip in ["Urgent", "High", "Normal", "Whenever"]) {
-      expect(find.text(chip), findsNothing, reason: "the rows carry no priority chip");
+    final rows = ["sesori-todo-normal", "sesori-todo-later", "sesori-todo-unknown", "sesori-todo-high"];
+    final tops = [
+      for (final key in [...rows, "sesori-question-refund"]) tester.getTopLeft(find.byKey(Key(key))).dy,
+    ];
+    expect(tops, [...tops]..sort(), reason: "newest first");
+    Finder tag({required String row, required String label}) =>
+        find.descendant(of: find.byKey(Key(row)), matching: find.text(label));
+    expect(tag(row: "sesori-question-refund", label: "Urgent"), findsOneWidget);
+    expect(tag(row: "sesori-todo-high", label: "High"), findsOneWidget);
+    expect(tag(row: "sesori-todo-later", label: "Whenever"), findsOneWidget);
+    for (final label in ["Urgent", "High", "Whenever"]) {
+      expect(find.text(label), findsOneWidget, reason: "a normal or unknown priority has no tag");
     }
-    double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
-    expect(top("sesori-priority-heading-high"), greaterThan(top("sesori-question-refund")));
-    expect(top("sesori-todo-newer"), lessThan(top("sesori-priority-heading-whenever")));
+    expect(find.text("Normal"), findsNothing);
 
     final light = PregoDesignSystem.light.colors;
     Color? bar(String id) =>
         (tester.widget<DecoratedBox>(find.byKey(Key("sesori-priority-bar-$id"))).decoration as BoxDecoration).color;
     expect(bar("refund"), light.pointerWarningFill);
     expect(bar("high"), light.fgBrandPrimary);
-    expect(find.byKey(const Key("sesori-priority-bar-normal")), findsNothing);
-    expect(find.byKey(const Key("sesori-priority-bar-later")), findsNothing);
-    expect(
-      tester
-          .widget<Opacity>(
-            find.ancestor(of: find.byKey(const Key("sesori-todo-later")), matching: find.byType(Opacity)).first,
-          )
-          .opacity,
-      0.75,
+    for (final id in ["normal", "unknown", "later"]) {
+      expect(find.byKey(Key("sesori-priority-bar-$id")), findsNothing);
+    }
+  });
+
+  testWidgets("a row says when its item was filed: the time today, else the date", (tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final lastYear = DateTime(now.year - 1, 3, 5, 10);
+    when(() => cubit.state).thenReturn(
+      loaded(
+        open: [
+          _dns.copyWith(id: "today", createdAt: today.millisecondsSinceEpoch, updatedAt: now.millisecondsSinceEpoch),
+          _dns.copyWith(id: "old", createdAt: lastYear.millisecondsSinceEpoch),
+        ],
+      ),
     );
-    expect(
-      find.ancestor(of: find.byKey(const Key("sesori-todo-normal")), matching: find.byType(Opacity)),
-      findsNothing,
+    Future<void> show({required TextScaler scaler}) => pump(
+      tester,
+      child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: scaler),
+          child: SesoriInboxView(
+            onOpenPage: ({required page}) {},
+            onOpenTodo: ({required todo}) {},
+            showsHeading: false,
+          ),
+        ),
+      ),
     );
+    Finder time(String id) => find.byKey(Key("sesori-inbox-time-$id"));
+
+    await show(scaler: TextScaler.noScaling);
+    final context = tester.element(time("today"));
+    expect(tester.widget<Text>(time("today")).data, context.formatTimeOfDay(today.millisecondsSinceEpoch));
+    expect(
+      tester.widget<Text>(time("old")).data,
+      context.dateFormatFor(skeleton: "yMMMd").format(lastYear),
+      reason: "another year is named",
+    );
+    final title = find.text("Add a DNS record: blog CNAME").first;
+    expect(tester.getTopLeft(time("today")).dy, lessThan(tester.getBottomLeft(title).dy));
+
+    await show(scaler: const TextScaler.linear(2));
+    expect(
+      tester.getTopLeft(time("today")).dy,
+      greaterThan(tester.getBottomLeft(title).dy),
+      reason: "at large text it leaves the title its room",
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("a page's row sums up its one question's choices, or says how many questions it asks", (tester) async {
@@ -1216,24 +1256,32 @@ void main() {
     expect(find.text("Filed by Sesori"), findsOneWidget);
   });
 
-  testWidgets("bug reports wait in their own section, apart from the user's To-dos and their count", (tester) async {
-    final report = _dns.copyWith(id: "bug", title: "Script duties can't use a secret", kind: _draft);
-    when(() => cubit.state).thenReturn(loaded(open: [_dns, report]));
+  testWidgets("a bug report waits in the list by date with its chip, outside the user's count", (tester) async {
+    final report = _dns.copyWith(id: "bug", title: "Script duties can't use a secret", kind: _draft, createdAt: 2);
+    when(() => cubit.state).thenReturn(
+      loaded(
+        open: [
+          _dns.copyWith(id: "older", createdAt: 1),
+          report,
+          _dns.copyWith(id: "newer", createdAt: 3),
+        ],
+      ),
+    );
     await pump(
       tester,
       child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: true),
     );
 
-    expect(find.text("1 open"), findsOneWidget);
-    expect(find.text("High · 1"), findsOneWidget);
-    expect(find.byKey(const Key("sesori-issue-reports-heading")), findsOneWidget);
-    expect(find.text("Agent bug reports for Sesori"), findsOneWidget);
+    expect(find.text("2 open"), findsOneWidget);
+    expect(find.text("Nothing waits for you."), findsNothing);
     expect(find.byKey(const Key("sesori-issue-report-tag")), findsOneWidget);
     expect(find.text("Filed by SEO"), findsOneWidget);
+    final row = find.byKey(const Key("sesori-todo-bug"));
+    expect(find.descendant(of: row, matching: find.text("High")), findsNothing);
     expect(find.byKey(const Key("sesori-priority-bar-bug")), findsNothing);
-    final heading = tester.getTopLeft(find.byKey(const Key("sesori-issue-reports-heading"))).dy;
-    expect(tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy, lessThan(heading));
-    expect(tester.getTopLeft(find.byKey(const Key("sesori-todo-bug"))).dy, greaterThan(heading));
+    double top(String id) => tester.getTopLeft(find.byKey(Key("sesori-todo-$id"))).dy;
+    expect(top("newer"), lessThan(top("bug")));
+    expect(top("bug"), lessThan(top("older")));
   });
 
   testWidgets("a snoozed bug report keeps its chip and filer", (tester) async {

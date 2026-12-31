@@ -1696,7 +1696,7 @@ void main() {
       final row = find.byKey(const Key("sesori-todo-dns"));
       expect(
         await dragAcross(tester, find.descendant(of: row, matching: find.text("Add a DNS record"))),
-        "Add a DN",
+        "Add a",
       );
 
       await tester.tap(row);
@@ -1739,7 +1739,7 @@ void main() {
       await tester.pumpAndSettle();
       final row = find.byKey(const Key("sesori-todo-dns"));
       final title = find.descendant(of: row, matching: find.text("Add a DNS record"));
-      expect(await dragAcross(tester, title), "Add a DN");
+      expect(await dragAcross(tester, title), "Add a");
 
       await tester.tap(row);
       await tester.pumpAndSettle();
@@ -1748,7 +1748,7 @@ void main() {
 
       // Covering the list and showing it again used to leave its selection
       // throwing on every press and drag, with no Copy in the menu.
-      expect(await dragAcross(tester, title), "Add a DN");
+      expect(await dragAcross(tester, title), "Add a");
       // The panel's area, which holds the selection.
       final area = tester.state<SelectionAreaState>(
         find.ancestor(of: title, matching: find.byType(SelectionArea)).first,
@@ -1800,7 +1800,7 @@ void main() {
       await pumpPage(tester, asOnDesktop: true);
       final card = find.byKey(const Key("sesori-question-q0"));
       // Its text joins the panel's selection.
-      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title ");
+      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title");
 
       // Hiding the tab used to take its rows' selection container away, which
       // Flutter's keep-alive in the list's rows threw on.
@@ -1811,7 +1811,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(card.hitTestable(), findsOneWidget);
-      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title ");
+      expect(await dragAcross(tester, find.descendant(of: card, matching: find.text("Title of q0"))), "Title");
     },
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );

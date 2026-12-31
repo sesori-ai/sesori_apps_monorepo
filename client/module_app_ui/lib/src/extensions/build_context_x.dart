@@ -117,6 +117,15 @@ extension BuildContextLocalization on BuildContext {
     return "${datePattern.format(date)}, $time";
   }
 
+  /// The time of day for today, else the date alone in
+  /// [formatMessageTimestamp]'s patterns, for a list row's edge.
+  String formatTimeOrDate(int ms) {
+    final date = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    if (DateUtils.isSameDay(date, now)) return formatTimeOfDay(ms);
+    return _dateFormat(date.year == now.year ? "MMMd" : "yMMMd").format(date);
+  }
+
   /// The localized time of day alone (e.g. "9:41 AM"), for a row that sits
   /// under a heading naming its day.
   String formatTimeOfDay(int ms) => _dateFormat("jm").format(DateTime.fromMillisecondsSinceEpoch(ms));

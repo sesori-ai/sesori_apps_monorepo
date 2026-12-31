@@ -111,6 +111,10 @@ final _settled = _todo(
   createdAt: 1,
   state: const SesoriInboxTodoState.done(note: null, settledAt: 4),
 );
+const _report = SesoriInboxIssueReport(
+  excerpt: "Error: fixture",
+  versions: IssueReportVersions(bridgeVersion: "2.0.1", harness: "claude", harnessVersion: null, os: "macOS"),
+);
 final _withdrawn = _todo(
   id: "withdrawn",
   priority: SesoriInboxPriority.normal,
@@ -319,37 +323,52 @@ void main() {
     );
   });
 
-  test("open items list pages and To-dos together by urgency, without approvals", () {
-    final approval = _todo(id: "approval", priority: SesoriInboxPriority.urgent, createdAt: 0).copyWith(
-      kind: const SesoriInboxApproval.unknown(),
-    );
-    final loaded = InboxLoaded(
-      waitingPages: [_urgentNew, _normalOld, _normalNew],
+  group("open items", () {
+    InboxLoaded loadedWith({required List<SesoriInboxPage> pages, required List<SesoriInboxTodo> todos}) => InboxLoaded(
+      waitingPages: pages,
       answeredPages: const [],
       settledPageCount: 0,
       olderPages: const InboxOlder.none(),
-      openTodos: [approval, _high, _whenever],
+      openTodos: todos,
       settledTodos: const [],
       settledTodoCount: 0,
       olderTodos: const InboxOlder.none(),
       expandedSections: const {},
       todoOutcomes: const {},
-      tracksRead: false,
+      tracksRead: true,
       handsOver: false,
       handedOverPages: const [],
       handedOverTodos: const [],
     );
+    List<String> ids({required InboxLoaded loaded}) => [for (final item in loaded.openItems) item.id];
 
-    expect(
-      [
-        for (final item in loaded.openItems)
-          switch (item) {
-            InboxOpenPage(:final page) => page.page.id,
-            InboxOpenTodo(:final todo) => todo.id,
-          },
-      ],
-      ["urgent-new", "high", "normal-old", "normal-new", "whenever"],
-    );
+    test("list pages, To-dos and bug reports together, newest first whatever their priority, without approvals", () {
+      final approval = _todo(id: "approval", priority: SesoriInboxPriority.urgent, createdAt: 9).copyWith(
+        kind: const SesoriInboxApproval.unknown(),
+      );
+      final report = _todo(id: "report", priority: SesoriInboxPriority.normal, createdAt: 4).copyWith(kind: _report);
+      final loaded = loadedWith(
+        pages: [_normalOld, _urgentNew, _normalNew],
+        todos: [approval, _whenever, _high, report],
+      );
+
+      expect(
+        ids(loaded: loaded),
+        ["report", "urgent-new", "high", "normal-new", "normal-old", "whenever"],
+        reason: "filed at the same moment, they keep a fixed order by id",
+      );
+    });
+
+    test("an update turns an item unread without moving it", () {
+      final read = _normalOld.copyWith(readAt: 5, lastReadAt: 5);
+      final before = loadedWith(pages: [read, _urgentNew], todos: [_high]);
+      final after = loadedWith(pages: [read.copyWith(readAt: null, updatedAt: 9), _urgentNew], todos: [_high]);
+
+      expect(ids(loaded: before), ["urgent-new", "high", "normal-old"]);
+      expect(ids(loaded: after), ids(loaded: before));
+      expect(before.markOf(item: before.openItems.last), InboxItemMark.none);
+      expect(after.markOf(item: after.openItems.last), InboxItemMark.changed);
+    });
   });
 
   test("reloads on its profile's count changes, on reconnect, and on a profile switch", () async {
@@ -1043,8 +1062,8 @@ void main() {
       expect(loaded.tracksRead, isTrue);
       expect(
         [for (final item in loaded.openItems) loaded.isUnread(item: item)],
-        [true, true, false],
-        reason: "high, normal-old, read: unread unless read",
+        [false, true, true],
+        reason: "read, high, normal-old: unread unless read",
       );
 
       inboxWithReadState(unread: null);
@@ -1185,11 +1204,11 @@ void main() {
 
     List<String> ids(List<InboxOpenItem> items) => [for (final item in items) item.id];
 
-    test("snoozed items leave the priority groups for the Snoozed list and never show unread", () async {
+    test("snoozed items leave the open list for the Snoozed list and never show unread", () async {
       final cubit = createCubit();
       await pumpEventQueue();
       final loaded = cubit.state as InboxLoaded;
-      expect(ids(loaded.openItems), ["high", "normal-old", "read"]);
+      expect(ids(loaded.openItems), ["read", "high", "normal-old"]);
       expect(ids(loaded.snoozedItems), ["snoozed"]);
       expect(loaded.isUnread(item: loaded.snoozedItems.single), isFalse);
     });
@@ -1233,7 +1252,7 @@ void main() {
 
       expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.failed);
       await pumpEventQueue();
-      expect(ids((cubit.state as InboxLoaded).openItems), ["high", "normal-old", "read"]);
+      expect(ids((cubit.state as InboxLoaded).openItems), ["read", "high", "normal-old"]);
     });
 
     test("a second change to an item waits for the first to settle, and a gone item is left alone", () async {

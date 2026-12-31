@@ -145,21 +145,13 @@ extension InboxLoadedTodos on InboxLoaded {
     ];
   }
 
-  /// The waiting pages and the open To-dos in one list, most urgent first,
-  /// then oldest first. Approvals are left out: the Inbox pins them on top.
-  /// Issue reports are left out too: they are agents' bug reports for Sesori,
-  /// not the user's work, and wait in [issueReports]. Snoozed items wait in
-  /// [snoozedItems].
+  /// The waiting pages, the open To-dos and the agents' issue reports in one
+  /// list, newest filed first; a change keeps an item's place. Approvals are
+  /// left out: the Inbox pins them on top. Snoozed items wait in [snoozedItems].
   List<InboxOpenItem> get openItems => [
     for (final item in _waitingItems)
-      if (item.snoozedUntil == null && !item.isIssueReport) item,
-  ]..sort((a, b) => byInboxUrgency(a: a._urgency, b: b._urgency));
-
-  /// The open issue reports that are not snoozed, oldest first.
-  List<InboxOpenTodo> get issueReports => [
-    for (final item in _waitingItems)
-      if (item case final InboxOpenTodo todo when item.snoozedUntil == null && item.isIssueReport) todo,
-  ]..sort((a, b) => a.todo.createdAt.compareTo(b.todo.createdAt));
+      if (item.snoozedUntil == null) item,
+  ]..sort((a, b) => _byNewest(a: a, b: b));
 
   /// How many pages and To-dos wait for the user, approvals included and
   /// issue reports left out.
@@ -236,15 +228,22 @@ sealed class const InboxOpenItem() {
     InboxOpenTodo(:final todo) => todo.snoozedUntil,
   };
 
-  (SesoriInboxPriority, int) get _urgency => switch (this) {
-    InboxOpenPage(:final page) => (page.priority, page.createdAt),
-    InboxOpenTodo(:final todo) => (todo.priority, todo.createdAt),
+  /// When it was filed.
+  int get createdAt => switch (this) {
+    InboxOpenPage(:final page) => page.createdAt,
+    InboxOpenTodo(:final todo) => todo.createdAt,
   };
 }
 
 final class const InboxOpenPage({required final SesoriInboxPage page}) extends InboxOpenItem;
 
 final class const InboxOpenTodo({required final SesoriInboxTodo todo}) extends InboxOpenItem;
+
+/// The newest filed first; items filed together keep a fixed order by id.
+int _byNewest({required InboxOpenItem a, required InboxOpenItem b}) {
+  final byTime = b.createdAt.compareTo(a.createdAt);
+  return byTime != 0 ? byTime : a.id.compareTo(b.id);
+}
 
 /// Orders items by priority and creation time: most urgent first, then oldest
 /// first. An unknown priority sorts last.
