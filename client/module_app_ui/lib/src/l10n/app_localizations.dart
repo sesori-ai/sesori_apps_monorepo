@@ -9892,6 +9892,24 @@ abstract class AppLocalizations {
   /// **'Finish on your computer'**
   String get mcpSignInStepFinish;
 
+  /// Button that opens the sign-in page of an MCP server, once the user saw where it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the sign-in page'**
+  String get mcpSignInOpen;
+
+  /// Label above the host of the sign-in page, for example auth.example.com, when it is not the MCP server's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in at'**
+  String get mcpSignInAt;
+
+  /// Shown before the sign-in page opens, below that page's host, when it is not the MCP server's own. serverHost is the MCP server's, for example mcp.example.com.
+  ///
+  /// In en, this message translates to:
+  /// **'{serverHost} then gets access to your account there.'**
+  String mcpSignInElsewhere(String serverHost);
+
   /// Button on the sign-in sheet that opens the provider's sign-in page again.
   ///
   /// In en, this message translates to:
@@ -10558,6 +10576,12 @@ abstract class AppLocalizations {
   /// **'The key is kept safely on your computer. Agents never see it.'**
   String get sesoriSetupKeyPrivacy;
 
+  /// Above the buttons of a setup request for a server with a sign-in in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, {server} opens in your browser. Your sign-in is kept safely on your computer. Agents never see it.'**
+  String sesoriSetupBrowserNext(String server);
+
   /// Label of the note sent with either answer.
   ///
   /// In en, this message translates to:
@@ -10569,6 +10593,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow and add'**
   String get sesoriSetupAllow;
+
+  /// Button that allows a setup request by signing in to the server in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow and sign in'**
+  String get sesoriSetupAllowSignIn;
 
   /// Button that has the computer try the new address and change the server to it.
   ///
@@ -10593,6 +10623,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{server} asks for a key, but this request is for a server without one. Nothing was changed. Decline it and tell Sesori that a key is needed.'**
   String sesoriSetupKeyNeededChange(String server);
+
+  /// The server of a setup request offers no sign-in in the browser that Sesori can use.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori can\'t sign in to {server} in the browser. Nothing was added. Decline, and tell Sesori in the note if {server} gives out keys.'**
+  String sesoriSetupBrowserUnavailable(String server);
+
+  /// As sesoriSetupBrowserUnavailable, for a request to change the server's address.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori can\'t sign in to {server} in the browser. Nothing was changed. Decline, and tell Sesori in the note if {server} gives out keys.'**
+  String sesoriSetupBrowserUnavailableChange(String server);
 
   /// Shown when the requested address redirects.
   ///
@@ -11854,6 +11896,12 @@ abstract class AppLocalizations {
   /// **'Agents can\'t use it anymore.'**
   String get settingsMcpServersRemoveMessage;
 
+  /// Question before removing an MCP server the user signed in to in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can\'t use it anymore, and your computer deletes your sign-in.'**
+  String get settingsMcpServersRemoveMessageBrowser;
+
   /// Alert when removing an added MCP server was not confirmed.
   ///
   /// In en, this message translates to:
@@ -11884,6 +11932,12 @@ abstract class AppLocalizations {
   /// **'Sign in'**
   String get settingsMcpServersSignIn;
 
+  /// Choice of how to sign in to an MCP server: on a page in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'In the browser'**
+  String get settingsMcpServersSignInBrowser;
+
   /// Sign-in choice: the user enters a key.
   ///
   /// In en, this message translates to:
@@ -11908,6 +11962,12 @@ abstract class AppLocalizations {
   /// **'Who can use it'**
   String get settingsMcpServersAccess;
 
+  /// Note on the sheet that adds an MCP server with a sign-in in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents send this server what they need for their work. Your sign-in is kept safely on your computer. Agents never see it.'**
+  String get settingsMcpServersPrivacyBrowser;
+
   /// Note above the button that adds an MCP server with a key.
   ///
   /// In en, this message translates to:
@@ -11919,6 +11979,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agents send this server what they need for their work.'**
   String get settingsMcpServersPrivacyNone;
+
+  /// Button that opens the MCP server's sign-in page in the browser, to add the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to sign in'**
+  String get settingsMcpServersContinue;
+
+  /// On the sheet that signs in again to an MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} ended the sign-in. Agents can\'t use it until you sign in again.'**
+  String settingsMcpServersSignInEnded(String server);
 
   /// Shown while the computer tries a new MCP server.
   ///
@@ -11983,7 +12055,7 @@ abstract class AppLocalizations {
   /// Error under the sign-in choice of a new MCP server that was tried without a key.
   ///
   /// In en, this message translates to:
-  /// **'{server} wants you to sign in, which isn\'t possible in Sesori yet. If it also gives out keys, choose “With a key” and enter one.'**
+  /// **'{server} wants you to sign in. Choose “In the browser”, or “With a key” if it gives out keys.'**
   String settingsMcpServersKeyNeeded(String server);
 
   /// Error under the address of a new MCP server that was tried without a key.
@@ -12045,6 +12117,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server wasn\'t added. Try again.'**
   String get settingsMcpServersNotAdded;
+
+  /// The server offers no sign-in in the browser that Sesori can use.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori can\'t sign in to {server} in the browser. If it offers keys, choose “With a key” and enter one.'**
+  String settingsMcpServersSignInUnavailable(String server);
+
+  /// The sign-in address is not https or not public.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} wants you to sign in at an address that isn\'t safe. Nothing was saved.'**
+  String settingsMcpServersSignInAddressRefused(String server);
+
+  /// The user refused access on the sign-in page.
+  ///
+  /// In en, this message translates to:
+  /// **'You didn\'t allow access to {server}. Nothing was saved.'**
+  String settingsMcpServersSignInDeclined(String server);
+
+  /// The sign-in took too long or was used already.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in is no longer valid. Start again.'**
+  String get settingsMcpServersSignInExpired;
+
+  /// The browser returned with an address that is not this sign-in's.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser came back from another sign-in. Try again.'**
+  String get settingsMcpServersSignInReturnRefused;
+
+  /// The sign-in in the browser failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in to {server} didn\'t work. Nothing was saved. Try again.'**
+  String settingsMcpServersSignInFailed(String server);
+
+  /// The computer's secret store takes no value this long.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer can\'t save the sign-in to {server}: it\'s too long.'**
+  String settingsMcpServersSignInTooLong(String server);
+
+  /// The server changed during the sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'This server was changed or removed while you signed in. Nothing was saved.'**
+  String get settingsMcpServersSignInServerChanged;
+
+  /// The computer's answer to signing in again was lost.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to your computer was lost. You may be signed in already. Check the list before you try again.'**
+  String get settingsMcpServersSignInUnconfirmed;
 
   /// Shown when the computer's answer to adding an MCP server never arrived.
   ///

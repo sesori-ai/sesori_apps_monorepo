@@ -710,7 +710,13 @@ class const _DesktopGeneralSettingsTab({
                   createAddCubit: ({required profileId}) => AddMcpServerCubit(
                     computer: getIt<ConnectionService>().currentComputer,
                     repository: getIt<AddedMcpServersRepository>(),
+                    signIns: getIt<AddedMcpSignInService>(),
                     profileId: profileId,
+                  ),
+                  createSignInCubit: ({required serverId}) => McpServerSignInCubit(
+                    computer: getIt<ConnectionService>().currentComputer,
+                    signIns: getIt<AddedMcpSignInService>(),
+                    serverId: serverId,
                   ),
                 ),
               ),

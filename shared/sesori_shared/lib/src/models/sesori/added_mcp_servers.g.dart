@@ -153,6 +153,7 @@ const _$AddedMcpServerProblemEnumMap = {
   AddedMcpServerProblem.signInRefused: 'signInRefused',
   AddedMcpServerProblem.signInTooLong: 'signInTooLong',
   AddedMcpServerProblem.serverChanged: 'serverChanged',
+  AddedMcpServerProblem.setupClosed: 'setupClosed',
   AddedMcpServerProblem.unknown: 'unknown',
 };
 
@@ -217,6 +218,20 @@ Map<String, dynamic> _$AddedMcpSignInAddedServerToJson(
   AddedMcpSignInAddedServer instance,
 ) => <String, dynamic>{'serverId': instance.serverId, 'type': instance.$type};
 
+AddedMcpSignInSetupRequest _$AddedMcpSignInSetupRequestFromJson(Map json) => AddedMcpSignInSetupRequest(
+  todoId: json['todoId'] as String,
+  note: json['note'] as String?,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$AddedMcpSignInSetupRequestToJson(
+  AddedMcpSignInSetupRequest instance,
+) => <String, dynamic>{
+  'todoId': instance.todoId,
+  'note': ?instance.note,
+  'type': instance.$type,
+};
+
 StartAddedMcpSignInUnknown _$StartAddedMcpSignInUnknownFromJson(Map json) =>
     StartAddedMcpSignInUnknown($type: json['type'] as String?);
 
@@ -225,6 +240,7 @@ Map<String, dynamic> _$StartAddedMcpSignInUnknownToJson(
 ) => <String, dynamic>{'type': instance.$type};
 
 StartAddedMcpSignInStarted _$StartAddedMcpSignInStartedFromJson(Map json) => StartAddedMcpSignInStarted(
+  serverHost: json['serverHost'] as String,
   authorizationUrl: json['authorizationUrl'] as String,
   expectedCallbackUrl: json['expectedCallbackUrl'] as String,
   $type: json['type'] as String?,
@@ -233,6 +249,7 @@ StartAddedMcpSignInStarted _$StartAddedMcpSignInStartedFromJson(Map json) => Sta
 Map<String, dynamic> _$StartAddedMcpSignInStartedToJson(
   StartAddedMcpSignInStarted instance,
 ) => <String, dynamic>{
+  'serverHost': instance.serverHost,
   'authorizationUrl': instance.authorizationUrl,
   'expectedCallbackUrl': instance.expectedCallbackUrl,
   'type': instance.$type,

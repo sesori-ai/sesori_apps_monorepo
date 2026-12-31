@@ -10,6 +10,8 @@ import "package:test/test.dart";
 
 import "../agents/sesori_agents_fixtures.dart" show MockSesoriProfileService, connectedStatus;
 
+class _MockSignIns() extends Mock implements AddedMcpSignInService;
+
 class _MockApi() extends Mock implements AddedMcpServersApi;
 
 const _posts = AddedMcpServerSummary(
@@ -54,6 +56,7 @@ void main() {
     profiles = MockSesoriProfileService();
     connection = MockConnectionService();
     when(() => profiles.selection).thenAnswer((_) => selection.stream);
+    when(() => profiles.computer).thenAnswer((_) => BehaviorSubject.seeded(const SesoriComputerState.pending()));
     when(() => connection.status).thenAnswer((_) => status.stream);
     when(() => connection.events).thenAnswer((_) => events.stream);
     answer(profileId: "main", servers: const [_posts, _issues]);
@@ -167,6 +170,7 @@ void main() {
     );
     final adding = AddMcpServerCubit(
       repository: AddedMcpServersRepository(api: api),
+      signIns: _MockSignIns(),
       profileId: "main",
       computer: const OnlyComputer(bridgeId: "bridge"),
     );

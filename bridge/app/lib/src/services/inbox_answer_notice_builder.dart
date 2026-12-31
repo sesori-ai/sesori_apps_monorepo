@@ -253,8 +253,11 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
   /// something only a new request can change.
   String? _correction({required AddedMcpServerProblem? failedTry}) => switch (failedTry) {
     AddedMcpServerProblem.keyNeeded =>
-      "It could not be done as asked: the server asks for a key. Unless their note says otherwise, ask again with "
-          "sign_in “key”.",
+      "It could not be done as asked: the server asks for a sign-in. Unless their note says otherwise, ask again "
+          "with sign_in “browser”, or “key” if the service gives out keys.",
+    AddedMcpServerProblem.browserSignInUnavailable =>
+      "It could not be done as asked: Sesori can't sign in to the server in the browser. Unless their note says "
+          "otherwise, ask again with sign_in “key” if the service gives out keys.",
     AddedMcpServerProblem.redirect =>
       "It could not be done as asked: its address leads to a different one. Unless their note says otherwise, find "
           "the final address and ask again with it.",
@@ -274,7 +277,6 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     AddedMcpServerProblem.tooLarge ||
     AddedMcpServerProblem.compressed ||
     AddedMcpServerProblem.cancelled ||
-    AddedMcpServerProblem.browserSignInUnavailable ||
     AddedMcpServerProblem.signInAddressRefused ||
     AddedMcpServerProblem.signInDeclined ||
     AddedMcpServerProblem.signInExpired ||
@@ -282,6 +284,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     AddedMcpServerProblem.signInRefused ||
     AddedMcpServerProblem.signInTooLong ||
     AddedMcpServerProblem.serverChanged ||
+    AddedMcpServerProblem.setupClosed ||
     AddedMcpServerProblem.unknown => null,
   };
 

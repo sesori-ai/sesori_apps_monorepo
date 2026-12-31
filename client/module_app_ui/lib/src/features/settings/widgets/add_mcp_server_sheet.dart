@@ -4,7 +4,6 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
@@ -24,10 +23,16 @@ enum _Part() {
 
 typedef _Problem = ({_Part part, String text});
 
-/// Adds an MCP server by its web address, with a key or without a sign-in.
+/// Adds an MCP server by its web address, with a sign-in in the browser, with a
+/// key or without a sign-in.
 /// What was typed stays after a failed or stopped try, and closing the sheet
 /// stops one still running. Needs an [AddMcpServerCubit] above it.
-class const AddMcpServerSheet({super.key}) extends StatefulWidget {
+class const AddMcpServerSheet({
+  super.key,
+
+  /// Whether the computer can sign in to a server in the browser.
+  required final bool canSignInInBrowser,
+}) extends StatefulWidget {
   @override
   State<AddMcpServerSheet> createState() => _AddMcpServerSheetState();
 }
@@ -38,7 +43,10 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   final TextEditingController _key = TextEditingController();
   final Map<_Part, GlobalKey> _parts = {for (final part in _Part.values) part: GlobalKey()};
   final GlobalKey _cancel = GlobalKey();
-  bool _withKey = true;
+  final GlobalKey _hosts = GlobalKey();
+  late AddedMcpServerSignIn _signIn = widget.canSignInInBrowser
+      ? AddedMcpServerSignIn.browser
+      : AddedMcpServerSignIn.key;
   _Problem? _problem;
 
   @override
@@ -56,18 +64,24 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       missing = (part: _Part.address, text: loc.settingsMcpServersAddressInvalid);
     } else if (_name.text.trim().isEmpty) {
       missing = (part: _Part.name, text: loc.settingsMcpServersNameMissing);
-    } else if (_withKey && _key.text.trim().isEmpty) {
+    } else if (_signIn == AddedMcpServerSignIn.key && _key.text.trim().isEmpty) {
       missing = (part: _Part.key, text: loc.settingsMcpServersKeyMissing);
     } else {
       missing = null;
     }
     _show(problem: missing);
     if (missing != null) return;
-    context.read<AddMcpServerCubit>().add(
-      name: _name.text.trim(),
-      address: _address.text.trim(),
-      key: _withKey ? _key.text : null,
-    );
+    final cubit = context.read<AddMcpServerCubit>();
+    final name = _name.text.trim();
+    final address = _address.text.trim();
+    switch (_signIn) {
+      case AddedMcpServerSignIn.browser:
+        unawaited(cubit.signIn(name: name, address: address));
+      case AddedMcpServerSignIn.key:
+        unawaited(cubit.add(name: name, address: address, key: _key.text));
+      case AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown:
+        unawaited(cubit.add(name: name, address: address, key: null));
+    }
   }
 
   /// Shows [problem] below its part.
@@ -93,7 +107,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         if (route == null || !route.isActive) return;
         // Something may have opened over the sheet, which stays then.
         route.isCurrent ? context.popModal() : route.navigator?.removeRoute(route);
-      case AddMcpServerTrying():
+      case AddMcpServerSigningIn(phase: AddedMcpSignInElsewhere()):
+        unawaited(revealGrown(context: context, target: _hosts));
+      case AddMcpServerTrying() || AddMcpServerSigningIn():
         unawaited(revealGrown(context: context, target: _cancel));
       case AddMcpServerEditing():
         break;
@@ -119,14 +135,19 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     );
   }
 
-  Widget _signInRow({required bool withKey, required String title, required bool enabled}) {
+  Widget _signInRow({
+    required String id,
+    required AddedMcpServerSignIn signIn,
+    required String title,
+    required bool enabled,
+  }) {
     final prego = context.prego;
-    final isSelected = _withKey == withKey;
+    final isSelected = _signIn == signIn;
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: isSelected,
       child: PregoGroupedRow(
-        key: Key(withKey ? "add-mcp-server-with-key" : "add-mcp-server-no-sign-in"),
+        key: Key("add-mcp-server-$id"),
         iconDot: null,
         title: Text(title),
         trailing: Icon(
@@ -135,7 +156,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         ),
         onTap: enabled
             ? () => setState(() {
-                _withKey = withKey;
+                _signIn = signIn;
                 _problem = null;
               })
             : null,
@@ -146,12 +167,17 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final prego = context.prego;
-    final note = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    final isTrying = switch (context.watch<AddMcpServerCubit>().state) {
-      AddMcpServerTrying() => true,
+    final withKey = _signIn == AddedMcpServerSignIn.key;
+    final state = context.watch<AddMcpServerCubit>().state;
+    final isTrying = switch (state) {
+      AddMcpServerTrying() || AddMcpServerSigningIn() => true,
       AddMcpServerEditing() || AddMcpServerDone() => false,
     };
+    final signIn = switch (state) {
+      AddMcpServerSigningIn(:final phase) => (phase: phase),
+      AddMcpServerEditing() || AddMcpServerTrying() || AddMcpServerDone() => null,
+    };
+    final cubit = context.read<AddMcpServerCubit>();
     return BlocListener<AddMcpServerCubit, AddMcpServerState>(
       listener: (_, state) => _onState(state: state),
       child: Column(
@@ -181,7 +207,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
               enabled: !isTrying,
               autocorrect: false,
               textCapitalization: TextCapitalization.words,
-              textInputAction: _withKey ? TextInputAction.next : TextInputAction.done,
+              textInputAction: withKey ? TextInputAction.next : TextInputAction.done,
               onChanged: (_) => _edited(),
             ),
           ),
@@ -192,8 +218,25 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
               title: loc.settingsMcpServersSignIn,
               child: PregoGroupedRows(
                 children: [
-                  _signInRow(withKey: true, title: loc.settingsMcpServersSignInKey, enabled: !isTrying),
-                  _signInRow(withKey: false, title: loc.settingsMcpServersSignInNone, enabled: !isTrying),
+                  if (widget.canSignInInBrowser)
+                    _signInRow(
+                      id: "browser",
+                      signIn: AddedMcpServerSignIn.browser,
+                      title: loc.settingsMcpServersSignInBrowser,
+                      enabled: !isTrying,
+                    ),
+                  _signInRow(
+                    id: "with-key",
+                    signIn: AddedMcpServerSignIn.key,
+                    title: loc.settingsMcpServersSignInKey,
+                    enabled: !isTrying,
+                  ),
+                  _signInRow(
+                    id: "no-sign-in",
+                    signIn: AddedMcpServerSignIn.none,
+                    title: loc.settingsMcpServersSignInNone,
+                    enabled: !isTrying,
+                  ),
                 ],
               ),
             ),
@@ -202,7 +245,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
             curve: transcriptMotionCurve,
             alignment: Alignment.topCenter,
-            child: _withKey
+            child: withKey
                 ? Padding(
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xl),
                     child: _part(
@@ -236,45 +279,46 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             ),
           ),
           const SizedBox(height: PregoSpacing.xl),
-          Text(_withKey ? loc.settingsMcpServersPrivacyKey : loc.settingsMcpServersPrivacyNone, style: note),
+          Text(
+            switch (_signIn) {
+              AddedMcpServerSignIn.browser => loc.settingsMcpServersPrivacyBrowser,
+              AddedMcpServerSignIn.key => loc.settingsMcpServersPrivacyKey,
+              AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersPrivacyNone,
+            },
+            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+          ),
           _part(part: _Part.wholeSheet, child: null),
           const SizedBox(height: PregoSpacing.xl),
-          PregoButtonsSolid(
+          AddedMcpSignInHostsBanner(key: _hosts, signIn: signIn),
+          AddedMcpServerStartButton(
             key: const Key("add-mcp-server-add"),
-            label: loc.settingsMcpServersAdd,
-            hierarchy: PregoButtonsSolidHierarchy.primary,
-            size: PregoButtonsSolidSize.lg,
-            fullWidth: true,
-            isLoading: isTrying,
-            onPressed: isTrying ? null : _add,
+            label: _signIn == AddedMcpServerSignIn.browser ? loc.settingsMcpServersContinue : loc.settingsMcpServersAdd,
+            isRunning: isTrying,
+            signIn: signIn,
+            onStart: _add,
+            onOpenPage: cubit.openPage,
           ),
           Padding(
             key: _cancel,
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-            child: AnimatedBanner(
-              banner: isTrying
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: PregoSpacing.lg,
-                        children: [
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(loc.settingsMcpServersTrying, textAlign: TextAlign.center, style: note),
-                          ),
-                          PregoButtonsSolid(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AddedMcpServerTryingBanner(
+                  text: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
+                ),
+                AnimatedBanner(
+                  banner: isTrying
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                          child: AddedMcpServerCancelButton(
                             key: const Key("add-mcp-server-cancel"),
-                            label: loc.settingsMcpServersCancel,
-                            hierarchy: PregoButtonsSolidHierarchy.secondary,
-                            size: PregoButtonsSolidSize.lg,
-                            fullWidth: true,
-                            onPressed: context.read<AddMcpServerCubit>().cancel,
+                            onCancel: cubit.cancel,
                           ),
-                        ],
-                      ),
-                    )
-                  : null,
+                        )
+                      : null,
+                ),
+              ],
             ),
           ),
         ],
@@ -286,33 +330,47 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
 _Problem _problemOf({required AppLocalizations loc, required AddMcpServerFailure failure}) => switch (failure) {
   AddMcpServerUnconfirmed() => (part: _Part.wholeSheet, text: loc.settingsMcpServersUnconfirmed),
   AddMcpServerRefused(:final problem, :final name) => (
-    part: switch (problem) {
-      AddedMcpServerProblem.invalidName || AddedMcpServerProblem.nameTaken => _Part.name,
-      AddedMcpServerProblem.invalidKey ||
-      AddedMcpServerProblem.keyTooLong ||
-      AddedMcpServerProblem.noSecretStore ||
-      AddedMcpServerProblem.keyRefused => _Part.key,
-      AddedMcpServerProblem.keyNeeded => _Part.signIn,
-      AddedMcpServerProblem.invalidAddress ||
-      AddedMcpServerProblem.accessRefused ||
-      AddedMcpServerProblem.unreachable ||
-      AddedMcpServerProblem.timeout ||
-      AddedMcpServerProblem.redirect ||
-      AddedMcpServerProblem.notAnMcpServer ||
-      AddedMcpServerProblem.serverError ||
-      AddedMcpServerProblem.tooLarge ||
-      AddedMcpServerProblem.compressed => _Part.address,
-      AddedMcpServerProblem.cancelled ||
-      AddedMcpServerProblem.browserSignInUnavailable ||
-      AddedMcpServerProblem.signInAddressRefused ||
-      AddedMcpServerProblem.signInDeclined ||
-      AddedMcpServerProblem.signInExpired ||
-      AddedMcpServerProblem.signInReturnRefused ||
-      AddedMcpServerProblem.signInRefused ||
-      AddedMcpServerProblem.signInTooLong ||
-      AddedMcpServerProblem.serverChanged ||
-      AddedMcpServerProblem.unknown => _Part.wholeSheet,
-    },
+    part: _partOf(problem: problem),
     text: addedMcpServerProblemText(loc: loc, problem: problem, name: name),
   ),
+  AddMcpServerSignInFailed(:final failure, :final name) => (
+    part: switch (failure) {
+      AddedMcpSignInRefused(:final problem) => _partOf(problem: problem),
+      AddedMcpSignInUnconfirmed() || AddedMcpSignInBrowserBusy() || AddedMcpSignInPageNotOpened() => _Part.wholeSheet,
+    },
+    text: addedMcpSignInFailureText(
+      loc: loc,
+      failure: failure,
+      name: name,
+      unconfirmed: loc.settingsMcpServersUnconfirmed,
+    ),
+  ),
+};
+
+_Part _partOf({required AddedMcpServerProblem problem}) => switch (problem) {
+  AddedMcpServerProblem.invalidName || AddedMcpServerProblem.nameTaken => _Part.name,
+  AddedMcpServerProblem.invalidKey ||
+  AddedMcpServerProblem.keyTooLong ||
+  AddedMcpServerProblem.noSecretStore ||
+  AddedMcpServerProblem.keyRefused => _Part.key,
+  AddedMcpServerProblem.keyNeeded || AddedMcpServerProblem.browserSignInUnavailable => _Part.signIn,
+  AddedMcpServerProblem.invalidAddress ||
+  AddedMcpServerProblem.accessRefused ||
+  AddedMcpServerProblem.unreachable ||
+  AddedMcpServerProblem.timeout ||
+  AddedMcpServerProblem.redirect ||
+  AddedMcpServerProblem.notAnMcpServer ||
+  AddedMcpServerProblem.serverError ||
+  AddedMcpServerProblem.tooLarge ||
+  AddedMcpServerProblem.compressed => _Part.address,
+  AddedMcpServerProblem.signInAddressRefused ||
+  AddedMcpServerProblem.signInDeclined ||
+  AddedMcpServerProblem.signInExpired ||
+  AddedMcpServerProblem.signInReturnRefused ||
+  AddedMcpServerProblem.signInRefused ||
+  AddedMcpServerProblem.signInTooLong ||
+  AddedMcpServerProblem.serverChanged ||
+  AddedMcpServerProblem.setupClosed ||
+  AddedMcpServerProblem.cancelled ||
+  AddedMcpServerProblem.unknown => _Part.wholeSheet,
 };

@@ -68,6 +68,9 @@ enum AddedMcpSignInProblem() {
 
   /// The server was removed, or its address changed, during the sign-in.
   serverChanged,
+
+  /// The setup request it was for is no longer open.
+  setupClosed,
 }
 
 final class const AddedMcpSignInException({required final AddedMcpSignInProblem problem}) implements Exception {

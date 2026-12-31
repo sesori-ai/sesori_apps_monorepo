@@ -58,10 +58,10 @@ are separate: see [MCP management](mcp-management.md).
 
 ### Signing in in the browser
 
-No released app offers this yet.
+`GET /sesori` says `supportsAddedMcpSignIn: true`; it is missing on older bridges.
 
-- `POST /added-mcp-servers/sign-in/start` with an id of the app's own, for a new server or one in the list, answers the
-  page to show and the exact address it returns to on the device that shows it. The app sends the return to
+- `POST /added-mcp-servers/sign-in/start` with an id of the app's own, for a new server, one in the list or an open
+  setup request, answers the page to show and the exact address it returns to on the device that shows it. The app sends the return to
   `POST /added-mcp-servers/sign-in/finish`. The bridge then signs in, tries the server and stores it, all or nothing.
 - Only the return of that sign-in counts: same address, port, path, state and issuer, once, within 10 minutes. A wrong
   one is `signInReturnRefused` and leaves the sign-in open. `POST /added-mcp-servers/sign-in/cancel` ends it at any time.
@@ -80,6 +80,9 @@ No released app offers this yet.
 - When the sign-in server says `invalid_grant`, `invalid_client` or `unauthorized_client`, or the server refuses the sign-in
   and nothing newer can be had, the server is `signInNeeded` and the user gets one To-do, however many calls fail. Any other failure to renew keeps the
   tokens and reads as an unreachable server, and a later use tries again.
+- Finishing the sign-in of a setup request allows it: the server is stored for the agents it names, in one step with
+  closing it. One declined, replaced or answered meanwhile is `setupClosed` and stores nothing. Any other failure leaves
+  it open. `POST /todo/approval` with `approve` answers such a request with `signInRefused`.
 - The To-do settles once the user signed in again or the server works, and is withdrawn when the server is removed.
 
 ### In the app
@@ -93,8 +96,22 @@ No released app offers this yet.
 - The add sheet takes an address, a name and a key, or "No sign-in". The key is hidden, never logged or kept as a draft,
   and is not in analytics.
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
-  A server that wants a sign-in gets one sentence, because the bridge can't tell a key from a browser sign-in: signing
-  in isn't possible in Sesori yet, and a key works if the server gives one out.
+  A server that wants a sign-in when "No sign-in" was chosen gets one sentence that names the browser and the key.
+- "In the browser" is the first choice, and only there with a bridge that says `supportsAddedMcpSignIn`. "Continue to
+  sign in" opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
+  The sheet says to approve there, can open the page again and offers Cancel, then shows that the computer tries it.
+- When the page's host is not the server's own, the sheet stops before it opens the page, also when signing in again and
+  in a setup request. It shows both hosts, taken from the real addresses, with "Open the sign-in page" and Cancel. The
+  button is busy for the first second, so a double tap never opens a page whose host was not seen. A host
+  shows in its ASCII form (`xn--…`) and a long one wraps, never cut. With the same host, the page opens at once.
+- The app opens only `https` pages, or ones of the device itself. It hands the returned address to the computer the
+  sign-in began on, once, and waits for it when the connection dropped meanwhile. That address is never stored or logged.
+  When another program has the return's port, the app asks for a new page.
+- Closing the page or the sheet ends the sign-in and adds nothing.
+- A server whose sign-in ended says "Sign in again" with a "Sign in" button, which opens the page at once. Removing a
+  server signed in to in the browser says that the computer deletes the sign-in.
+- A setup request for a server with a sign-in in the browser has no key field; "Allow and sign in" opens the page and
+  allows the request once the sign-in worked.
 - While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
   the try; Cancel keeps the fields.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
@@ -108,7 +125,8 @@ No released app offers this yet.
   closes or the request is closed, and it is sent only to the computer the request came from. Allow with an empty
   field says what is missing.
 - While the computer tries, Decline turns into Cancel in its place, and a line says so where the one about the key was,
-  or below the buttons without a key. Nothing on the page moves, also when the last try failed. A tap on Cancel just as
+  below the first button for a sign-in in the browser, or below both without a sign-in. Without a sign-in in the browser
+  nothing on the page moves, also when the last try failed. A tap on Cancel just as
   the try ends never declines the request. Closing the page stops the try. A failed try keeps the fields and says why; a lost connection says that the server may have been added.
   Nothing is sent again by itself.
 - A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. Done
@@ -139,6 +157,7 @@ No released app offers this yet.
 - `bridge/app/test/bridge/routing/added_mcp_server_handlers_test.dart`
 - `bridge/app/test/bridge/routing/added_mcp_sign_in_handlers_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
+- `client/module_core/test/services/added_mcp_sign_in_service_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_sign_in_renewal_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
 - `bridge/app/test/api/windows_credential_secret_storage_native_test.dart`

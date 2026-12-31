@@ -1,5 +1,8 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../services/models/added_mcp_sign_in_outcome.dart";
+import "../../services/models/added_mcp_sign_in_phase.dart";
+
 sealed class const McpServerSetupState();
 
 /// The user looks at the request and fills in the fields.
@@ -12,6 +15,14 @@ final class const McpServerSetupEditing({
 final class const McpServerSetupTrying({
   /// Names this try to the computer, so that Cancel stops no other device's.
   required final String attemptId,
+}) extends McpServerSetupState;
+
+/// The user signs in in the browser, which allows the request.
+final class const McpServerSetupSigningIn({
+  required final String attemptId,
+
+  /// Null while the computer prepares the page.
+  required final AddedMcpSignInPhase? phase,
 }) extends McpServerSetupState;
 
 final class const McpServerSetupDeclining() extends McpServerSetupState;
@@ -29,5 +40,9 @@ final class const McpServerSetupRefused({required final AddedMcpServerProblem pr
 
 /// The computer's answer to Allow was lost, so the server may have been added.
 final class const McpServerSetupAllowUnconfirmed() extends McpServerSetupFailure;
+
+/// Signing in in the browser failed.
+final class const McpServerSetupSignInFailed({required final AddedMcpSignInFailure failure})
+    extends McpServerSetupFailure;
 
 final class const McpServerSetupDeclineFailed() extends McpServerSetupFailure;

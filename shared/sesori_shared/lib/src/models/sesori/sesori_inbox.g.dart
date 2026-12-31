@@ -518,6 +518,7 @@ Map<String, dynamic> _$McpServerSetupWebToJson(McpServerSetupWeb instance) => <S
 const _$AddedMcpServerSignInEnumMap = {
   AddedMcpServerSignIn.none: 'none',
   AddedMcpServerSignIn.key: 'key',
+  AddedMcpServerSignIn.browser: 'browser',
   AddedMcpServerSignIn.unknown: 'unknown',
 };
 
@@ -927,5 +928,14 @@ const _$AddedMcpServerProblemEnumMap = {
   AddedMcpServerProblem.tooLarge: 'tooLarge',
   AddedMcpServerProblem.compressed: 'compressed',
   AddedMcpServerProblem.cancelled: 'cancelled',
+  AddedMcpServerProblem.browserSignInUnavailable: 'browserSignInUnavailable',
+  AddedMcpServerProblem.signInAddressRefused: 'signInAddressRefused',
+  AddedMcpServerProblem.signInDeclined: 'signInDeclined',
+  AddedMcpServerProblem.signInExpired: 'signInExpired',
+  AddedMcpServerProblem.signInReturnRefused: 'signInReturnRefused',
+  AddedMcpServerProblem.signInRefused: 'signInRefused',
+  AddedMcpServerProblem.signInTooLong: 'signInTooLong',
+  AddedMcpServerProblem.serverChanged: 'serverChanged',
+  AddedMcpServerProblem.setupClosed: 'setupClosed',
   AddedMcpServerProblem.unknown: 'unknown',
 };

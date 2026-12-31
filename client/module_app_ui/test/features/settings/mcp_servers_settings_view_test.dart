@@ -20,6 +20,8 @@ class _MockServersCubit() extends MockCubit<AddedMcpServersState> implements Add
 
 class _MockAddCubit() extends MockCubit<AddMcpServerState> implements AddMcpServerCubit;
 
+class _MockSignInCubit() extends MockCubit<McpServerSignInState> implements McpServerSignInCubit;
+
 AddedMcpServerSummary _server({
   required String id,
   required AddedMcpServerSignIn signIn,
@@ -41,8 +43,13 @@ final _tickets = _server(
   toolCount: 14,
 );
 
-AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers}) =>
-    AddedMcpServersReady(profileId: "main", servers: servers, removing: const {});
+AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers, bool canSignInInBrowser = false}) =>
+    AddedMcpServersReady(
+      profileId: "main",
+      servers: servers,
+      removing: const {},
+      canSignInInBrowser: canSignInInBrowser,
+    );
 
 const _address = Key("add-mcp-server-address");
 const _name = Key("add-mcp-server-name");
@@ -55,11 +62,13 @@ void main() {
 
   late _MockServersCubit servers;
   late _MockAddCubit adding;
+  late _MockSignInCubit signingIn;
   late StreamController<AddMcpServerState> addStates;
 
   setUp(() {
     servers = _MockServersCubit();
     adding = _MockAddCubit();
+    signingIn = _MockSignInCubit();
     addStates = StreamController.broadcast();
     addTearDown(addStates.close);
     whenListen(adding, addStates.stream, initialState: const AddMcpServerEditing(failure: null));
@@ -93,6 +102,7 @@ void main() {
                 child: McpServersSettingsView(
                   chrome: SettingsPageOwnBar(title: "MCP servers", connectionBanner: null),
                   createAddCubit: ({required profileId}) => adding,
+                  createSignInCubit: ({required serverId}) => signingIn,
                 ),
               ),
             ),
@@ -290,7 +300,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text("Trying the server. This can take up to a minute."), findsOneWidget);
-      expect(tester.widget<PregoButtonsSolid>(find.byKey(_add)).isLoading, isTrue);
+      expect(
+        tester
+            .widget<PregoButtonsSolid>(find.descendant(of: find.byKey(_add), matching: find.byType(PregoButtonsSolid)))
+            .isLoading,
+        isTrue,
+      );
 
       await tester.ensureVisible(find.byKey(_cancel));
       await tester.pump(const Duration(seconds: 1));
@@ -372,19 +387,9 @@ void main() {
         sentences.putIfAbsent(tester.widget<Text>(shown).data ?? "", () => {}).add(problem);
         expect(find.descendant(of: find.byKey(_address), matching: find.textContaining("example")), findsOneWidget);
       }
-      // This sheet can't sign in in the browser yet, so those problems share the general sentence.
+      // This sheet answers no setup request, so its problem never comes here.
       expect(sentences.values.where((problems) => problems.length > 1), [
-        {
-          AddedMcpServerProblem.browserSignInUnavailable,
-          AddedMcpServerProblem.signInAddressRefused,
-          AddedMcpServerProblem.signInDeclined,
-          AddedMcpServerProblem.signInExpired,
-          AddedMcpServerProblem.signInReturnRefused,
-          AddedMcpServerProblem.signInRefused,
-          AddedMcpServerProblem.signInTooLong,
-          AddedMcpServerProblem.serverChanged,
-          AddedMcpServerProblem.unknown,
-        },
+        {AddedMcpServerProblem.setupClosed, AddedMcpServerProblem.unknown},
       ]);
       expect(sentences.keys, contains("Tickets didn't accept this key. Nothing was added. Check it and try again."));
       expect(sentences.keys.where((sentence) => sentence.contains("this computer")), isEmpty);
@@ -436,4 +441,154 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets("offers the browser first where the computer can sign in there, and says how it goes", (tester) async {
+    when(
+      () => adding.signIn(
+        name: any(named: "name"),
+        address: any(named: "address"),
+      ),
+    ).thenAnswer((_) async {});
+    await pump(tester, state: _ready(servers: const [], canSignInInBrowser: true));
+    await tester.tap(find.byKey(const Key("mcp-servers-add")));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_key), findsNothing);
+    await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+    await tester.enterText(find.byKey(_name), "Tickets");
+    await tapVisible(tester, key: _add);
+    verify(() => adding.signIn(name: "Tickets", address: "https://mcp.example.com")).called(1);
+
+    addStates.add(
+      const AddMcpServerSigningIn(
+        attemptId: "try",
+        phase: AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.example.com"),
+      ),
+    );
+    await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Sign-in at"), findsOneWidget);
+    expect(find.text("auth.example.org"), findsOneWidget);
+    expect(
+      find.text("mcp.example.com then gets access to your account there."),
+      findsOneWidget,
+    );
+    expect(find.text("Open the sign-in page"), findsOneWidget);
+    expect(find.byKey(_cancel), findsOneWidget);
+    // What the page was asked for can't change below it.
+    for (final field in [_address, _name]) {
+      expect(tester.widget<PregoInputField>(find.byKey(field)).enabled, isFalse);
+    }
+    for (final id in ["browser", "with-key", "no-sign-in"]) {
+      expect(tester.widget<PregoGroupedRow>(find.byKey(Key("add-mcp-server-$id"))).onTap, isNull);
+    }
+    await tapVisible(tester, key: _add);
+    verify(adding.openPage).called(1);
+
+    addStates.add(const AddMcpServerSigningIn(attemptId: "try", phase: AddedMcpSignInInBrowser()));
+    await pumpFrames(tester);
+    expect(find.text("Approve access in your browser"), findsOneWidget);
+    await tapVisible(tester, key: _add);
+    verify(adding.openPage).called(1);
+
+    addStates.add(
+      const AddMcpServerEditing(
+        failure: AddMcpServerSignInFailed(
+          failure: AddedMcpSignInRefused(problem: AddedMcpServerProblem.browserSignInUnavailable),
+          name: "Tickets",
+        ),
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.byKey(const Key("add-mcp-server-problem-signIn")), findsOneWidget);
+    expect(find.text("Open the sign-in page again"), findsNothing);
+  });
+
+  testWidgets("a double tap never opens a page on another host, which has to be seen first", (tester) async {
+    when(
+      () => adding.signIn(
+        name: any(named: "name"),
+        address: any(named: "address"),
+      ),
+    ).thenAnswer((_) async {
+      addStates.add(
+        const AddMcpServerSigningIn(
+          attemptId: "try",
+          phase: AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.example.com"),
+        ),
+      );
+    });
+    await pump(tester, state: _ready(servers: const [], canSignInInBrowser: true));
+    await tester.tap(find.byKey(const Key("mcp-servers-add")));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_address), "https://mcp.example.com");
+    await tester.enterText(find.byKey(_name), "Tickets");
+    await tapVisible(tester, key: _add);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text("auth.example.org"), findsOneWidget);
+    await tester.tap(find.byKey(_add), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    verifyNever(adding.openPage);
+    expect(
+      tester
+          .widget<PregoButtonsSolid>(find.descendant(of: find.byKey(_add), matching: find.byType(PregoButtonsSolid)))
+          .isLoading,
+      isTrue,
+    );
+
+    await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tapVisible(tester, key: _add);
+    verify(adding.openPage).called(1);
+  });
+
+  testWidgets("a server whose sign-in ended offers to sign in again, and starts at once", (tester) async {
+    final states = StreamController<McpServerSignInState>.broadcast();
+    addTearDown(states.close);
+    whenListen(signingIn, states.stream, initialState: const McpServerSignInReady(failure: null));
+    when(signingIn.close).thenAnswer((_) async {});
+    when(signingIn.signIn).thenAnswer((_) async {});
+    await pump(
+      tester,
+      state: _ready(
+        servers: [
+          _server(
+            id: "posts",
+            signIn: AddedMcpServerSignIn.browser,
+            status: AddedMcpServerStatus.signInNeeded,
+            toolCount: null,
+          ),
+          _tickets,
+        ],
+        canSignInInBrowser: true,
+      ),
+    );
+    expect(find.byKey(const ValueKey("mcp-server-sign-in-tickets")), findsNothing);
+    await tester.tap(find.byKey(const ValueKey("mcp-server-sign-in-posts")));
+    await tester.pumpAndSettle();
+    verify(signingIn.signIn).called(1);
+
+    states.add(
+      const McpServerSignInRunning(
+        attemptId: "try",
+        phase: AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.example.com"),
+      ),
+    );
+    await pumpFrames(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text("mcp.example.com then gets access to your account there."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text("Open the sign-in page"));
+    verify(signingIn.openPage).called(1);
+
+    states.add(
+      const McpServerSignInReady(failure: AddedMcpSignInRefused(problem: AddedMcpServerProblem.signInDeclined)),
+    );
+    await pumpFrames(tester);
+    expect(find.text("You didn't allow access to Server posts. Nothing was saved."), findsOneWidget);
+    states.add(const McpServerSignInDone());
+    await pumpFrames(tester);
+    expect(find.byKey(const Key("mcp-server-sign-in")), findsNothing);
+  });
 }

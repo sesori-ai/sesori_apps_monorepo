@@ -38,6 +38,7 @@ class AddedMcpServersCubit({
       _connectionService.events.where((event) => event.data is SesoriProfilesChanged),
       // Changes made while the app was away are not replayed.
       _connectionService.status.skip(1).where((status) => status is ConnectionConnected),
+      _profileService.computer.map((computer) => _canSignIn(computer: computer)).distinct().skip(1),
     ]).listen((_) => unawaited(_readChanges())).addTo(_subscriptions);
   }
 
@@ -103,6 +104,7 @@ class AddedMcpServersCubit({
         profileId: profile.profileId,
         servers: servers,
         removing: shown is AddedMcpServersReady ? shown.removing : const {},
+        canSignInInBrowser: _canSignIn(computer: _profileService.computer.value),
       ),
     );
   }
@@ -114,9 +116,22 @@ class AddedMcpServersCubit({
   }) {
     _generation++;
     emit(
-      AddedMcpServersReady(profileId: before.profileId, servers: servers, removing: removing),
+      AddedMcpServersReady(
+        profileId: before.profileId,
+        servers: servers,
+        removing: removing,
+        canSignInInBrowser: before.canSignInInBrowser,
+      ),
     );
   }
+
+  static bool _canSignIn({required SesoriComputerState computer}) => switch (computer) {
+    SesoriComputerReady(:final sesori) => sesori.supportsAddedMcpSignIn,
+    SesoriComputerPending() ||
+    SesoriComputerBridgeOutdated() ||
+    SesoriComputerLoadFailed() ||
+    SesoriComputerNotSetUp() => false,
+  };
 
   @override
   Future<void> close() async {

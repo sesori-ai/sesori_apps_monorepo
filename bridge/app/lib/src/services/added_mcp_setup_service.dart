@@ -6,6 +6,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../models/added_mcp_call.dart";
 import "../repositories/mappers/added_mcp_server_mapper.dart";
+import "../repositories/models/added_mcp_browser_sign_in.dart";
 import "../repositories/models/added_mcp_server.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
@@ -77,6 +78,10 @@ class AddedMcpSetupService({
   /// How a tool call names the orchestrator beside the agents' ids.
   static const String sesoriId = "sesori";
 
+  static const AddedMcpSignInException _closedSignIn = AddedMcpSignInException(
+    problem: AddedMcpSignInProblem.setupClosed,
+  );
+
   /// It stands in the brief of each agent that may use the server.
   static const int maxPurposeLength = 120;
   static const int maxWhyLength = 300;
@@ -89,7 +94,7 @@ class AddedMcpSetupService({
     required SesoriToolCaller caller,
     required String name,
     required String address,
-    required bool needsKey,
+    required AddedMcpServerSignIn signIn,
     required bool toAll,
     required List<String> agentIds,
     required String purpose,
@@ -106,17 +111,14 @@ class AddedMcpSetupService({
       profileId: orchestrator.profileId,
       name: name,
       address: address,
-      needsKey: needsKey,
+      needsKey: signIn != AddedMcpServerSignIn.none,
       access: access,
     );
     return await _file(
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: valid.name,
-        connection: webConnection(
-          address: valid.address,
-          signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
-        ),
+        connection: webConnection(address: valid.address, signIn: signIn),
         replaces: null,
         access: access.toSetupAccess(members: members),
         purpose: _purpose(text: purpose),
@@ -131,12 +133,12 @@ class AddedMcpSetupService({
     required SesoriToolCaller caller,
     required String name,
     required String address,
-    required bool needsKey,
+    required AddedMcpServerSignIn signIn,
     required String why,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final server = await _named(name: name, profileId: orchestrator.profileId);
-    final newAddress = _servers.checkAddress(address: address, needsKey: needsKey);
+    final newAddress = _servers.checkAddress(address: address, needsKey: signIn != AddedMcpServerSignIn.none);
     if (newAddress == server.address) {
       throw const AddedMcpSetupRefusedException(refusal: AddedMcpSetupSameAddress());
     }
@@ -144,10 +146,7 @@ class AddedMcpSetupService({
       orchestrator: orchestrator,
       setup: SesoriApprovalMcpServerSetup(
         serverName: server.name,
-        connection: webConnection(
-          address: newAddress,
-          signIn: needsKey ? AddedMcpServerSignIn.key : AddedMcpServerSignIn.none,
-        ),
+        connection: webConnection(address: newAddress, signIn: signIn),
         replaces: McpServerSetupReplaced(
           serverId: server.id,
           connection: server.toSetupConnection(),
@@ -183,10 +182,7 @@ class AddedMcpSetupService({
         return null;
     }
     if (todo.state is! TodoOpen) return const TodoSettleAlreadySettled();
-    final trimmedNote = note?.trim() ?? "";
-    if (trimmedNote.length > InboxService.maxTodoNoteLength) {
-      throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
-    }
+    final trimmedNote = _noteOf(typed: note);
     return switch (decision) {
       SesoriApprovalDecision.approve => await _allow(
         todo: todo,
@@ -262,6 +258,75 @@ class AddedMcpSetupService({
     return const TodoSettleAccepted();
   }
 
+  /// The address the user signs in at in the browser to allow the setup request
+  /// [todoId]. Throws [AddedMcpSignInProblem.setupClosed] when it is not open.
+  Future<Uri> addressToSignIn({required String todoId, required String? note}) async {
+    final (:todo, :setup, note: _) = await _openSetup(todoId: todoId, note: note);
+    _failedTries.remove(todo.id);
+    return switch (setup.connection) {
+      McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.browser) => _servers.checkAddress(
+        address: address,
+        needsKey: true,
+      ),
+      McpServerSetupWeb() || McpServerSetupConnectionUnknown() => throw ArgumentError.value(
+        todo.id,
+        "todoId",
+        "asks for no sign-in in the browser",
+      ),
+    };
+  }
+
+  /// Allows the setup request [todoId] with the [signIn] the user just made in
+  /// the browser. Throws [AddedMcpSignInProblem.setupClosed] when the request is no
+  /// longer open or no longer fits, else as [AddedMcpServerService.add]; it
+  /// then stays open.
+  Future<AddedMcpServer> allowSignedIn({
+    required String attemptId,
+    required String todoId,
+    required String? note,
+    required AddedMcpNewBrowserSignIn signIn,
+  }) async {
+    final (:todo, :setup, note: trimmedNote) = await _openSetup(todoId: todoId, note: note);
+    try {
+      return await _store(todo: todo, setup: setup, note: trimmedNote, attemptId: attemptId, signIn: signIn);
+    } on AddedMcpSetupClosedException {
+      throw _closedSignIn;
+    }
+  }
+
+  /// Remembers why signing in for the open request [todoId] failed, for when
+  /// the user then declines it.
+  void signInFailed({required String todoId, required AddedMcpServerProblem problem}) => _failedTries[todoId] = problem;
+
+  Future<({Todo todo, SesoriApprovalMcpServerSetup setup, String note})> _openSetup({
+    required String todoId,
+    required String? note,
+  }) async {
+    final todo = await _inbox.approval(todoId: todoId);
+    if (todo == null || todo.state is! TodoOpen) throw _closedSignIn;
+    final trimmedNote = _noteOf(typed: note);
+    return switch (todo.kind) {
+      TodoApproval(approval: final SesoriApprovalMcpServerSetup setup) => (
+        todo: todo,
+        setup: setup,
+        note: trimmedNote,
+      ),
+      TodoApproval() ||
+      TodoOrdinary() ||
+      TodoMcpSignIn() ||
+      TodoIssueReport() ||
+      TodoNotification() => throw _closedSignIn,
+    };
+  }
+
+  static String _noteOf({required String? typed}) {
+    final note = typed?.trim() ?? "";
+    if (note.length > InboxService.maxTodoNoteLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
+    }
+    return note;
+  }
+
   Future<TodoSettleResult> _allow({
     required Todo todo,
     required SesoriApprovalMcpServerSetup setup,
@@ -270,8 +335,8 @@ class AddedMcpSetupService({
     required String? attemptId,
   }) async {
     _failedTries.remove(todo.id);
-    final (:address, :signIn) = switch (setup.connection) {
-      McpServerSetupWeb(:final address, :final signIn) => (address: address, signIn: signIn),
+    final signIn = switch (setup.connection) {
+      McpServerSetupWeb(:final signIn) => signIn,
       McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
     };
     switch (signIn) {
@@ -279,21 +344,58 @@ class AddedMcpSetupService({
         return const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded);
       case AddedMcpServerSignIn.key || AddedMcpServerSignIn.none:
         break;
-      // No request asks for a sign-in in the browser yet.
-      case AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown:
-        throw StateError("The setup request ${todo.id} has a sign-in no request has");
+      // Only a sign-in in the browser answers it.
+      case AddedMcpServerSignIn.browser:
+        return const TodoSettleTryFailed(problem: AddedMcpServerProblem.signInRefused);
+      case AddedMcpServerSignIn.unknown:
+        throw StateError("The setup request ${todo.id} has an unknown sign-in");
     }
-    final newSignIn = key.isEmpty ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key);
+    try {
+      await _store(
+        todo: todo,
+        setup: setup,
+        note: note,
+        attemptId: attemptId,
+        signIn: key.isEmpty ? const AddedMcpNewNoSignIn() : AddedMcpServerService.bearerSignIn(typed: key),
+      );
+      return const TodoSettleAccepted();
+    } on AddedMcpSetupClosedException {
+      return const TodoSettleAlreadySettled();
+    } on AddedMcpRefusedException catch (error) {
+      return await _failed(todo: todo, problem: error.refusal.toAddProblem());
+    } on AddedMcpException catch (error) {
+      Log.w("The server of setup request ${todo.id} was not stored: ${error.problem}");
+      return await _failed(
+        todo: todo,
+        problem: error.problem.toAddProblem(hasKey: key.isNotEmpty),
+      );
+    }
+  }
+
+  /// Adds or changes the server as [setup] shows, once a try with [signIn]
+  /// worked. A request that no longer fits is closed.
+  Future<AddedMcpServer> _store({
+    required Todo todo,
+    required SesoriApprovalMcpServerSetup setup,
+    required String note,
+    required String? attemptId,
+    required AddedMcpNewSignIn signIn,
+  }) async {
+    final address = switch (setup.connection) {
+      McpServerSetupWeb(:final address) => address,
+      McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
+    };
     final allowed = AddedMcpSetupAllowed(todoId: todo.id, note: note.isEmpty ? null : note);
+    final AddedMcpServer stored;
     try {
       switch (setup.replaces) {
         case null:
-          await _servers.add(
+          stored = await _servers.add(
             attemptId: attemptId,
             profileId: todo.profileId,
             name: setup.serverName,
             address: address,
-            signIn: newSignIn,
+            signIn: signIn,
             access: setup.access.toStored(),
             purpose: setup.purpose,
             allowed: allowed,
@@ -302,45 +404,42 @@ class AddedMcpSetupService({
           final server = (await _servers.serversOf(
             profileId: todo.profileId,
           )).where((server) => server.id == serverId).firstOrNull;
-          if (server == null) return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverRemoved);
+          if (server == null) throw await _outdated(todo: todo, outdated: AddedMcpSetupOutdated.serverRemoved);
           if (connection != server.toSetupConnection()) {
-            return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverChanged);
+            throw await _outdated(todo: todo, outdated: AddedMcpSetupOutdated.serverChanged);
           }
-          await _servers.change(
+          stored = await _servers.change(
             attemptId: attemptId,
             id: serverId,
             name: null,
             address: address,
-            signIn: newSignIn,
+            signIn: signIn,
             access: null,
             allowed: allowed,
           );
       }
-    } on AddedMcpSetupClosedException {
-      return const TodoSettleAlreadySettled();
     } on AddedMcpRefusedException catch (error) {
-      return switch (error.refusal) {
-        AddedMcpRefusal.nameTaken => await _close(todo: todo, outdated: AddedMcpSetupOutdated.nameTaken),
-        AddedMcpRefusal.unknownAgent => await _close(todo: todo, outdated: AddedMcpSetupOutdated.agentLeft),
-        AddedMcpRefusal.unknownServer => await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverRemoved),
-        AddedMcpRefusal.invalidName ||
-        AddedMcpRefusal.invalidAddress ||
-        AddedMcpRefusal.invalidKey ||
-        AddedMcpRefusal.keyTooLong ||
-        AddedMcpRefusal.signInTooLong ||
-        AddedMcpRefusal.noSecretStore ||
-        AddedMcpRefusal.keyNeeded ||
-        AddedMcpRefusal.keyMissing => await _failed(todo: todo, problem: error.refusal.toAddProblem()),
-      };
-    } on AddedMcpException catch (error) {
-      Log.w("The server of setup request ${todo.id} was not stored: ${error.problem}");
-      return await _failed(
-        todo: todo,
-        problem: error.problem.toAddProblem(hasKey: key.isNotEmpty),
-      );
+      switch (error.refusal) {
+        case AddedMcpRefusal.nameTaken:
+          throw await _outdated(todo: todo, outdated: AddedMcpSetupOutdated.nameTaken);
+        case AddedMcpRefusal.unknownAgent:
+          throw await _outdated(todo: todo, outdated: AddedMcpSetupOutdated.agentLeft);
+        case AddedMcpRefusal.unknownServer:
+          throw await _outdated(todo: todo, outdated: AddedMcpSetupOutdated.serverRemoved);
+        case AddedMcpRefusal.invalidName ||
+            AddedMcpRefusal.invalidAddress ||
+            AddedMcpRefusal.invalidKey ||
+            AddedMcpRefusal.keyTooLong ||
+            AddedMcpRefusal.signInTooLong ||
+            AddedMcpRefusal.noSecretStore ||
+            AddedMcpRefusal.keyNeeded ||
+            AddedMcpRefusal.keyMissing:
+          rethrow;
+      }
     }
+    _failedTries.remove(todo.id);
     await _inbox.setupAllowed(todoId: todo.id);
-    return const TodoSettleAccepted();
+    return stored;
   }
 
   /// The try of [todo] failed. Another answer or a new request may have closed
@@ -353,7 +452,7 @@ class AddedMcpSetupService({
 
   /// Withdraws [todo], which can't be carried out as shown any more, and tells
   /// Sesori why, unless another answer closed it first.
-  Future<TodoSettleResult> _close({required Todo todo, required AddedMcpSetupOutdated outdated}) async {
+  Future<AddedMcpSetupClosedException> _outdated({required Todo todo, required AddedMcpSetupOutdated outdated}) async {
     _failedTries.remove(todo.id);
     final closed = await _inbox.withdrawApproval(
       todoId: todo.id,
@@ -370,7 +469,7 @@ class AddedMcpSetupService({
         ),
       );
     }
-    return const TodoSettleAlreadySettled();
+    return const AddedMcpSetupClosedException();
   }
 
   static String _purpose({required String text}) => _isShortLine(text: text.trim(), maxLength: maxPurposeLength)

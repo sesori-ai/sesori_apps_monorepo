@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "widgets/add_mcp_server_sheet.dart";
+import "widgets/mcp_server_sign_in_sheet.dart";
 import "widgets/sesori_settings_rows.dart";
 import "widgets/settings_remove_confirmation.dart";
 import "widgets/settings_section.dart";
@@ -26,6 +27,9 @@ class const McpServersSettingsView({
 
   /// Adds one server to profile `profileId`; the sheet closes it.
   required final AddMcpServerCubit Function({required String profileId}) createAddCubit,
+
+  /// Signs in again to the server `serverId`; the sheet closes it.
+  required final McpServerSignInCubit Function({required String serverId}) createSignInCubit,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -65,40 +69,47 @@ class const McpServersSettingsView({
                         ],
                       ),
                     ],
-                    AddedMcpServersReady(:final profileId, :final servers, :final removing) => [
-                      PregoButtonsSolid(
-                        key: const Key("mcp-servers-add"),
-                        label: loc.settingsMcpServersAdd,
-                        leadingIcon: TablerRegular.plus,
-                        hierarchy: PregoButtonsSolidHierarchy.secondary,
-                        size: PregoButtonsSolidSize.lg,
-                        fullWidth: true,
-                        onPressed: () => unawaited(
-                          showPregoModal<void>(
-                            context: context,
-                            title: loc.settingsMcpServersAddTitle,
-                            builder: (_) => BlocProvider(
-                              create: (_) => createAddCubit(profileId: profileId),
-                              child: const AddMcpServerSheet(),
+                    AddedMcpServersReady(
+                      :final profileId,
+                      :final servers,
+                      :final removing,
+                      :final canSignInInBrowser,
+                    ) =>
+                      [
+                        PregoButtonsSolid(
+                          key: const Key("mcp-servers-add"),
+                          label: loc.settingsMcpServersAdd,
+                          leadingIcon: TablerRegular.plus,
+                          hierarchy: PregoButtonsSolidHierarchy.secondary,
+                          size: PregoButtonsSolidSize.lg,
+                          fullWidth: true,
+                          onPressed: () => unawaited(
+                            showPregoModal<void>(
+                              context: context,
+                              title: loc.settingsMcpServersAddTitle,
+                              builder: (_) => BlocProvider(
+                                create: (_) => createAddCubit(profileId: profileId),
+                                child: AddMcpServerSheet(canSignInInBrowser: canSignInInBrowser),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      if (servers.isNotEmpty)
-                        SettingsSection(
-                          title: loc.settingsMcpServersSection,
-                          child: PregoGroupedRows(
-                            children: [
-                              for (final server in servers)
-                                _ServerRow(
-                                  key: ValueKey("mcp-server-${server.id}"),
-                                  server: server,
-                                  isRemoving: removing.contains(server.id),
-                                ),
-                            ],
+                        if (servers.isNotEmpty)
+                          SettingsSection(
+                            title: loc.settingsMcpServersSection,
+                            child: PregoGroupedRows(
+                              children: [
+                                for (final server in servers)
+                                  _ServerRow(
+                                    key: ValueKey("mcp-server-${server.id}"),
+                                    server: server,
+                                    isRemoving: removing.contains(server.id),
+                                    createSignInCubit: createSignInCubit,
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
                   },
                   Text(loc.settingsMcpServersFooter, style: note),
                 ],
@@ -111,8 +122,12 @@ class const McpServersSettingsView({
   }
 }
 
-class const _ServerRow({super.key, required final AddedMcpServerSummary server, required final bool isRemoving})
-    extends StatelessWidget {
+class const _ServerRow({
+  super.key,
+  required final AddedMcpServerSummary server,
+  required final bool isRemoving,
+  required final McpServerSignInCubit Function({required String serverId}) createSignInCubit,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -141,37 +156,87 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
       ),
       AddedMcpServerStatus.unknown => (loc.settingsMcpServersStatusUnknown, prego.colors.textTertiary),
     };
+    final needsBrowserSignIn =
+        server.status == AddedMcpServerStatus.signInNeeded && server.signIn == AddedMcpServerSignIn.browser;
+    // Beside a button, large text would break within words.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final signInButton = PregoButtonsSolid(
+      key: ValueKey("mcp-server-sign-in-${server.id}"),
+      label: loc.settingsMcpServersSignIn,
+      hierarchy: PregoButtonsSolidHierarchy.primary,
+      size: PregoButtonsSolidSize.sm,
+      onPressed: isRemoving ? null : () => _signIn(context: context),
+    );
+    final actions = _actions(context: context);
     return PregoGroupedRow(
       iconDot: null,
       icon: TablerRegular.plug,
       title: Text(server.name, maxLines: 3, overflow: TextOverflow.ellipsis),
-      subtitle: text.isEmpty ? null : Text(text, style: prego.textTheme.textSm.regular.copyWith(color: color)),
-      trailing: PregoAnchorMenu(
-        flat: true,
-        placement: PregoMenuPlacement.belowRightAligned,
-        menuWidth: 220,
-        entriesBuilder: () => [
-          PregoMenuItem(
-            key: ValueKey("mcp-server-remove-${server.id}"),
-            title: loc.settingsMcpServersRemove,
-            subtitle: null,
-            leadingIcon: TablerRegular.trash,
-            isSelected: false,
-            shortcutLabel: null,
-            isDestructive: true,
-            onTap: () => unawaited(_remove(context: context)),
-          ),
-        ],
-        triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
-          key: ValueKey("mcp-server-actions-${server.id}"),
-          leadingIcon: TablerRegular.dots,
-          semanticLabel: loc.settingsMcpServersActions(server.name),
-          showsTooltip: true,
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          isLoading: isRemoving,
-          onPressed: isRemoving ? null : openMenu,
+      subtitle: text.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: prego.textTheme.textSm.regular.copyWith(color: color)),
+                if (needsBrowserSignIn && isLargeText) signInButton,
+              ],
+            ),
+      trailing: needsBrowserSignIn && !isLargeText
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: PregoSpacing.sm,
+              children: [
+                signInButton,
+                actions,
+              ],
+            )
+          : actions,
+    );
+  }
+
+  /// The sheet starts signing in at once.
+  void _signIn({required BuildContext context}) => unawaited(
+    showPregoModal<void>(
+      context: context,
+      title: context.loc.mcpSignInTitle(server.name),
+      builder: (_) => BlocProvider(
+        create: (_) {
+          final cubit = createSignInCubit(serverId: server.id);
+          unawaited(cubit.signIn());
+          return cubit;
+        },
+        child: McpServerSignInSheet(serverName: server.name),
+      ),
+    ),
+  );
+
+  Widget _actions({required BuildContext context}) {
+    final loc = context.loc;
+    return PregoAnchorMenu(
+      flat: true,
+      placement: PregoMenuPlacement.belowRightAligned,
+      menuWidth: 220,
+      entriesBuilder: () => [
+        PregoMenuItem(
+          key: ValueKey("mcp-server-remove-${server.id}"),
+          title: loc.settingsMcpServersRemove,
+          subtitle: null,
+          leadingIcon: TablerRegular.trash,
+          isSelected: false,
+          shortcutLabel: null,
+          isDestructive: true,
+          onTap: () => unawaited(_remove(context: context)),
         ),
+      ],
+      triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
+        key: ValueKey("mcp-server-actions-${server.id}"),
+        leadingIcon: TablerRegular.dots,
+        semanticLabel: loc.settingsMcpServersActions(server.name),
+        showsTooltip: true,
+        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+        size: PregoButtonsSolidSize.sm,
+        isLoading: isRemoving,
+        onPressed: isRemoving ? null : openMenu,
       ),
     );
   }
@@ -188,9 +253,8 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
       builder: (_) => SettingsRemoveConfirmation(
         message: switch (server.signIn) {
           AddedMcpServerSignIn.key => loc.settingsMcpServersRemoveMessageKey,
-          AddedMcpServerSignIn.none ||
-          AddedMcpServerSignIn.browser ||
-          AddedMcpServerSignIn.unknown => loc.settingsMcpServersRemoveMessage,
+          AddedMcpServerSignIn.browser => loc.settingsMcpServersRemoveMessageBrowser,
+          AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersRemoveMessage,
         },
       ),
     );

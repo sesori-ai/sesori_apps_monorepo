@@ -124,6 +124,7 @@ void main() {
     signIns = AddedMcpSignInService(
       signIns: testAddedMcpSignIns(clock: testClock),
       servers: servers,
+      setup: buildTestAddedMcpSetup(agents: agents, servers: servers, inbox: inbox, notices: notices),
       openLimit: AddedMcpSignInService.defaultOpenLimit,
     );
     addTearDown(signIns.dispose);
@@ -138,7 +139,8 @@ void main() {
   });
 
   Future<AddedMcpServer> signIn({required AddedMcpSignInPurpose purpose}) async {
-    final (:page, returnAddress: _) = await signIns.start(attemptId: "try", purpose: purpose);
+    final (:page, :serverHost, returnAddress: _) = await signIns.start(attemptId: "try", purpose: purpose);
+    expect(serverHost, mcp.address.host);
     return await signIns.finish(
       attemptId: "try",
       returned: "${signInServer.agree(page: "$page")}",

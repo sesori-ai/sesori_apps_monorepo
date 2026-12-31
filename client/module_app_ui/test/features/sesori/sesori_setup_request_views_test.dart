@@ -18,6 +18,8 @@ class _MockInbox() extends Mock implements InboxRepository;
 
 class _MockServers() extends Mock implements AddedMcpServersRepository;
 
+class _MockSignIns() extends Mock implements AddedMcpSignInService;
+
 const _key = "sk-FAKE-6f1c";
 const _computer = OnlyComputer(bridgeId: "studio");
 
@@ -89,6 +91,7 @@ void main() {
   late _MockInboxCubit inboxCubit;
   late _MockInbox inbox;
   late _MockServers servers;
+  late _MockSignIns signIns;
   late StreamController<InboxState> states;
 
   final sheet = find.byType(SesoriTodoDetail);
@@ -103,6 +106,7 @@ void main() {
     inboxCubit = _MockInboxCubit();
     inbox = _MockInbox();
     servers = _MockServers();
+    signIns = _MockSignIns();
     states = StreamController<InboxState>.broadcast();
     addTearDown(states.close);
     when(() => inboxCubit.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
@@ -156,8 +160,13 @@ void main() {
                     createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
                     knownClosed: false,
                     createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
-                    createMcpServerSetupCubit: ({required todoId}) =>
-                        McpServerSetupCubit(inbox: inbox, servers: servers, computer: _computer, todoId: todoId),
+                    createMcpServerSetupCubit: ({required todoId}) => McpServerSetupCubit(
+                      inbox: inbox,
+                      servers: servers,
+                      signIns: signIns,
+                      computer: _computer,
+                      todoId: todoId,
+                    ),
                     openIssueReportEditor: ({required context, required origin}) async {},
                     openSender: ({required agent}) {},
                   ),
@@ -552,7 +561,7 @@ void main() {
       _setup(
         connection: const McpServerSetupConnection.web(
           address: "https://mcp.typefully.com/mcp",
-          signIn: AddedMcpServerSignIn.browser,
+          signIn: AddedMcpServerSignIn.unknown,
         ),
       ),
     ),
@@ -584,4 +593,64 @@ void main() {
       }
     });
   }
+
+  testWidgets("a server with a sign-in in the browser is allowed by signing in", (tester) async {
+    registerFallbackValue(_computer);
+    registerFallbackValue(const AddedMcpSignInTarget.unknown());
+    registerFallbackValue(({required AddedMcpSignInPhase phase}) {});
+    final opened = Completer<void>();
+    when(
+      () => signIns.signIn(
+        computer: any(named: "computer"),
+        attemptId: any(named: "attemptId"),
+        target: any(named: "target"),
+        onPhase: any(named: "onPhase"),
+      ),
+    ).thenAnswer((call) async {
+      if (call.namedArguments[#onPhase] case final void Function({required AddedMcpSignInPhase phase}) onPhase) {
+        onPhase(
+          phase: const AddedMcpSignInElsewhere(signInHost: "auth.example.org", serverHost: "mcp.typefully.com"),
+        );
+      }
+      await opened.future;
+      return const AddedMcpSignInRefused(problem: AddedMcpServerProblem.browserSignInUnavailable);
+    });
+    when(() => signIns.openPage(attemptId: any(named: "attemptId"))).thenAnswer((_) async => opened.complete());
+    await open(
+      tester,
+      todo: _setup(
+        connection: const McpServerSetupConnection.web(
+          address: "https://mcp.typefully.com/mcp",
+          signIn: AddedMcpServerSignIn.browser,
+        ),
+      ),
+    );
+    expect(keyField, findsNothing);
+    expect(find.text("Allow and sign in"), findsOneWidget);
+    await tap(tester, allowButton);
+    await tester.pump(const Duration(milliseconds: 100));
+    // The second tap of a double tap opens nothing.
+    await tester.tap(allowButton, warnIfMissed: false);
+    verifyNever(() => signIns.openPage(attemptId: any(named: "attemptId")));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("mcp.typefully.com then gets access to your account there."),
+      findsOneWidget,
+    );
+    expect(find.text("Cancel"), findsOneWidget);
+    await tap(tester, find.text("Open the sign-in page"));
+    await tester.pumpAndSettle();
+    verify(
+      () => signIns.signIn(
+        computer: _computer,
+        attemptId: any(named: "attemptId"),
+        target: const AddedMcpSignInTarget.setupRequest(todoId: "setup", note: null),
+        onPhase: any(named: "onPhase"),
+      ),
+    ).called(1);
+    expect(
+      tester.widget<Text>(problem).data,
+      contains("Decline, and tell Sesori in the note if Typefully gives out keys"),
+    );
+  });
 }
