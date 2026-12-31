@@ -452,15 +452,17 @@ class const _SecretDetailsBody({
     [...final first, final last] => loc.settingsSecretsAgents(first.join(", "), last),
   };
 
-  /// "Until 18:40 today, 2h 10m left".
+  /// "Until 18:40 today, 2h 10m left", to the nearest minute: a time of 4 hours
+  /// reads "4h left" right after it was picked, also when the computer's clock
+  /// is a few seconds off. The last minute reads "1m left" to its end.
   String _timeLeft({required int until, required AppLocalizations loc}) {
     final end = DateTime.fromMillisecondsSinceEpoch(until);
-    final left = end.difference(now);
+    final left = Duration(minutes: math.max(1, (end.difference(now).inSeconds / 60).round()));
     final label = secretUntilLabel(until: end, now: now, loc: loc);
     final minutes = left.inMinutes.remainder(60);
     if (left.inDays > 0) return loc.settingsSecretsTimeLeftDays(label, left.inDays, left.inHours.remainder(24));
     if (left.inHours > 0) return loc.settingsSecretsTimeLeftHours(label, left.inHours, minutes);
-    return loc.settingsSecretsTimeLeftMinutes(label, math.max(1, minutes));
+    return loc.settingsSecretsTimeLeftMinutes(label, minutes);
   }
 
   Future<void> _allowForTime({required BuildContext context}) async {

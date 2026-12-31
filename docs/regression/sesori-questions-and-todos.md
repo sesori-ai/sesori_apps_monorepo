@@ -471,7 +471,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   "Always allowed", "Until 18:40" (a date when not today; the last end when agents have different ones) or "Asks each
   time". A tap opens it in full in a sheet, or a dialog on desktop: the whole name and note, who can use it, its type,
   when it was last used and is deleted, and "When an agent wants to use it" with Ask each time, Allow for a time and
-  Always allow. A time shows its end and what is left, for each agent by name when it doesn't count for all of them the same;
+  Always allow. A time shows its end and what is left to the nearest minute ("4h left" right after picking 4 hours, "1m
+  left" to its end), for each agent by name when it doesn't count for all of them the same;
   the mark, the details and the ends to pick from follow the clock, and for a day the details say when a time ended.
 - Allow for a time asks how long, names every agent it will count for before the tap, and also takes a picked day and
   time, up to 30 days and never past the secret's end. A tap on the chosen time picks another. Setting Ask each time ends a time early.

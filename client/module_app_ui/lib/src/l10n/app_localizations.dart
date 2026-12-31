@@ -12241,13 +12241,13 @@ abstract class AppLocalizations {
   /// 'until' is a whole phrase such as 'Until 5 Jan, 18:40'.
   ///
   /// In en, this message translates to:
-  /// **'{until}, {days}d {hours}h left'**
+  /// **'{until}, {days}d{hours, plural, =0{} other{ {hours}h}} left'**
   String settingsSecretsTimeLeftDays(String until, int days, int hours);
 
   /// No description provided for @settingsSecretsTimeLeftHours.
   ///
   /// In en, this message translates to:
-  /// **'{until}, {hours}h {minutes}m left'**
+  /// **'{until}, {hours}h{minutes, plural, =0{} other{ {minutes}m}} left'**
   String settingsSecretsTimeLeftHours(String until, int hours, int minutes);
 
   /// No description provided for @settingsSecretsTimeLeftMinutes.

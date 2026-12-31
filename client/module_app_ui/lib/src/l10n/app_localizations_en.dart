@@ -7402,12 +7402,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsSecretsTimeLeftDays(String until, int days, int hours) {
-    return '$until, ${days}d ${hours}h left';
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: ' ${hours}h',
+      zero: '',
+    );
+    return '$until, ${days}d$_temp0 left';
   }
 
   @override
   String settingsSecretsTimeLeftHours(String until, int hours, int minutes) {
-    return '$until, ${hours}h ${minutes}m left';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: ' ${minutes}m',
+      zero: '',
+    );
+    return '$until, ${hours}h$_temp0 left';
   }
 
   @override
