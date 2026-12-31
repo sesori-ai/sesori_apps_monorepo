@@ -8,11 +8,9 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
-import "../../foundation/models/inbox_settled_section.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/inbox_repository.dart";
-import "../../repositories/inbox_sections_store.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../repositories/todo_note_draft_repository.dart";
@@ -34,7 +32,6 @@ class InboxCubit({
   required final InboxRepository _inboxRepository,
   required final ConnectionService _connectionService,
   required final ProductAnalyticsService _productAnalyticsService,
-  required final InboxSectionsStore _sectionsStore,
   required final TodoNoteDraftRepository _noteDrafts,
   required final FileReferenceOpenService _fileReferenceOpener,
   required final FailureReporter _failureReporter,
@@ -58,9 +55,9 @@ class InboxCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
-  /// Sections the user folded or unfolded while the shown profile's lists
-  /// still loaded, applied over the stored ones when they land.
-  final Map<InboxSettledSection, bool> _pendingSections = {};
+  /// The list chosen while the shown profile's lists still loaded, shown once
+  /// they land.
+  InboxFilter? _pendingFilter;
 
   /// Pages marked for the chat's opening that can't show there, reported once each.
   final Set<String> _reportedOpeningPages = {};
@@ -84,39 +81,20 @@ class InboxCubit({
     await _load();
   }
 
-  /// Unfolds or folds [section], and remembers it for the profile shown. A
-  /// choice made while the lists still load wins over the stored one when
-  /// they land.
-  void setExpanded({required InboxSettledSection section, required bool expanded}) {
-    final profile = _profile;
-    if (profile == null) return;
-    if (state is! InboxLoaded) _pendingSections[section] = expanded;
-    _update(
-      change: (loaded) => loaded.copyWith(
-        expandedSections: {
-          for (final shown in loaded.expandedSections)
-            if (shown != section) shown,
-          if (expanded) section,
-        },
-      ),
-    );
-    unawaited(
-      _sectionsStore.writeExpanded(
-        bridgeId: profile.bridgeId,
-        profileId: profile.profileId,
-        section: section,
-        expanded: expanded,
-      ),
-    );
+  /// Shows [filter]'s list. A choice made while the lists still load is kept
+  /// for when they land.
+  void showFilter({required InboxFilter filter}) {
+    if (state is! InboxLoaded) _pendingFilter = filter;
+    _update(change: (loaded) => loaded.copyWith(filter: filter));
   }
 
-  /// Loads the next slice of [section]'s settled items, below the ones shown.
-  Future<void> showOlder({required InboxPagedSection section}) async {
+  /// Loads the next slice of [list], one of the two Done shows as one.
+  Future<void> showOlder({required InboxDoneList list}) async {
     final profile = _profile;
     final current = state;
     if (profile == null || current is! InboxLoaded) return;
     final profileId = profile.profileId;
-    final cursor = switch (_olderOf(loaded: current, section: section)) {
+    final cursor = switch (_olderOf(loaded: current, list: list)) {
       InboxOlderAvailable(:final cursor) || InboxOlderFailed(:final cursor) => cursor,
       InboxOlderNone() || InboxOlderLoading() => null,
     };
@@ -124,35 +102,35 @@ class InboxCubit({
     emit(
       _withOlder(
         loaded: current,
-        section: section,
+        list: list,
         older: InboxOlder.loading(cursor: cursor),
       ),
     );
     // The slice, added to the list it continues; null when it failed.
     InboxLoaded Function(InboxLoaded loaded)? append;
-    switch (section) {
-      case InboxPagedSection.answeredPages:
+    switch (list) {
+      case InboxDoneList.pages:
         switch (await _inboxRepository.loadOlderPages(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
               answeredPages: _newestFirst(
                 items: [...loaded.answeredPages, ...data.pages],
                 idOf: (page) => page.page.id,
-                settledAtOf: (page) => _pageSettledAt(state: page.state),
+                settledAtOf: (page) => InboxOpenPage(page: page).settledAt,
               ),
               olderPages: InboxOlder.of(cursor: data.older),
             );
           case ErrorResponse(:final error):
             logw("Could not load older settled pages of Sesori profile $profileId", error);
         }
-      case InboxPagedSection.closedTodos:
+      case InboxDoneList.todos:
         switch (await _inboxRepository.loadOlderTodos(profileId: profileId, before: cursor)) {
           case SuccessResponse(:final data):
             append = (loaded) => loaded.copyWith(
               settledTodos: _newestFirst(
                 items: [...loaded.settledTodos, ...data.todos],
                 idOf: (todo) => todo.id,
-                settledAtOf: (todo) => _settledAt(state: todo.state),
+                settledAtOf: (todo) => InboxOpenTodo(todo: todo).settledAt,
               ),
               olderTodos: InboxOlder.of(cursor: data.older),
             );
@@ -166,11 +144,11 @@ class InboxCubit({
       change: (loaded) {
         // A reload or a profile switch that landed meanwhile decided where
         // the list continues; this slice no longer follows on from it.
-        if (_olderOf(loaded: loaded, section: section) != InboxOlder.loading(cursor: cursor)) return loaded;
+        if (_olderOf(loaded: loaded, list: list) != InboxOlder.loading(cursor: cursor)) return loaded;
         return append?.call(loaded) ??
             _withOlder(
               loaded: loaded,
-              section: section,
+              list: list,
               older: InboxOlder.failed(cursor: cursor),
             );
       },
@@ -188,7 +166,7 @@ class InboxCubit({
   void dropClosedTodoNote({required String todoId}) {
     if (state case final InboxLoaded loaded) {
       final todo = loaded.todoById(id: todoId);
-      if (todo != null && _settledAt(state: todo.state) != null) _noteDrafts.remove(todoId: todoId);
+      if (todo != null && InboxOpenTodo(todo: todo).settledAt != null) _noteDrafts.remove(todoId: todoId);
     }
   }
 
@@ -279,9 +257,7 @@ class InboxCubit({
               for (final todo in loaded.settledTodos)
                 if (todo.id != todoId) todo,
             ];
-            final wasOpen = loaded.openTodos.any((todo) => todo.id == todoId);
             return loaded.copyWith(
-              settledTodoCount: loaded.settledTodoCount + (wasOpen ? 1 : 0),
               openTodos: [
                 for (final todo in loaded.openTodos)
                   if (todo.id != todoId) todo,
@@ -431,7 +407,7 @@ class InboxCubit({
     };
     if (profile == _profile) return;
     _profile = profile;
-    _pendingSections.clear();
+    _pendingFilter = null;
     emit(const InboxState.loading());
     // Without an open profile there is nothing to list, and a load still on
     // its way belongs to the profile that closed.
@@ -446,24 +422,12 @@ class InboxCubit({
     final profile = _profile;
     if (profile == null) return;
     final load = ++_loads;
-    // Lists already shown keep the sections as the user left them.
-    final storedSections = state is InboxLoaded
-        ? null
-        : _sectionsStore.readExpanded(bridgeId: profile.bridgeId, profileId: profile.profileId);
     final response = await _inboxRepository.loadInbox(profileId: profile.profileId);
-    final stored = await storedSections;
     if (isClosed || load != _loads) return;
     switch (response) {
       case SuccessResponse(:final data):
-        final expandedSections = switch (stored) {
-          null => null,
-          final stored => {
-            for (final section in InboxSettledSection.values)
-              if (_pendingSections[section] ?? stored.contains(section)) section,
-          },
-        };
-        _pendingSections.clear();
-        final loaded = _loaded(inbox: data, previous: state, storedSections: expandedSections);
+        final loaded = _loaded(inbox: data, previous: state, chosenFilter: _pendingFilter);
+        _pendingFilter = null;
         emit(loaded);
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
       case ErrorResponse(:final error):
@@ -685,12 +649,12 @@ class InboxCubit({
 }
 
 /// [inbox] in the order the lists show, keeping [previous]'s sends for the
-/// items that still wait, its unfolded sections, or else [storedSections],
-/// and the older settled items it already showed.
+/// items that still wait, its filter, or else [chosenFilter], and the older
+/// settled items it already showed.
 InboxLoaded _loaded({
   required SesoriInbox inbox,
   required InboxState previous,
-  required Set<InboxSettledSection>? storedSections,
+  required InboxFilter? chosenFilter,
 }) {
   final handedOverPages = inbox.handedOverPages ?? const <SesoriInboxPage>[];
   final handedOverTodos = inbox.handedOverTodos ?? const <SesoriInboxTodo>[];
@@ -714,38 +678,36 @@ InboxLoaded _loaded({
   final (answeredPages, olderPages) = _settledAfterReload(
     fresh: [
       for (final page in inbox.pages)
-        if (_pageSettledAt(state: page.state) != null) page,
+        if (InboxOpenPage(page: page).settledAt != null) page,
     ],
     freshOlder: inbox.olderPages,
     shown: shown?.answeredPages,
     shownOlder: shown?.olderPages,
     waiting: {for (final page in waitingPages) page.page.id},
     idOf: (page) => page.page.id,
-    settledAtOf: (page) => _pageSettledAt(state: page.state),
+    settledAtOf: (page) => InboxOpenPage(page: page).settledAt,
   );
   final (settledTodos, olderTodos) = _settledAfterReload(
     fresh: [
       for (final todo in inbox.todos)
-        if (_settledAt(state: todo.state) != null) todo,
+        if (InboxOpenTodo(todo: todo).settledAt != null) todo,
     ],
     freshOlder: inbox.olderTodos,
     shown: shown?.settledTodos,
     shownOlder: shown?.olderTodos,
     waiting: openTodoIds,
     idOf: (todo) => todo.id,
-    settledAtOf: (todo) => _settledAt(state: todo.state),
+    settledAtOf: (todo) => InboxOpenTodo(todo: todo).settledAt,
   );
   return InboxLoaded(
     waitingPages: waitingPages
       ..sort((a, b) => byInboxUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     answeredPages: answeredPages,
-    settledPageCount: inbox.settledPageCount,
     olderPages: olderPages,
     openTodos: openTodos..sort((a, b) => byInboxUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     settledTodos: settledTodos,
-    settledTodoCount: inbox.settledTodoCount,
     olderTodos: olderTodos,
-    expandedSections: shown?.expandedSections ?? storedSections ?? const {},
+    filter: shown?.filter ?? chosenFilter ?? InboxFilter.open,
     todoOutcomes: {
       for (final MapEntry(:key, :value) in (shown?.todoOutcomes ?? const {}).entries)
         if (openTodoIds.contains(key)) key: value,
@@ -814,36 +776,18 @@ String? _cursorOf({required InboxOlder older}) => switch (older) {
   InboxOlderNone() => null,
 };
 
-/// When a page in [state] was settled, or null while it waits or its state
-/// is one this app doesn't know.
-int? _pageSettledAt({required SesoriInboxPageState state}) => switch (state) {
-  SesoriInboxPageAnswered(:final settledAt) ||
-  SesoriInboxPageRejected(:final settledAt) ||
-  SesoriInboxPageWithdrawn(:final settledAt) => settledAt,
-  SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
-};
-
-InboxOlder _olderOf({required InboxLoaded loaded, required InboxPagedSection section}) => switch (section) {
-  InboxPagedSection.answeredPages => loaded.olderPages,
-  InboxPagedSection.closedTodos => loaded.olderTodos,
+InboxOlder _olderOf({required InboxLoaded loaded, required InboxDoneList list}) => switch (list) {
+  InboxDoneList.pages => loaded.olderPages,
+  InboxDoneList.todos => loaded.olderTodos,
 };
 
 InboxLoaded _withOlder({
   required InboxLoaded loaded,
-  required InboxPagedSection section,
+  required InboxDoneList list,
   required InboxOlder older,
-}) => switch (section) {
-  InboxPagedSection.answeredPages => loaded.copyWith(olderPages: older),
-  InboxPagedSection.closedTodos => loaded.copyWith(olderTodos: older),
-};
-
-/// When a To-do in [state] was settled, or null while it is open or its
-/// state is one this app doesn't know.
-int? _settledAt({required SesoriInboxTodoState state}) => switch (state) {
-  SesoriInboxTodoDone(:final settledAt) ||
-  SesoriInboxTodoCantDo(:final settledAt) ||
-  SesoriInboxTodoWithdrawn(:final settledAt) => settledAt,
-  SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+}) => switch (list) {
+  InboxDoneList.pages => loaded.copyWith(olderPages: older),
+  InboxDoneList.todos => loaded.copyWith(olderTodos: older),
 };
 
 /// Whether the bridge hands a To-do of [kind] to its owner once the user is

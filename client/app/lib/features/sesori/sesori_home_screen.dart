@@ -83,7 +83,6 @@ class const SesoriHomeScreen({
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
-            sectionsStore: getIt<InboxSectionsStore>(),
             noteDrafts: getIt<TodoNoteDraftRepository>(),
             fileReferenceOpener: getIt<FileReferenceOpenService>(),
             failureReporter: getIt<FailureReporter>(),
@@ -812,7 +811,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   }
 
   /// Opens one of the profile's question pages, and loads the lists again
-  /// once it closes, so what the user answered there moves to Answered.
+  /// once it closes, so what the user answered there moves on.
   void _openPage({required SesoriInboxPage page}) {
     final inbox = context.read<InboxCubit>();
     unawaited(
@@ -880,17 +879,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   static Future<void> _openIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
       showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);
 
-  void _showClosedTodos() {
-    context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
-    _select(tab: SesoriTab.inbox);
-  }
-
   void _openTodoById({required String todoId}) => openInboxTodo(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     todoId: todoId,
     openTodo: _openTodo,
     showInbox: () => _select(tab: SesoriTab.inbox),
-    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -899,7 +892,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     todoIds: todoIds,
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
-    showClosedTodos: _showClosedTodos,
+    showInbox: () => _select(tab: SesoriTab.inbox),
     showGone: () => showSesoriTodoGone(context: context),
   );
 

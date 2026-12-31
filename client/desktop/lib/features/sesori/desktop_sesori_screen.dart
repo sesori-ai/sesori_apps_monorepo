@@ -98,7 +98,6 @@ class const DesktopSesoriScreen({
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
           productAnalyticsService: getIt<ProductAnalyticsService>(),
-          sectionsStore: getIt<InboxSectionsStore>(),
           noteDrafts: getIt<TodoNoteDraftRepository>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
           failureReporter: getIt<FailureReporter>(),
@@ -614,7 +613,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
   }
 
   /// Opens one of the profile's question pages, and loads the lists again once
-  /// it closes, so what the user answered there moves to Answered.
+  /// it closes, so what the user answered there moves on.
   void _openPage({required SesoriInboxPage page}) {
     final inbox = context.read<InboxCubit>();
     final profileId = widget.profile.id;
@@ -639,21 +638,13 @@ class _SesoriChatState() extends State<_SesoriChat> {
     showInbox: _showInbox,
   );
 
-  /// Shows the Inbox with Closed unfolded, for a card whose To-do is in the
-  /// older history not loaded yet.
-  void _showClosedTodos() {
-    context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
-    _showInbox();
-  }
-
   /// Opens the To-do [todoId] from a card in the chat: in the panel, beside
   /// the chat, or over it when the page is too narrow for the panel.
   void _openTodo({required String todoId}) => openInboxTodo(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     todoId: todoId,
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: false),
     showInbox: _showInbox,
-    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -663,7 +654,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     todoIds: todoIds,
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
-    showClosedTodos: _showClosedTodos,
+    showInbox: _showInbox,
     showGone: () => showSesoriTodoGone(context: context),
   );
 

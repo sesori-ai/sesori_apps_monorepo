@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
+import "sesori_filter_chip.dart";
 import "sesori_status_view.dart";
 
 /// The open profile's calendar, read-only: when its duties fire over the next
@@ -100,9 +101,11 @@ class const _OwnerChips({required final CalendarLoaded loaded, required final Ca
   @override
   Widget build(BuildContext context) {
     final CalendarLoaded(:agentNames, :owner) = loaded;
-    _FilterChip chip({required Key key, required String text, required CalendarOwner? value}) => _FilterChip(
+    SesoriFilterChip chip({required Key key, required String text, required CalendarOwner? value}) => SesoriFilterChip(
       key: key,
       text: text,
+      count: null,
+      size: SesoriFilterChipSize.wide,
       isSelected: owner == value,
       onTap: () => cubit.selectOwner(owner: owner == value ? null : value),
     );
@@ -121,70 +124,6 @@ class const _OwnerChips({required final CalendarLoaded loaded, required final Ca
               value: CalendarOwner.agent(agentId: agentId),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The least height a chip answers taps in, the platforms' minimum touch target.
-const double _chipTapHeight = 44;
-
-class const _FilterChip({
-  super.key,
-  required final String text,
-  required final bool isSelected,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-    final foreground = isSelected ? prego.colors.textWhite : prego.colors.textPrimary;
-    // A chip is a control: a drag over the page selects around its label.
-    return SelectionContainer.disabled(
-      child: Semantics(
-        selected: isSelected,
-        button: true,
-        // The tap target is taller than the chip, so a tap just above or
-        // below it still lands.
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _chipTapHeight),
-              child: Align(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    mouseCursor: WidgetStateMouseCursor.clickable,
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(PregoRadius.full),
-                    child: AnimatedContainer(
-                      duration: duration,
-                      padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
-                        borderRadius: BorderRadius.circular(PregoRadius.full),
-                        border: Border.all(
-                          color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary,
-                        ),
-                      ),
-                      child: AnimatedDefaultTextStyle(
-                        duration: duration,
-                        style: prego.textTheme.textSm.medium.copyWith(color: foreground),
-                        child: Text(text),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

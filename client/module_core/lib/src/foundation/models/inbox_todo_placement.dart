@@ -5,10 +5,10 @@ enum InboxTodoPlacement() {
   /// Pinned on top: an agent waits on the user's answer. Counted.
   approval,
 
-  /// Among the user's own work, under its priority. Counted.
+  /// In the list, as the user's own work. Counted.
   usersWork,
 
-  /// Apart, as an agent's bug report for Sesori: not the user's work, so not
+  /// In the list, as an agent's bug report for Sesori: not the user's work, so not
   /// counted.
   bugReport;
 

@@ -1,7 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../../foundation/models/inbox_settled_section.dart";
 import "../../foundation/models/inbox_todo_placement.dart";
 
 part "inbox_state.freezed.dart";
@@ -20,11 +19,8 @@ sealed class InboxState with _$InboxState {
 
     /// The settled pages loaded so far, newest first: answered, rejected by
     /// the user, or withdrawn by Sesori. Some may still be in
-    /// [handedOverPages]; the Answered list shows the others.
+    /// [handedOverPages]; Done shows the others.
     required List<SesoriInboxPage> answeredPages,
-
-    /// How many settled pages the profile has in all, loaded or not.
-    required int settledPageCount,
 
     /// Whether settled pages older than [answeredPages] are left to load.
     required InboxOlder olderPages,
@@ -33,18 +29,15 @@ sealed class InboxState with _$InboxState {
     required List<SesoriInboxTodo> openTodos,
 
     /// The settled To-dos loaded so far, newest first. Some may still be in
-    /// [handedOverTodos]; the Closed list shows the others.
+    /// [handedOverTodos]; Done shows the others.
     required List<SesoriInboxTodo> settledTodos,
-
-    /// How many settled To-dos the profile has in all, loaded or not.
-    required int settledTodoCount,
 
     /// Whether settled To-dos older than [settledTodos] are left to load.
     required InboxOlder olderTodos,
 
-    /// The settled lists the user unfolded; the others show only their
-    /// heading.
-    required Set<InboxSettledSection> expandedSections,
+    /// Which items the Inbox lists. Only the user changes it, here or with a
+    /// card in the chat; a reload keeps it, and it is stored nowhere.
+    required InboxFilter filter,
 
     /// To-do outcomes sent from the list, by To-do id, until the bridge takes
     /// them.
@@ -64,6 +57,28 @@ sealed class InboxState with _$InboxState {
     required List<SesoriInboxPage> handedOverPages,
     required List<SesoriInboxTodo> handedOverTodos,
   }) = InboxLoaded;
+}
+
+/// The Inbox's lists, one shown at a time.
+enum InboxFilter() {
+  /// What waits for the user: the approvals pinned on top, then
+  /// [InboxLoadedTodos.openItems].
+  open,
+
+  /// [InboxLoadedTodos.withSesoriItems].
+  withSesori,
+
+  /// [InboxLoadedTodos.snoozedItems].
+  snoozed,
+
+  /// [InboxLoadedTodos.doneItems].
+  done,
+}
+
+/// The two lists the bridge pages separately and Done shows as one.
+enum InboxDoneList() {
+  pages,
+  todos,
 }
 
 /// What an open item in the list asks of the user's attention.
@@ -112,7 +127,7 @@ extension InboxLoadedTodos on InboxLoaded {
   SesoriInboxTodo? todoById({required String id}) =>
       [...openTodos, ...handedOverTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
 
-  /// The settled page [id], with Sesori or loaded into the Answered list, or
+  /// The settled page [id], with Sesori or loaded into [answeredPages], or
   /// null when neither has it.
   SesoriInboxPage? settledPageById({required String id}) =>
       [...handedOverPages, ...answeredPages].where((page) => page.page.id == id).firstOrNull;
@@ -127,22 +142,40 @@ extension InboxLoadedTodos on InboxLoaded {
     for (final todo in handedOverTodos) InboxOpenTodo(todo: todo),
   ]..sort((a, b) => (b.handedOverAt ?? 0).compareTo(a.handedOverAt ?? 0));
 
-  /// The loaded settled pages nobody acts on any more, newest first.
-  List<SesoriInboxPage> get closedPages {
-    final handedOver = {for (final page in handedOverPages) page.page.id};
+  /// The settled pages and To-dos nobody acts on any more in one list, newest
+  /// settled first, down to where both loaded lists are complete. What is
+  /// older waits for [olderDone], so a loaded slice only ever adds below.
+  List<InboxOpenItem> get doneItems {
+    final withSesori = {for (final item in withSesoriItems) item.id};
+    final end = _doneEnd;
     return [
-      for (final page in answeredPages)
-        if (!handedOver.contains(page.page.id)) page,
-    ];
+      for (final item in <InboxOpenItem>[
+        for (final page in answeredPages) InboxOpenPage(page: page),
+        for (final todo in settledTodos) InboxOpenTodo(todo: todo),
+      ])
+        if (!withSesori.contains(item.id) && (end == null || _byNewestSettled(a: item, b: end.last) <= 0)) item,
+    ]..sort((a, b) => _byNewestSettled(a: a, b: b));
   }
 
-  /// The loaded settled To-dos nobody acts on any more, newest first.
-  List<SesoriInboxTodo> get closedTodos {
-    final handedOver = {for (final todo in handedOverTodos) todo.id};
-    return [
-      for (final todo in settledTodos)
-        if (!handedOver.contains(todo.id)) todo,
-    ];
+  /// The list to load more of for [doneItems] to go on, and how that stands;
+  /// null once every settled item is loaded.
+  ({InboxDoneList list, InboxOlder older})? get olderDone => switch (_doneEnd) {
+    (list: InboxDoneList.pages, last: _) => (list: InboxDoneList.pages, older: olderPages),
+    (list: InboxDoneList.todos, last: _) => (list: InboxDoneList.todos, older: olderTodos),
+    null => null,
+  };
+
+  /// Of the settled lists with older items left to load, the one that reaches
+  /// back the least, and its last loaded item. Items with Sesori count: they
+  /// are part of what the bridge pages.
+  ({InboxDoneList list, InboxOpenItem last})? get _doneEnd {
+    final ends = [
+      if (answeredPages.lastOrNull case final page? when olderPages is! InboxOlderNone)
+        (list: InboxDoneList.pages, last: InboxOpenPage(page: page)),
+      if (settledTodos.lastOrNull case final todo? when olderTodos is! InboxOlderNone)
+        (list: InboxDoneList.todos, last: InboxOpenTodo(todo: todo)),
+    ]..sort((a, b) => _byNewestSettled(a: a.last, b: b.last));
+    return ends.firstOrNull;
   }
 
   /// The waiting pages, the open To-dos and the agents' issue reports in one
@@ -153,10 +186,15 @@ extension InboxLoadedTodos on InboxLoaded {
       if (item.snoozedUntil == null) item,
   ]..sort((a, b) => _byNewest(a: a, b: b));
 
-  /// How many pages and To-dos wait for the user, approvals included and
-  /// issue reports left out.
-  int get waitingCount =>
-      waitingPages.length + openTodos.where((todo) => InboxTodoPlacement.of(kind: todo.kind).counts).length;
+  /// The open approvals, which the Inbox pins on top.
+  List<SesoriInboxTodo> get openApprovals => [
+    for (final todo in openTodos)
+      if (todo.kind is SesoriInboxApproval) todo,
+  ];
+
+  /// How many items Open lists: the approvals and the bug reports count. The
+  /// Inbox badge counts what is unread instead.
+  int get openCount => openApprovals.length + openItems.length;
 
   /// The waiting items the user snoozed, the first back first.
   List<InboxOpenItem> get snoozedItems => [
@@ -175,8 +213,8 @@ extension InboxLoadedTodos on InboxLoaded {
   ];
 }
 
-/// A question page or a To-do that waits on the user or is with Sesori, as the
-/// Inbox lists them together.
+/// A question page or a To-do as the Inbox lists them together: waiting on the
+/// user, with Sesori or settled.
 sealed class const InboxOpenItem() {
   String get id => switch (this) {
     InboxOpenPage(:final page) => page.page.id,
@@ -228,6 +266,23 @@ sealed class const InboxOpenItem() {
     InboxOpenTodo(:final todo) => todo.snoozedUntil,
   };
 
+  /// When it was settled, or null while it is open or its state is one this
+  /// app doesn't know.
+  int? get settledAt => switch (this) {
+    InboxOpenPage(:final page) => switch (page.state) {
+      SesoriInboxPageAnswered(:final settledAt) ||
+      SesoriInboxPageRejected(:final settledAt) ||
+      SesoriInboxPageWithdrawn(:final settledAt) => settledAt,
+      SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+    },
+    InboxOpenTodo(:final todo) => switch (todo.state) {
+      SesoriInboxTodoDone(:final settledAt) ||
+      SesoriInboxTodoCantDo(:final settledAt) ||
+      SesoriInboxTodoWithdrawn(:final settledAt) => settledAt,
+      SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+    },
+  };
+
   /// When it was filed.
   int get createdAt => switch (this) {
     InboxOpenPage(:final page) => page.createdAt,
@@ -243,6 +298,13 @@ final class const InboxOpenTodo({required final SesoriInboxTodo todo}) extends I
 int _byNewest({required InboxOpenItem a, required InboxOpenItem b}) {
   final byTime = b.createdAt.compareTo(a.createdAt);
   return byTime != 0 ? byTime : a.id.compareTo(b.id);
+}
+
+/// The newest settled first; items settled in the same millisecond keep the
+/// bridge's order, highest id first.
+int _byNewestSettled({required InboxOpenItem a, required InboxOpenItem b}) {
+  final byTime = (b.settledAt ?? 0).compareTo(a.settledAt ?? 0);
+  return byTime != 0 ? byTime : b.id.compareTo(a.id);
 }
 
 /// Orders items by priority and creation time: most urgent first, then oldest
