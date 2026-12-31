@@ -364,6 +364,30 @@ void main() {
       expect(before.markOf(item: before.openItems.last), InboxItemMark.none);
       expect(after.markOf(item: after.openItems.last), InboxItemMark.changed);
     });
+
+    test("an item back from a snooze is on top and marked, until it is read or changed", () {
+      final returned = _normalOld.copyWith(readAt: null, lastReadAt: 5, updatedAt: 6, returnedAt: 9);
+      InboxLoaded show({required SesoriInboxPage page}) => loadedWith(pages: [page, _urgentNew], todos: [_high]);
+      InboxItemMark mark({required SesoriInboxPage page}) => show(page: page).markOf(item: InboxOpenPage(page: page));
+
+      expect(ids(loaded: show(page: returned)), ["normal-old", "urgent-new", "high"]);
+      expect(mark(page: returned), InboxItemMark.returned, reason: "changed before it came back");
+      expect(mark(page: returned.copyWith(lastReadAt: null)), InboxItemMark.returned, reason: "never read");
+      expect(mark(page: returned.copyWith(updatedAt: 10)), InboxItemMark.changed);
+
+      final read = returned.copyWith(readAt: 10, lastReadAt: 10);
+      expect(mark(page: read), InboxItemMark.none);
+      expect(
+        ids(loaded: show(page: read)).first,
+        "normal-old",
+        reason: "reading does not move it",
+      );
+      expect(mark(page: read.copyWith(readAt: null)), InboxItemMark.unread, reason: "marked unread by the user");
+
+      final fromOlderBridge = returned.copyWith(updatedAt: null, returnedAt: null);
+      expect(ids(loaded: show(page: fromOlderBridge)).last, "normal-old");
+      expect(mark(page: fromOlderBridge), InboxItemMark.unread);
+    });
   });
 
   test("reloads on its profile's count changes, on reconnect, and on a profile switch", () async {

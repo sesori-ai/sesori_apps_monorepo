@@ -20,7 +20,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   on each `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the
   newest load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
   the shown lists.
-- Waiting pages, open To-dos and bug reports are one list, newest filed first, whatever their priority. An update
+- Waiting pages, open To-dos and bug reports are one list, newest first by when they were filed or came back from a snooze, whatever their priority. An update
   keeps an item's place. Items with Sesori, snoozed and done are under filters of their own (see Inbox tab).
 - Every new page and To-do pushes to the phone with its priority; the auth server delivers it only to devices whose
   threshold lets that priority through (high and urgent by default). See [Notifications](notifications.md).
@@ -54,8 +54,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   longer waiting in your Inbox." and changes nothing. With a bridge that has no read state, rows have no menu.
 - A snoozed item leaves Open for Snoozed, first back first; its muted row says "Back at <time>", "Back tomorrow
   <time>", "Back <weekday> <time>" or "Back <date> <time>" beside its priority and other tags, with its summary, opens
-  the item, and has the same menu (no Mark as unread). Once the bridge wakes it, the item is back in Open at the place
-  of its filing date, unread.
+  the item, and has the same menu (no Mark as unread). Once the bridge wakes it, the item is on top of Open,
+  unread, with the tag "Back from snooze". The tag goes once the user reads it, and gives way to "Updated" when Sesori
+  changes the item; the item keeps its place. From an older bridge it is unread at the place of its filing date, without
+  the tag.
 - Rows grow in and out as items come and go. An item that is answered, settled or snoozed leaves the list shown and
   appears under its new filter.
 
@@ -73,13 +75,13 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   frame of its own: a shield, the title, when it was filed, the command as its summary, then its priority, "Approval"
   and "for <agent>". It has no buttons and no menu; a tap opens the request, which is the only place it is answered.
   Below them, every waiting page and every
-  other open To-do is one flat row in one list, newest filed first, with no headings between them. An update turns a
+  other open To-do is one flat row in one list, newest first by when it was filed or came back from a snooze, with no headings between them. An update turns a
   row unread and tags it "Updated" but never moves it. Bug reports are in the same list with their chip.
 - Priority is only styling: Urgent, High and Whenever have a tag, and Urgent and High a 3px bar at the row's leading
   edge. Urgent's bar is orange and High's blue, never red (red stands for unread): `fgWarningPrimary` and
   `borderBrand` in dark, `pointerWarningFill` and `fgBrandPrimary` in light. Normal and an unknown priority show
   nothing.
-- A row says when what its list goes by happened: filed in Open, handed over in With Sesori, settled or finished in
+- A row says when what its list goes by happened: filed or back from its last snooze in Open, handed over in With Sesori, settled or finished in
   Done. A snoozed row has only its return time. It is the time of day for today, else the date, with the year when it isn't this
   one. It sits at the end of the title's line; at large text sizes it moves before the tags and the title gets two
   lines.

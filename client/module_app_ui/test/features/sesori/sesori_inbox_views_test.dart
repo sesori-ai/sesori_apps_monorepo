@@ -787,6 +787,30 @@ void main() {
     }
   });
 
+  testWidgets("a row back from a snooze is on top, says so and shows when it came back", (tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    when(() => cubit.state).thenReturn(
+      loaded(
+        open: [
+          _dns.copyWith(id: "new", createdAt: 5),
+          _dns.copyWith(id: "back", createdAt: 1, returnedAt: today),
+        ],
+      ).copyWith(tracksRead: true),
+    );
+    await pump(
+      tester,
+      child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
+    );
+
+    final back = find.byKey(const Key("sesori-todo-back"));
+    final time = find.byKey(const Key("sesori-inbox-time-back"));
+    expect(tester.getTopLeft(back).dy, lessThan(tester.getTopLeft(find.byKey(const Key("sesori-todo-new"))).dy));
+    expect(find.descendant(of: back, matching: find.text("Back from snooze")), findsOneWidget);
+    expect(find.text("Back from snooze"), findsOneWidget);
+    expect(tester.widget<Text>(time).data, tester.element(time).formatTimeOfDay(today));
+  });
+
   testWidgets("a row says when its item was filed: the time today, else the date", (tester) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

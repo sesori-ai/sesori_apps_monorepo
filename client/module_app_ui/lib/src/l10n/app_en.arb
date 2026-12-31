@@ -3886,6 +3886,8 @@
   "@sesoriTodoRefineSent": {"description": "On a To-do the user sent back to refine without a note."},
   "sesoriTodoRefineSentNote": "Refine · {note}",
   "@sesoriTodoRefineSentNote": {"description": "On a To-do the user sent back to refine, with their note.", "placeholders": {"note": {"type": "String"}}},
+  "sesoriInboxReturnedTag": "Back from snooze",
+  "@sesoriInboxReturnedTag": {"description": "Tag on an unread Inbox row whose snooze ended."},
   "sesoriTodoUpdatedTag": "Updated",
   "@sesoriTodoUpdatedTag": {"description": "Tag on an Inbox row Sesori changed since the user last read it."},
   "sesoriTodoAnsweredNoReply": "Sesori updated the To-do.",
