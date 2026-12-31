@@ -127,7 +127,12 @@ class const _SecretRow({
         PageSecretForm.usernamePassword => TablerRegular.user,
         PageSecretForm.unknown => TablerRegular.lock,
       },
-      title: Text(secret.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        secret.title,
+        // At large text sizes one line cuts names until they look the same.
+        maxLines: MediaQuery.textScalerOf(context).scale(10) > 13 ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

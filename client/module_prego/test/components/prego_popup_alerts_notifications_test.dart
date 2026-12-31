@@ -540,6 +540,41 @@ void main() {
     expect(tester.getBottomLeft(find.text("Undo")).dy, lessThan(800));
   });
 
+  testWidgets("puts two actions below each other when large text leaves no room beside", (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> show({required double textScale, required String? message}) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: const Size(320, 800), textScaler: TextScaler.linear(textScale)),
+          child: _harness(
+            Center(
+              child: SizedBox(
+                width: 288,
+                child: PregoPopupAlertsNotifications(
+                  title: "Recording saved",
+                  message: message,
+                  onClose: () {},
+                  primaryAction: PregoPopupAlertsNotificationsAction(label: "Retry", onPressed: () {}),
+                  secondaryAction: PregoPopupAlertsNotificationsAction(label: "Discard", onPressed: () {}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: "$textScale $message");
+    }
+
+    for (final message in [null, "It waits in its page."]) {
+      await show(textScale: 1, message: message);
+      expect(tester.getCenter(find.text("Retry")).dy, tester.getCenter(find.text("Discard")).dy);
+      await show(textScale: 3.12, message: message);
+      expect(tester.getTopLeft(find.text("Retry")).dy, greaterThan(tester.getBottomLeft(find.text("Discard")).dy));
+    }
+  });
+
   testWidgets("uses overlay status-bar padding when a modal strips its top padding", (tester) async {
     late PregoPopupAlertPresenter presenter;
     await tester.pumpWidget(
