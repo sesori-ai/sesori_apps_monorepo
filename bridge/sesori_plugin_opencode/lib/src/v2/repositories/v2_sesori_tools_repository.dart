@@ -23,7 +23,9 @@ class V2SesoriToolsRepository({required final OpenCodeV2Api _api, required final
     final V2ClientMcpFrame message;
     try {
       message = V2ClientMcpFrame.fromJson(jsonDecodeMap(frame));
-    } on FormatException {
+    } on Object catch (error, stackTrace) {
+      // Never the error itself: its text can quote the frame.
+      Log.w("[opencode-v2] dropped a tools message it could not read: ${error.runtimeType}", null, stackTrace);
       return null;
     }
     final id = message.id;

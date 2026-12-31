@@ -297,11 +297,13 @@ class CodexAppServerClient({
       Log.w("[codex][ws] non-string frame received: ${raw.runtimeType}");
       return;
     }
+    Object? requestId;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return;
       final map = decoded.cast<String, dynamic>();
       final Object? id = map["id"];
+      if (map["method"] != null) requestId = id;
       final method = switch (map["method"]) {
         null => null,
         final String method => method,
@@ -352,11 +354,17 @@ class CodexAppServerClient({
         return;
       }
 
-      Log.d("[codex][ws] unrecognised frame: ${_redactForLog(frame: raw)}");
+      Log.d("[codex][ws] unrecognised frame");
     } catch (error, stack) {
-      // The error (e.g. a FormatException from jsonDecode) can embed a snippet
-      // of the offending frame, so redact it too.
-      Log.w("[codex][ws] failed to parse frame: ${_redactForLog(frame: "$error")}", null, stack);
+      // Only the type: a FormatException embeds a snippet of the frame.
+      Log.w("[codex][ws] failed to parse frame: ${error.runtimeType}", null, stack);
+      if (requestId != null) {
+        respondToServerRequestWithError(
+          id: requestId,
+          code: -32600,
+          message: "The bridge could not read this request.",
+        );
+      }
     }
   }
 

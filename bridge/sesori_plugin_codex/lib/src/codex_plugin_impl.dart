@@ -609,11 +609,8 @@ class CodexPlugin._({
       Object error,
       StackTrace stackTrace,
     ) {
-      Log.e(
-        "[codex] failed to map app-server notification",
-        error,
-        stackTrace,
-      );
+      // Never the error itself: its text can quote the notification.
+      Log.e("[codex] failed to map app-server notification: ${error.runtimeType}", null, stackTrace);
     });
   }
 

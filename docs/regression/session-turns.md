@@ -494,6 +494,9 @@ defaults and queued client sends coherent.
   the step, the error's type and its stack trace, never its text or the message, the next message is handled, and other
   chats go on. When the dropped message is a readable line that ends a turn, that chat's turn ends as failed, whatever
   session the message names. A dropped control reply ends its request at the usual timeout.
+- Codex, OpenCode 2 and the ACP harnesses: a message the bridge fails to read or handle is dropped alone too, live and in
+  a history replay, and the log never holds its text. A damaged request from Codex or an ACP harness gets an error
+  answer, so the harness doesn't wait for one.
 - Claude Code: a slash command sent while a background sub-agent works ends with its own result: the session goes back
   to idle, and prompts and Sesori notices sent after it settle and arrive as usual.
 - Claude Code: two Sesori notices sent almost together to an idle session, or right after a bridge restart, start one turn
@@ -1551,6 +1554,7 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
 - Recovery or interruption artifacts from an aborted turn appear in the next
   user turn.
 - One damaged Claude Code message ends the bridge, or leaves its chat busy after the turn ended.
+- One damaged message of another harness ends the bridge, or a damaged request leaves the harness waiting forever.
 - A Claude session reports idle while a background sub-agent still runs, or
   shows a transient idle between the task notification and its wake-up turn;
   a shell still running after the turn's result, including one a finished

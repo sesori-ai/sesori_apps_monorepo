@@ -2428,6 +2428,37 @@ void main() {
       expect(plugin.currentWorkState, PluginWorkState.busy);
     });
 
+    test("a damaged request gets an error answer, and the next one still asks", () async {
+      final logs = <String>[];
+      final previousSink = Log.sink;
+      addTearDown(() => Log.sink = previousSink);
+      Log.sink = logs.add;
+      await connectWithPendingPermission(threadId: "t-damaged");
+      const method = "item/commandExecution/requestApproval";
+      final asked = plugin.events.firstWhere(
+        (event) => event is BridgeSsePermissionAsked && event.description.contains("next"),
+      );
+
+      // Not an object, so the client cannot read it.
+      fake
+        ..pushServerRequest(id: 100, method: method, params: ["private words"])
+        // The approval registry fails on a reason that is not text.
+        ..pushServerRequest(
+          id: 101,
+          method: method,
+          params: {
+            "threadId": "t-damaged",
+            "reason": ["private words"],
+          },
+        )
+        ..pushServerRequest(id: 102, method: method, params: {"threadId": "t-damaged", "command": "next"});
+      await asked.timeout(const Duration(seconds: 1));
+
+      expect(fake.serverResponseFor(100)["error"], containsPair("code", -32600));
+      expect(fake.serverResponseFor(101)["error"], containsPair("code", -32602));
+      expect(logs.join(), isNot(contains("private words")));
+    });
+
     test("deleting a thread rejects its pending approval and clears work state", () async {
       await connectWithPendingPermission(threadId: "t-delete-pending");
 
@@ -5710,7 +5741,7 @@ class _FakeAppServer() {
     );
   }
 
-  void pushServerRequest({required Object id, required String method, required Map<String, dynamic> params}) {
+  void pushServerRequest({required Object id, required String method, required Object params}) {
     _serverToClient.add(
       jsonEncode({"jsonrpc": "2.0", "id": id, "method": method, "params": params}),
     );

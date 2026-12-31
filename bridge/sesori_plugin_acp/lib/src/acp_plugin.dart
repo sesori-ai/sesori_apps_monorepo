@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show dropOnError;
 
 import "acp_approval_registry.dart";
 import "acp_command_listener.dart";
@@ -623,7 +624,13 @@ abstract class AcpPlugin({
   /// target for fire-and-forget extension *requests* acknowledged and
   /// re-injected by an approval registry's `handleExtensionRequest` override
   /// (see `CursorApprovalRegistry`), so both wire shapes share one mapping path.
-  void handleAgentNotification(AcpNotification notification) {
+  void handleAgentNotification(AcpNotification notification) => dropOnError(
+    operation: "reading an update of $id",
+    handle: () => _handleAgentNotification(notification),
+    answerDropped: null,
+  );
+
+  void _handleAgentNotification(AcpNotification notification) {
     if (notification.method == AcpMethods.cancelRequest) {
       // OMP sends this when steering supersedes a pending approval.
       if (notification.params["requestId"] case final Object requestId) {
@@ -663,7 +670,7 @@ abstract class AcpPlugin({
       case AcpToolCallSessionAmbiguous():
         registry.rejectAmbiguousServerRequest(request: request);
       case AcpToolCallSessionNotFound():
-        registry.handleServerRequest(request: request);
+        _askRegistry(registry: registry, request: request);
       case AcpToolCallSessionFound(:final sessionId):
         // Pin sessionless attribution at receipt: another concurrent turn can
         // dispatch before this request leaves the prompt-write buffer.
@@ -672,9 +679,19 @@ abstract class AcpPlugin({
           _promptWriteServerRequests.putIfAbsent(sessionId, () => []).add(routedRequest);
           return;
         }
-        registry.handleServerRequest(request: routedRequest);
+        _askRegistry(registry: registry, request: routedRequest);
     }
   }
+
+  void _askRegistry({required AcpPendingRegistry<Object> registry, required AcpServerRequest request}) => dropOnError(
+    operation: "reading a request of $id",
+    handle: () => registry.handleServerRequest(request: request),
+    answerDropped: () => _client?.respondToServerRequestWithError(
+      id: request.id,
+      code: -32602,
+      message: "The bridge could not read this request.",
+    ),
+  );
 
   AcpServerRequest _serverRequestWithSession({required AcpServerRequest request, required String sessionId}) {
     final explicitSessionId = request.params["sessionId"];
@@ -754,7 +771,7 @@ abstract class AcpPlugin({
     final registry = _approvalRegistry;
     if (requests != null && registry != null) {
       for (final request in requests) {
-        registry.handleServerRequest(request: request);
+        _askRegistry(registry: registry, request: request);
       }
     }
     if (_cancelledPromptWriteSessions.remove(sessionId)) {
@@ -3539,13 +3556,19 @@ abstract class AcpPlugin({
       );
       sub = replayClient.notifications.listen((notification) {
         received++;
-        replayCollector.consumeNotification(notification: notification);
-        if (notification.method == AcpMethods.sessionUpdate) {
-          final update = notification.params["update"];
-          if (update is Map && update["sessionUpdate"] == "available_commands_update") {
-            deferredCommandRefresh = eventMapper.map(notification);
-          }
-        }
+        dropOnError(
+          operation: "replaying the history of $id",
+          handle: () {
+            replayCollector.consumeNotification(notification: notification);
+            if (notification.method == AcpMethods.sessionUpdate) {
+              final update = notification.params["update"];
+              if (update is Map && update["sessionUpdate"] == "available_commands_update") {
+                deferredCommandRefresh = eventMapper.map(notification);
+              }
+            }
+          },
+          answerDropped: null,
+        );
       });
       final AcpNewSessionResult result;
       try {
