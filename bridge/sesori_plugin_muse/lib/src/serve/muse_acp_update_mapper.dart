@@ -8,6 +8,9 @@ import "models/muse_serve_protocol.dart";
 /// Maps Muse items, deltas and prompt blocks to their ACP counterparts. Holds
 /// no state: the live item path and history replay share it.
 abstract final class MuseAcpUpdateMapper() {
+  /// Muse's shell tool.
+  static const String shellTool = "bash";
+
   static MuseTurnInputPart? inputPart({required MuseAcpPromptBlock block}) => switch (block) {
     MuseAcpTextPromptBlock(:final text) => MuseTurnInputPart.text(text: text),
     MuseAcpImagePromptBlock(:final data, :final mimeType) => MuseTurnInputPart.image(
@@ -81,8 +84,10 @@ abstract final class MuseAcpUpdateMapper() {
     toolCallId: item.itemId,
     title: _toolTitle(item: item),
     status: _toolStatus(status: item.status),
+    // Muse never reports a refused command as started, so this carries its
+    // arguments and names the step.
+    rawInput: _toolInput(item: item),
     content: _toolContent(item: item),
-    // Muse never reports a refused command as started, so this names the step.
     meta: MuseAcpToolMeta(museTool: item.tool),
   );
 
@@ -106,11 +111,31 @@ abstract final class MuseAcpUpdateMapper() {
     MuseItemStatus.unknown => MuseAcpToolStatus.pending,
   };
 
-  static List<MuseAcpToolContent>? _toolContent({required MuseItem item}) => switch (item.visibleOutput ??
-      item.failureReason) {
-    final String text when text.isNotEmpty => [MuseAcpToolContent.content(content: MuseAcpContent.text(text: text))],
-    _ => null,
-  };
+  static List<MuseAcpToolContent>? _toolContent({required MuseItem item}) {
+    final output = _toolOutput(item: item);
+    final text = output == null || output.isEmpty ? item.failureReason : output;
+    if (text == null || text.isEmpty) return null;
+    return [MuseAcpToolContent.content(content: MuseAcpContent.text(text: text))];
+  }
+
+  /// What a tool printed. A shell command that ran ends with a JSON result
+  /// around its output; a refused one with Muse's plain reason.
+  static String? _toolOutput({required MuseItem item}) {
+    final text = item.visibleOutput;
+    if (text == null || item.tool != shellTool) return text;
+    switch (item.status) {
+      case MuseItemStatus.inProgress || MuseItemStatus.rejected || MuseItemStatus.unknown:
+        return text;
+      case MuseItemStatus.completed || MuseItemStatus.failed || MuseItemStatus.cancelled || MuseItemStatus.timedOut:
+        try {
+          if (jsonDecode(text) case final Map<String, dynamic> result) return MuseShellResult.fromJson(result).output;
+          Log.w("[muse-serve] a shell result is not a JSON object; showing it as it came");
+        } on Object catch (error) {
+          Log.w("[muse-serve] unreadable shell result (${error.runtimeType}); showing it as it came");
+        }
+        return text;
+    }
+  }
 
   /// Muse sends a tool's arguments as a JSON string.
   static Map<String, dynamic>? _toolInput({required MuseItem item}) {
@@ -122,7 +147,7 @@ abstract final class MuseAcpUpdateMapper() {
         _ => null,
       };
     } on FormatException catch (error) {
-      Log.w("[muse-serve] tool call ${item.itemId} has arguments that are not JSON", error);
+      Log.w("[muse-serve] tool call ${item.itemId} has arguments that are not JSON (${error.runtimeType})");
       return null;
     }
   }

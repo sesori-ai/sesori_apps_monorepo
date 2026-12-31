@@ -208,6 +208,9 @@ _MuseSessionStartResult _$MuseSessionStartResultFromJson(Map json) =>
           const <String>[],
     );
 
+_MuseShellResult _$MuseShellResultFromJson(Map json) =>
+    _MuseShellResult(output: json['output'] as String);
+
 _MuseToolDisplayLabel _$MuseToolDisplayLabelFromJson(Map json) =>
     _MuseToolDisplayLabel(
       active: json['active'] as String,
