@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
+import "package:sesori_bridge/src/push/inbox_handled_push_listener.dart";
 import "package:sesori_bridge/src/push/inbox_push_listener.dart";
 import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
@@ -224,7 +225,6 @@ void main() {
       final items = StreamController<InboxPushItem>();
       final listener = InboxPushListener(
         source: items.stream,
-        handled: const Stream.empty(),
         contentBuilder: const PushNotificationContentBuilder(),
         dispatcher: harness.dispatcher,
       )..start();
@@ -292,7 +292,6 @@ void main() {
       final items = StreamController<InboxPushItem>();
       final listener = InboxPushListener(
         source: items.stream,
-        handled: const Stream.empty(),
         contentBuilder: const PushNotificationContentBuilder(),
         dispatcher: harness.dispatcher,
       )..start();
@@ -328,11 +327,12 @@ void main() {
       final handled = StreamController<InboxHandledItem>();
       final listener = InboxPushListener(
         source: items.stream,
-        handled: handled.stream,
         contentBuilder: const PushNotificationContentBuilder(),
         dispatcher: harness.dispatcher,
       )..start();
       addTearDown(listener.dispose);
+      final handledListener = InboxHandledPushListener(source: handled.stream, dispatcher: harness.dispatcher)..start();
+      addTearDown(handledListener.dispose);
       final again = DateTime.utc(2026, 12, 8, 9);
 
       for (final announcedAt in [null, again]) {
