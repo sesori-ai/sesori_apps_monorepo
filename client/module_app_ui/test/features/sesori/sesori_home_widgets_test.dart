@@ -39,13 +39,16 @@ class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implem
 
 class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> implements SesoriNewProfileCubit;
 
-/// The header with the cubits its computer and Settings buttons read, the
+/// The header with the cubits its computer and three-dot buttons read, the
 /// computer still being looked up.
 Widget _header({
   VoidCallback? onProfiles,
   bool othersWaiting = false,
   Widget? subtitle,
   VoidCallback? onVoice,
+  String profileName = "Main",
+  void Function(String page)? onPage,
+  _MockDesktopRestartOfferCubit? restartOffer,
 }) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
@@ -56,25 +59,25 @@ Widget _header({
   final switcher = _MockComputerSwitcherCubit();
   when(() => switcher.state)
       .thenReturn(const ComputerSwitcherState(computers: [], targetId: null, localId: null, waitingCounts: {}));
-  final restartOffer = _MockDesktopRestartOfferCubit();
-  when(() => restartOffer.state).thenReturn(const DesktopRestartOfferState.hidden());
+  final offer = restartOffer ?? _MockDesktopRestartOfferCubit();
+  if (restartOffer == null) when(() => offer.state).thenReturn(const DesktopRestartOfferState.hidden());
   return MultiBlocProvider(
     providers: [
       BlocProvider<ProjectListCubit>.value(value: projects),
       BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
       BlocProvider<BridgeIdentityCubit>.value(value: identity),
       BlocProvider<ComputerSwitcherCubit>.value(value: switcher),
-      BlocProvider<DesktopRestartOfferCubit>.value(value: restartOffer),
+      BlocProvider<DesktopRestartOfferCubit>.value(value: offer),
     ],
     child: SesoriHomeHeader(
-      profileName: "Main",
+      profileName: profileName,
       othersWaiting: othersWaiting,
       onProfiles: onProfiles ?? () {},
-      onAgents: () {},
-      onCalendar: () {},
+      onAgents: () => onPage?.call("agents"),
+      onCalendar: () => onPage?.call("calendar"),
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
-      onSettings: () {},
+      onSettings: () => onPage?.call("settings"),
       onVoice: onVoice,
       subtitle: subtitle,
     ),
@@ -139,7 +142,7 @@ void main() {
     );
     // Below the buttons, so it gets the header's full width.
     final line = tester.getRect(find.byKey(const Key("weekly-allowance-line")));
-    expect(line.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-settings"))).bottom));
+    expect(line.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-more"))).bottom));
   });
 
   for (final scale in [1.5, 2.0]) {
@@ -164,7 +167,7 @@ void main() {
       final dock = tester.getRect(find.byType(SesoriRingDock));
       expect(dock.size, const Size.square(SesoriRingHost.dockedDiameter));
       expect(dock.right, lessThanOrEqualTo(tester.getRect(find.byKey(const Key("sesori-header-profiles"))).left));
-      expect(tester.getRect(find.byKey(const Key("sesori-header-settings"))).right, lessThanOrEqualTo(320));
+      expect(tester.getRect(find.byKey(const Key("sesori-header-more"))).right, lessThanOrEqualTo(320));
     });
   }
 
@@ -336,14 +339,109 @@ void main() {
     });
   });
 
-  testWidgets("the header holds the pages, then the computer and Settings, as on the session list", (tester) async {
-    await tester.pumpWidget(_app(child: _header()));
+  group("three-dot menu", () {
+    final more = find.byKey(const Key("sesori-header-more"));
+    Finder row(String name) => find.byKey(Key("sesori-header-$name"));
 
-    final order = [
-      for (final key in ["sesori-header-agents", "sesori-header-calendar", "home-computer", "sesori-header-settings"])
-        tester.getCenter(find.byKey(Key(key))).dx,
-    ];
-    expect(order, [...order]..sort());
+    testWidgets("the header holds only the computer and the three dots; the menu holds the rest in order", (
+      tester,
+    ) async {
+      final pages = <String>[];
+      await tester.pumpWidget(_app(child: _header(onPage: pages.add)));
+
+      expect(find.byType(PregoButtonsIconGlass), findsNWidgets(2));
+      expect(tester.getCenter(find.byKey(const Key("home-computer"))).dx, lessThan(tester.getCenter(more).dx));
+      expect(find.bySemanticsLabel("More"), findsOneWidget);
+      for (final (name, title) in [("agents", "Agents"), ("calendar", "Calendar"), ("settings", "Settings")]) {
+        expect(find.text(title), findsNothing);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        final tops = [
+          for (final other in ["agents", "calendar", "settings"]) tester.getTopLeft(row(other)).dy,
+        ];
+        expect(tops, [...tops]..sort());
+        expect(find.descendant(of: row(name), matching: find.byType(Icon)), findsOneWidget);
+        expect(find.bySemanticsLabel(title), findsOneWidget);
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(pages.last, name);
+        expect(row(name), findsNothing);
+      }
+      expect(pages, ["agents", "calendar", "settings"]);
+    });
+
+    testWidgets("the developer's voice row comes first and only with a callback", (tester) async {
+      var talks = 0;
+      await tester.pumpWidget(_app(child: _header(onVoice: () => talks++)));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(row("voice")).dy, lessThan(tester.getTopLeft(row("agents")).dy));
+      await tester.tap(row("voice"));
+      await tester.pumpAndSettle();
+      expect(talks, 1);
+    });
+
+    testWidgets("a ready Sesori Desktop update marks the button and the Settings row, also while open", (tester) async {
+      final offer = _MockDesktopRestartOfferCubit();
+      final states = StreamController<DesktopRestartOfferState>.broadcast();
+      addTearDown(states.close);
+      whenListen(offer, states.stream, initialState: const DesktopRestartOfferState.hidden());
+      double dotScale({required Finder within}) => tester
+          .widget<AnimatedScale>(find.descendant(of: within, matching: find.byKey(const Key("settings-update-dot"))))
+          .scale;
+      await tester.pumpWidget(_app(child: _header(restartOffer: offer)));
+      expect(dotScale(within: more), 0);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(dotScale(within: row("settings")), 0);
+
+      states.add(
+        DesktopRestartOfferState.ready(
+          update: DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42),
+          runningSessionCount: 0,
+          busy: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(dotScale(within: row("settings")), 1);
+      expect(find.bySemanticsLabel("Settings\nRestart to update"), findsOneWidget);
+      await tester.tapAt(const Offset(5, 500));
+      await tester.pumpAndSettle();
+      expect(dotScale(within: more), 1);
+      expect(find.bySemanticsLabel("More, a Sesori Desktop update is ready"), findsOneWidget);
+    });
+
+    testWidgets("large text on a low 320 px screen scrolls the menu to its last row", (tester) async {
+      tester.view.physicalSize = const Size(320, 260);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final pages = <String>[];
+      await tester.pumpWidget(_app(child: _header(onPage: pages.add)));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      await tester.dragUntilVisible(
+        find.text("Settings").hitTestable(),
+        find.byType(Scrollable).last,
+        const Offset(0, -40),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Settings"));
+      await tester.pumpAndSettle();
+      expect(pages, ["settings"]);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets("a 320 px phone keeps the title's words on the buttons' line", (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(child: _header(profileName: "Bakery")));
+
+    final title = find.text("Sesori · Bakery");
+    expect(tester.getCenter(title).dy, tester.getCenter(find.byKey(const Key("sesori-header-more"))).dy);
   });
 
   testWidgets("the profile's name opens the profile sheet", (tester) async {
@@ -369,61 +467,45 @@ void main() {
     expect(tester.getRect(find.text("Sesori · Main")), title);
   });
 
-  // The voice button leaves the title 10 px here; without it there are 60, too few for the words in larger text.
-  for (final (:textScale, :hasVoice, :tapWidth) in const [
-    (textScale: 1.0, hasVoice: true, tapWidth: 10.0),
-    (textScale: 2.0, hasVoice: true, tapWidth: 10.0),
-    (textScale: 1.35, hasVoice: false, tapWidth: 44.0),
-    (textScale: 2.0, hasVoice: false, tapWidth: 44.0),
-  ]) {
-    testWidgets("on a 320 px phone at ${textScale}x text, ${hasVoice ? "with" : "without"} the voice button, the title "
-        "gives way to the buttons", (tester) async {
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final semantics = tester.ensureSemantics();
-      var opened = 0;
+  testWidgets("in a narrow split-screen window with large text, the title gives way to the buttons", (tester) async {
+    tester.view.physicalSize = const Size(220, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var opened = 0;
 
-      await tester.pumpWidget(
-        _app(
-          child: _header(onVoice: hasVoice ? () {} : null, onProfiles: () => opened++),
-        ),
-      );
+    await tester.pumpWidget(_app(child: _header(onProfiles: () => opened++)));
 
-      expect(tester.takeException(), isNull);
-      expect(find.text("Sesori · Main"), findsNothing);
-      expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
-      final buttons = [
-        for (final name in [if (hasVoice) "voice", "agents", "calendar", "settings"])
-          tester.getRect(find.byKey(Key("sesori-header-$name"))),
-      ];
-      expect([for (final button in buttons) button.width], everyElement(44));
-      expect(buttons.last.right, 320 - PregoSpacing.lg);
-      final title = tester.getRect(find.byKey(const Key("sesori-header-profiles")));
-      expect(title.size, Size(tapWidth, 44));
-      expect(title.right, lessThanOrEqualTo(buttons.first.left - PregoSpacing.sm));
-      expect(tester.getRect(find.byIcon(TablerRegular.chevron_down)).left, title.left);
-      await tester.tapAt(title.centerRight - const Offset(1, 0));
-      expect(opened, 1);
-      semantics.dispose();
-    });
-  }
+    expect(tester.takeException(), isNull);
+    expect(find.text("Sesori · Main"), findsNothing);
+    expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
+    final buttons = [
+      for (final key in ["home-computer", "sesori-header-more"]) tester.getRect(find.byKey(Key(key))),
+    ];
+    expect([for (final button in buttons) button.width], everyElement(44));
+    expect(buttons.last.right, 220 - PregoSpacing.lg);
+    final title = tester.getRect(find.byKey(const Key("sesori-header-profiles")));
+    expect(title.size, const Size(44, 44));
+    expect(title.right, lessThanOrEqualTo(buttons.first.left - PregoSpacing.sm));
+    expect(tester.getRect(find.byIcon(TablerRegular.chevron_down)).left, title.left);
+    await tester.tapAt(title.centerRight - const Offset(1, 0));
+    expect(opened, 1);
+  });
 
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
     tester.view.physicalSize = const Size(1206, 2622);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    Future<double> settingsRightGap({required double rightInset}) async {
+    Future<double> moreRightGap({required double rightInset}) async {
       tester.view.padding = FakeViewPadding(right: rightInset * 3);
       await tester.pumpWidget(_app(child: _header()));
-      return 402 - tester.getRect(find.byKey(const Key("sesori-header-settings"))).right;
+      return 402 - tester.getRect(find.byKey(const Key("sesori-header-more"))).right;
     }
 
-    final gap = await settingsRightGap(rightInset: 0);
+    final gap = await moreRightGap(rightInset: 0);
     expect(gap, PregoSpacing.lg);
-    expect(await settingsRightGap(rightInset: 84), gap + 84);
+    expect(await moreRightGap(rightInset: 84), gap + 84);
   });
 
   group("profile sheet", () {

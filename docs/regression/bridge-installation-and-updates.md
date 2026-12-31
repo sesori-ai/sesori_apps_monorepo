@@ -141,8 +141,8 @@ client's update steps shown wherever a feature needs a newer bridge.
   ready and its controls aren't locked.
   - While an update is ready, the Bridge settings section's first row says "Sesori
     Desktop <version> is ready" under **Restart to update**. Internal builds show the
-    build number, as on Desktop. The phone's Settings gear shows a small muted dot. The
-    row appears and leaves with an animation.
+    build number, as on Desktop. The phone's Settings gear, or the chat header's three
+    dots and their Settings row, show a small muted dot. The row appears and leaves with an animation.
   - No row appears for a `cli` bridge, for a bridge or Desktop too old to report it
     (`GET /desktop-update` answers 404), or for the Desktop surface's own local bridge,
     which keeps Desktop's own update row. The row stays, dimmed, while the connection is

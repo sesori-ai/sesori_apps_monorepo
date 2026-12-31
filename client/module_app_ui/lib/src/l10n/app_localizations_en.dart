@@ -4948,6 +4948,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriHomeMore => 'More';
+
+  @override
+  String get sesoriHomeMoreUpdateReady => 'More, a Sesori Desktop update is ready';
+
+  @override
   String get sesoriAgents => 'Agents';
 
   @override

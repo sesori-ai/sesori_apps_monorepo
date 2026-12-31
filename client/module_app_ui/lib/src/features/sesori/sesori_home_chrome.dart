@@ -28,8 +28,8 @@ enum SesoriTab() {
 }
 
 /// The header above every tab of Sesori's home: the open profile, which
-/// opens the profile sheet, the pages beside the chat, the computer and
-/// Settings.
+/// opens the profile sheet, the computer, and a menu of the pages beside the
+/// chat and Settings.
 class const SesoriHomeHeader({
   super.key,
 
@@ -44,7 +44,7 @@ class const SesoriHomeHeader({
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
 
-  /// Opens a voice conversation about the chat; null hides its button.
+  /// Opens a voice conversation about the chat; null hides its row.
   required final VoidCallback? onVoice,
 
   /// A full-width line under the title and buttons, such as the weekly
@@ -53,7 +53,6 @@ class const SesoriHomeHeader({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final loc = context.loc;
     // Transparent: the page's scroll-edge fade shows behind it.
     return SafeArea(
       bottom: false,
@@ -75,30 +74,13 @@ class const SesoriHomeHeader({
                 Expanded(
                   child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
                 ),
-                if (onVoice case final onVoice?)
-                  PregoButtonsIconGlass(
-                    key: const Key("sesori-header-voice"),
-                    icon: TablerRegular.microphone,
-                    semanticLabel: loc.sesoriVoice,
-                    onPressed: onVoice,
-                  ),
-                PregoButtonsIconGlass(
-                  key: const Key("sesori-header-agents"),
-                  icon: TablerRegular.users,
-                  semanticLabel: loc.sesoriAgents,
-                  onPressed: onAgents,
-                ),
-                PregoButtonsIconGlass(
-                  key: const Key("sesori-header-calendar"),
-                  icon: TablerRegular.calendar,
-                  semanticLabel: loc.sesoriCalendar,
-                  onPressed: onCalendar,
-                ),
                 HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
-                SettingsGearButton(
-                  key: const Key("sesori-header-settings"),
-                  size: PregoButtonsIconGlassSize.lg,
-                  onPressed: onSettings,
+                HomeMoreButton(
+                  key: const Key("sesori-header-more"),
+                  onAgents: onAgents,
+                  onCalendar: onCalendar,
+                  onSettings: onSettings,
+                  onVoice: onVoice,
                 ),
               ],
             ),
@@ -112,7 +94,7 @@ class const SesoriHomeHeader({
 
 /// "Sesori · `profile` ▾", or "Sesori ▾" before the profile is known, cross-fading to the next profile's name on a
 /// switch. A dot on the ▾ says another profile has something waiting. Where the buttons leave no room for the words, as
-/// on a 320 px phone, the ▾ stands alone and screen readers still hear them.
+/// in a narrow split-screen window, the ▾ stands alone and screen readers still hear them.
 class const _ProfileTitle({
   required final String? profileName,
   required final bool othersWaiting,
