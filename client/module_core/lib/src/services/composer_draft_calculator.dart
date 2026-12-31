@@ -299,7 +299,7 @@ final class const ComposerDraftCalculator() {
     required String transcript,
   }) {
     if (transcript.isEmpty) return draft;
-    final separator = draft.text.isNotEmpty && !draft.text.endsWith(" ") ? " " : "";
+    final separator = draft.text.isEmpty || draft.text.endsWith(" ") || draft.text.endsWith("\n") ? "" : " ";
     final withSeparator = separator.isEmpty
         ? draft
         : replaceTyped(

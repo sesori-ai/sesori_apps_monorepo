@@ -3,7 +3,7 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource, MockSesoriAgentsService;
 import "package:test/test.dart";
 
 class MockVoiceRepository() extends Mock implements VoiceRepository;
@@ -60,6 +60,7 @@ void main() {
     service = VoiceTranscriptionService(
       repository: repository,
       voiceModeRepository: voiceModeRepository,
+      agentsService: MockSesoriAgentsService(),
       capture: capture,
       lifecycleSource: lifecycle,
     );

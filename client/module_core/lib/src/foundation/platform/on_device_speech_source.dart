@@ -11,7 +11,13 @@ abstract interface class OnDeviceSpeechSource() {
 
   /// Starts the engine, which then accepts PCM16 mono audio at [sampleRate]. Only
   /// one session runs at a time, so this throws while another is open.
-  Future<OnDeviceSpeechSession> open({required VoiceRealtimeSampleRate sampleRate});
+  ///
+  /// The engine should lean towards [preferredWords], where it can. They name the
+  /// user's own agents and profiles, so they never leave the device or reach a log.
+  Future<OnDeviceSpeechSession> open({
+    required VoiceRealtimeSampleRate sampleRate,
+    required List<String> preferredWords,
+  });
 }
 
 abstract interface class OnDeviceSpeechSession() {

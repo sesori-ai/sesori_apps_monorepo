@@ -10,7 +10,7 @@ import "package:sesori_app_ui/src/platform/voice/flutter_voice_capture.dart";
 import "package:sesori_app_ui/src/platform/voice/recording_file_provider.dart";
 import "package:sesori_app_ui/src/platform/voice/wake_lock_service.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource, MockSesoriAgentsService;
 
 class MockAudioRecorder() extends Mock implements AudioRecorder;
 
@@ -182,6 +182,7 @@ void main() {
       final service = VoiceTranscriptionService(
         repository: repository,
         voiceModeRepository: voiceMode,
+        agentsService: MockSesoriAgentsService(),
         lifecycleSource: lifecycle,
         capture: FlutterVoiceCapture(
           recorderPrewarm: null,

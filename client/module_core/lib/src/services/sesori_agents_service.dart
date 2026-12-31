@@ -44,6 +44,9 @@ class SesoriAgentsService({
   /// Every agent this service loads or moves, as the bridge reported it.
   final StreamController<List<SesoriAgentSummary>> _reported = StreamController.broadcast();
 
+  /// The name of every agent reported in this run, by agent id.
+  final Map<String, String> _agentNames = {};
+
   /// The chat of every agent and orchestrator, each time the bridge reports
   /// one: in a roster, an agent list, a move or pause result, or a Sesori
   /// profile. Reports come in any order; [SesoriAgentChat.sessionNumber]
@@ -73,18 +76,38 @@ class SesoriAgentsService({
     ),
   ]);
 
+  /// The names of the harnesses, profiles and agents loaded so far, each once.
+  Set<String> get knownNames => {
+    ...switch (_profileService.computer.value) {
+      SesoriComputerReady(:final sesori) => [
+        for (final harness in sesori.eligibleHarnesses) harness.name,
+        for (final profile in sesori.profiles) profile.name,
+      ],
+      SesoriComputerNotSetUp(:final eligibleHarnesses) => [for (final harness in eligibleHarnesses) harness.name],
+      SesoriComputerPending() || SesoriComputerBridgeOutdated() || SesoriComputerLoadFailed() => const <String>[],
+    },
+    ..._agentNames.values,
+  };
+
+  void _report({required List<SesoriAgentSummary> agents}) {
+    for (final agent in agents) {
+      _agentNames[agent.id] = agent.name;
+    }
+    _reported.add(agents);
+  }
+
   @disposeMethod
   Future<void> dispose() => _reported.close();
 
   Future<ApiResponse<List<SesoriAgentSummary>>> _listAgents({required String profileId}) async {
     final response = await _agentsRepository.listAgents(profileId: profileId);
-    if (response case SuccessResponse(data: final agents)) _reported.add(agents);
+    if (response case SuccessResponse(data: final agents)) _report(agents: agents);
     return response;
   }
 
   Future<ApiResponse<SesoriAgentList>> _loadAgentList({required String profileId}) async {
     final response = await _agentsRepository.loadAgentList(profileId: profileId);
-    if (response case SuccessResponse(data: SesoriAgentList(:final agents))) _reported.add(agents);
+    if (response case SuccessResponse(data: SesoriAgentList(:final agents))) _report(agents: agents);
     return response;
   }
 
@@ -300,7 +323,7 @@ class SesoriAgentsService({
     required bool paused,
   }) async {
     final response = await _agentsRepository.setPaused(computer: computer, agentId: agentId, paused: paused);
-    if (response case SuccessResponse(data: final agent)) _reported.add([agent]);
+    if (response case SuccessResponse(data: final agent)) _report(agents: [agent]);
     return response;
   }
 
@@ -418,7 +441,7 @@ class SesoriAgentsService({
       model: model,
       accountId: accountId,
     );
-    if (moved case AgentHarnessSwitched(:final agent)) _reported.add([agent]);
+    if (moved case AgentHarnessSwitched(:final agent)) _report(agents: [agent]);
     return moved;
   }
 

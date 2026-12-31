@@ -44,7 +44,12 @@ void main() {
   setUp(() {
     api = _MockOnDeviceSpeechApi();
     session = _FakeSession();
-    when(() => api.open(sampleRate: any(named: "sampleRate"))).thenAnswer((_) async => session);
+    when(
+      () => api.open(
+        sampleRate: any(named: "sampleRate"),
+        preferredWords: any(named: "preferredWords"),
+      ),
+    ).thenAnswer((_) async => session);
     repository = VoiceRepository(
       api: _MockVoiceApi(),
       realtimeClient: _MockRealtimeVoiceClient(),
@@ -52,7 +57,8 @@ void main() {
     );
   });
 
-  Future<VoiceRealtimeConnection> open() => repository.openOnDevice(sampleRate: VoiceRealtimeSampleRate.hz16000);
+  Future<VoiceRealtimeConnection> open() =>
+      repository.openOnDevice(sampleRate: VoiceRealtimeSampleRate.hz16000, preferredWords: const ["Sesori"]);
 
   test("is ready at once, and spaces the engine's bare words so they join up", () async {
     final connection = await open();
@@ -72,6 +78,25 @@ void main() {
     expect(words.map((event) => event.provisional), ["hel", "", " how", ""]);
     expect(words.map((event) => event.confirmedDelta).join(), "Hello there. How are you?");
     expect(events.last, isA<VoiceRealtimeCompleted>());
+  });
+
+  test("joins formatted segments without a space before punctuation that comes on its own", () async {
+    final connection = await open();
+    final events = <VoiceRealtimeEvent>[];
+    connection.events.listen(events.add);
+
+    session.controller
+      ..add(const OnDeviceSpeechWords(confirmedDelta: "Ask Sesori to look", provisional: ""))
+      ..add(const OnDeviceSpeechWords(confirmedDelta: "", provisional: ", then"))
+      ..add(const OnDeviceSpeechWords(confirmedDelta: ", then stop", provisional: ""))
+      ..add(const OnDeviceSpeechWords(confirmedDelta: ".", provisional: ""))
+      ..add(const OnDeviceSpeechWords(confirmedDelta: ".NET comes next.", provisional: ""))
+      ..add(const OnDeviceSpeechCompleted());
+    await pumpEventQueue();
+
+    final words = events.whereType<VoiceRealtimeWords>().toList();
+    expect(words[1].provisional, ", then");
+    expect(words.map((event) => event.confirmedDelta).join(), "Ask Sesori to look, then stop. .NET comes next.");
   });
 
   test("adds no space before Chinese or Japanese, which don't use them", () async {
@@ -144,7 +169,12 @@ void main() {
   });
 
   test("a start that fails is a recording failure, so the dictation can fall back", () async {
-    when(() => api.open(sampleRate: any(named: "sampleRate"))).thenAnswer((_) async => throw StateError("busy"));
+    when(
+      () => api.open(
+        sampleRate: any(named: "sampleRate"),
+        preferredWords: any(named: "preferredWords"),
+      ),
+    ).thenAnswer((_) async => throw StateError("busy"));
 
     await expectLater(open(), throwsA(isA<RecordingFailedError>()));
   });
@@ -152,7 +182,12 @@ void main() {
   test("a start that comes too late fails at once, and its engine is stopped when it arrives", () {
     fakeAsync((async) {
       final opening = Completer<OnDeviceSpeechSession>();
-      when(() => api.open(sampleRate: any(named: "sampleRate"))).thenAnswer((_) => opening.future);
+      when(
+        () => api.open(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).thenAnswer((_) => opening.future);
       Object? failure;
       unawaited(
         open()

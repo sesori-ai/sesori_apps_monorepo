@@ -7,7 +7,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/api/on_device_speech_api.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_client.dart";
 import "package:sesori_dart_core/src/capabilities/voice/realtime_voice_protocol.dart";
-import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource;
+import "package:sesori_dart_core/testing.dart" show FakeLifecycleSource, MockSesoriAgentsService;
 import "package:test/test.dart";
 
 import "../capabilities/voice/fake_realtime_voice_channel.dart";
@@ -74,6 +74,7 @@ Uint8List _frame({required int fill}) => Uint8List.fromList([fill, fill]);
 
 void main() {
   late FakeRealtimeVoiceChannel channel;
+  late MockSesoriAgentsService agentsService;
   late _MockVoiceRepository repository;
   late _MockVoiceModeRepository voiceModeRepository;
   late _MockVoiceCaptureSession capture;
@@ -119,6 +120,8 @@ void main() {
   }
 
   setUp(() {
+    agentsService = MockSesoriAgentsService();
+    when(() => agentsService.knownNames).thenReturn(const {"Codex", "Sesori", "Scout"});
     channel = FakeRealtimeVoiceChannel();
     events = [];
     mode = const VoiceModeLive();
@@ -174,6 +177,7 @@ void main() {
     service = VoiceTranscriptionService(
       repository: repository,
       voiceModeRepository: voiceModeRepository,
+      agentsService: agentsService,
       capture: platform,
       lifecycleSource: FakeLifecycleSource(),
     );
@@ -195,11 +199,27 @@ void main() {
       onDeviceEnabled = true;
       onDeviceReady = true;
       when(
-        () => repository.openOnDevice(sampleRate: any(named: "sampleRate")),
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
       ).thenAnswer((_) async {
         scheduleMicrotask(() => connection.controller.add(const VoiceRealtimeReady()));
         return connection;
       });
+    });
+
+    test("gives the engine the product, tool, profile and agent names, each once", () async {
+      session = await createSession();
+      await service.start(session: session);
+
+      verify(
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: ["Sesori", "VESPR", "Codex", "Scout"],
+        ),
+      ).called(1);
+      await service.cancel(session: session);
     });
 
     test("runs with the words showing when the live switch is on, and never touches the server", () async {
@@ -244,7 +264,12 @@ void main() {
 
       verify(capture.start).called(1);
       verifyNever(repository.prepareOnDevice);
-      verifyNever(() => repository.openOnDevice(sampleRate: any(named: "sampleRate")));
+      verifyNever(
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      );
     });
 
     test("a device that can't run it uses the server", () async {
@@ -254,7 +279,12 @@ void main() {
       await service.start(session: session);
 
       verify(capture.start).called(1);
-      verifyNever(() => repository.openOnDevice(sampleRate: any(named: "sampleRate")));
+      verifyNever(
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      );
     });
 
     test("a model that finishes downloading is used from the next hold", () async {
@@ -267,17 +297,30 @@ void main() {
       await pumpEventQueue();
 
       verify(capture.start).called(1);
-      verifyNever(() => repository.openOnDevice(sampleRate: any(named: "sampleRate")));
+      verifyNever(
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      );
 
       await service.cancel(session: session);
       await service.start(session: session);
 
-      verify(() => repository.openOnDevice(sampleRate: any(named: "sampleRate"))).called(1);
+      verify(
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).called(1);
     });
 
     test("an engine that won't start falls back to recording for the server", () async {
       when(
-        () => repository.openOnDevice(sampleRate: any(named: "sampleRate")),
+        () => repository.openOnDevice(
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
       ).thenAnswer((_) async => throw VoiceTranscriptionError.recordingFailed(innerError: "engine"));
       mode = const VoiceModeAfterRecording();
       session = await createSession();
@@ -1027,6 +1070,7 @@ void main() {
       service = VoiceTranscriptionService(
         repository: repository,
         voiceModeRepository: voiceModeRepository,
+        agentsService: agentsService,
         capture: platform,
         lifecycleSource: FakeLifecycleSource(),
       );

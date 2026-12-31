@@ -25,6 +25,15 @@ void main() {
     expect(result.voiceSpans, [VoiceOriginSpan(start: 6, end: 17)]);
   });
 
+  test("adds a transcript after a line break without a leading space", () {
+    final result = calculator.appendVoiceTranscript(
+      draft: ComposerDraft.typed(text: "typed\n"),
+      transcript: "Voice words.",
+    );
+
+    expect(result.text, "typed\nVoice words.");
+  });
+
   test("typed insertion shifts an untouched voice fragment", () {
     final result = calculator.replaceTyped(
       draft: voiceDraft("voice", 0, 5),
