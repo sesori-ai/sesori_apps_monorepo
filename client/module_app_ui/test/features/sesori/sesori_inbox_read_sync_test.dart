@@ -50,6 +50,7 @@ SesoriInboxTodo _todo({required int? readAt, required int? updatedAt}) => Sesori
   readAt: readAt,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );

@@ -57,6 +57,9 @@ class ForegroundNotificationDispatcher({
   }
 
   Future<void> _dispatchForegroundMessage({required PushNotificationMessage message}) async {
+    if (message.dismissedNotificationId case final notificationId?) {
+      return _localNotificationClient.cancelForInboxItem(notificationId: notificationId);
+    }
     final notificationData = NotificationData.fromJson(message.data);
     final isEnabled = await _preferencesService.isEnabled(category: notificationData.category);
     if (!isEnabled) {

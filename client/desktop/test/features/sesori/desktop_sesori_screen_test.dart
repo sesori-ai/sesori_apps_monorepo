@@ -2102,6 +2102,7 @@ const _dns = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -2122,6 +2123,7 @@ const _doneMx = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -2162,6 +2164,7 @@ SesoriInboxPage _waitingPage({required String id}) => SesoriInboxPage(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,

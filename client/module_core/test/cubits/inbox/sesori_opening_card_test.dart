@@ -55,6 +55,7 @@ SesoriInboxPage _page({
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,

@@ -121,6 +121,7 @@ SesoriInboxPage _page({
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,
@@ -191,6 +192,7 @@ const _dns = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -220,6 +222,7 @@ const _approval = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -1512,6 +1515,7 @@ void main() {
       kind: _draft,
       snoozedUntil: DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch,
       returnedAt: null,
+      notificationId: null,
     );
     when(() => cubit.state).thenReturn(
       loaded(open: [report], filter: InboxFilter.snoozed),

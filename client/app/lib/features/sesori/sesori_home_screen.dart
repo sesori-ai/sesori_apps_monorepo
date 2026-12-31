@@ -87,6 +87,7 @@ class const SesoriHomeScreen({
             noteDrafts: getIt<TodoNoteDraftRepository>(),
             fileReferenceOpener: getIt<FileReferenceOpenService>(),
             failureReporter: getIt<FailureReporter>(),
+            notificationCanceller: getIt<NotificationCanceller>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to

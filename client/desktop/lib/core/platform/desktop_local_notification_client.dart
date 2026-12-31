@@ -164,13 +164,17 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
   }
 
   @override
-  Future<void> cancelForSession({required String sessionId}) => _cancelForSession(sessionId: sessionId);
+  Future<void> cancelForSession({required String sessionId}) =>
+      _cancel(id: sessionNotificationId(sessionId: sessionId));
 
-  Future<void> _cancelForSession({required String sessionId}) async {
+  @override
+  Future<void> cancelForInboxItem({required int notificationId}) => _cancel(id: notificationId);
+
+  Future<void> _cancel({required int id}) async {
     try {
-      await _plugin.cancel(id: sessionNotificationId(sessionId: sessionId));
+      await _plugin.cancel(id: id);
     } on Object catch (error, stackTrace) {
-      logw("Failed to cancel desktop notification for session", error, stackTrace);
+      logw("Failed to cancel desktop notification", error, stackTrace);
     }
   }
 

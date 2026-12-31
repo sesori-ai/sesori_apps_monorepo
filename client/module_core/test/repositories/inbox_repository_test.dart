@@ -30,6 +30,7 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,
@@ -54,6 +55,7 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );

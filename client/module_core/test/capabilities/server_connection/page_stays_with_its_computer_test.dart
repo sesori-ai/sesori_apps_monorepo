@@ -153,6 +153,7 @@ const _page = SesoriInboxPage(
   readAt: 2,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: [],

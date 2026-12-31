@@ -10,6 +10,7 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
+import "../../platform/notification_canceller.dart";
 import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
@@ -37,6 +38,7 @@ class InboxCubit({
   required final TodoNoteDraftRepository _noteDrafts,
   required final FileReferenceOpenService _fileReferenceOpener,
   required final FailureReporter _failureReporter,
+  required final NotificationCanceller _notificationCanceller,
   @visibleForTesting final ClockProvider _clock = const ClockProvider(),
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
@@ -57,6 +59,10 @@ class InboxCubit({
   /// The lists each load landed, or null for one that failed while connected,
   /// with lists shown that hide it.
   final StreamController<InboxLoaded?> _landed = StreamController.broadcast();
+
+  /// The notifications the last load found dealt with, so the next one clears
+  /// only what is new.
+  Set<int> _clearedNotifications = {};
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
@@ -80,10 +86,13 @@ class InboxCubit({
         .where((counts) => counts.profileId == _profile?.profileId)
         .listen((_) => unawaited(_load()));
     // Changes made while the app was away are not replayed.
-    _statusSubscription = _connectionService.status
-        .skip(1)
-        .where((status) => status is ConnectionConnected)
-        .listen((_) => unawaited(_load()));
+    _statusSubscription = _connectionService.status.skip(1).where((status) => status is ConnectionConnected).listen((
+      _,
+    ) {
+      // One may have arrived meanwhile for an item cleared before.
+      _clearedNotifications = {};
+      unawaited(_load());
+    });
   }
 
   /// Loads the lists again, such as after a failed first load or once a page
@@ -553,12 +562,36 @@ class InboxCubit({
         emit(loaded);
         _landed.add(loaded);
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
+        _clearNotifications(inbox: data);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
         if (state is! InboxLoaded) return emit(const InboxState.loadFailed());
         // Offline, the connect brings the next load.
         if (_connectionService.status.value is ConnectionConnected) _landed.add(null);
     }
+  }
+
+  /// Clears the notifications of the items in [inbox] that don't ask for the
+  /// user now: settled, sent to Sesori or snoozed. The bridge's silent push
+  /// does the same sooner, but a phone can delay or drop it.
+  void _clearNotifications({required SesoriInbox inbox}) {
+    final handled = {
+      for (final page in [...inbox.pages, ...?inbox.handedOverPages])
+        if (_pageSettledAt(state: page.state) != null || page.handedOverAt != null || page.snoozedUntil != null) ...{
+          // The number of the filing is also that of the app's own banner.
+          inboxNotificationId(itemId: page.page.id, announcedAt: null),
+          ?page.notificationId,
+        },
+      for (final todo in [...inbox.todos, ...?inbox.handedOverTodos])
+        if (_settledAt(state: todo.state) != null || todo.handedOverAt != null || todo.snoozedUntil != null) ...{
+          inboxNotificationId(itemId: todo.id, announcedAt: null),
+          ?todo.notificationId,
+        },
+    };
+    for (final notificationId in handled.difference(_clearedNotifications)) {
+      unawaited(_notificationCanceller.cancelForInboxItem(notificationId: notificationId));
+    }
+    _clearedNotifications = handled;
   }
 
   /// A page marked for the opening that isn't a one-tap question stays in the
