@@ -274,7 +274,7 @@ void main() {
         async.flushMicrotasks();
       }
       expect(sheet.state, isA<McpSignInPreparing>());
-      async.elapse(const Duration(minutes: 5));
+      async.elapse(const Duration(seconds: 30));
       expect(
         sheet.state,
         isA<McpSignInFailed>().having((state) => state.problem, "problem", McpSignInProblem.failedOnComputer),
