@@ -176,6 +176,16 @@ void main() {
     fake.emitChunk(
       messages: [
         chunk(text: "damaged", damaged: true),
+        // The command list goes through the live mapper as well as the replay.
+        {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": _sessionId,
+            "damaged": true,
+            "update": {"sessionUpdate": "available_commands_update", "availableCommands": <Object?>[]},
+          },
+        },
         chunk(text: "next", damaged: false),
         {
           "jsonrpc": "2.0",

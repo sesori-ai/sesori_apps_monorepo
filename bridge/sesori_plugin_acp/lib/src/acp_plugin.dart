@@ -3558,15 +3558,17 @@ abstract class AcpPlugin({
         received++;
         dropOnError(
           operation: "replaying the history of $id",
-          handle: () => replayCollector.consumeNotification(notification: notification),
+          handle: () {
+            replayCollector.consumeNotification(notification: notification);
+            if (notification.method == AcpMethods.sessionUpdate) {
+              final update = notification.params["update"];
+              if (update is Map && update["sessionUpdate"] == "available_commands_update") {
+                deferredCommandRefresh = eventMapper.map(notification);
+              }
+            }
+          },
           answerDropped: null,
         );
-        if (notification.method == AcpMethods.sessionUpdate) {
-          final update = notification.params["update"];
-          if (update is Map && update["sessionUpdate"] == "available_commands_update") {
-            deferredCommandRefresh = eventMapper.map(notification);
-          }
-        }
       });
       final AcpNewSessionResult result;
       try {
