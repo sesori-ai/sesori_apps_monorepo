@@ -54,6 +54,7 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
             registeredBridgesService: getIt<RegisteredBridgesService>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             selectedComputerService: getIt<SelectedComputerService>(),
+            bridgeSettingsService: getIt<BridgeSettingsService>(),
           ),
         ),
       ],

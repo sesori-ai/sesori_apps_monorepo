@@ -178,9 +178,12 @@ class SesoriSettingsCubit({
     if (!isClosed) emit(const SesoriSettingsState.closed());
   }
 
-  /// Drops the edits not saved yet and ignores the saves still on their way.
+  /// Drops the edits not saved yet, which the app announces since the page may
+  /// be gone, and ignores the saves still on their way.
   void _forgetEdits() {
     _saveTimer?.cancel();
+    final unsaved = _unsavedCheckIns;
+    if (unsaved != null && unsaved != _savedCheckIns) _bridgeSettings.reportDroppedCheckIns();
     _unsavedCheckIns = null;
     _settledEdit = ++_edits;
   }
@@ -287,6 +290,7 @@ class SesoriSettingsCubit({
     switch (await _bridgeSettings.updateCheckIns(settings: settings)) {
       case CheckInsSettingsMutationFailure(:final error):
         logw("Could not save the check-in settings edited last", error);
+        _bridgeSettings.reportDroppedCheckIns();
       case CheckInsSettingsMutationCommitted() || CheckInsSettingsMutationUncertain():
         break;
     }

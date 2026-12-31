@@ -559,6 +559,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                             registeredBridgesService: getIt<RegisteredBridgesService>(),
                             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
                             selectedComputerService: getIt<SelectedComputerService>(),
+                            bridgeSettingsService: getIt<BridgeSettingsService>(),
                           ),
                           child: ComputerAlerts(
                             navigatorKey: appRootNavigatorKey,

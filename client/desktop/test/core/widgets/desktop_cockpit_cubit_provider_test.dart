@@ -43,6 +43,7 @@ void main() {
     getIt.registerSingleton<ConnectionService>(connection);
     getIt.registerSingleton<ActiveBridgeLocality>(const FakeActiveBridgeLocality());
     getIt.registerSingleton<SelectedComputerService>(FakeSelectedComputerService());
+    getIt.registerSingleton<BridgeSettingsService>(stubbedBridgeSettingsService());
     getIt.registerFactory<SessionLaunchService>(
       () => inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),
     );
@@ -69,6 +70,7 @@ void main() {
       await getIt.unregister<ConnectionService>();
       await getIt.unregister<ActiveBridgeLocality>();
       await getIt.unregister<SelectedComputerService>();
+      await getIt.unregister<BridgeSettingsService>();
       await getIt.unregister<SessionLaunchService>();
       await getIt.unregister<ProjectInventoryService>();
       await events.close();

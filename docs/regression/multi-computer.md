@@ -129,6 +129,9 @@ area documents linked below own the detail.
 - **An open question page shows only on its computer.** Once the app is on another computer, a question page still
   open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
   with its picks and texts, or offers to try again when it can't be read.
+- **A check-in change lost to a switch says so.** A change to the check-in settings saves a moment after the last edit.
+  Moving to another computer before that drops it, and a short alert over whatever is on screen says it couldn't be
+  saved. A saved change, or none, shows nothing.
 - **Unsent words wait for their computer.** A chat's queued messages are sent once its own computer is connected
   again, and a question page keeps its picks and texts. An added account's new name, a new account's name and an idle
   timeout that could not be saved show again when the same editor opens on the same computer, until they are saved,

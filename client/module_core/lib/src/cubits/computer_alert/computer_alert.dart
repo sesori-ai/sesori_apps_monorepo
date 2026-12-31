@@ -1,6 +1,6 @@
 import "package:meta/meta.dart";
 
-/// News about the account's computers, to announce over whatever is on
+/// News about the account's computers and their settings, to announce over whatever is on
 /// screen. Every announcement is a distinct value, so a listener sees each one
 /// even when two name the same computer.
 @immutable
@@ -17,3 +17,8 @@ final class const LinkedComputerAlert({
 /// account on another device. [name] is null when no list named it since the
 /// app started.
 final class const RemovedComputerAlert({required final String? name}) extends ComputerAlert;
+
+/// A change to the check-in settings that was not saved, for example because
+/// the app moved to another computer right after it. [number] counts them, so each
+/// is announced.
+final class const DroppedCheckInsAlert({required final int number}) extends ComputerAlert;

@@ -215,6 +215,7 @@ MockBridgeSettingsService stubbedBridgeSettingsService() {
   final mock = MockBridgeSettingsService();
   final yoloSettings = BehaviorSubject.seeded(const YoloSettingsResponse(enabled: false));
   when(() => mock.yoloSettings).thenAnswer((_) => yoloSettings.stream);
+  when(() => mock.droppedCheckIns).thenAnswer((_) => const Stream.empty());
   return mock;
 }
 

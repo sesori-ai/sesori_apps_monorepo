@@ -27,6 +27,7 @@ class BridgeSettingsService({
 }) with Disposable {
   final BehaviorSubject<YoloSettingsResponse> _yoloSettings = BehaviorSubject.seeded(_noYolo);
   final StreamController<CheckInSettings> _savedCheckIns = StreamController.broadcast(sync: true);
+  final StreamController<void> _droppedCheckIns = StreamController.broadcast();
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
   this {
@@ -43,6 +44,14 @@ class BridgeSettingsService({
   /// Every check-in setting the bridge confirms, by a load or a save through
   /// here, so each Settings page open shows the latest.
   Stream<CheckInSettings> get savedCheckIns => _savedCheckIns.stream;
+
+  /// A check-in change the user made that was not saved while its page was
+  /// closing or closed, so something that outlives the page can say so.
+  Stream<void> get droppedCheckIns => _droppedCheckIns.stream;
+
+  void reportDroppedCheckIns() {
+    if (!_droppedCheckIns.isClosed) _droppedCheckIns.add(null);
+  }
 
   Future<BridgeSettingsLoadResult> load() async {
     final result = await _repository.load();
@@ -112,5 +121,6 @@ class BridgeSettingsService({
     await _statusSubscription.cancel();
     await _yoloSettings.close();
     await _savedCheckIns.close();
+    await _droppedCheckIns.close();
   }
 }

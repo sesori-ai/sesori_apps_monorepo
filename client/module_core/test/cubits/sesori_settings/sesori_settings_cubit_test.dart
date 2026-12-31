@@ -929,6 +929,105 @@ void main() {
     expect(await saved.future, _hourly);
   });
 
+  group("a check-in change the app moves away from", () {
+    late List<void> dropped;
+    late CheckInsSettingsMutationResult answer;
+
+    setUp(() {
+      dropped = [];
+      answer = const CheckInsSettingsMutationCommitted(settings: _hourly);
+      final subscription = bridgeSettings.droppedCheckIns.listen(dropped.add);
+      addTearDown(subscription.cancel);
+      when(
+        () => settingsRepository.updateCheckIns(
+          settings: any(named: "settings"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => answer);
+    });
+
+    for (final (name, next) in [
+      (
+        "another computer",
+        const SesoriComputerState.ready(
+          bridgeId: "computer-b",
+          sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+          openProfile: mainProfile,
+        ),
+      ),
+      ("a computer still loading", const SesoriComputerState.pending()),
+    ]) {
+      test("before it saved, to $name, is announced once", () {
+        fakeAsync((async) {
+          final cubit = createCubit();
+          async.flushMicrotasks();
+
+          cubit.editCheckIns(settings: _hourly);
+          computer.add(next);
+          async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
+
+          expect(dropped, hasLength(1));
+          verifyNever(
+            () => settingsRepository.updateCheckIns(
+              settings: any(named: "settings"),
+              computer: any(named: "computer"),
+            ),
+          );
+        });
+      });
+    }
+
+    test("after it saved is not announced", () {
+      fakeAsync((async) {
+        final cubit = createCubit();
+        async.flushMicrotasks();
+
+        cubit.editCheckIns(settings: _hourly);
+        async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
+        computer.add(const SesoriComputerState.pending());
+        async.flushMicrotasks();
+
+        expect(dropped, isEmpty);
+      });
+    });
+
+    test("without a change, or with one taken back, is not announced", () {
+      fakeAsync((async) {
+        final cubit = createCubit();
+        async.flushMicrotasks();
+        computer.add(const SesoriComputerState.pending());
+        async.flushMicrotasks();
+        computer.add(readyComputer(profile: mainProfile));
+        async.flushMicrotasks();
+
+        cubit
+          ..editCheckIns(settings: _hourly)
+          ..editCheckIns(settings: CheckInSettings.defaults);
+        computer.add(const SesoriComputerState.pending());
+        async.flushMicrotasks();
+
+        expect(dropped, isEmpty);
+      });
+    });
+
+    for (final (name, result, announced) in [
+      ("saved", const CheckInsSettingsMutationCommitted(settings: _hourly), 0),
+      ("refused", CheckInsSettingsMutationFailure(error: ApiError.generic()), 1),
+    ]) {
+      test("as its page closes is announced $announced times once $name", () async {
+        answer = result;
+        final cubit = createCubit();
+        await pumpEventQueue();
+
+        cubit.editCheckIns(settings: _hourly);
+        await cubit.close();
+        await pumpEventQueue();
+
+        expect(dropped, hasLength(announced));
+      });
+    }
+  });
+
   test("a Settings page under the one edited shows the edit when it closes", () async {
     when(
       () => settingsRepository.updateCheckIns(

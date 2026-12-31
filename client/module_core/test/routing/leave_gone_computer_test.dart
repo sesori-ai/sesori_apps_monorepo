@@ -102,6 +102,7 @@ void main() {
       registeredBridgesService: registeredBridges,
       activeBridgeLocality: const FakeActiveBridgeLocality(),
       selectedComputerService: selectedComputer,
+      bridgeSettingsService: stubbedBridgeSettingsService(),
     );
     addTearDown(alertCubit.close);
     alertCubit.stream.listen(alerts.add);
