@@ -86,7 +86,7 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
           return SesoriToolSuccess(
             text: switch (start) {
               SecretRunStarted() =>
-                "The user always allows this secret, so the command is running. Sesori will message this session "
+                "The user lets you use this secret without asking, so the command is running. Sesori will message this session "
                     "with its result.",
               SecretRunWaiting(:final runId) =>
                 "The user was asked to approve run $runId. Sesori will message this session with its result, or "

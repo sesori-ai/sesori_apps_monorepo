@@ -67,7 +67,7 @@ class const SecretStoreLockedException({required final String secretTitle}) impl
 /// How a run_with_secret call went on.
 sealed class const SecretRunStart();
 
-/// The secret is always allowed, so the command runs now.
+/// The user allows the secret without asking, so the command runs now.
 final class const SecretRunStarted() extends SecretRunStart;
 
 /// The user was asked to approve the run [runId], its approval To-do's id,
@@ -196,8 +196,8 @@ class SecretRunService({
   }
 
   /// Runs [command] with the secret [secretId] in the calling session's
-  /// folder: now when the user always allows the secret, otherwise once
-  /// they approve it.
+  /// folder: now when the user allows the secret without asking, always or for
+  /// a time still running, otherwise once they approve it.
   Future<SecretRunStart> run({
     required SesoriToolCaller caller,
     required String secretId,
@@ -217,8 +217,8 @@ class SecretRunService({
       command: command,
       folder: session.worktreePath ?? session.directory,
     );
-    if (secret.alwaysAllowed) {
-      Log.i("Running an always-allowed command with secret $secretId for session ${caller.sessionId}");
+    if (await _secrets.runsWithoutAsking(id: secretId, agentId: asker.id)) {
+      Log.i("Running an allowed command with secret $secretId for session ${caller.sessionId}");
       unawaited(_start(run: run, approved: false));
       return const SecretRunStarted();
     }
@@ -464,8 +464,8 @@ class SecretRunService({
     required bool approved,
   }) async {
     if (await _agents.agentById(agentId: agentId) == null) return null;
-    final secret = _secrets.find(id: secretId);
-    return secret != null && (approved || secret.alwaysAllowed) ? secret : null;
+    if (!approved && !await _secrets.runsWithoutAsking(id: secretId, agentId: agentId)) return null;
+    return _secrets.find(id: secretId);
   }
 
   /// Whether the agent that asked for [run] was retired since, as when the
@@ -543,11 +543,14 @@ class SecretRunService({
 
   /// The secrets usable on this start as Settings › Secrets lists them,
   /// newest first, without their values.
-  Future<SesoriSecretList> list() async => SesoriSecretList(
-    secrets: _secrets.summaries(
-      askedBy: {for (final secret in _secrets.all()) secret.id: await _askedBy(secret: secret)},
-    ),
-  );
+  Future<SesoriSecretList> list() async {
+    final users = <String, List<SesoriAgent>>{};
+    for (final secret in _secrets.all()) {
+      await _secrets.endOverTimes(id: secret.id);
+      users[secret.id] = await _users(secret: secret);
+    }
+    return SesoriSecretList(secrets: _secrets.summaries(users: users));
+  }
 
   /// Fires after a kept secret came, went, changed or ran, so an open
   /// Settings › Secrets reads its list again.
@@ -654,12 +657,22 @@ class SecretRunService({
     );
   }
 
-  /// Sets whether runs with the secret [secretId] skip approval. Nothing
-  /// happens when it is already gone.
+  /// Sets whether runs with the secret [secretId] skip approval; when not,
+  /// a time they were allowed for ends too. Nothing happens when it is already gone.
   Future<void> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {
     if (_secrets.find(id: secretId) == null) return;
     await _secrets.setAlwaysAllowed(id: secretId, alwaysAllowed: alwaysAllowed);
     Log.i("The user ${alwaysAllowed ? "always allows" : "no longer always allows"} secret $secretId");
+  }
+
+  /// Lets every agent that may use the secret [secretId] do so without asking
+  /// for [duration] from now. Nothing happens when it is already gone.
+  Future<void> allowForTime({required String secretId, required Duration duration}) async {
+    final secret = _secrets.find(id: secretId);
+    if (secret == null) return;
+    final users = await _users(secret: secret);
+    await _secrets.allowForTime(id: secretId, agentIds: {for (final agent in users) agent.id}, duration: duration);
+    Log.i("The user allows secret $secretId for ${duration.inMinutes} minutes");
   }
 
   /// Stops the runs still going.
@@ -766,15 +779,16 @@ class SecretRunService({
     return withdrawn;
   }
 
-  /// The name of the agent that asked for [secret]: the agent among its
-  /// receivers, else Sesori's orchestrator; null when none is left.
-  Future<String?> _askedBy({required StoredSecret secret}) async {
-    final receivers = [
+  /// The agents that may use [secret], Sesori's orchestrators last, so the
+  /// one that asked for it comes first.
+  Future<List<SesoriAgent>> _users({required StoredSecret secret}) async {
+    final users = [
       for (final sessionId in secret.receiverSessionIds) ?await _agents.agentForSession(sessionId: sessionId),
     ];
-    final asker =
-        receivers.where((agent) => agent.role != SesoriAgentRole.orchestrator).firstOrNull ?? receivers.firstOrNull;
-    return asker?.name;
+    return [
+      ...users.where((agent) => agent.role != SesoriAgentRole.orchestrator),
+      ...users.where((agent) => agent.role == SesoriAgentRole.orchestrator),
+    ];
   }
 
   /// Runs [run] in the background. Never throws, so a failure can't end the

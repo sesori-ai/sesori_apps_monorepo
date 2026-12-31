@@ -25,9 +25,8 @@ String secretLabelProblemText({
   SecretLabelProblem.nameTooLong => "$nameField is longer than ${UpdateSecretRequest.maxTitleLength} characters.",
   SecretLabelProblem.hiddenCharactersInName => "$nameField must be one line of visible characters.",
   SecretLabelProblem.nameTaken =>
-    "Another secret already has the $nameField you gave. The user tells secrets apart by it when approving runs, so "
-        "say what is different about this one. If the other secret is your own (list_secrets shows its id), you can "
-        "instead rename that one first with update_secret.",
+    "Another secret already has the $nameField you gave, or had it before. The user tells secrets apart by it when "
+        "approving runs, so say what is different about this one.",
   SecretLabelProblem.noteTooLong =>
     "$noteField is longer than $maxAgentSecretNoteLength characters. Say in one short sentence what the secret is for.",
   SecretLabelProblem.hiddenCharactersInNote => SecretToolGroup.hiddenCharactersText(field: noteField),

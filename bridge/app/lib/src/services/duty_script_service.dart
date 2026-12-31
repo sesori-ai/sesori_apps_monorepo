@@ -33,7 +33,7 @@ import "session_notice_service.dart";
 /// and start over with the bridge.
 ///
 /// A duty with a secret runs with it in its environment, as run_with_secret
-/// does, when the user always allows the secret. Otherwise a run asks the
+/// does, when the user allows the secret without asking. Otherwise a run asks the
 /// user through the same approval and does not run; runs that come due
 /// while it waits are skipped, and once the user denied one, none asks
 /// until its script or secret changes. The secret is hidden in all the
@@ -206,18 +206,22 @@ class DutyScriptService({
                   "received it; ask Sesori to share the secret with it again",
             );
           }
+          final allowed = await _secrets.runsWithoutAsking(id: secretId, agentId: due.owner.id);
           switch (duty.secretApproval) {
-            // The user's denial holds even once the secret is always allowed.
+            // The user's denial holds even once the secret is allowed without asking.
             case DutySecretApprovalDenied():
               return null;
-            case DutySecretApprovalWaiting() when !found.alwaysAllowed:
+            case DutySecretApprovalWaiting() when !allowed:
               return null;
-            // The user always allows the secret since this run asked, so the
+            // The user allows the secret without asking since, so the
             // question is moot: it leaves the inbox and the run goes ahead.
             case DutySecretApprovalWaiting(:final todoId):
               await _duties.secretAnswered(dutyId: duty.id, todoId: todoId, denied: false);
-              await _secretRuns.withdrawDutyApproval(todoId: todoId, reason: "The user now always allows the secret.");
-            case DutySecretApprovalNone() when !found.alwaysAllowed && !approved:
+              await _secretRuns.withdrawDutyApproval(
+                todoId: todoId,
+                reason: "The user now allows the secret without asking.",
+              );
+            case DutySecretApprovalNone() when !allowed && !approved:
               await _ask(due: due, secret: found, folder: folder);
               return null;
             case DutySecretApprovalNone():

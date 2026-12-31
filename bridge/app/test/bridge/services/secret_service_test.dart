@@ -3,6 +3,7 @@ import "dart:async";
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/ephemeral_secret_repository.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
@@ -253,7 +254,8 @@ void main() {
           retention: PageSecretRetention.ephemeral,
           receiverSessionIds: {"ses-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: true,
+          permission: const SecretAlwaysAllowed(),
+          formerNames: const {},
           lastUsedAt: DateTime.utc(2026, 1, 1, 2),
         ),
       );
@@ -266,12 +268,17 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-b"},
           receivedAt: DateTime.utc(2026, 1, 1, 1),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
 
-      final summaries = seeded.service.summaries(askedBy: {"old": "Builder"});
+      final summaries = seeded.service.summaries(
+        users: {
+          "old": [_agent(id: "agent-a", name: "Builder")],
+        },
+      );
 
       expect(summaries, [
         SesoriSecretSummary(
@@ -281,10 +288,12 @@ void main() {
           form: PageSecretForm.usernamePassword,
           retention: PageSecretRetention.persistent,
           askedBy: null,
+          usableBy: const [],
           receivedAt: DateTime.utc(2026, 1, 1, 1).millisecondsSinceEpoch,
           expiresAt: null,
           lastUsedAt: null,
           alwaysAllowed: false,
+          permission: const SesoriSecretPermission.ask(endedAt: null),
         ),
         SesoriSecretSummary(
           note: null,
@@ -293,10 +302,12 @@ void main() {
           form: PageSecretForm.key,
           retention: PageSecretRetention.ephemeral,
           askedBy: "Builder",
+          usableBy: const ["Builder"],
           receivedAt: DateTime.utc(2026).millisecondsSinceEpoch,
           expiresAt: DateTime.utc(2026, 1, 2).millisecondsSinceEpoch,
           lastUsedAt: DateTime.utc(2026, 1, 1, 2).millisecondsSinceEpoch,
           alwaysAllowed: true,
+          permission: const SesoriSecretPermission.always(),
         ),
       ]);
       expect(summaries.map((summary) => summary.toJson().toString()).join(), isNot(contains("hunter2")));
@@ -314,7 +325,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );

@@ -190,6 +190,7 @@ import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
 import "routing/add_added_mcp_server_handler.dart";
 import "routing/agent_worktree_handlers.dart";
+import "routing/allow_secret_for_time_handler.dart";
 import "routing/answer_approval_handler.dart";
 import "routing/ask_side_question_handler.dart";
 import "routing/ask_todo_handler.dart";
@@ -1864,6 +1865,7 @@ class Orchestrator({
         GetSecretsHandler(runs: secretRunService),
         RemoveSecretHandler(runs: secretRunService),
         SetSecretAlwaysAllowedHandler(runs: secretRunService),
+        AllowSecretForTimeHandler(runs: secretRunService),
         UpdateSecretHandler(runs: secretRunService),
         GetAddedMcpServersHandler(servers: addedMcpServerService),
         AddAddedMcpServerHandler(servers: addedMcpServerService),

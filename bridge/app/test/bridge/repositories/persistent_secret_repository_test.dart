@@ -3,6 +3,7 @@ import "dart:typed_data";
 import "package:sesori_bridge/src/api/database/daos/persistent_secret_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/persistent_secret_repository.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -19,7 +20,8 @@ StoredSecret _secret({required String id, required SecretValue value}) => Stored
   retention: PageSecretRetention.persistent,
   receiverSessionIds: {"ses-a", "ses-b"},
   receivedAt: DateTime.utc(2026, 12, 1),
-  alwaysAllowed: false,
+  permission: const SecretAsks(times: {}),
+  formerNames: const {},
   lastUsedAt: null,
 );
 
@@ -36,7 +38,8 @@ List<Object?> _fields(StoredSecret? secret) => switch (secret) {
     secret.retention,
     secret.receiverSessionIds,
     secret.receivedAt,
-    secret.alwaysAllowed,
+    secret.permission,
+    secret.formerNames.toString(),
     secret.lastUsedAt,
   ],
 };
@@ -67,7 +70,7 @@ void main() {
     );
     await first.save(secret: key);
     await first.save(secret: login);
-    await first.setAlwaysAllowed(id: "key", alwaysAllowed: true);
+    await first.setPermission(id: "key", permission: const SecretAlwaysAllowed());
     await first.markUsed(id: "key", at: DateTime.utc(2026, 12, 2));
 
     final next = await load();
@@ -75,7 +78,7 @@ void main() {
     expect(next.available, isTrue);
     expect(
       _fields(next.find(id: "key")),
-      _fields(key.copyWith(alwaysAllowed: true, lastUsedAt: DateTime.utc(2026, 12, 2))),
+      _fields(key.withPermission(permission: const SecretAlwaysAllowed()).usedAt(at: DateTime.utc(2026, 12, 2))),
     );
     expect(_fields(next.find(id: "login")), _fields(login));
     expect(next.locked(), isEmpty);
@@ -124,7 +127,8 @@ void main() {
       retention: PageSecretRetention.persistent,
       receiverSessionIds: {"ses-b"},
       receivedAt: DateTime.utc(2026, 12, 1),
-      alwaysAllowed: false,
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
       lastUsedAt: null,
     );
     await first.save(secret: other);

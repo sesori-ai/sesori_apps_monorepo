@@ -20,6 +20,7 @@ import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -844,7 +845,8 @@ void main() {
         retention: retention,
         receiverSessionIds: {"seo"},
         receivedAt: DateTime.utc(2026),
-        alwaysAllowed: alwaysAllowed,
+        permission: alwaysAllowed ? const SecretAlwaysAllowed() : const SecretAsks(times: {}),
+        formerNames: const {},
         lastUsedAt: null,
       ),
     );
@@ -985,7 +987,7 @@ void main() {
       expect(scripts.runs.single.environment["SESORI_SECRET"], key);
       expect(await work.itemsOf(sessionId: "seo"), hasLength(1));
       expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
-      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-key")?.permission, isA<SecretAsks>());
 
       await runDueAt(at: now.add(const Duration(minutes: 1)));
       expect(inbox.filed, hasLength(2), reason: "the next run asks again");
@@ -1005,7 +1007,7 @@ void main() {
       scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
       await answer(todoId: "todo-1", decision: SesoriApprovalDecision.alwaysAllow);
       expect(scripts.runs, hasLength(1));
-      expect(secrets.service.find(id: "sec-key")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-key")?.permission, isA<SecretAlwaysAllowed>());
 
       scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
       await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -1095,7 +1097,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"seo", "orchestrator-a"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );

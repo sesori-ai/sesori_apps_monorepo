@@ -13,7 +13,7 @@ import "converters/agent_model_converter.dart";
 import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
 import "converters/send_prompt_request_converter.dart";
-import "converters/session_ids_converter.dart";
+import "converters/text_lines_converter.dart";
 import "converters/todo_approval_converter.dart";
 import "converters/todo_notification_converter.dart";
 import "daos/catalog_hydrations_dao.dart";

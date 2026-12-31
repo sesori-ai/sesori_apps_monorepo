@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
 import "package:sesori_bridge/src/repositories/models/stored_secret.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -53,7 +54,8 @@ void main() {
       retention: PageSecretRetention.ephemeral,
       receiverSessionIds: receivers,
       receivedAt: receivedAt,
-      alwaysAllowed: false,
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
       lastUsedAt: null,
     ),
   );
@@ -179,10 +181,10 @@ void main() {
 
     test("sets and clears always allow", () async {
       expect((await set(secretId: "sec-old", alwaysAllowed: true)).status, 200);
-      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isTrue);
+      expect(secrets.service.find(id: "sec-old")?.permission, isA<SecretAlwaysAllowed>());
 
       expect((await set(secretId: "sec-old", alwaysAllowed: false)).status, 200);
-      expect(secrets.service.find(id: "sec-old")?.alwaysAllowed, isFalse);
+      expect(secrets.service.find(id: "sec-old")?.permission, isA<SecretAsks>());
     });
 
     test("succeeds when the secret is already gone", () async {
@@ -298,7 +300,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           receiverSessionIds: {"ses-builder"},
           receivedAt: DateTime.utc(2026),
-          alwaysAllowed: false,
+          permission: const SecretAsks(times: {}),
+          formerNames: const {},
           lastUsedAt: null,
         ),
       );
