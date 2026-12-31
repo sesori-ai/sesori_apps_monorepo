@@ -2296,11 +2296,14 @@ void main() {
   });
 
   group("approvals", () {
-    testWidgets("pin on top of the Inbox with their command, folder and inline answers", (tester) async {
-      when(() => cubit.state).thenReturn(loaded(open: const [_dns, _approval]));
-      when(
-        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.alwaysAllow),
-      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+    Finder inRow({required String text}) =>
+        find.descendant(of: find.byKey(const Key("sesori-todo-run")), matching: find.text(text));
+
+    testWidgets("pin on top of Open as rows that open the request, with no answers of their own", (tester) async {
+      final unread = _approval.copyWith(readAt: null);
+      // Filed long before the To-do, and still above it.
+      final newer = _dns.copyWith(createdAt: DateTime.now().millisecondsSinceEpoch);
+      when(() => cubit.state).thenReturn(loaded(open: [newer, unread], tracksRead: true));
       final opened = <String>[];
       await pump(
         tester,
@@ -2311,24 +2314,123 @@ void main() {
         ),
       );
 
+      final row = find.byKey(const Key("sesori-todo-run"));
       expect(find.text("Waiting for your approval"), findsOneWidget);
+      expect(find.text("Open 2"), findsOneWidget);
+      expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy));
+      expect(inRow(text: "sentry-cli  releases list"), findsOneWidget, reason: "the command, as written");
+      expect(inRow(text: "Approval"), findsOneWidget);
+      expect(inRow(text: "for Builder"), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(TablerRegular.shield_check)), findsWidgets);
+      expect(find.byKey(const Key("sesori-inbox-time-run")), findsOneWidget);
+      expect(find.byKey(const Key("sesori-priority-bar-run")), findsOneWidget);
       expect(
-        tester.getTopLeft(find.byKey(const Key("sesori-approval-run"))).dy,
-        lessThan(tester.getTopLeft(find.byKey(const Key("sesori-todo-dns"))).dy),
+        find.descendant(of: row, matching: find.byKey(const Key("prego-grouped-row-icon-dot"))),
+        findsOneWidget,
       );
-      expect(find.text("Builder · Release notes"), findsOneWidget);
-      // The command keeps its whitespace; the home folder reads as ~.
-      expect(find.text("sentry-cli  releases list"), findsOneWidget);
-      expect(find.text("in ~/code/app"), findsOneWidget);
+      for (final answer in ["Approve", "Deny", "Always allow"]) {
+        expect(find.text(answer), findsNothing);
+      }
 
-      await tester.tap(find.byKey(const Key("sesori-approval-always-allow-run")));
-      await tester.pump();
-      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.alwaysAllow)).called(1);
-      expect(find.text("Always allow this secret"), findsOneWidget);
-      expect(opened, isEmpty);
-
+      await tester.longPress(row);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-inbox-snooze-tomorrow")), findsNothing, reason: "an approval has no menu");
+      opened.clear();
       await tester.tap(find.text("Run a command with Sentry auth token"));
       expect(opened, ["run"]);
+    });
+
+    testWidgets("rows and the opened request fit 320 wide with large text, every button in reach", (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const command = "./tools/export-sales --day yesterday --output /Users/ana/Documents/reports/sales-of-the-day.csv";
+      const folder = "/Users/ana/Documents/projects/bakery-booking-site";
+      const session = "Send the daily sales report to the accountant";
+      final run = _approval.copyWith(
+        priority: SesoriInboxPriority.urgent,
+        forAgent: const SesoriInboxAgentTag(id: "long", name: "Newsletter and customer announcements"),
+      );
+      for (final (kind, answers) in [
+        (
+          const SesoriInboxApproval.secretRun(
+            command: command,
+            folder: folder,
+            secretId: "s1",
+            secretTitle: "Read-only sales database password",
+            form: PageSecretForm.usernamePassword,
+            retention: PageSecretRetention.persistent,
+            sessionId: "ses",
+            sessionTitle: session,
+          ),
+          ["approve", "deny", "always-allow"],
+        ),
+        (
+          const SesoriInboxApproval.secretSave(
+            command: command,
+            folder: folder,
+            secretTitle: "Read-only sales database password",
+            retention: PageSecretRetention.persistent,
+            sessionId: "ses",
+            sessionTitle: session,
+          ),
+          ["approve", "deny"],
+        ),
+        (
+          const SesoriInboxApproval.replyTokenCommand(command: command, sessionId: "ses", sessionTitle: session),
+          ["approve", "deny"],
+        ),
+        (const SesoriInboxApproval.unknown(), <String>[]),
+      ]) {
+        final todo = run.copyWith(kind: kind);
+        when(() => cubit.state).thenReturn(
+          loaded(
+            open: [
+              todo,
+              run.copyWith(id: "high", priority: SesoriInboxPriority.high),
+            ],
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          child: Builder(
+            builder: (context) => SesoriInboxView(
+              onOpenPage: ({required page}) {},
+              onOpenTodo: ({required todo}) => unawaited(
+                showSesoriTodo(
+                  context: context,
+                  todo: todo,
+                  openExternalLink: _noLinks,
+                  createFilePreviewCubit: _noPreview,
+                  knownClosed: false,
+                  createMcpSignInCubit: _noMcp,
+                  openIssueReportEditor: _noIssueReport,
+                  openSender: _noSender,
+                ),
+              ),
+              showsHeading: true,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: "$kind: the row");
+
+        await tester.tap(find.byKey(const Key("sesori-todo-run")));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: "$kind: the request");
+        for (final answer in answers) {
+          final button = find.byKey(Key("sesori-approval-$answer-run"));
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          expect(button.hitTestable(), findsOneWidget, reason: "$kind: $answer");
+          final rect = tester.getRect(button);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+        if (answers.isEmpty) expect(find.byKey(const Key("sesori-approval-unsupported")), findsOneWidget);
+      }
     });
 
     testWidgets("a failed answer says so under the actions", (tester) async {
@@ -2337,47 +2439,14 @@ void main() {
           open: const [_approval],
         ).copyWith(todoOutcomes: {"run": const InboxSendFailed(choice: TodoOutcomeKind.approve)}),
       );
-      await pump(
-        tester,
-        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
-      );
+      await pumpDetail(tester, todo: _approval);
       expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
-    });
-
-    testWidgets("a sending answer spins and holds the others", (tester) async {
-      when(() => cubit.state).thenReturn(
-        loaded(open: const [_approval])
-            .copyWith(todoOutcomes: {"run": const InboxSending(choice: TodoOutcomeKind.approve)}),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(extensions: [PregoDesignSystem.light]),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: BlocProvider<InboxCubit>.value(
-              value: cubit,
-              child: SesoriInboxView(
-                onOpenPage: ({required page}) {},
-                onOpenTodo: ({required todo}) {},
-                showsHeading: false,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-approval-deny-run"))).onPressed, isNull);
-      expect(tester.widget<PregoButtonsSolid>(find.byKey(const Key("sesori-approval-approve-run"))).isLoading, isTrue);
     });
 
     testWidgets("an approval this app does not know can't be answered", (tester) async {
       final unknown = _approval.copyWith(kind: const SesoriInboxApproval.unknown());
       when(() => cubit.state).thenReturn(loaded(open: [unknown]));
-      await pump(
-        tester,
-        child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
-      );
+      await pumpDetail(tester, todo: unknown);
       expect(find.text("Update the Sesori app to answer this."), findsOneWidget);
       expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
     });
@@ -2423,13 +2492,7 @@ void main() {
         tester,
         child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
       );
-
-      expect(find.text("Builder · Release notes"), findsOneWidget);
-      expect(find.text("~/bin/mint-token.sh --owner {owner}"), findsOneWidget);
-      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
-      await tester.tap(find.byKey(const Key("sesori-approval-approve-run")));
-      await tester.pump();
-      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve)).called(1);
+      expect(inRow(text: "~/bin/mint-token.sh --owner {owner}"), findsOneWidget);
 
       await pumpDetail(tester, todo: token);
       expect(find.text("Posting PR replies with the token's account"), findsOneWidget);
@@ -2440,8 +2503,12 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text("Builder · Release notes"), findsWidgets);
       expect(find.byKey(const Key("sesori-approval-deny-run")), findsOneWidget);
       expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+      await tester.tap(find.byKey(const Key("sesori-approval-approve-run")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve)).called(1);
     });
 
     testWidgets("a secret save shows its command, folder and secret, with no Always allow", (tester) async {
@@ -2464,15 +2531,8 @@ void main() {
         tester,
         child: SesoriInboxView(onOpenPage: ({required page}) {}, onOpenTodo: ({required todo}) {}, showsHeading: false),
       );
-
-      expect(find.text("Save a command's output as the secret “Prod token”"), findsOneWidget);
-      expect(find.text("sops -d --extract '[\"TOKEN\"]' env/prod.env"), findsOneWidget);
-      expect(find.text("in ~/work/app"), findsOneWidget);
-      expect(find.text("Builder · Deploys"), findsOneWidget);
-      expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
-      await tester.tap(find.byKey(const Key("sesori-approval-deny-run")));
-      await tester.pump();
-      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny)).called(1);
+      expect(inRow(text: "Save a command's output as the secret “Prod token”"), findsOneWidget);
+      expect(inRow(text: "sops -d --extract '[\"TOKEN\"]' env/prod.env"), findsOneWidget);
 
       await pumpDetail(tester, todo: save);
       expect(find.text("Prod token · Key · Kept until you remove it"), findsOneWidget);
@@ -2483,8 +2543,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text("~/work/app"), findsOneWidget);
+      expect(find.text("Builder · Deploys"), findsWidgets);
       expect(find.byKey(const Key("sesori-approval-approve-run")), findsOneWidget);
       expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
+      await tester.tap(find.byKey(const Key("sesori-approval-deny-run")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny)).called(1);
     });
 
     testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {

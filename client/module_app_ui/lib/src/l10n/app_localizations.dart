@@ -9814,23 +9814,11 @@ abstract class AppLocalizations {
   /// **'Deny'**
   String get sesoriApprovalDeny;
 
-  /// Approval card button: approve this run and let later runs with the same secret go ahead without asking.
-  ///
-  /// In en, this message translates to:
-  /// **'Always allow this secret'**
-  String get sesoriApprovalAlwaysAllowSecret;
-
   /// No description provided for @sesoriApprovalAlwaysAllow.
   ///
   /// In en, this message translates to:
   /// **'Always allow'**
   String get sesoriApprovalAlwaysAllow;
-
-  /// Under an approval's command: the folder on the computer it runs in.
-  ///
-  /// In en, this message translates to:
-  /// **'in {folder}'**
-  String sesoriApprovalInFolder(String folder);
 
   /// Instead of actions on an approval this app version does not know.
   ///

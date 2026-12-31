@@ -39,7 +39,7 @@ MarkdownTapLinkCallback _inboxLinkTapHandler({
 
 /// The Inbox tab: a row of filters over the one list they choose, of what
 /// waits on the user, what Sesori has, what is snoozed, or what is done. A
-/// page's row opens it through [onOpenPage]; a To-do's row or approval card
+/// page's row opens it through [onOpenPage]; a To-do's row or pinned approval
 /// opens it through [onOpenTodo]. Its heading and filters scroll away with the
 /// list, behind whatever its host lays over its top. Loading, failing and the
 /// list cross-fade into each other.
@@ -143,7 +143,7 @@ sealed class const _InboxEntry();
 /// The heading over the approvals pinned on top.
 final class const _ApprovalsHeadingEntry({required final int count}) extends _InboxEntry;
 
-final class const _ApprovalEntry({required final SesoriInboxTodo todo, required final SesoriInboxApproval approval})
+final class const _ApprovalEntry({required final InboxOpenTodo item, required final _RowContent content})
     extends _InboxEntry;
 
 final class const _ItemEntry({required final InboxOpenItem item, required final _RowContent content})
@@ -181,8 +181,11 @@ class _InboxItemsState() extends State<_InboxItems> {
         // Approvals wait on top: an agent is blocked until the user answers.
         if (loaded.openApprovals case final approvals when approvals.isNotEmpty) ...[
           _ApprovalsHeadingEntry(count: approvals.length),
-          for (final todo in approvals)
-            if (todo.kind case final SesoriInboxApproval approval) _ApprovalEntry(todo: todo, approval: approval),
+          for (final item in approvals.map((todo) => InboxOpenTodo(todo: todo)))
+            _ApprovalEntry(
+              item: item,
+              content: _openContent(item: item, loc: loc),
+            ),
         ],
         for (final item in loaded.openItems)
           _ItemEntry(
@@ -258,7 +261,7 @@ class _InboxItemsState() extends State<_InboxItems> {
                     items: entries,
                     itemKey: (entry) => switch (entry) {
                       _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
-                      _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
+                      _ApprovalEntry(:final item) => ValueKey("approval-${item.id}"),
                       _ItemEntry(:final item) => ValueKey("${item.kind.name}-${item.id}"),
                       _OlderEntry() => const ValueKey("older"),
                     },
@@ -267,14 +270,8 @@ class _InboxItemsState() extends State<_InboxItems> {
                         padding: EdgeInsets.symmetric(horizontal: otherInset),
                         child: _ApprovalsHeading(count: count),
                       ),
-                      _ApprovalEntry(:final todo, :final approval) => Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(otherInset, 0, otherInset, PregoSpacing.lg),
-                        child: _ApprovalCard(
-                          todo: todo,
-                          approval: approval,
-                          send: loaded.todoOutcomes[todo.id],
-                          onOpen: () => widget.onOpenTodo(todo: todo),
-                        ),
+                      _ApprovalEntry(:final item, :final content) => _ApprovalFrame(
+                        child: _inboxRow(item: item, content: content),
                       ),
                       _ItemEntry(:final item, :final content) => PregoGroupedRowPosition(
                         isLast: index == entries.length - 1 || entries[index + 1] is! _ItemEntry,
@@ -306,17 +303,19 @@ class _InboxItemsState() extends State<_InboxItems> {
     );
   }
 
+  Widget _inboxRow({required InboxOpenItem item, required _RowContent content}) => _InboxRow(
+    item: item,
+    content: content,
+    mark: widget.loaded.filter == InboxFilter.open ? widget.loaded.markOf(item: item) : InboxItemMark.none,
+    onTap: () => switch (item) {
+      InboxOpenPage(:final page) => widget.onOpenPage(page: page),
+      InboxOpenTodo(:final todo) => widget.onOpenTodo(todo: todo),
+    },
+  );
+
   Widget _row({required InboxOpenItem item, required _RowContent content}) {
     final loaded = widget.loaded;
-    final row = _InboxRow(
-      item: item,
-      content: content,
-      mark: loaded.filter == InboxFilter.open ? loaded.markOf(item: item) : InboxItemMark.none,
-      onTap: () => switch (item) {
-        InboxOpenPage(:final page) => widget.onOpenPage(page: page),
-        InboxOpenTodo(:final todo) => widget.onOpenTodo(todo: todo),
-      },
-    );
+    final row = _inboxRow(item: item, content: content);
     return switch (loaded.filter) {
       InboxFilter.open || InboxFilter.snoozed => SesoriInboxItemMenu(
         item: item,
@@ -526,6 +525,9 @@ typedef _RowContent = ({
   String? summary,
   SesoriInboxPriority? priority,
   bool issueReport,
+
+  /// Whether it says it is an approval.
+  bool approval,
   List<String> labels,
 });
 
@@ -536,8 +538,15 @@ _RowContent _openContent({required InboxOpenItem item, required AppLocalizations
   summary: _itemSummary(item: item, loc: loc),
   priority: _shownPriority(item: item),
   issueReport: item.isIssueReport,
+  approval: _isApproval(item: item),
   labels: _itemTags(item: item, loc: loc),
 );
+
+/// Whether [item] is an approval an agent waits for.
+bool _isApproval({required InboxOpenItem item}) => switch (item) {
+  InboxOpenPage() => false,
+  InboxOpenTodo(:final todo) => todo.kind is SesoriInboxApproval,
+};
 
 /// A snoozed item says when it comes back instead of when it was filed.
 _RowContent _snoozedContent({required InboxOpenItem item, required AppLocalizations loc}) => (
@@ -549,6 +558,7 @@ _RowContent _snoozedContent({required InboxOpenItem item, required AppLocalizati
   summary: _itemSummary(item: item, loc: loc),
   priority: _shownPriority(item: item),
   issueReport: item.isIssueReport,
+  approval: false,
   labels: _itemTags(item: item, loc: loc),
 );
 
@@ -563,6 +573,7 @@ _RowContent _withSesoriContent({
   summary: outcome.detail,
   priority: null,
   issueReport: false,
+  approval: false,
   labels: switch (item) {
     InboxOpenPage(:final page) => _pageTags(page: page, loc: loc),
     InboxOpenTodo(:final todo) => [?_todoAgentTag(todo: todo, loc: loc)],
@@ -583,13 +594,14 @@ _RowContent? _doneContent({required InboxOpenItem item, required AppLocalization
     summary: _resultLine(result: result) ?? outcome.detail,
     priority: null,
     issueReport: false,
+    approval: false,
     labels: const [],
   );
 }
 
 String? _itemSummary({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
   InboxOpenPage(:final page) => _pageSummary(page: page.page, loc: loc),
-  InboxOpenTodo(:final todo) => _todoSummary(todo: todo),
+  InboxOpenTodo(:final todo) => _approvalCommand(todo: todo) ?? _todoSummary(todo: todo),
 };
 
 List<String> _itemTags({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
@@ -627,7 +639,7 @@ class const _InboxRow({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final (:time, :state, :summary, :priority, :issueReport, :labels) = content;
+    final (:time, :state, :summary, :priority, :issueReport, :approval, :labels) = content;
     final (:key, :icon, :title) = switch (item) {
       InboxOpenPage(:final page) => (
         key: Key("sesori-question-${page.page.id}"),
@@ -655,7 +667,12 @@ class const _InboxRow({
             ),
           );
     final hasTags =
-        state != null || priority != null || issueReport || labels.isNotEmpty || mark == InboxItemMark.changed;
+        state != null ||
+        priority != null ||
+        issueReport ||
+        approval ||
+        labels.isNotEmpty ||
+        mark == InboxItemMark.changed;
     final row = PregoGroupedRow(
       key: key,
       selectableText: true,
@@ -701,6 +718,7 @@ class const _InboxRow({
                 state: state,
                 priority: priority,
                 issueReport: issueReport,
+                approval: approval,
                 labels: labels,
                 changedSinceRead: mark == InboxItemMark.changed,
               ),
@@ -732,13 +750,15 @@ class const _InboxRow({
 }
 
 /// The [time] when it has no room beside the title, the item's [state] and
-/// [priority], when there is one, the bug report chip for an [issueReport], the other [labels], then Updated in orange for one that
-/// changed since the user read it.
+/// [priority], when there is one, the bug report chip for an [issueReport] or
+/// the Approval tag for an [approval], the other [labels], then Updated in
+/// orange for one that changed since the user read it.
 class const _Tags({
   required final Widget? time,
   required final ({IconData? icon, String label})? state,
   required final SesoriInboxPriority? priority,
   required final bool issueReport,
+  required final bool approval,
   required final List<String> labels,
   required final bool changedSinceRead,
 }) extends StatelessWidget {
@@ -758,6 +778,7 @@ class const _Tags({
           label: context.loc.sesoriIssueReportTag,
           accent: context.prego.colors.textDonePrimary,
         ),
+      if (approval) PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
       for (final label in labels) PregoTag(label: label, accent: null),
       if (changedSinceRead)
         PregoTag(
@@ -1181,6 +1202,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   // A bug report waits apart from the priorities of the user's work.
                   priority: issueReport == null ? todo.priority : null,
                   issueReport: issueReport != null,
+                  approval: false,
                   labels: _todoTags(todo: todo, loc: loc),
                   changedSinceRead: false,
                 ),

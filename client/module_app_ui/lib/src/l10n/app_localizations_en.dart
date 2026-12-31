@@ -5840,15 +5840,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriApprovalDeny => 'Deny';
 
   @override
-  String get sesoriApprovalAlwaysAllowSecret => 'Always allow this secret';
-
-  @override
   String get sesoriApprovalAlwaysAllow => 'Always allow';
-
-  @override
-  String sesoriApprovalInFolder(String folder) {
-    return 'in $folder';
-  }
 
   @override
   String get sesoriApprovalUnsupported => 'Update the Sesori app to answer this.';
