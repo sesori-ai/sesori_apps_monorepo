@@ -70,6 +70,7 @@ class const SesoriChatSession({
       child: SesoriOpening(
         sessionId: sessionId,
         transcriptWidth: double.infinity,
+        openExternalLink: openExternalLink,
         child: _chat(context: context),
       ),
     );

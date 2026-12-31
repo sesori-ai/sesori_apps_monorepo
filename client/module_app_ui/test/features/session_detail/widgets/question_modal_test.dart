@@ -1,10 +1,13 @@
 import "dart:async";
 import "dart:ui" show SemanticsAction;
 
+import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -297,6 +300,40 @@ void main() {
       const ReplyAnswer(values: ["iOS"]),
     ]);
   });
+
+  testWidgets("a right-click on a link in the question offers Copy link", (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final router = _createRouter(
+      question: _questionAsked(
+        questions: const [
+          QuestionInfo(
+            question: "Follow [the guide](https://example.com/guide)?",
+            header: "Guide",
+            multiple: false,
+            custom: false,
+            options: [QuestionOption(label: "Yes", description: "Follow it")],
+          ),
+        ],
+      ),
+      capture: _ReplyCapture(),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openQuestionModal(tester);
+
+    await tester.tap(find.byType(ChatLink), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Copy link"));
+    await tester.pump();
+
+    expect(copied, "https://example.com/guide");
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
 
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
     final capture = _ReplyCapture();

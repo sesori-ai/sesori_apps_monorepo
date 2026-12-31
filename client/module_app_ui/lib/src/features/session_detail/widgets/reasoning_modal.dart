@@ -186,7 +186,7 @@ class _ReasoningModalState() extends State<ReasoningModal> {
                     data: data.text,
                     selectable: false,
                     onTapLink: onTapLink,
-                    builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
+                    builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: null)},
                     styleSheet: styleSheet,
                     bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
                   ),

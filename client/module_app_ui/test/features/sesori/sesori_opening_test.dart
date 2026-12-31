@@ -12,6 +12,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_laid_out_list_view.dart"
     show TranscriptBottomInset;
+import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -143,6 +144,31 @@ void main() {
   }
 
   group("show and hide", () {
+    testWidgets("a tapped web link opens, and a file link says it can't be opened", (tester) async {
+      _openedLinks.clear();
+      await pumpOpening(
+        tester,
+        state: _state(
+          messages: [
+            _harnessSet(),
+            _reply(id: "a1", text: "See [the guide](https://example.com/guide) and [notes](lib/notes.dart)."),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+
+      await tester.tap(find.byType(ChatLink).first);
+      await tester.pump();
+      expect(_openedLinks, [Uri.parse("https://example.com/guide")]);
+      expect(find.text("This link can't be opened"), findsNothing);
+
+      await tester.tap(find.byType(ChatLink).last);
+      await tester.pump();
+      expect(_openedLinks, hasLength(1));
+      expect(find.text("This link can't be opened"), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets("a chat the user has not acted in shows the ring and Sesori's lines, not the transcript", (
       tester,
     ) async {
@@ -1319,6 +1345,9 @@ double _composerOpacity(WidgetTester tester) => tester
     .widget<AnimatedOpacity>(find.ancestor(of: find.text(_composerText), matching: find.byType(AnimatedOpacity)))
     .opacity;
 
+/// The web links the opening asked the shell to open.
+final List<Uri> _openedLinks = [];
+
 Widget _app({
   required SessionDetailCubit sessionCubit,
   required SesoriOpeningCubit opening,
@@ -1362,6 +1391,10 @@ Widget _app({
               child: SesoriOpening(
                 sessionId: "ses-1",
                 transcriptWidth: _transcriptWidth,
+                openExternalLink: ({required url, required mode}) async {
+                  _openedLinks.add(url);
+                  return true;
+                },
                 child: Builder(
                   builder: (context) {
                     final scope = SessionDetailOpeningScope.maybeOf(context);

@@ -82,6 +82,7 @@ class const QuestionPageMarkdown({
         highlightEnabled: true,
         copyTooltip: context.loc.sessionDetailCopy,
         onTapLink: onTapLink,
+        imageBuilder: null,
       ),
     );
   }

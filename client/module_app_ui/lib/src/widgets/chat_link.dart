@@ -15,7 +15,13 @@ import "../utils/copy_text_to_clipboard.dart";
 
 /// Renders every Markdown link in chat as one inline [ChatLink]: an icon and a
 /// short label in the link colour, as [presentChatLink] describes it.
-class ChatLinkMarkdownBuilder({required final MarkdownTapLinkCallback onTapLink}) extends MarkdownElementBuilder {
+///
+/// A picture that is a link shows as [imageBuilder] draws it, with the link's
+/// entries in its context menu. Null leaves pictures to the Markdown around it.
+class ChatLinkMarkdownBuilder({
+  required final MarkdownTapLinkCallback onTapLink,
+  required final MarkdownImageBuilder? imageBuilder,
+}) extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(
     BuildContext context,
@@ -25,8 +31,10 @@ class ChatLinkMarkdownBuilder({required final MarkdownTapLinkCallback onTapLink}
   ) {
     final href = element.attributes["href"];
     // Image links keep the default rendering so the image still shows.
-    final hasImage = element.children?.any((child) => child is md.Element && child.tag == "img") ?? false;
-    if (href == null || hasImage) return null;
+    if (href == null) return null;
+    if (element.children?.any((child) => child is md.Element && child.tag == "img") ?? false) {
+      return _pictureLink(element: element, href: href);
+    }
     final text = element.textContent;
     // The surrounding text's size and weight, in the link colour.
     final style = (parentStyle ?? preferredStyle)?.copyWith(
@@ -46,6 +54,22 @@ class ChatLinkMarkdownBuilder({required final MarkdownTapLinkCallback onTapLink}
       ),
     );
   }
+
+  /// The picture of a link that holds nothing else, else null.
+  Widget? _pictureLink({required md.Element element, required String href}) {
+    final imageBuilder = this.imageBuilder;
+    if (imageBuilder == null) return null;
+    if (element.children case [md.Element(tag: "img", :final attributes)]) {
+      final uri = Uri.tryParse(attributes["src"] ?? "");
+      if (uri == null) return null;
+      return _ChatLinkMenu(
+        href: href,
+        presentation: presentChatLink(href: href, text: href),
+        child: imageBuilder(uri, attributes["title"], attributes["alt"]),
+      );
+    }
+    return null;
+  }
 }
 
 /// A link in chat. A press dims it, a desktop hover shows the full [href], and
@@ -61,6 +85,86 @@ class const ChatLink({
 }) extends StatefulWidget {
   @override
   State<ChatLink> createState() => _ChatLinkState();
+}
+
+/// Offers what a link's context menu starts with on [child]: copying its
+/// address, or a file's path, then showing a file of this computer in its file
+/// manager.
+class const _ChatLinkMenu({
+  required final String href,
+  required final ChatLinkPresentation presentation,
+  required final Widget child,
+}) extends StatefulWidget {
+  @override
+  State<_ChatLinkMenu> createState() => _ChatLinkMenuState();
+}
+
+class _ChatLinkMenuState() extends State<_ChatLinkMenu> {
+  Future<void> _copy({required String target}) async {
+    if (!await copyTextToClipboard(text: target, operation: "link") || !mounted) return;
+    PregoPopupAlertPresenter.of(context).show(
+      title: context.loc.sessionDetailMessageCopied,
+      variant: PregoPopupAlertsNotificationsVariant.success,
+    );
+  }
+
+  Future<void> _reveal({required FileRevealScope scope, required String path}) async {
+    final outcome = await scope.reveal(path: path);
+    if (!mounted) return;
+    final title = switch (outcome) {
+      FileRevealOutcome.shown => null,
+      FileRevealOutcome.missing => context.loc.filePreviewMissing,
+      FileRevealOutcome.failed => context.loc.chatLinkRevealFailed,
+    };
+    if (title == null) return;
+    PregoPopupAlertPresenter.of(context).show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
+  }
+
+  /// Shows the link's file in this computer's file manager, or null for any
+  /// other link, a file on another computer, or a path that can't be resolved.
+  PregoPressMenuAction? _revealAction() {
+    final scope = FileRevealScope.maybeRead(context);
+    if (scope == null || widget.presentation is! ChatFileLinkPresentation || !scope.canReveal()) return null;
+    // As a tap resolves it: a relative path needs the session's directory.
+    final directory = context.read<SessionDetailCubit?>()?.state.hydratedSession?.directory;
+    final reference = directory == null
+        ? parseAbsoluteFileReference(raw: widget.href)
+        : parseFileReference(raw: widget.href, sessionDirectory: directory);
+    final label = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS => context.loc.chatLinkRevealMacOS,
+      TargetPlatform.windows => context.loc.chatLinkRevealWindows,
+      TargetPlatform.linux => context.loc.chatLinkRevealLinux,
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => null,
+    };
+    if (reference == null || label == null) return null;
+    return PregoPressMenuAction(
+      label: label,
+      icon: TablerRegular.folder,
+      onPressed: () => unawaited(_reveal(scope: scope, path: reference.absolutePath)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final href = widget.href;
+    final (copyLabel, target) = switch (widget.presentation) {
+      ChatFileLinkPresentation() => (context.loc.chatLinkCopyPath, recognizeFilePath(raw: href)?.path ?? href),
+      ChatGitHubLinkPresentation() ||
+      ChatWebLinkPresentation() ||
+      ChatPlainLinkPresentation() => (context.loc.chatLinkCopyLink, href),
+    };
+    return PregoPressMenuActions(
+      actionsBuilder: () => [
+        PregoPressMenuAction(
+          label: copyLabel,
+          icon: TablerRegular.link,
+          onPressed: () => unawaited(_copy(target: target)),
+        ),
+        ?_revealAction(),
+      ],
+      child: widget.child,
+    );
+  }
 }
 
 typedef _LabelFitKey = ({
@@ -128,50 +232,6 @@ class _ChatLinkState() extends State<ChatLink> {
     return shown;
   }
 
-  Future<void> _copy({required String target}) async {
-    if (!await copyTextToClipboard(text: target, operation: "link") || !mounted) return;
-    PregoPopupAlertPresenter.of(context).show(
-      title: context.loc.sessionDetailMessageCopied,
-      variant: PregoPopupAlertsNotificationsVariant.success,
-    );
-  }
-
-  Future<void> _reveal({required FileRevealScope scope, required String path}) async {
-    final outcome = await scope.reveal(path: path);
-    if (!mounted) return;
-    final title = switch (outcome) {
-      FileRevealOutcome.shown => null,
-      FileRevealOutcome.missing => context.loc.filePreviewMissing,
-      FileRevealOutcome.failed => context.loc.chatLinkRevealFailed,
-    };
-    if (title == null) return;
-    PregoPopupAlertPresenter.of(context).show(title: title, variant: PregoPopupAlertsNotificationsVariant.error);
-  }
-
-  /// Shows the link's file in this computer's file manager, or null for any
-  /// other link, a file on another computer, or a path that can't be resolved.
-  PregoPressMenuAction? _revealAction() {
-    final scope = FileRevealScope.maybeRead(context);
-    if (scope == null || widget.presentation is! ChatFileLinkPresentation || !scope.canReveal()) return null;
-    // As a tap resolves it: a relative path needs the session's directory.
-    final directory = context.read<SessionDetailCubit?>()?.state.hydratedSession?.directory;
-    final reference = directory == null
-        ? parseAbsoluteFileReference(raw: widget.href)
-        : parseFileReference(raw: widget.href, sessionDirectory: directory);
-    final label = switch (defaultTargetPlatform) {
-      TargetPlatform.macOS => context.loc.chatLinkRevealMacOS,
-      TargetPlatform.windows => context.loc.chatLinkRevealWindows,
-      TargetPlatform.linux => context.loc.chatLinkRevealLinux,
-      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => null,
-    };
-    if (reference == null || label == null) return null;
-    return PregoPressMenuAction(
-      label: label,
-      icon: TablerRegular.folder,
-      onPressed: () => unawaited(_reveal(scope: scope, path: reference.absolutePath)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final style = widget.style ?? DefaultTextStyle.of(context).style;
@@ -184,26 +244,13 @@ class _ChatLinkState() extends State<ChatLink> {
       ChatWebLinkPresentation() => Icon(TablerRegular.world, size: iconSize, color: color),
       ChatPlainLinkPresentation() => null,
     };
-    final href = widget.href;
-    final (copyLabel, target) = switch (widget.presentation) {
-      ChatFileLinkPresentation() => (context.loc.chatLinkCopyPath, recognizeFilePath(raw: href)?.path ?? href),
-      ChatGitHubLinkPresentation() ||
-      ChatWebLinkPresentation() ||
-      ChatPlainLinkPresentation() => (context.loc.chatLinkCopyLink, href),
-    };
     return Tooltip(
-      message: href,
+      message: widget.href,
       // Hover still shows it on desktop; a long press stays free for selection.
       triggerMode: TooltipTriggerMode.manual,
-      child: PregoPressMenuActions(
-        actionsBuilder: () => [
-          PregoPressMenuAction(
-            label: copyLabel,
-            icon: TablerRegular.link,
-            onPressed: () => unawaited(_copy(target: target)),
-          ),
-          ?_revealAction(),
-        ],
+      child: _ChatLinkMenu(
+        href: widget.href,
+        presentation: widget.presentation,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           // Selectable text sets its own cursor inside this region, the text

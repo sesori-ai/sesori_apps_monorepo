@@ -172,13 +172,15 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       context: context,
       openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
     );
+    Widget buildImage(Uri uri, String? title, String? alt) =>
+        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false);
     return MarkdownBody(
       data: summary,
       selectable: false,
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
-      imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false),
+      imageBuilder: buildImage,
       onTapLink: onTapLink,
-      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
+      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: buildImage)},
       styleSheet: buildSessionMarkdownStyleSheet(
         prego: prego,
         paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),

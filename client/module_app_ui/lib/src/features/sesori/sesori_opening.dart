@@ -8,6 +8,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../platform/external_link_opener.dart";
+import "../../widgets/markdown_styles.dart";
 import "../session_detail/session_detail_opening_scope.dart";
 import "../session_detail/widgets/retry_error_message_card.dart";
 import "../session_detail/widgets/sesori_notice_card.dart";
@@ -32,6 +34,9 @@ class const SesoriOpening({
 
   /// How wide the chat's transcript gets: Sesori's lines keep to its column.
   required final double transcriptWidth,
+
+  /// Opens web links in Sesori's lines, which show outside the session page.
+  required final ExternalLinkOpener openExternalLink,
   required final Widget child,
 }) extends StatefulWidget {
   /// The ring's size while it sits above the lines.
@@ -64,6 +69,7 @@ class _SesoriOpeningState() extends State<SesoriOpening> {
       sessionId: widget.sessionId,
       state: state,
       transcriptWidth: widget.transcriptWidth,
+      openExternalLink: widget.openExternalLink,
       transcript: transcript,
     ),
   );
@@ -123,6 +129,7 @@ class const _OpeningTranscript({
   required final String sessionId,
   required final SessionDetailLoaded state,
   required final double transcriptWidth,
+  required final ExternalLinkOpener openExternalLink,
   required final Widget transcript,
 }) extends StatefulWidget {
   @override
@@ -216,6 +223,7 @@ class _OpeningTranscriptState() extends State<_OpeningTranscript> {
           sessionId: widget.sessionId,
           state: state,
           transcriptWidth: widget.transcriptWidth,
+          openExternalLink: widget.openExternalLink,
         ),
         _Presentation.transcript => KeyedSubtree(
           key: const ValueKey(_Presentation.transcript),
@@ -260,6 +268,7 @@ class const _OpeningView({
   required final String sessionId,
   required final SessionDetailLoaded state,
   required final double transcriptWidth,
+  required final ExternalLinkOpener openExternalLink,
 }) extends StatefulWidget {
   @override
   State<_OpeningView> createState() => _OpeningViewState();
@@ -324,6 +333,10 @@ class _OpeningViewState() extends State<_OpeningView> {
                           _TextLine(:final text, :final streaming) => TextPartWidget(
                             text: text,
                             isStreaming: streaming,
+                            onTapLink: buildMarkdownLinkTapHandler(
+                              context: context,
+                              openExternalLink: widget.openExternalLink,
+                            ),
                           ),
                         },
                       ),

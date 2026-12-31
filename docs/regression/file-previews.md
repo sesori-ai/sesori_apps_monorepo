@@ -99,6 +99,11 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     address, or the file's path without a line number, and confirms with
     "Copied to clipboard". A long-press on a link in a chat message does the
     same; elsewhere on a phone it selects the link, and Copy copies its target.
+  - The same menu opens on a link in a harness's question dialog, and on a
+    picture that is a link, where "Copy link" copies the link's address and a
+    plain tap still opens the picture.
+  - In the first-run opening of Sesori's chat a tapped web link opens, and any
+    other link answers "This link can't be opened".
   - On desktop, while the active bridge runs on this computer, the entry after
     "Copy path" on a file link is "Reveal in Finder", "Show in File Explorer"
     on Windows or "Show in file manager" on Linux. It selects the file in its

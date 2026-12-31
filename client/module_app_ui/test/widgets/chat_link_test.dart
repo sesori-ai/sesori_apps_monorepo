@@ -27,7 +27,11 @@ Widget _bare(Widget child) => child;
 void main() {
   late List<String> tapped;
 
-  Future<void> pumpMessage({required WidgetTester tester, Widget Function(Widget child) wrap = _bare}) async {
+  Future<void> pumpMessage({
+    required WidgetTester tester,
+    Widget Function(Widget child) wrap = _bare,
+    String message = _message,
+  }) async {
     tapped = [];
     void onTapLink(String text, String? href, String title) => tapped.add(href ?? "");
     final prego = PregoDesignSystem.light;
@@ -40,7 +44,7 @@ void main() {
           body: wrap(
             PregoReadableSelectionArea(
               child: MarkdownBody(
-                data: _message,
+                data: message,
                 selectable: false,
                 onTapLink: onTapLink,
                 styleSheet: buildChatMessageMarkdownStyleSheet(prego: prego),
@@ -49,6 +53,7 @@ void main() {
                   highlightEnabled: false,
                   copyTooltip: null,
                   onTapLink: onTapLink,
+                  imageBuilder: (_, _, alt) => SizedBox(width: 80, height: 40, child: Text(alt ?? "")),
                 ),
               ),
             ),
@@ -154,6 +159,7 @@ void main() {
                         highlightEnabled: false,
                         copyTooltip: null,
                         onTapLink: onTapLink,
+                        imageBuilder: null,
                       ),
                     ),
                   ),
@@ -308,6 +314,27 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
     }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
   }
+
+  testWidgets("a right-click on a picture that is a link offers Copy link with its address", (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await pumpMessage(
+      tester: tester,
+      message: "[![Build status](https://example.com/badge.png)](https://example.com/builds)",
+    );
+
+    await tester.tap(find.text("Build status"), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Copy link"));
+    await tester.pump();
+
+    expect(copied, "https://example.com/builds");
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
 
   group("showing a file in this computer's file manager", () {
     late List<String> revealed;

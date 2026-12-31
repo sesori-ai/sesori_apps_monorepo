@@ -21,13 +21,18 @@ class const TextPartWidget({
   super.key,
   required final String text,
   final bool isStreaming = false,
+
+  /// Opens a tapped link. Null opens it as the session page around does.
+  final MarkdownTapLinkCallback? onTapLink,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (text.isEmpty) return const SizedBox.shrink();
 
-    final onTapLink = buildSessionDetailMarkdownLinkTapHandler(context: context);
+    final onTapLink = this.onTapLink ?? buildSessionDetailMarkdownLinkTapHandler(context: context);
     final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
+    Widget buildImage(Uri uri, String? title, String? alt) =>
+        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: isStreaming);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: MarkdownBody(
@@ -37,11 +42,7 @@ class const TextPartWidget({
         data: text,
         selectable: false,
         onTapLink: onTapLink,
-        imageBuilder: (uri, title, alt) => MarkdownMessageImage(
-          uri: uri,
-          semanticLabel: alt,
-          isStreaming: isStreaming,
-        ),
+        imageBuilder: buildImage,
         styleSheet: styleSheet,
         bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
         blockSyntaxes: sessionMarkdownBlockSyntaxes,
@@ -50,6 +51,7 @@ class const TextPartWidget({
           highlightEnabled: !isStreaming,
           copyTooltip: context.loc.sessionDetailCopy,
           onTapLink: onTapLink,
+          imageBuilder: buildImage,
         ),
       ),
     );

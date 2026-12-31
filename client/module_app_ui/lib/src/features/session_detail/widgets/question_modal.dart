@@ -11,9 +11,11 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
 import "../../../platform/go_router_route_source.dart";
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/markdown_styles.dart";
 import "pending_request_auto_dismiss.dart";
 import "request_option_tile.dart";
+import "text_part_widget.dart";
 
 /// Modal that presents all server-driven questions within a single
 /// [SesoriQuestionAsked] event, one at a time.
@@ -340,6 +342,9 @@ class _QuestionModalState() extends State<QuestionModal> {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink);
+    Widget buildImage(Uri uri, String? title, String? alt) =>
+        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false);
     final loc = context.loc;
     final screenHeight = MediaQuery.heightOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -469,16 +474,19 @@ class _QuestionModalState() extends State<QuestionModal> {
                           padding: const EdgeInsets.all(16),
                           children: [
                             // Question text
-                            MarkdownBody(
-                              data: info.question,
-                              selectable: true,
-                              onTapLink: buildMarkdownLinkTapHandler(
-                                context: context,
-                                openExternalLink: widget.openExternalLink,
-                              ),
-                              styleSheet: buildSessionMarkdownStyleSheet(
-                                prego: prego,
-                                paragraphStyle: prego.textTheme.textSm.medium,
+                            PregoReadableSelectionArea(
+                              child: MarkdownBody(
+                                data: info.question,
+                                selectable: false,
+                                onTapLink: onTapLink,
+                                imageBuilder: buildImage,
+                                builders: {
+                                  "a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: buildImage),
+                                },
+                                styleSheet: buildSessionMarkdownStyleSheet(
+                                  prego: prego,
+                                  paragraphStyle: prego.textTheme.textSm.medium,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 16),
