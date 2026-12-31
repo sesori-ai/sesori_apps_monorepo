@@ -245,7 +245,7 @@ void main() {
     test(
       "dismissing the filing leaves the banner of an item that came back, dismissing its return removes it",
       () async {
-        final shown = <int?>{};
+        final shown = <int>{};
         when(
           () => mockPlugin.show(
             id: any(named: "id"),
@@ -254,7 +254,9 @@ void main() {
             notificationDetails: any(named: "notificationDetails"),
             payload: any(named: "payload"),
           ),
-        ).thenAnswer((invocation) async => shown.add(invocation.namedArguments[#id]));
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#id] case final int id) shown.add(id);
+        });
         when(
           () => mockPlugin.cancel(
             id: any(named: "id"),
@@ -450,6 +452,7 @@ void main() {
         bridgeId: "br_workstation",
         agentId: null,
         inboxItem: item,
+        notificationId: null,
       );
       final payload =
           verify(
