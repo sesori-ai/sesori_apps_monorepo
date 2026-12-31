@@ -178,6 +178,28 @@ reconnect or restart.
   with no rendered prompts, lists none, and an empty session id is a 400, so
   the route never answers 404 and a 404 means a bridge that predates it. It does the same for every harness, since it reads only
   normalized history.
+- A page of the prompt index (`POST /session/prompts/page`) holds up to
+  `limit` of the same entries, oldest first: the newest ones, the closest
+  before or after a `seq`, or the first one written at or after a date and
+  the ones after it (the newest ones when nothing was written since). It is
+  exactly that stretch of the whole index, its follow-ups and numbers
+  included, also when a prompt's opener lies before the page. It carries a
+  cursor each way, null where the prompts end, and how many the session has.
+  It reads like the index does, but only the user messages' index and the
+  messages since the last prompts before the page, so its cost doesn't grow
+  with the replies of a long chat. The index in the history store is made when
+  the store opens and has no schema version, so an older bridge still opens the
+  file. An unknown position kind, an empty session id and a limit below one are
+  400s; the route never answers 404, so a 404 means a bridge that predates it
+  and the app asks for the whole index instead.
+- A window of messages (`POST /session/messages/window`) holds up to `limit`
+  stored messages around a chosen `seq`, or after one, without the messages
+  between them and the newest one. Its `olderCursor` continues with
+  `POST /session/messages`, its `newerCursor` with the next window, null once
+  it reaches the newest message. When the chosen message is gone, the window
+  opens where it was. It never waits for the harness or asks it for anything,
+  and includes the text so far of a running reply. The same 400s apply and the
+  route never answers 404.
 - Prompt search (`POST /session/prompts/search`) finds a query in the whole
   text of every rendered user prompt, oldest first, whether or not the app has
   loaded it. The query matches literally and case-insensitively against the

@@ -211,7 +211,7 @@ class ChatHistoryService({
     final opensSession = switch (window) {
       HistoryWindowAll() => true,
       HistoryWindowNewest(:final before) => before == null,
-      HistoryWindowThrough() => false,
+      HistoryWindowThrough() || HistoryWindowFrom() => false,
     };
     if (opensSession && backgroundRefresh) await _noticeBackendActivity(sessionId: sessionId);
     // The archive check, the freshness decision, and the read all run inside
@@ -575,6 +575,41 @@ class ChatHistoryService({
     },
   );
 
+  /// The [window] of the session's stored messages, read like
+  /// [getPromptIndex]. An unknown or empty session has an empty one.
+  Future<ChatHistoryPage> getMessageWindow({
+    required String sessionId,
+    required HistoryWindowFrom window,
+    required MessageAttachmentDelivery attachmentDelivery,
+    required ToolOutputDelivery toolOutputDelivery,
+  }) {
+    final attachmentProjection = _attachmentProjectionFor(delivery: attachmentDelivery);
+    return _readStoredHistory(
+      sessionId: sessionId,
+      noStoredSession: (
+        messages: const <MessageWithParts>[],
+        nextCursor: null,
+        newerCursor: null,
+        userMessagesBefore: 0,
+        promptBefore: const SessionPromptBefore.none(),
+      ),
+      readArchive: (storageScope) => _chatHistoryRepository.getArchivedSessionMessages(
+        sessionId: sessionId,
+        storageScope: storageScope,
+        window: window,
+        attachmentProjection: attachmentProjection,
+        toolOutputDelivery: toolOutputDelivery,
+      ),
+      readStore: (storageScope) => _chatHistoryRepository.getSessionMessages(
+        sessionId: sessionId,
+        storageScope: storageScope,
+        window: window,
+        attachmentProjection: attachmentProjection,
+        toolOutputDelivery: toolOutputDelivery,
+      ),
+    );
+  }
+
   /// Every prompt in the session's history, oldest first, kinded by the
   /// shared prompt-turn rule with the transcript's turn ends.
   ///
@@ -591,6 +626,34 @@ class ChatHistoryService({
     ),
     readStore: (_) async => await _chatHistoryRepository.getPromptIndex(
       sessionId: sessionId,
+      turnEndMessageIds: await _turnEndMessageIds(sessionId: sessionId),
+    ),
+  );
+
+  /// Up to [limit] prompts of the session's history at [position], read like
+  /// [getPromptIndex].
+  Future<SessionPromptPage> getPromptPage({
+    required String sessionId,
+    required SessionPromptPagePosition position,
+    required int limit,
+  }) => _readStoredHistory(
+    sessionId: sessionId,
+    noStoredSession: (
+      entries: const <SessionPromptIndexEntry>[],
+      olderCursor: null,
+      newerCursor: null,
+      total: 0,
+    ),
+    readArchive: (_) async => await _chatHistoryRepository.getArchivedPromptPage(
+      sessionId: sessionId,
+      position: position,
+      limit: limit,
+      turnEndMessageIds: await _turnEndMessageIds(sessionId: sessionId),
+    ),
+    readStore: (_) async => await _chatHistoryRepository.getPromptPage(
+      sessionId: sessionId,
+      position: position,
+      limit: limit,
       turnEndMessageIds: await _turnEndMessageIds(sessionId: sessionId),
     ),
   );

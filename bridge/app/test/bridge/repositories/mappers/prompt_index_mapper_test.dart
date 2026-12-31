@@ -57,6 +57,7 @@ SequencedMessage _runningTool({required int seq}) => (
 String? _preview({required String text}) => const PromptIndexMapper()
     .indexOf(
       messages: [_user(seq: 1, text: text)],
+      userMessagesBefore: 0,
       turnEndMessageIds: const {},
     )
     .single
@@ -73,6 +74,7 @@ void main() {
           _invokedUser(seq: 3, text: "Again", invocation: review),
           _user(seq: 4, text: "Plain"),
         ],
+        userMessagesBefore: 0,
         turnEndMessageIds: const {},
       );
 
@@ -83,12 +85,14 @@ void main() {
       final messages = [_user(seq: 1, text: "Build it"), _runningTool(seq: 2), _user(seq: 3, text: "Continue")];
 
       expect(
-        const PromptIndexMapper().indexOf(messages: messages, turnEndMessageIds: const {}).last,
+        const PromptIndexMapper().indexOf(messages: messages, userMessagesBefore: 0, turnEndMessageIds: const {}).last,
         isA<SessionPromptIndexFollowUp>(),
         reason: "the running tool makes it a follow-up without the stop",
       );
       expect(
-        const PromptIndexMapper().indexOf(messages: messages, turnEndMessageIds: const {"a2"}).last,
+        const PromptIndexMapper()
+            .indexOf(messages: messages, userMessagesBefore: 0, turnEndMessageIds: const {"a2"})
+            .last,
         isA<SessionPromptIndexOpener>(),
       );
     });
@@ -100,6 +104,7 @@ void main() {
           _user(seq: 2, text: "Go on"),
           _user(seq: 3, text: "Faster"),
         ],
+        userMessagesBefore: 0,
         turnEndMessageIds: const {},
       );
 

@@ -38,14 +38,26 @@ class ChatHistoryArchiveVersionException({
 }
 
 /// One page of stored history, oldest-first, plus the cursor for the next
-/// older page (null when the caller has reached the start of the transcript)
+/// older page (null when the caller has reached the start of the transcript),
+/// the one for the messages after it (null when it is known to reach the
+/// newest one)
 /// and how many of the session's user messages are older than the page, with the
 /// newest of them the transcript shows.
 typedef ChatHistoryPage = ({
   List<MessageWithParts> messages,
   int? nextCursor,
+  int? newerCursor,
   int userMessagesBefore,
   SessionPromptBefore promptBefore,
+});
+
+/// Prompts of a session, oldest first, with the cursors to the ones before and
+/// after them (null when there are none) and how many the session has.
+typedef SessionPromptPage = ({
+  List<SessionPromptIndexEntry> entries,
+  int? olderCursor,
+  int? newerCursor,
+  int total,
 });
 
 /// Identity of one stored part inside its session.
@@ -110,6 +122,9 @@ class ChatHistoryRepository({
   /// Below SQLite's bound-variable limit, as each message is one variable of
   /// the read of its parts.
   static const _rowsPerStep = 500;
+
+  /// How many prompts before a page of them are read first to find its turns.
+  static const _earlierPromptsRead = 5;
   static const _promptIndexMapper = PromptIndexMapper();
   static const _promptSearchMapper = PromptSearchMapper();
 
@@ -190,10 +205,12 @@ class ChatHistoryRepository({
   }) async {
     final PagedHistoryRows rows;
     final int? nextCursor;
+    final int? newerCursor;
     switch (window) {
       case HistoryWindowAll():
         rows = await _chatHistoryDao.getPageRowsWithSyncState(sessionId: sessionId, limit: null, before: null);
         nextCursor = null;
+        newerCursor = null;
       case HistoryWindowNewest(:final limit, :final before):
         rows = await _chatHistoryDao.getPageRowsWithSyncState(sessionId: sessionId, limit: limit, before: before);
         // A full page implies there may be more; a short one proves there is
@@ -201,6 +218,7 @@ class ChatHistoryRepository({
         // is never "full": there is nothing older to point a cursor at.
         final full = rows.messages.isNotEmpty && rows.messages.length == limit;
         nextCursor = full ? rows.messages.first.seq : null;
+        newerCursor = before == null ? null : rows.messages.lastOrNull?.seq;
       case HistoryWindowThrough(:final throughSeq, :final before):
         final read = await _chatHistoryDao.getRowsThroughWithSyncState(
           sessionId: sessionId,
@@ -209,6 +227,17 @@ class ChatHistoryRepository({
         );
         rows = read.rows;
         nextCursor = read.hasOlder ? throughSeq : null;
+        newerCursor = rows.messages.lastOrNull?.seq;
+      case HistoryWindowFrom(:final from, :final older, :final newer):
+        final read = await _chatHistoryDao.getWindowRowsWithSyncState(
+          sessionId: sessionId,
+          from: from,
+          older: older,
+          newer: newer,
+        );
+        rows = read.rows;
+        nextCursor = read.hasOlder ? rows.messages.firstOrNull?.seq : null;
+        newerCursor = read.hasNewer ? rows.messages.lastOrNull?.seq : null;
     }
     final syncState = rows.syncState;
     return (
@@ -224,6 +253,7 @@ class ChatHistoryRepository({
         partRows: rows.parts,
         storageScope: storageScope,
         nextCursor: nextCursor,
+        newerCursor: newerCursor,
         userMessagesBefore: rows.userMessagesBefore,
         promptBefore: _promptIndexMapper.promptBefore(
           userMessages: [
@@ -252,6 +282,7 @@ class ChatHistoryRepository({
     required List<HistoryPartsTableData> partRows,
     required AttachmentStorageScope storageScope,
     required int? nextCursor,
+    required int? newerCursor,
     required int userMessagesBefore,
     required SessionPromptBefore promptBefore,
     required MessageAttachmentProjection attachmentProjection,
@@ -278,6 +309,7 @@ class ChatHistoryRepository({
     return (
       messages: messages,
       nextCursor: nextCursor,
+      newerCursor: newerCursor,
       userMessagesBefore: userMessagesBefore,
       promptBefore: promptBefore,
     );
@@ -1596,11 +1628,13 @@ class ChatHistoryRepository({
         ordered.where((entry) => entry.seq < seq && entry.info is MessageUser).length;
     final List<ArchivedMessageDto> page;
     final int? nextCursor;
+    final int? newerCursor;
     final int userMessagesBefore;
     switch (window) {
       case HistoryWindowAll():
         page = ordered;
         nextCursor = null;
+        newerCursor = null;
         userMessagesBefore = 0;
       case HistoryWindowNewest(:final limit, :final before):
         final eligible = [
@@ -1609,6 +1643,7 @@ class ChatHistoryRepository({
         ];
         page = eligible.length <= limit ? eligible : eligible.sublist(eligible.length - limit);
         nextCursor = eligible.length > limit ? page.firstOrNull?.seq : null;
+        newerCursor = before == null ? null : page.lastOrNull?.seq;
         userMessagesBefore = switch (page.firstOrNull) {
           null => 0,
           final first => userMessagesBelow(seq: first.seq),
@@ -1619,7 +1654,19 @@ class ChatHistoryRepository({
             if (entry.seq >= throughSeq && entry.seq < before) entry,
         ];
         nextCursor = ordered.any((entry) => entry.seq < throughSeq) ? throughSeq : null;
+        newerCursor = page.lastOrNull?.seq;
         userMessagesBefore = userMessagesBelow(seq: throughSeq);
+      case HistoryWindowFrom(:final from, :final older, :final newer):
+        final split = ordered.where((entry) => entry.seq < from).length;
+        final start = max(0, split - older);
+        final end = min(ordered.length, split + newer);
+        page = ordered.sublist(start, end);
+        nextCursor = start == 0 ? null : page.firstOrNull?.seq;
+        newerCursor = end == ordered.length ? null : page.lastOrNull?.seq;
+        userMessagesBefore = switch (page.firstOrNull) {
+          null => 0,
+          final first => userMessagesBelow(seq: first.seq),
+        };
     }
     return (
       messages: [
@@ -1637,6 +1684,7 @@ class ChatHistoryRepository({
           ),
       ],
       nextCursor: nextCursor,
+      newerCursor: newerCursor,
       userMessagesBefore: userMessagesBefore,
       promptBefore: _promptIndexMapper.promptBefore(
         userMessages: ordered.reversed
@@ -1665,25 +1713,199 @@ class ChatHistoryRepository({
     required Set<String> turnEndMessageIds,
   }) async {
     final rows = await _chatHistoryDao.getPageRowsWithSyncState(sessionId: sessionId, limit: null, before: null);
+    return _promptIndexMapper.indexOf(
+      messages: _indexMessages(messageRows: rows.messages, partRows: rows.parts),
+      userMessagesBefore: 0,
+      turnEndMessageIds: turnEndMessageIds,
+    );
+  }
+
+  /// Stored rows as the prompt index reads them.
+  List<SequencedMessage> _indexMessages({
+    required List<HistoryMessagesTableData> messageRows,
+    required List<HistoryPartsTableData> partRows,
+  }) {
     final partJsonByMessage = <String, List<String>>{};
-    for (final row in rows.parts) {
+    for (final row in partRows) {
       partJsonByMessage.putIfAbsent(row.messageId, () => []).add(row.partJson);
     }
-    return _promptIndexMapper.indexOf(
-      messages: [
-        for (final row in rows.messages)
-          (
-            seq: row.seq,
-            message: MessageWithParts(
-              info: Message.fromJson(jsonDecodeMap(row.infoJson)),
-              parts: [
-                for (final partJson in partJsonByMessage[row.messageId] ?? const <String>[])
-                  _indexPart(json: jsonDecodeMap(partJson)),
-              ],
-            ),
+    return [
+      for (final row in messageRows)
+        (
+          seq: row.seq,
+          message: MessageWithParts(
+            info: Message.fromJson(jsonDecodeMap(row.infoJson)),
+            parts: [
+              for (final partJson in partJsonByMessage[row.messageId] ?? const <String>[])
+                _indexPart(json: jsonDecodeMap(partJson)),
+            ],
           ),
-      ],
-      turnEndMessageIds: turnEndMessageIds,
+        ),
+    ];
+  }
+
+  /// Up to [limit] prompts of the session's stored transcript at [position],
+  /// from one database snapshot. [turnEndMessageIds] are as in
+  /// [PromptIndexMapper.indexOf].
+  Future<SessionPromptPage> getPromptPage({
+    required String sessionId,
+    required SessionPromptPagePosition position,
+    required int limit,
+    required Set<String> turnEndMessageIds,
+  }) => _chatHistoryDao.readSnapshot(
+    read: () async {
+      final hidden = await _hiddenPromptSeqs(sessionId: sessionId);
+      Future<List<int>> before({required int? seq}) async {
+        final seqs = await _chatHistoryDao.getUserSeqsBefore(
+          sessionId: sessionId,
+          excluded: hidden,
+          before: seq,
+          limit: limit,
+        );
+        return seqs.reversed.toList();
+      }
+
+      Future<List<int>> from({required int seq}) =>
+          _chatHistoryDao.getUserSeqsFrom(sessionId: sessionId, excluded: hidden, from: seq, limit: limit);
+
+      final seqs = switch (position) {
+        SessionPromptPageNewest() => await before(seq: null),
+        SessionPromptPageBefore(:final seq) => await before(seq: seq),
+        SessionPromptPageAfter(:final seq) => await from(seq: seq + 1),
+        SessionPromptPageDate(:final at) => switch (await _chatHistoryDao.getFirstUserSeqSince(
+          sessionId: sessionId,
+          excluded: hidden,
+          at: at,
+        )) {
+          final seq? => await from(seq: seq),
+          null => await before(seq: null),
+        },
+      };
+      final userMessages = await _chatHistoryDao.countUserMessagesBefore(sessionId: sessionId, seq: null);
+      final total = userMessages - hidden.length;
+      if (seqs.isEmpty) {
+        return (entries: const <SessionPromptIndexEntry>[], olderCursor: null, newerCursor: null, total: total);
+      }
+      final first = seqs.first;
+      final last = seqs.last;
+      final older = await _chatHistoryDao.getUserSeqsBefore(
+        sessionId: sessionId,
+        excluded: hidden,
+        before: first,
+        limit: 1,
+      );
+      final newer = await _chatHistoryDao.getUserSeqsFrom(
+        sessionId: sessionId,
+        excluded: hidden,
+        from: last + 1,
+        limit: 1,
+      );
+      return (
+        entries: await _promptEntriesBetween(
+          sessionId: sessionId,
+          first: first,
+          last: last,
+          hidden: hidden,
+          turnEndMessageIds: turnEndMessageIds,
+        ),
+        olderCursor: older.isEmpty ? null : first,
+        newerCursor: newer.isEmpty ? null : last,
+        total: total,
+      );
+    },
+  );
+
+  /// Where the user messages lie that the transcript hides. One with some text
+  /// is always shown, so only the others are read.
+  Future<Set<int>> _hiddenPromptSeqs({required String sessionId}) async {
+    final rows = await _chatHistoryDao.getUserMessagesWithoutText(sessionId: sessionId);
+    return {
+      for (final (:seq, :message) in _indexMessages(messageRows: rows.messages, partRows: rows.parts))
+        if (!message.hasRenderableUserContent) seq,
+    };
+  }
+
+  /// The index entries of the prompts from [first] to [last], [hidden] being
+  /// [_hiddenPromptSeqs].
+  ///
+  /// Whether a prompt joined a turn shows in the messages since the prompt
+  /// that opened it, so this reads on from a few prompts earlier, and further
+  /// back while the first one's opener may lie before what it read.
+  Future<List<SessionPromptIndexEntry>> _promptEntriesBetween({
+    required String sessionId,
+    required int first,
+    required int last,
+    required Set<int> hidden,
+    required Set<String> turnEndMessageIds,
+  }) async {
+    for (var earlier = _earlierPromptsRead; ; earlier *= _earlierPromptsRead) {
+      final seqs = await _chatHistoryDao.getUserSeqsBefore(
+        sessionId: sessionId,
+        excluded: hidden,
+        before: first,
+        limit: earlier,
+      );
+      final reachesStart = seqs.length < earlier;
+      final from = reachesStart ? 0 : seqs.last;
+      final rows = await _chatHistoryDao.getRowsBetween(sessionId: sessionId, from: from, before: last + 1);
+      final entries = _promptIndexMapper.indexOf(
+        messages: _indexMessages(messageRows: rows.messages, partRows: rows.parts),
+        userMessagesBefore: await _chatHistoryDao.countUserMessagesBefore(sessionId: sessionId, seq: from),
+        turnEndMessageIds: turnEndMessageIds,
+      );
+      final page = entries.skipWhile((entry) => entry.seq < first).toList();
+      // The first message read passes for an opener without being known as one.
+      final openerIsKnown = switch (page.firstOrNull) {
+        SessionPromptIndexFollowUp(:final openerMessageId) => openerMessageId != entries.first.messageId,
+        SessionPromptIndexOpener() || null => true,
+      };
+      if (reachesStart || openerIsKnown) return page;
+    }
+  }
+
+  /// Up to [limit] prompts at [position] in the session's audit file, or null
+  /// when no audit file exists.
+  Future<SessionPromptPage?> getArchivedPromptPage({
+    required String sessionId,
+    required SessionPromptPagePosition position,
+    required int limit,
+    required Set<String> turnEndMessageIds,
+  }) async {
+    final all = await getArchivedPromptIndex(sessionId: sessionId, turnEndMessageIds: turnEndMessageIds);
+    if (all == null) return null;
+    int startOf({required int end}) => max(0, end - limit);
+    int firstWhere({required bool Function(SessionPromptIndexEntry entry) test, required int orElse}) {
+      final index = all.indexWhere(test);
+      return index == -1 ? orElse : index;
+    }
+
+    final (start, end) = switch (position) {
+      SessionPromptPageNewest() => (startOf(end: all.length), all.length),
+      SessionPromptPageBefore(:final seq) => switch (firstWhere(
+        test: (entry) => entry.seq >= seq,
+        orElse: all.length,
+      )) {
+        final end => (startOf(end: end), end),
+      },
+      SessionPromptPageAfter(:final seq) => switch (firstWhere(test: (entry) => entry.seq > seq, orElse: all.length)) {
+        final start => (start, min(all.length, start + limit)),
+      },
+      SessionPromptPageDate(:final at) => switch (all.indexWhere(
+        (entry) => switch (entry.createdAt) {
+          final createdAt? => createdAt >= at,
+          null => false,
+        },
+      )) {
+        -1 => (startOf(end: all.length), all.length),
+        final start => (start, min(all.length, start + limit)),
+      },
+    };
+    final entries = all.sublist(start, end);
+    return (
+      entries: entries,
+      olderCursor: start == 0 ? null : entries.firstOrNull?.seq,
+      newerCursor: end == all.length ? null : entries.lastOrNull?.seq,
+      total: all.length,
     );
   }
 
@@ -1707,6 +1929,7 @@ class ChatHistoryRepository({
             ),
           ),
       ],
+      userMessagesBefore: 0,
       turnEndMessageIds: turnEndMessageIds,
     );
   }

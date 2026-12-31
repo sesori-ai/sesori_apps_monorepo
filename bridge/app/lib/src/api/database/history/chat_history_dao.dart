@@ -33,6 +33,18 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
   /// it. The transcript hides only the rare one without text or a known file.
   static const _precedingUserMessages = 10;
 
+  static const _createdAtSql = r"json_extract(info_json, '$.time.created')";
+
+  /// Finds a session's user messages in order without reading its other rows.
+  /// Its condition has to stay the one the queries use.
+  Future<void> ensurePromptIndex() => customStatement(
+    "CREATE INDEX IF NOT EXISTS idx_history_messages_prompts "
+    "ON history_messages (session_id, seq, $_createdAtSql) WHERE $_isUserMessageSql",
+  );
+
+  /// Runs [read] on one snapshot of the store.
+  Future<T> readSnapshot<T>({required Future<T> Function() read}) => transaction(read);
+
   Future<HistorySyncStateTableData?> getSyncState({required String sessionId}) {
     return (select(historySyncStateTable)..where((table) => table.sessionId.equals(sessionId))).getSingleOrNull();
   }
@@ -118,30 +130,9 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     required int throughSeq,
     required int before,
   }) {
-    Expression<bool> inRange(HistoryMessagesTable table) =>
-        table.sessionId.equals(sessionId) &
-        table.seq.isBiggerOrEqualValue(throughSeq) &
-        table.seq.isSmallerThanValue(before);
     return transaction(() async {
       final syncState = await getSyncState(sessionId: sessionId);
-      final messages =
-          await (select(historyMessagesTable)
-                ..where(inRange)
-                ..orderBy([(table) => OrderingTerm(expression: table.seq)]))
-              .get();
-      final rangeMessageIds = selectOnly(historyMessagesTable)
-        ..addColumns([historyMessagesTable.messageId])
-        ..where(inRange(historyMessagesTable));
-      final parts =
-          await (select(historyPartsTable)
-                ..where(
-                  (table) => table.sessionId.equals(sessionId) & table.messageId.isInQuery(rangeMessageIds),
-                )
-                ..orderBy([
-                  (table) => OrderingTerm(expression: table.messageId),
-                  (table) => OrderingTerm(expression: table.orderIndex),
-                ]))
-              .get();
+      final (:messages, :parts) = await getRowsBetween(sessionId: sessionId, from: throughSeq, before: before);
       final older =
           await (selectOnly(historyMessagesTable)
                 ..addColumns([historyMessagesTable.seq])
@@ -162,6 +153,34 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         hasOlder: older != null,
       );
     });
+  }
+
+  /// Every message from [from] up to, but not including, [before], oldest
+  /// first, and their parts.
+  Future<({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts})> getRowsBetween({
+    required String sessionId,
+    required int from,
+    required int before,
+  }) async {
+    Expression<bool> inRange(HistoryMessagesTable table) =>
+        table.sessionId.equals(sessionId) & table.seq.isBiggerOrEqualValue(from) & table.seq.isSmallerThanValue(before);
+    final messages =
+        await (select(historyMessagesTable)
+              ..where(inRange)
+              ..orderBy([(table) => OrderingTerm(expression: table.seq)]))
+            .get();
+    final rangeMessageIds = selectOnly(historyMessagesTable)
+      ..addColumns([historyMessagesTable.messageId])
+      ..where(inRange(historyMessagesTable));
+    final parts =
+        await (select(historyPartsTable)
+              ..where((table) => table.sessionId.equals(sessionId) & table.messageId.isInQuery(rangeMessageIds))
+              ..orderBy([
+                (table) => OrderingTerm(expression: table.messageId),
+                (table) => OrderingTerm(expression: table.orderIndex),
+              ]))
+            .get();
+    return (messages: messages, parts: parts);
   }
 
   /// The session's user messages oldest-first and their parts, read from a
@@ -194,14 +213,51 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     });
   }
 
-  /// How many of [sessionId]'s messages ordered below [seq] have role `user`.
+  /// The sync state, the [older] closest messages below [from] and the [newer]
+  /// closest ones from it on, read from a single snapshot like
+  /// [getPageRowsWithSyncState].
+  Future<({PagedHistoryRows rows, bool hasOlder, bool hasNewer})> getWindowRowsWithSyncState({
+    required String sessionId,
+    required int from,
+    required int older,
+    required int newer,
+  }) {
+    return transaction(() async {
+      final below = await getMessages(sessionId: sessionId, limit: older + 1, before: from);
+      final above =
+          await (select(historyMessagesTable)
+                ..where((table) => table.sessionId.equals(sessionId) & table.seq.isBiggerOrEqualValue(from))
+                ..orderBy([(table) => OrderingTerm(expression: table.seq)])
+                ..limit(newer + 1))
+              .get();
+      final messages = [...below.skip(below.length > older ? 1 : 0), ...above.take(newer)];
+      final firstSeq = messages.firstOrNull?.seq;
+      return (
+        rows: (
+          syncState: await getSyncState(sessionId: sessionId),
+          messages: messages,
+          parts: await getParts(sessionId: sessionId, messageIds: [for (final row in messages) row.messageId]),
+          userMessagesBefore: firstSeq == null ? 0 : await countUserMessagesBefore(sessionId: sessionId, seq: firstSeq),
+          userRowsBefore: firstSeq == null
+              ? (messages: const <HistoryMessagesTableData>[], parts: const <HistoryPartsTableData>[])
+              : await _getUserMessagesBefore(sessionId: sessionId, seq: firstSeq),
+        ),
+        hasOlder: below.length > older,
+        hasNewer: above.length > newer,
+      );
+    });
+  }
+
+  /// How many of [sessionId]'s messages ordered below [seq], or of all when it
+  /// is null, have role `user`.
   ///
   /// The role lives only inside `info_json`, and typed Drift has no
   /// `json_extract`, so this one statement is raw SQL.
-  Future<int> countUserMessagesBefore({required String sessionId, required int seq}) async {
+  Future<int> countUserMessagesBefore({required String sessionId, required int? seq}) async {
     final row = await customSelect(
-      "SELECT COUNT(*) AS c FROM history_messages WHERE session_id = ? AND seq < ? AND $_isUserMessageSql",
-      variables: [Variable<String>(sessionId), Variable<int>(seq)],
+      "SELECT COUNT(*) AS c FROM history_messages WHERE session_id = ? AND $_isUserMessageSql"
+      "${seq == null ? "" : " AND seq < ?"}",
+      variables: [Variable<String>(sessionId), if (seq != null) Variable<int>(seq)],
       readsFrom: {historyMessagesTable},
     ).getSingle();
     return row.read<int>("c");
@@ -224,6 +280,100 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     return (
       messages: messages,
       parts: await getParts(sessionId: sessionId, messageIds: [for (final row in messages) row.messageId]),
+    );
+  }
+
+  /// The `seq` of up to [limit] user messages older than [before], newest
+  /// first; of the newest ones when it is null. Those in [excluded] don't count.
+  Future<List<int>> getUserSeqsBefore({
+    required String sessionId,
+    required int? before,
+    required Set<int> excluded,
+    required int limit,
+  }) => _userSeqs(
+    sessionId: sessionId,
+    where: before == null ? const Constant(true) : historyMessagesTable.seq.isSmallerThanValue(before),
+    excluded: excluded,
+    mode: OrderingMode.desc,
+    limit: limit,
+  );
+
+  /// The `seq` of up to [limit] user messages from [from] on, oldest first.
+  /// Those in [excluded] don't count.
+  Future<List<int>> getUserSeqsFrom({
+    required String sessionId,
+    required int from,
+    required Set<int> excluded,
+    required int limit,
+  }) => _userSeqs(
+    sessionId: sessionId,
+    where: historyMessagesTable.seq.isBiggerOrEqualValue(from),
+    excluded: excluded,
+    mode: OrderingMode.asc,
+    limit: limit,
+  );
+
+  /// The `seq` of the first user message created at or after [at] and not in
+  /// [excluded], or null.
+  Future<int?> getFirstUserSeqSince({
+    required String sessionId,
+    required int at,
+    required Set<int> excluded,
+  }) async => (await _userSeqs(
+    sessionId: sessionId,
+    where: const CustomExpression<int>(_createdAtSql).isBiggerOrEqualValue(at),
+    excluded: excluded,
+    mode: OrderingMode.asc,
+    limit: 1,
+  )).firstOrNull;
+
+  Future<List<int>> _userSeqs({
+    required String sessionId,
+    required Expression<bool> where,
+    required Set<int> excluded,
+    required OrderingMode mode,
+    required int limit,
+  }) async {
+    final query = selectOnly(historyMessagesTable)
+      ..addColumns([historyMessagesTable.seq])
+      ..where(
+        historyMessagesTable.sessionId.equals(sessionId) &
+            const CustomExpression<bool>(_isUserMessageSql) &
+            where &
+            historyMessagesTable.seq.isNotIn(excluded),
+      )
+      ..orderBy([OrderingTerm(expression: historyMessagesTable.seq, mode: mode)])
+      ..limit(limit);
+    return [for (final row in await query.get()) ?row.read(historyMessagesTable.seq)];
+  }
+
+  /// The session's user messages without any text, oldest first, and their parts.
+  Future<UserMessageRows> getUserMessagesWithoutText({
+    required String sessionId,
+  }) async {
+    // Their ids first, which the index alone answers.
+    final query = selectOnly(historyMessagesTable)
+      ..addColumns([historyMessagesTable.messageId])
+      ..where(
+        historyMessagesTable.sessionId.equals(sessionId) &
+            const CustomExpression<bool>(_isUserMessageSql) &
+            const CustomExpression<bool>(
+              "NOT EXISTS (SELECT 1 FROM history_parts p WHERE p.session_id = history_messages.session_id "
+              r"AND p.message_id = history_messages.message_id AND json_extract(p.part_json, '$.type') = 'text' "
+              r"AND json_extract(p.part_json, '$.text') <> '')",
+            ),
+      );
+    final messageIds = [for (final row in await query.get()) ?row.read(historyMessagesTable.messageId)];
+    if (messageIds.isEmpty) {
+      return (messages: const <HistoryMessagesTableData>[], parts: const <HistoryPartsTableData>[]);
+    }
+    return (
+      messages:
+          await (select(historyMessagesTable)
+                ..where((table) => table.sessionId.equals(sessionId) & table.messageId.isIn(messageIds))
+                ..orderBy([(table) => OrderingTerm(expression: table.seq)]))
+              .get(),
+      parts: await getParts(sessionId: sessionId, messageIds: messageIds),
     );
   }
 
