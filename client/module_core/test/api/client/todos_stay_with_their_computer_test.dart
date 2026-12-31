@@ -55,23 +55,33 @@ void main() {
   });
 
   group("To-dos", () {
+    late InMemoryStringPersister persister;
     late InboxCubit inbox;
     late BehaviorSubject<SesoriComputerState> shown;
     late TodoNoteDraftRepository notes;
 
-    setUp(() async {
-      computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: const [_todo]).toJson());
+    /// A fresh start of the app on [bridgeId], over what is stored, whose
+    /// Inbox lists [todos].
+    Future<void> launchApp({required String bridgeId, required List<SesoriInboxTodo> todos}) async {
+      computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: todos).toJson());
       final profiles = MockSesoriProfileService();
       shown = BehaviorSubject<SesoriComputerState>.seeded(
-        const SesoriComputerState.ready(
-          bridgeId: "a",
-          sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+        SesoriComputerState.ready(
+          bridgeId: bridgeId,
+          sesori: const SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
           openProfile: mainProfile,
         ),
       );
       addTearDown(shown.close);
       when(() => profiles.computer).thenAnswer((_) => shown);
-      notes = TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
+      final authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
+      addTearDown(authSession.dispose);
+      final storage = ComposerDraftStorage(persister: persister);
+      await storage.load();
+      final pages = PageDraftRepository(storage: storage, authSession: authSession)..restore();
+      addTearDown(pages.dispose);
+      notes = TodoNoteDraftRepository(storage: storage, authSession: authSession);
+      addTearDown(notes.dispose);
       inbox = InboxCubit(
         profileService: profiles,
         inboxRepository: InboxRepository(
@@ -81,6 +91,7 @@ void main() {
         connectionService: computers.connection,
         productAnalyticsService: stubbedProductAnalyticsService(),
         noteDrafts: notes,
+        pageDrafts: pages,
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
         notificationCanceller: MockNotificationCanceller(),
@@ -88,6 +99,11 @@ void main() {
       addTearDown(inbox.close);
       await pumpEventQueue();
       expect(inbox.state, isA<InboxLoaded>());
+    }
+
+    setUp(() async {
+      persister = InMemoryStringPersister();
+      await launchApp(bridgeId: "a", todos: [_todo]);
       inbox.setTodoNote(todoId: "dns", note: "done it");
       computers.switchToB();
     });
@@ -137,5 +153,36 @@ void main() {
         expect(notes.get(todoId: "dns"), "done it");
       });
     }
+
+    test("a note kept while the app was closed shows and is sent only on its own computer", () async {
+      await pumpEventQueue();
+      await inbox.close();
+      final other = _todo.copyWith(id: "logo");
+      computers.answers["POST /todo/settle"] = () => (status: 200, body: const TodoSettleResult.accepted().toJson());
+      await launchApp(bridgeId: "b", todos: [other]);
+      expect(inbox.state, isA<InboxLoaded>().having((state) => state.todoById(id: "dns"), "the To-do", isNull));
+      expect(inbox.todoNote(todoId: "logo"), isNull);
+      expect(await inbox.markDone(todoId: "dns", note: "done it"), TodoOutcomeResult.failed);
+      await inbox.markDone(
+        todoId: "logo",
+        note: "",
+      );
+      await pumpEventQueue();
+      await inbox.close();
+
+      computers.switchToA();
+      await launchApp(bridgeId: "a", todos: [_todo]);
+      expect(inbox.todoNote(todoId: "dns"), "done it");
+      await inbox.markDone(
+        todoId: "dns",
+        note: "done it",
+      );
+      await pumpEventQueue();
+      expect(computers.changes, {
+        "a": ["POST /todo/settle"],
+        "b": ["POST /todo/settle"],
+      });
+      expect(persister.strings, isEmpty);
+    });
   });
 }
