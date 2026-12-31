@@ -954,7 +954,15 @@ void main() {
       inboxHas(_entry(questions: [whenIsIt, why], replyMode: replyMode, sentParts: null));
       final cubit = await opened()
         ..setText(questionId: "why", text: "Because");
-      final secret = why.copyWith(kind: const PageSecretInput(form: PageSecretForm.key));
+      final secret = _open(
+        id: "why",
+        kind: const PageSecretInput(
+          form: PageSecretForm.key,
+          retention: PageSecretRetention.persistent,
+          name: null,
+          note: null,
+        ),
+      );
       inboxHas(_entry(questions: [whenIsIt, secret], revision: 1, replyMode: replyMode, sentParts: null));
       inboxChanged();
       final state = await until<PageEditing>(cubit, that: (state) => state.feedback is PageFeedbackChanged);

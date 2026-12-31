@@ -142,6 +142,8 @@ Future<void> _startSesoriApp() {
       await getIt<SesoriSetupStore>().load();
       await getIt<ComposerDraftRepository>().load();
       getIt<PageDraftRepository>().restore();
+      // Clears its notes on a sign-out before the Inbox was ever shown too.
+      getIt<TodoNoteDraftRepository>();
       unawaited(getIt<FilePreviewRepository>().deleteLeftovers());
       return analyticsBootstrap;
     },

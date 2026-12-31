@@ -1,6 +1,7 @@
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/storage/composer_draft_storage.dart";
 import "package:sesori_dart_core/src/foundation/models/page_draft.dart";
+import "package:sesori_dart_core/src/repositories/page_draft_repository.dart";
 import "package:sesori_dart_core/src/repositories/todo_note_draft_repository.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:test/test.dart";
@@ -12,8 +13,10 @@ void main() {
   ]) {
     test("$description drops the unsent answers and notes, and the same account signing in again does not", () async {
       final authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
-      final pages = inMemoryPageDraftRepository(authSession: authSession);
-      final todos = inMemoryTodoNoteDraftRepository(authSession: authSession);
+      final persister = InMemoryStringPersister();
+      final storage = ComposerDraftStorage(persister: persister);
+      final pages = PageDraftRepository(storage: storage, authSession: authSession);
+      final todos = TodoNoteDraftRepository(storage: storage, authSession: authSession);
       addTearDown(authSession.dispose);
       addTearDown(pages.dispose);
       addTearDown(todos.dispose);
@@ -38,6 +41,7 @@ void main() {
       expect(pages.refineNote(requestId: "page"), isNull);
       expect(pages.rejectNote(requestId: "page"), isNull);
       expect(todos.get(todoId: "dns"), isNull);
+      expect(persister.strings, isEmpty);
     });
   }
 

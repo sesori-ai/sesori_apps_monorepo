@@ -548,9 +548,10 @@ class PendingPageCubit({
         // The draft kept here is already the new version's; the one on screen
         // also holds the secrets typed.
         final draft = switch (editing) {
-          PageEditing(page: final shown, :final draft)
-              when shown != page =>
-            draft.fitting(page: page, updatedQuestionIds: updatedQuestionIds),
+          PageEditing(page: final shown, :final draft) when shown != page => draft.fitting(
+            page: page,
+            updatedQuestionIds: updatedQuestionIds,
+          ),
           PageEditing(:final draft) => draft,
           null => _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
         };
