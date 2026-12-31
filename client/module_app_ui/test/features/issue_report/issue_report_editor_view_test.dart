@@ -152,6 +152,7 @@ void main() {
         excerpt: any(named: "excerpt"),
         includeVersions: any(named: "includeVersions"),
         contactAllowed: any(named: "contactAllowed"),
+        contactEmail: null,
       ),
     ).called(1);
   });
