@@ -1,5 +1,4 @@
 import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
-import "package:sesori_bridge/src/repositories/models/secret_command_result.dart";
 import "package:sesori_bridge/src/services/secret_run_text_builder.dart";
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 import "package:test/test.dart";
