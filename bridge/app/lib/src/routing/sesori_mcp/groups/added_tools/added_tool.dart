@@ -60,7 +60,7 @@ enum AddedTool({
     description:
         "Ask the user to add a service (MCP server) for your profile, or to change the address of one that is added. "
         "A request waits in their inbox with exactly what you give here; nothing is added until they allow it, and "
-        "they enter its key there, which you never see. You get one notice with the outcome. A request can't be "
+        "they enter its key or sign in there, which you never see. You get one notice with the outcome. A request can't be "
         "changed: call again with the same name, which replaces it. Use the address from the service's own "
         "documentation. Sesori only; an agent that needs a service asks you.",
     inputSchema: {
@@ -74,10 +74,10 @@ enum AddedTool({
         },
         "sign_in": {
           "type": "string",
-          "enum": ["none", "key"],
+          "enum": ["none", "key", "browser"],
           "description":
-              "“key” when the service needs an API key or token, sent as “Authorization: Bearer”. A service that "
-              "signs in only through the browser can't be added yet.",
+              "“browser” when the user signs in to the service on a web page (OAuth), “key” when it needs an API key "
+              "or token, sent as “Authorization: Bearer”.",
         },
         "all_agents": {
           "type": "boolean",
@@ -104,7 +104,7 @@ enum AddedTool({
           "type": "boolean",
           "description":
               "true to change the address of the added service called name. Its agents and purpose stay, so leave "
-              "those out. The user has to enter its key again.",
+              "those out. The user has to enter its key or sign in again.",
         },
       },
       "required": ["name", "address", "sign_in", "why"],

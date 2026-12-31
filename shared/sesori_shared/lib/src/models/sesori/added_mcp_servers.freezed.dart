@@ -801,6 +801,10 @@ AddedMcpSignInTarget _$AddedMcpSignInTargetFromJson(
           return AddedMcpSignInAddedServer.fromJson(
             json
           );
+                case 'setupRequest':
+          return AddedMcpSignInSetupRequest.fromJson(
+            json
+          );
         
           default:
             return AddedMcpSignInTargetUnknown.fromJson(
@@ -963,6 +967,48 @@ String toString() {
 
 
 
+/// @nodoc
+@JsonSerializable()
+
+class AddedMcpSignInSetupRequest implements AddedMcpSignInTarget {
+  const AddedMcpSignInSetupRequest({required this.todoId, required this.note,  String? $type}): $type = $type ?? 'setupRequest';
+  factory AddedMcpSignInSetupRequest.fromJson(Map<String, dynamic> json) => _$AddedMcpSignInSetupRequestFromJson(json);
+
+ final  String todoId;
+ final  String? note;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AddedMcpSignInSetupRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpSignInSetupRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.note, note) || other.note == note));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,todoId,note);
+}
+
+@override
+String toString() {
+    return 'AddedMcpSignInTarget.setupRequest(todoId: $todoId, note: $note)';
+}
+
+
+}
+
+
+
+
 StartAddedMcpSignInResult _$StartAddedMcpSignInResultFromJson(
   Map<String, dynamic> json
 ) {
@@ -1049,9 +1095,10 @@ int get hashCode => runtimeType.hashCode;
 @JsonSerializable()
 
 class StartAddedMcpSignInStarted implements StartAddedMcpSignInResult {
-  const StartAddedMcpSignInStarted({required this.authorizationUrl, required this.expectedCallbackUrl,  String? $type}): $type = $type ?? 'started';
+  const StartAddedMcpSignInStarted({required this.serverHost, required this.authorizationUrl, required this.expectedCallbackUrl,  String? $type}): $type = $type ?? 'started';
   factory StartAddedMcpSignInStarted.fromJson(Map<String, dynamic> json) => _$StartAddedMcpSignInStartedFromJson(json);
 
+ final  String serverHost;
  final  String authorizationUrl;
  final  String expectedCallbackUrl;
 
@@ -1067,13 +1114,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInStarted&&(identical(other.authorizationUrl, authorizationUrl) || other.authorizationUrl == authorizationUrl)&&(identical(other.expectedCallbackUrl, expectedCallbackUrl) || other.expectedCallbackUrl == expectedCallbackUrl));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInStarted&&(identical(other.serverHost, serverHost) || other.serverHost == serverHost)&&(identical(other.authorizationUrl, authorizationUrl) || other.authorizationUrl == authorizationUrl)&&(identical(other.expectedCallbackUrl, expectedCallbackUrl) || other.expectedCallbackUrl == expectedCallbackUrl));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,authorizationUrl,expectedCallbackUrl);
+    return Object.hash(runtimeType,serverHost,authorizationUrl,expectedCallbackUrl);
 }
 
 

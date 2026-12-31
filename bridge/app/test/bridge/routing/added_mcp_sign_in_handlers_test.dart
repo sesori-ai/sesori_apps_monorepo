@@ -19,6 +19,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/added_mcp_test_support.dart";
+import "../../helpers/inbox_test_support.dart";
 import "../../helpers/log_capture.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
@@ -45,6 +46,8 @@ void main() {
     Duration openLimit = AddedMcpSignInService.defaultOpenLimit,
   }) async {
     storage = FakeOsSecretStorageApi(available: hasSecretStore);
+    final agents = await loadTestSesoriAgents(database: database);
+    final notices = ScriptedSessionNotices();
     final repository = await loadTestAddedMcpServers(database: database, storage: storage);
     servers = AddedMcpServerService(
       servers: repository,
@@ -54,8 +57,8 @@ void main() {
         idleLimit: const Duration(minutes: 1),
       ),
       tokens: testAddedMcpTokens(servers: repository, clock: clock),
-      agents: await loadTestSesoriAgents(database: database),
-      notices: ScriptedSessionNotices(),
+      agents: agents,
+      notices: notices,
     );
     addTearDown(servers.dispose);
     signIns = AddedMcpSignInService(
@@ -71,6 +74,12 @@ void main() {
         clock: clock,
       ),
       servers: servers,
+      setup: buildTestAddedMcpSetup(
+        agents: agents,
+        servers: servers,
+        inbox: await loadTestInbox(database: database, agents: agents, notices: notices),
+        notices: notices,
+      ),
       openLimit: openLimit,
     );
     addTearDown(signIns.dispose);

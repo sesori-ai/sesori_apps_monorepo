@@ -10,12 +10,15 @@ class _MockInboxApi() extends Mock implements InboxApi;
 
 class _MockServersApi() extends Mock implements AddedMcpServersApi;
 
+class _MockSignIns() extends Mock implements AddedMcpSignInService;
+
 const _computer = OnlyComputer(bridgeId: "studio");
 
 void main() {
   late _MockInboxApi api;
   late _MockServersApi serversApi;
   late MockConnectionService connectionService;
+  late _MockSignIns signIns;
   late McpServerSetupCubit cubit;
 
   setUpAll(() {
@@ -32,6 +35,8 @@ void main() {
     registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
     registerFallbackValue(Duration.zero);
     registerFallbackValue(_computer);
+    registerFallbackValue(const AddedMcpSignInTarget.unknown());
+    registerFallbackValue(({required AddedMcpSignInPhase phase}) {});
   });
 
   setUp(() {
@@ -39,6 +44,7 @@ void main() {
     connectionService = MockConnectionService();
     when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
     serversApi = _MockServersApi();
+    signIns = _MockSignIns();
     when(
       () => serversApi.cancelAdd(
         computer: any(named: "computer"),
@@ -48,6 +54,7 @@ void main() {
     cubit = McpServerSetupCubit(
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
+      signIns: signIns,
       computer: _computer,
       todoId: "setup",
     );
@@ -173,9 +180,56 @@ void main() {
     await McpServerSetupCubit(
       inbox: InboxRepository(api: api, connectionService: connectionService),
       servers: AddedMcpServersRepository(api: serversApi),
+      signIns: signIns,
       computer: _computer,
       todoId: "setup",
     ).close();
+    verifyNever(
+      () => serversApi.cancelAdd(
+        computer: any(named: "computer"),
+        request: any(named: "request"),
+      ),
+    );
+  });
+
+  test("signing in in the browser allows the request, and one closed meanwhile shows as closed", () async {
+    var outcome = Completer<AddedMcpSignInOutcome>();
+    when(() => signIns.cancel(attemptId: any(named: "attemptId"))).thenAnswer((_) async {});
+    when(
+      () => signIns.signIn(
+        computer: any(named: "computer"),
+        attemptId: any(named: "attemptId"),
+        target: any(named: "target"),
+        onPhase: any(named: "onPhase"),
+      ),
+    ).thenAnswer((_) => outcome.future);
+
+    final stopped = cubit.signIn(note: "Go");
+    final attemptId = (cubit.state as McpServerSetupSigningIn).attemptId;
+    cubit.cancel();
+    verify(() => signIns.cancel(attemptId: attemptId)).called(1);
+    outcome.complete(const AddedMcpSignInDone());
+    await stopped;
+    expect(cubit.state, isA<McpServerSetupEditing>());
+
+    outcome = Completer()..complete(const AddedMcpSignInUnconfirmed());
+    await cubit.signIn(note: "Go");
+    expect((cubit.state as McpServerSetupEditing).failure, isA<McpServerSetupSignInFailed>());
+
+    outcome = Completer()..complete(const AddedMcpSignInRefused(problem: AddedMcpServerProblem.setupClosed));
+    await cubit.signIn(note: "Go");
+    expect(cubit.state, isA<McpServerSetupClosed>());
+    expect(
+      verify(
+        () => signIns.signIn(
+          computer: _computer,
+          attemptId: any(named: "attemptId"),
+          target: captureAny(named: "target"),
+          onPhase: any(named: "onPhase"),
+        ),
+      ).captured.last,
+      const AddedMcpSignInTarget.setupRequest(todoId: "setup", note: "Go"),
+    );
     verifyNever(
       () => serversApi.cancelAdd(
         computer: any(named: "computer"),

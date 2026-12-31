@@ -278,6 +278,8 @@ import 'package:sesori_dart_core/src/routing/gone_computer_dispatcher.dart'
     as _i434;
 import 'package:sesori_dart_core/src/routing/notification_open_dispatcher.dart'
     as _i516;
+import 'package:sesori_dart_core/src/services/added_mcp_sign_in_service.dart'
+    as _i772;
 import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
     as _i169;
 import 'package:sesori_dart_core/src/services/analytics_crawl_gate_service.dart'
@@ -1017,6 +1019,13 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i772.AddedMcpSignInService>(
+      () => _i772.AddedMcpSignInService(
+        repository: gh<_i171.AddedMcpServersRepository>(),
+        browser: gh<_i674.PluginAuthenticationBrowserService>(),
+        connection: gh<_i369.ConnectionService>(),
+      ),
     );
     gh.lazySingleton<_i337.PluginRepository>(
       () => _i337.PluginRepository(api: gh<_i546.PluginApi>()),

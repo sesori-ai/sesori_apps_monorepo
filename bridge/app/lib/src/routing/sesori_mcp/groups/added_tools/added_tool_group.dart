@@ -1,3 +1,4 @@
+import "package:sesori_shared/sesori_shared.dart" show AddedMcpServerSignIn;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../models/added_mcp_call.dart";
@@ -138,12 +139,10 @@ class AddedToolGroup({
     final name = requiredToolText(value: args.name, field: "name");
     final address = requiredToolText(value: args.address, field: "address");
     final why = requiredToolText(value: args.why, field: "why");
-    final needsKey = switch (args.signIn) {
-      AddedServerSignInArgument.none => false,
-      AddedServerSignInArgument.key => true,
-      AddedServerSignInArgument.browser => throw const InvalidToolArguments(
-        reason: "A service that signs in through the browser can't be added yet.",
-      ),
+    final signIn = switch (args.signIn) {
+      AddedServerSignInArgument.none => AddedMcpServerSignIn.none,
+      AddedServerSignInArgument.key => AddedMcpServerSignIn.key,
+      AddedServerSignInArgument.browser => AddedMcpServerSignIn.browser,
     };
     final toAll = args.allAgents ?? false;
     final agentIds = args.agentIds ?? const [];
@@ -158,7 +157,7 @@ class AddedToolGroup({
         caller: caller,
         name: name,
         address: address,
-        needsKey: needsKey,
+        signIn: signIn,
         why: why,
       );
     }
@@ -169,7 +168,7 @@ class AddedToolGroup({
       caller: caller,
       name: name,
       address: address,
-      needsKey: needsKey,
+      signIn: signIn,
       toAll: toAll,
       agentIds: agentIds,
       purpose: requiredToolText(value: purpose ?? "", field: "purpose"),

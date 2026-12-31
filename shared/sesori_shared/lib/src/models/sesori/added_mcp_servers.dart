@@ -181,6 +181,9 @@ enum AddedMcpServerProblem() {
   /// The server was removed, or its address changed, during the sign-in.
   serverChanged,
 
+  /// The setup request the sign-in was for is no longer open.
+  setupClosed,
+
   /// A reason this app does not know yet.
   unknown,
 }
@@ -233,6 +236,10 @@ sealed class AddedMcpSignInTarget with _$AddedMcpSignInTarget {
   /// A server added already, whose sign-in it replaces.
   const factory addedServer({required String serverId}) = AddedMcpSignInAddedServer;
 
+  /// The open setup request [todoId], which signing in allows, with the user's
+  /// [note] for Sesori.
+  const factory setupRequest({required String todoId, required String? note}) = AddedMcpSignInSetupRequest;
+
   factory fromJson(Map<String, dynamic> json) => _$AddedMcpSignInTargetFromJson(json);
 }
 
@@ -249,8 +256,10 @@ sealed class StartAddedMcpSignInResult with _$StartAddedMcpSignInResult {
   const factory unknown() = StartAddedMcpSignInUnknown;
 
   /// The app listens at [expectedCallbackUrl] on its own device, then opens
-  /// [authorizationUrl].
+  /// [authorizationUrl]. When that is on another host than [serverHost], the
+  /// MCP server's own, it shows both first.
   const factory started({
+    required String serverHost,
     required String authorizationUrl,
     required String expectedCallbackUrl,
   }) = StartAddedMcpSignInStarted;

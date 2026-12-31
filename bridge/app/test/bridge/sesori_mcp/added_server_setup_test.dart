@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_connection_repository.dart";
+import "package:sesori_bridge/src/repositories/models/added_mcp_browser_sign_in.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -17,6 +18,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_to
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/added_tools/added_tool_text_builder.dart";
 import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
 import "package:sesori_bridge/src/services/added_mcp_setup_service.dart";
+import "package:sesori_bridge/src/services/added_mcp_sign_in_service.dart";
 import "package:sesori_bridge/src/services/added_tool_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -30,6 +32,7 @@ import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/secret_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/stub_mcp_server.dart";
+import "../../helpers/stub_sign_in_server.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -497,7 +500,10 @@ void main() {
       final keyless = await request(asked());
       expect(await answer(todo: keyless), const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded));
       expect(await answer(todo: keyless, decision: "deny"), const TodoSettleAccepted());
-      expect(toldSesori().single, contains("the server asks for a key. Unless their note says otherwise, ask again"));
+      expect(
+        toldSesori().single,
+        contains("the server asks for a sign-in. Unless their note says otherwise, ask again"),
+      );
       expect(toldSesori().single, isNot(contains("Don't ask again")));
 
       stub
@@ -869,7 +875,6 @@ void main() {
         "why must be one line of up to 300 characters.",
       );
       for (final arguments in [
-        asked(name: "Mail", signIn: "browser"),
         asked(name: "Mail", signIn: "other"),
         asked(name: "Mail", agentIds: []),
         {...asked(name: "Mail"), "purpose": " "},
@@ -885,6 +890,89 @@ void main() {
         );
       }
       expect(await waiting(), isEmpty);
+    });
+
+    group("for a server with a sign-in in the browser,", () {
+      late StubSignInServer signInServer;
+      late AddedMcpSignInService signIns;
+
+      setUp(() async {
+        signInServer = await StubSignInServer.start();
+        addTearDown(signInServer.stop);
+        signInServer.protects(mcp: stub);
+        signIns = AddedMcpSignInService(
+          signIns: testAddedMcpSignIns(clock: clock),
+          servers: servers,
+          setup: setup,
+          openLimit: AddedMcpSignInService.defaultOpenLimit,
+        );
+        addTearDown(signIns.dispose);
+      });
+
+      Future<String> agreed({required Todo todo, String? note}) async {
+        final (:page, :serverHost, returnAddress: _) = await signIns.start(
+          attemptId: "try",
+          purpose: AddedMcpSignInToSetUp(todoId: todo.id, note: note),
+        );
+        expect(serverHost, stub.address.host);
+        return "${signInServer.agree(page: "$page")}";
+      }
+
+      Matcher fails(AddedMcpSignInProblem problem) =>
+          throwsA(isA<AddedMcpSignInException>().having((error) => error.problem, "problem", problem));
+
+      test("signing in allows it: the server is as asked, and Sesori hears it once", () async {
+        final todo = await request(asked(signIn: "browser", agentIds: [ana.id]));
+        // Allowing without a sign-in changes nothing.
+        expect(
+          await answer(todo: todo),
+          const TodoSettleResult.tryFailed(problem: AddedMcpServerProblem.signInRefused),
+        );
+        await expectNothingStored();
+
+        await signIns.finish(
+          attemptId: "try",
+          returned: await agreed(todo: todo, note: " Only drafts "),
+        );
+        await pumpEventQueue();
+        final server = await stored();
+        expect(server.signIn, isA<AddedMcpBrowserSignIn>());
+        expect(server.access, isA<AddedMcpChosenAgents>().having((access) => access.agentIds, "agentIds", {ana.id}));
+        expect(server.purpose, "social posts");
+        expect(await waiting(), isEmpty);
+        expect(toldSesori().single, allOf(contains("the service “Posts” is added"), contains("Only drafts")));
+        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.setupClosed));
+      });
+
+      test("one declined meanwhile stores nothing", () async {
+        final todo = await request(asked(signIn: "browser"));
+        final returned = await agreed(todo: todo);
+        expect(await answer(todo: todo, decision: "deny"), const TodoSettleResult.accepted());
+        await expectLater(
+          signIns.finish(attemptId: "try", returned: returned),
+          fails(AddedMcpSignInProblem.setupClosed),
+        );
+        await expectNothingStored();
+      });
+
+      test("one that can't be signed in to stays open, and declining it says what to ask for", () async {
+        signInServer.metadata = {"registration_endpoint": null};
+        final todo = await request(asked(signIn: "browser"));
+        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
+        expect(await waiting(), hasLength(1));
+        await answer(todo: todo, decision: "deny");
+        expect(toldSesori().single, contains("Sesori can't sign in to the server in the browser"));
+      });
+
+      test("a sign-in that starts after all forgets why the last one didn't", () async {
+        signInServer.metadata = {"registration_endpoint": null};
+        final todo = await request(asked(signIn: "browser"));
+        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
+        signInServer.metadata = {};
+        await agreed(todo: todo);
+        await answer(todo: todo, decision: "deny");
+        expect(toldSesori().single, isNot(contains("can't sign in")));
+      });
     });
 
     test("without a secret store, asks only for a server that needs no key", () async {

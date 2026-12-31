@@ -34,6 +34,10 @@ class StartAddedMcpSignInHandler({required final AddedMcpSignInService _signIns}
       AddedMcpSignInAddedServer(:final serverId) => AddedMcpSignInToAdded(
         serverId: requireNonEmpty(request: request, value: serverId, label: "server id"),
       ),
+      AddedMcpSignInSetupRequest(:final todoId, :final note) => AddedMcpSignInToSetUp(
+        todoId: requireNonEmpty(request: request, value: todoId, label: "To-do id"),
+        note: note,
+      ),
       AddedMcpSignInTargetUnknown() => throw buildErrorResponse(
         request: request,
         status: 400,
@@ -41,8 +45,12 @@ class StartAddedMcpSignInHandler({required final AddedMcpSignInService _signIns}
       ),
     };
     try {
-      final (:page, :returnAddress) = await _signIns.start(attemptId: body.attemptId, purpose: purpose);
-      return StartAddedMcpSignInResult.started(authorizationUrl: "$page", expectedCallbackUrl: "$returnAddress");
+      final (:serverHost, :page, :returnAddress) = await _signIns.start(attemptId: body.attemptId, purpose: purpose);
+      return StartAddedMcpSignInResult.started(
+        serverHost: serverHost,
+        authorizationUrl: "$page",
+        expectedCallbackUrl: "$returnAddress",
+      );
     } on AddedMcpRefusedException catch (error) {
       return StartAddedMcpSignInResult.notStarted(problem: error.refusal.toAddProblem());
     } on AddedMcpSignInException catch (error) {

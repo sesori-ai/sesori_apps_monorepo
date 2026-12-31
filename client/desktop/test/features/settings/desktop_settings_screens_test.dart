@@ -68,6 +68,8 @@ class _MockConnectionService() extends Mock implements ConnectionService;
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockAddedMcpServersRepository() extends Mock implements AddedMcpServersRepository;
+
+class _MockAddedMcpSignInService() extends Mock implements AddedMcpSignInService;
 class _MockRouteDispatcher() extends Mock implements RouteDispatcher;
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
@@ -968,6 +970,7 @@ void main() {
     openSesoriProfile();
     final servers = _MockAddedMcpServersRepository();
     getIt.registerSingleton<AddedMcpServersRepository>(servers);
+    getIt.registerSingleton<AddedMcpSignInService>(_MockAddedMcpSignInService());
     when(() => servers.list(profileId: "main")).thenAnswer((_) async => const []);
     await open(tester: tester, tab: DesktopSettingsTab.general);
     await tester.tap(find.byKey(const Key("sesori-settings-mcp-servers")));
@@ -993,6 +996,7 @@ void main() {
     when(() => getIt<ConnectionService>().events).thenAnswer((_) => events.stream);
     final servers = _MockAddedMcpServersRepository();
     getIt.registerSingleton<AddedMcpServersRepository>(servers);
+    getIt.registerSingleton<AddedMcpSignInService>(_MockAddedMcpSignInService());
     when(() => servers.list(profileId: "main")).thenAnswer((_) async => const []);
     when(
       () => servers.add(

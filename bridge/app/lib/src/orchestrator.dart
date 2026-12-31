@@ -1618,6 +1618,7 @@ class Orchestrator({
     final addedMcpSignInService = AddedMcpSignInService(
       signIns: addedMcpSignInRepository,
       servers: addedMcpServerService,
+      setup: addedMcpSetupService,
       openLimit: AddedMcpSignInService.defaultOpenLimit,
     );
     final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);

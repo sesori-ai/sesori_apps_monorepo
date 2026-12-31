@@ -640,8 +640,6 @@ sealed class CallAddedToolArguments with _$CallAddedToolArguments {
 enum AddedServerSignInArgument() {
   none,
   key,
-
-  /// Refused with a sentence of its own, and not in the tool's schema.
   browser,
 }
 

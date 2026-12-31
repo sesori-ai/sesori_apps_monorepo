@@ -7,11 +7,11 @@ typedef McpServerSetupCubitFactory = McpServerSetupCubit Function({required Stri
 typedef _SetupRequest = ({
   String serverName,
   String address,
-  bool needsKey,
+  AddedMcpServerSignIn signIn,
 
-  /// The address the server has now, and whether it signs in with a key there;
+  /// The address the server has now, and how it signs in there;
   /// null for a new server.
-  ({String address, bool hasKey})? replaced,
+  ({String address, AddedMcpServerSignIn signIn})? replaced,
 
   /// Null for all agents; empty when no one may use the server at the moment.
   List<String>? agentNames,
@@ -39,7 +39,7 @@ _SetupRequest? _setupRequest({required SesoriInboxApproval approval}) {
   return (
     serverName: serverName,
     address: web.address,
-    needsKey: web.hasKey,
+    signIn: web.signIn,
     replaced: replaced,
     agentNames: agentNames,
     purpose: purpose,
@@ -47,13 +47,11 @@ _SetupRequest? _setupRequest({required SesoriInboxApproval approval}) {
   );
 }
 
-({String address, bool hasKey})? _webConnection({required McpServerSetupConnection connection}) => switch (connection) {
-  McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.key) => (address: address, hasKey: true),
-  McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.none) => (address: address, hasKey: false),
-  // This app can't sign in in the browser yet.
-  McpServerSetupWeb(signIn: AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown) ||
-  McpServerSetupConnectionUnknown() => null,
-};
+({String address, AddedMcpServerSignIn signIn})? _webConnection({required McpServerSetupConnection connection}) =>
+    switch (connection) {
+      McpServerSetupWeb(signIn: AddedMcpServerSignIn.unknown) || McpServerSetupConnectionUnknown() => null,
+      McpServerSetupWeb(:final address, :final signIn) => (address: address, signIn: signIn),
+    };
 
 /// The host of [address], with its port when it names one.
 String _hostOf({required String address}) => switch (Uri.tryParse(address)) {
@@ -79,7 +77,7 @@ String? _setupSummary({required SesoriInboxTodo todo, required AppLocalizations 
       loc.sesoriSetupForAll
     else if (agentNames.isNotEmpty)
       loc.sesoriSetupFor(agentNames.join(", ")),
-    if (request.needsKey) loc.sesoriSetupNeedsKey,
+    if (request.signIn == AddedMcpServerSignIn.key) loc.sesoriSetupNeedsKey,
   ].join(" · ");
 }
 
@@ -108,7 +106,7 @@ class const _SetupDetail({
       // The lists bring how it ended, which then shows here.
       case McpServerSetupClosed():
         unawaited(context.read<InboxCubit>().refresh());
-      case McpServerSetupEditing() || McpServerSetupTrying() || McpServerSetupDeclining():
+      case McpServerSetupEditing() || McpServerSetupTrying() || McpServerSetupSigningIn() || McpServerSetupDeclining():
         break;
     }
   }
@@ -138,7 +136,10 @@ class const _SetupDetail({
         final showsForm = switch (state) {
           McpServerSetupEditing() => isOpen,
           // The answer on its way decides what comes next.
-          McpServerSetupTrying() || McpServerSetupDeclining() || McpServerSetupDone() => true,
+          McpServerSetupTrying() ||
+          McpServerSetupSigningIn() ||
+          McpServerSetupDeclining() ||
+          McpServerSetupDone() => true,
           McpServerSetupClosed() => false,
         };
         return Padding(
@@ -248,6 +249,8 @@ class _SetupFormState() extends State<_SetupForm> {
   final TextEditingController _key = TextEditingController();
   final TextEditingController _note = TextEditingController();
   final GlobalKey _problemPart = GlobalKey();
+  final GlobalKey _notePart = GlobalKey();
+  final GlobalKey _hostsPart = GlobalKey();
 
   /// Why the last answer didn't go through. It keeps its room, unseen, while
   /// the next one is on its way, so that nothing moves under the user's finger.
@@ -268,11 +271,18 @@ class _SetupFormState() extends State<_SetupForm> {
   }
 
   void _allow() {
-    final needsKey = widget.request.needsKey;
-    if (needsKey && _key.text.trim().isEmpty) return _show(problem: context.loc.settingsMcpServersKeyMissing);
+    final signIn = widget.request.signIn;
+    if (signIn == AddedMcpServerSignIn.key && _key.text.trim().isEmpty) {
+      return _show(problem: context.loc.settingsMcpServersKeyMissing, asksForNote: false);
+    }
     final note = _checkedNote();
     if (note == null) return;
-    unawaited(context.read<McpServerSetupCubit>().allow(note: note.text, key: needsKey ? _key.text : null));
+    final cubit = context.read<McpServerSetupCubit>();
+    unawaited(switch (signIn) {
+      AddedMcpServerSignIn.browser => cubit.signIn(note: note.text),
+      AddedMcpServerSignIn.key => cubit.allow(note: note.text, key: _key.text),
+      AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => cubit.allow(note: note.text, key: null),
+    });
   }
 
   void _decline() {
@@ -281,19 +291,39 @@ class _SetupFormState() extends State<_SetupForm> {
     unawaited(context.read<McpServerSetupCubit>().decline(note: note.text));
   }
 
-  void _show({required String problem}) {
+  void _show({required String problem, required bool asksForNote}) {
     setState(() => _problem = problem);
-    unawaited(revealGrown(context: context, target: _problemPart));
+    unawaited(revealGrown(context: context, target: asksForNote ? _notePart : _problemPart));
   }
+
+  /// The only way on is to decline, with a note right below the problem.
+  static bool _cantSignIn({required McpServerSetupState state}) => switch (state) {
+    McpServerSetupEditing(
+      failure: McpServerSetupSignInFailed(
+        failure: AddedMcpSignInRefused(problem: AddedMcpServerProblem.browserSignInUnavailable),
+      ),
+    ) =>
+      true,
+    McpServerSetupEditing() ||
+    McpServerSetupTrying() ||
+    McpServerSetupSigningIn() ||
+    McpServerSetupDeclining() ||
+    McpServerSetupDone() ||
+    McpServerSetupClosed() => false,
+  };
 
   void _onState({required McpServerSetupState state}) {
     switch (state) {
       case McpServerSetupEditing(failure: final failure?):
         _show(
           problem: _setupProblemText(loc: context.loc, request: widget.request, failure: failure),
+          asksForNote: _cantSignIn(state: state),
         );
+      case McpServerSetupSigningIn(phase: AddedMcpSignInElsewhere()):
+        unawaited(revealGrown(context: context, target: _hostsPart));
       case McpServerSetupEditing() ||
           McpServerSetupTrying() ||
+          McpServerSetupSigningIn() ||
           McpServerSetupDeclining() ||
           McpServerSetupDone() ||
           McpServerSetupClosed():
@@ -309,7 +339,11 @@ class _SetupFormState() extends State<_SetupForm> {
     final request = widget.request;
     final blocked = widget.blocked;
     final state = context.watch<McpServerSetupCubit>().state;
-    final isTrying = state is McpServerSetupTrying;
+    final isTrying = state is McpServerSetupTrying || state is McpServerSetupSigningIn;
+    final needsKey = request.signIn == AddedMcpServerSignIn.key;
+    final cubit = context.read<McpServerSetupCubit>();
+    final signIn = state is McpServerSetupSigningIn ? (phase: state.phase) : null;
+    final trying = isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null;
     final isEditing = state is McpServerSetupEditing;
     return BlocListener<McpServerSetupCubit, McpServerSetupState>(
       listener: (_, state) => _onState(state: state),
@@ -322,8 +356,8 @@ class _SetupFormState() extends State<_SetupForm> {
               key: _problemPart,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (request.needsKey) ...[
-                  if (request.replaced?.hasKey ?? false)
+                if (needsKey) ...[
+                  if (request.replaced?.signIn == AddedMcpServerSignIn.key)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.lg),
                       child: Text(loc.sesoriSetupKeyAgain, style: secondaryStyle),
@@ -346,8 +380,8 @@ class _SetupFormState() extends State<_SetupForm> {
                   banner: switch (_problem) {
                     final problem? => Padding(
                       padding: EdgeInsetsDirectional.only(
-                        top: request.needsKey ? PregoSpacing.xl : 0,
-                        bottom: request.needsKey ? 0 : PregoSpacing.xl,
+                        top: needsKey ? PregoSpacing.xl : 0,
+                        bottom: needsKey ? 0 : PregoSpacing.xl,
                       ),
                       child: _FadedInPlace(
                         isShown: isEditing,
@@ -359,7 +393,7 @@ class _SetupFormState() extends State<_SetupForm> {
                 ),
               ],
             ),
-            if (request.needsKey) ...[
+            if (needsKey) ...[
               const SizedBox(height: PregoSpacing.xl),
               Stack(
                 children: [
@@ -371,29 +405,38 @@ class _SetupFormState() extends State<_SetupForm> {
                 ],
               ),
               const SizedBox(height: PregoSpacing.xl),
+            ] else if (request.signIn == AddedMcpServerSignIn.browser && !_cantSignIn(state: state)) ...[
+              AddedMcpServerTryLine(idle: loc.sesoriSetupBrowserNext(request.serverName), running: trying),
+              const SizedBox(height: PregoSpacing.xl),
             ],
-            PregoInputField(
-              key: const Key("sesori-setup-note"),
-              controller: _note,
-              label: loc.sesoriSetupNote,
-              enabled: isEditing,
-              textCapitalization: TextCapitalization.sentences,
-              validator: (value) => switch ((value ?? "").trim()) {
-                // The bridge refuses longer, so retrying could never succeed.
-                final text when text.length > _maxNoteLength => loc.sesoriTodoTextTooLong,
-                _ => null,
-              },
+            KeyedSubtree(
+              key: _notePart,
+              child: PregoInputField(
+                key: const Key("sesori-setup-note"),
+                controller: _note,
+                label: loc.sesoriSetupNote,
+                enabled: isEditing,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (value) => switch ((value ?? "").trim()) {
+                  // The bridge refuses longer, so retrying could never succeed.
+                  final text when text.length > _maxNoteLength => loc.sesoriTodoTextTooLong,
+                  _ => null,
+                },
+              ),
             ),
             const SizedBox(height: PregoSpacing.xl),
-            PregoButtonsSolid(
+            AddedMcpSignInHostsBanner(key: _hostsPart, signIn: signIn),
+            AddedMcpServerStartButton(
               key: const Key("sesori-setup-allow"),
-              label: request.replaced == null ? loc.sesoriSetupAllow : loc.sesoriSetupAllowChange,
-              hierarchy: PregoButtonsSolidHierarchy.primary,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              labelWraps: true,
-              isLoading: isTrying,
-              onPressed: isEditing && blocked == null ? _allow : null,
+              label: request.signIn == AddedMcpServerSignIn.browser
+                  ? loc.sesoriSetupAllowSignIn
+                  : request.replaced == null
+                  ? loc.sesoriSetupAllow
+                  : loc.sesoriSetupAllowChange,
+              isRunning: isTrying,
+              signIn: signIn,
+              onStart: isEditing && blocked == null ? _allow : null,
+              onOpenPage: cubit.openPage,
             ),
             const SizedBox(height: PregoSpacing.xl),
             AnimatedSwitcher(
@@ -414,7 +457,7 @@ class _SetupFormState() extends State<_SetupForm> {
                       fullWidth: true,
                       labelWraps: true,
                       labelColor: prego.colors.textPrimary,
-                      onPressed: context.read<McpServerSetupCubit>().cancel,
+                      onPressed: cubit.cancel,
                     )
                   : PregoButtonsSolid(
                       key: const Key("sesori-setup-decline"),
@@ -428,8 +471,8 @@ class _SetupFormState() extends State<_SetupForm> {
                       onPressed: isEditing && blocked == null ? _decline : null,
                     ),
             ),
-            // Without a key there is no line to take the place of.
-            if (!request.needsKey) ...[
+            // Without a sign-in there is no line to take the place of.
+            if (!needsKey && request.signIn != AddedMcpServerSignIn.browser) ...[
               const SizedBox(height: PregoSpacing.lg),
               _TryingLine(isTrying: isTrying, textAlign: TextAlign.center),
             ],
@@ -450,15 +493,24 @@ String _setupProblemText({
   final isChange = request.replaced != null;
   final name = request.serverName;
   switch (failure) {
+    case McpServerSetupSignInFailed(failure: AddedMcpSignInUnconfirmed()):
+      return isChange ? loc.sesoriSetupUnconfirmedChange : loc.sesoriSetupUnconfirmed;
+    case McpServerSetupSignInFailed(failure: AddedMcpSignInBrowserBusy()):
+      return loc.mcpSignInBrowserBlocked;
+    case McpServerSetupSignInFailed(failure: AddedMcpSignInPageNotOpened()):
+      return loc.mcpSignInBrowserFailed;
     case McpServerSetupDeclineFailed():
       return loc.sesoriInboxSendFailed;
     case McpServerSetupAllowUnconfirmed():
       return isChange ? loc.sesoriSetupUnconfirmedChange : loc.sesoriSetupUnconfirmed;
-    case McpServerSetupRefused(:final problem):
+    case McpServerSetupSignInFailed(failure: AddedMcpSignInRefused(:final problem)) ||
+        McpServerSetupRefused(:final problem):
       switch (problem) {
         // The user can't change what the request asks for, only decline it.
         case AddedMcpServerProblem.keyNeeded:
           return isChange ? loc.sesoriSetupKeyNeededChange(name) : loc.sesoriSetupKeyNeeded(name);
+        case AddedMcpServerProblem.browserSignInUnavailable:
+          return isChange ? loc.sesoriSetupBrowserUnavailableChange(name) : loc.sesoriSetupBrowserUnavailable(name);
         case AddedMcpServerProblem.redirect:
           return isChange ? loc.sesoriSetupRedirectChange : loc.sesoriSetupRedirect;
         case AddedMcpServerProblem.invalidName ||
@@ -476,7 +528,6 @@ String _setupProblemText({
             AddedMcpServerProblem.tooLarge ||
             AddedMcpServerProblem.compressed ||
             AddedMcpServerProblem.cancelled ||
-            AddedMcpServerProblem.browserSignInUnavailable ||
             AddedMcpServerProblem.signInAddressRefused ||
             AddedMcpServerProblem.signInDeclined ||
             AddedMcpServerProblem.signInExpired ||
@@ -484,6 +535,7 @@ String _setupProblemText({
             AddedMcpServerProblem.signInRefused ||
             AddedMcpServerProblem.signInTooLong ||
             AddedMcpServerProblem.serverChanged ||
+            AddedMcpServerProblem.setupClosed ||
             AddedMcpServerProblem.unknown:
           final text = addedMcpServerProblemText(loc: loc, problem: problem, name: name);
           return isChange ? loc.sesoriSetupOldAddressStays(text) : text;

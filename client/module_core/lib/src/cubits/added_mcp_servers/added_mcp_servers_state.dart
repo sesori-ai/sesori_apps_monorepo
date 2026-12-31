@@ -15,4 +15,7 @@ final class const AddedMcpServersReady({
 
   /// The servers whose removal is on its way to the bridge, by id.
   required final Set<String> removing,
+
+  /// Whether the computer can sign in to a server in the browser.
+  required final bool canSignInInBrowser,
 }) extends AddedMcpServersState;

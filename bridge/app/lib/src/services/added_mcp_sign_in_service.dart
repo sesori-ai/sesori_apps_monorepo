@@ -2,11 +2,15 @@ import "dart:async";
 import "dart:math";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show AddedMcpServerProblem;
 
+import "../models/added_mcp_call.dart";
 import "../repositories/added_mcp_sign_in_repository.dart";
+import "../repositories/mappers/added_mcp_server_mapper.dart";
 import "../repositories/models/added_mcp_browser_sign_in.dart";
 import "../repositories/models/added_mcp_server.dart";
 import "added_mcp_server_service.dart";
+import "added_mcp_setup_service.dart";
 
 /// What a sign-in in the browser is for.
 sealed class const AddedMcpSignInPurpose();
@@ -21,6 +25,10 @@ final class const AddedMcpSignInToAdd({
 /// A server added already, whose sign-in it replaces.
 final class const AddedMcpSignInToAdded({required final String serverId}) extends AddedMcpSignInPurpose;
 
+/// An open setup request, which the user allows by signing in.
+final class const AddedMcpSignInToSetUp({required final String todoId, required final String? note})
+    extends AddedMcpSignInPurpose;
+
 /// The user signs in to an added MCP server in the browser of the phone or
 /// computer they use Sesori on. That app shows the page and hands back the
 /// address it returned with; the bridge does the rest.
@@ -33,6 +41,7 @@ final class const AddedMcpSignInToAdded({required final String serverId}) extend
 class AddedMcpSignInService({
   required final AddedMcpSignInRepository _signIns,
   required final AddedMcpServerService _servers,
+  required final AddedMcpSetupService _setup,
   required final Duration _openLimit,
 }) {
   static const Duration defaultOpenLimit = Duration(minutes: 10);
@@ -46,8 +55,9 @@ class AddedMcpSignInService({
   final Map<String, _OpenSignIn> _open = {};
 
   /// Prepares the sign-in [attemptId] for [purpose]. Returns the page to show
-  /// and the address it returns to, on the device that shows it.
-  Future<({Uri page, Uri returnAddress})> start({
+  /// and the address it returns to, on the device that shows it, with the host
+  /// of the MCP server itself.
+  Future<({String serverHost, Uri page, Uri returnAddress})> start({
     required String attemptId,
     required AddedMcpSignInPurpose purpose,
   }) async {
@@ -61,6 +71,7 @@ class AddedMcpSignInService({
           address: address,
         ),
         AddedMcpSignInToAdded(:final serverId) => await _servers.addressToSignIn(id: serverId),
+        AddedMcpSignInToSetUp(:final todoId, :final note) => await _setup.addressToSignIn(todoId: todoId, note: note),
       };
       final prepared = await _signIns.prepare(
         server: server,
@@ -75,9 +86,18 @@ class AddedMcpSignInService({
       open
         ..prepared = prepared
         ..timer = Timer(_openLimit, () => cancel(attemptId: attemptId));
-      return (page: prepared.page, returnAddress: prepared.returnAddress);
-    } on Object {
+      return (serverHost: server.host, page: prepared.page, returnAddress: prepared.returnAddress);
+    } on Object catch (error) {
       if (_isOpen(attemptId: attemptId, open: open)) _open.remove(attemptId);
+      final problem = switch (error) {
+        AddedMcpException(:final problem) => problem.toSignInStartProblem(),
+        AddedMcpSignInException(problem: AddedMcpSignInProblem.unavailable) =>
+          AddedMcpServerProblem.browserSignInUnavailable,
+        _ => null,
+      };
+      if (purpose case AddedMcpSignInToSetUp(:final todoId) when problem != null) {
+        _setup.signInFailed(todoId: todoId, problem: problem);
+      }
       rethrow;
     }
   }
@@ -136,6 +156,8 @@ class AddedMcpSignInService({
         );
       case AddedMcpSignInToAdded(:final serverId):
         return await _servers.replaceSignIn(attemptId: attemptId, id: serverId, address: server, signIn: signIn);
+      case AddedMcpSignInToSetUp(:final todoId, :final note):
+        return await _setup.allowSignedIn(attemptId: attemptId, todoId: todoId, note: note, signIn: signIn);
     }
   }
 

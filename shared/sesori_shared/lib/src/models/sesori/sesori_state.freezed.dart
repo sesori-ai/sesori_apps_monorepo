@@ -22,7 +22,9 @@ mixin _$SesoriState {
 /// profile's orchestrator, so the app can move Sesori to another harness
 /// and set its model.
  bool get supportsOrchestratorHarness;/// Whether the bridge has the `/added-mcp-servers` routes.
- bool get supportsAddedMcpServers;
+ bool get supportsAddedMcpServers;/// Whether the bridge has the `/added-mcp-servers/sign-in` routes and keeps
+/// such a sign-in going.
+ bool get supportsAddedMcpSignIn;
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -36,20 +38,20 @@ $SesoriStateCopyWith<SesoriState> get copyWith => _$SesoriStateCopyWithImpl<Seso
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriState&&const DeepCollectionEquality().equals(other.profiles, _this.profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _this.eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, _this.supportsOrchestratorHarness) || other.supportsOrchestratorHarness == _this.supportsOrchestratorHarness)&&(identical(other.supportsAddedMcpServers, _this.supportsAddedMcpServers) || other.supportsAddedMcpServers == _this.supportsAddedMcpServers));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriState&&const DeepCollectionEquality().equals(other.profiles, _this.profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _this.eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, _this.supportsOrchestratorHarness) || other.supportsOrchestratorHarness == _this.supportsOrchestratorHarness)&&(identical(other.supportsAddedMcpServers, _this.supportsAddedMcpServers) || other.supportsAddedMcpServers == _this.supportsAddedMcpServers)&&(identical(other.supportsAddedMcpSignIn, _this.supportsAddedMcpSignIn) || other.supportsAddedMcpSignIn == _this.supportsAddedMcpSignIn));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.profiles),const DeepCollectionEquality().hash(_this.eligibleHarnesses),_this.supportsOrchestratorHarness,_this.supportsAddedMcpServers);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.profiles),const DeepCollectionEquality().hash(_this.eligibleHarnesses),_this.supportsOrchestratorHarness,_this.supportsAddedMcpServers,_this.supportsAddedMcpSignIn);
 }
 
 @override
 String toString() {
   final _this = this as SesoriState;
-  return 'SesoriState(profiles: ${_this.profiles}, eligibleHarnesses: ${_this.eligibleHarnesses}, supportsOrchestratorHarness: ${_this.supportsOrchestratorHarness}, supportsAddedMcpServers: ${_this.supportsAddedMcpServers})';
+  return 'SesoriState(profiles: ${_this.profiles}, eligibleHarnesses: ${_this.eligibleHarnesses}, supportsOrchestratorHarness: ${_this.supportsOrchestratorHarness}, supportsAddedMcpServers: ${_this.supportsAddedMcpServers}, supportsAddedMcpSignIn: ${_this.supportsAddedMcpSignIn})';
 }
 
 
@@ -60,7 +62,7 @@ abstract mixin class $SesoriStateCopyWith<$Res>  {
   factory $SesoriStateCopyWith(SesoriState value, $Res Function(SesoriState) _then) = _$SesoriStateCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness, bool supportsAddedMcpServers
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness, bool supportsAddedMcpServers, bool supportsAddedMcpSignIn
 });
 
 
@@ -77,12 +79,13 @@ class _$SesoriStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,Object? supportsAddedMcpServers = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,Object? supportsAddedMcpServers = null,Object? supportsAddedMcpSignIn = null,}) {
   return _then(SesoriState(
 profiles: null == profiles ? _self.profiles : profiles // ignore: cast_nullable_to_non_nullable
 as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self.eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,supportsOrchestratorHarness: null == supportsOrchestratorHarness ? _self.supportsOrchestratorHarness : supportsOrchestratorHarness // ignore: cast_nullable_to_non_nullable
 as bool,supportsAddedMcpServers: null == supportsAddedMcpServers ? _self.supportsAddedMcpServers : supportsAddedMcpServers // ignore: cast_nullable_to_non_nullable
+as bool,supportsAddedMcpSignIn: null == supportsAddedMcpSignIn ? _self.supportsAddedMcpSignIn : supportsAddedMcpSignIn // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -95,7 +98,7 @@ as bool,
 @JsonSerializable()
 
 class _SesoriState implements SesoriState {
-  const _SesoriState({required  List<SesoriProfileSummary> profiles, required  List<SesoriEligibleHarness> eligibleHarnesses, this.supportsOrchestratorHarness = false, this.supportsAddedMcpServers = false}): _profiles = profiles,_eligibleHarnesses = eligibleHarnesses;
+  const _SesoriState({required  List<SesoriProfileSummary> profiles, required  List<SesoriEligibleHarness> eligibleHarnesses, this.supportsOrchestratorHarness = false, this.supportsAddedMcpServers = false, this.supportsAddedMcpSignIn = false}): _profiles = profiles,_eligibleHarnesses = eligibleHarnesses;
   factory _SesoriState.fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);
 
 /// Profiles in use, oldest first.
@@ -122,6 +125,9 @@ class _SesoriState implements SesoriState {
 @override@JsonKey() final  bool supportsOrchestratorHarness;
 /// Whether the bridge has the `/added-mcp-servers` routes.
 @override@JsonKey() final  bool supportsAddedMcpServers;
+/// Whether the bridge has the `/added-mcp-servers/sign-in` routes and keeps
+/// such a sign-in going.
+@override@JsonKey() final  bool supportsAddedMcpSignIn;
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
@@ -136,18 +142,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriState&&const DeepCollectionEquality().equals(other.profiles, _profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, supportsOrchestratorHarness) || other.supportsOrchestratorHarness == supportsOrchestratorHarness)&&(identical(other.supportsAddedMcpServers, supportsAddedMcpServers) || other.supportsAddedMcpServers == supportsAddedMcpServers));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriState&&const DeepCollectionEquality().equals(other.profiles, _profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses)&&(identical(other.supportsOrchestratorHarness, supportsOrchestratorHarness) || other.supportsOrchestratorHarness == supportsOrchestratorHarness)&&(identical(other.supportsAddedMcpServers, supportsAddedMcpServers) || other.supportsAddedMcpServers == supportsAddedMcpServers)&&(identical(other.supportsAddedMcpSignIn, supportsAddedMcpSignIn) || other.supportsAddedMcpSignIn == supportsAddedMcpSignIn));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_profiles),const DeepCollectionEquality().hash(_eligibleHarnesses),supportsOrchestratorHarness,supportsAddedMcpServers);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_profiles),const DeepCollectionEquality().hash(_eligibleHarnesses),supportsOrchestratorHarness,supportsAddedMcpServers,supportsAddedMcpSignIn);
 }
 
 @override
 String toString() {
-    return 'SesoriState(profiles: $profiles, eligibleHarnesses: $eligibleHarnesses, supportsOrchestratorHarness: $supportsOrchestratorHarness, supportsAddedMcpServers: $supportsAddedMcpServers)';
+    return 'SesoriState(profiles: $profiles, eligibleHarnesses: $eligibleHarnesses, supportsOrchestratorHarness: $supportsOrchestratorHarness, supportsAddedMcpServers: $supportsAddedMcpServers, supportsAddedMcpSignIn: $supportsAddedMcpSignIn)';
 }
 
 
@@ -158,7 +164,7 @@ abstract mixin class _$SesoriStateCopyWith<$Res> implements $SesoriStateCopyWith
   factory _$SesoriStateCopyWith(_SesoriState value, $Res Function(_SesoriState) _then) = __$SesoriStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness, bool supportsAddedMcpServers
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses, bool supportsOrchestratorHarness, bool supportsAddedMcpServers, bool supportsAddedMcpSignIn
 });
 
 
@@ -175,12 +181,13 @@ class __$SesoriStateCopyWithImpl<$Res>
 
 /// Create a copy of SesoriState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,Object? supportsAddedMcpServers = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? profiles = null,Object? eligibleHarnesses = null,Object? supportsOrchestratorHarness = null,Object? supportsAddedMcpServers = null,Object? supportsAddedMcpSignIn = null,}) {
   return _then(_SesoriState(
 profiles: null == profiles ? _self._profiles : profiles // ignore: cast_nullable_to_non_nullable
 as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self._eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
 as List<SesoriEligibleHarness>,supportsOrchestratorHarness: null == supportsOrchestratorHarness ? _self.supportsOrchestratorHarness : supportsOrchestratorHarness // ignore: cast_nullable_to_non_nullable
 as bool,supportsAddedMcpServers: null == supportsAddedMcpServers ? _self.supportsAddedMcpServers : supportsAddedMcpServers // ignore: cast_nullable_to_non_nullable
+as bool,supportsAddedMcpSignIn: null == supportsAddedMcpSignIn ? _self.supportsAddedMcpSignIn : supportsAddedMcpSignIn // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

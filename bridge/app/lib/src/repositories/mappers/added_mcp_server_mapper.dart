@@ -135,5 +135,6 @@ extension AddedMcpSignInProblemMapper on AddedMcpSignInProblem {
     AddedMcpSignInProblem.returnRefused => AddedMcpServerProblem.signInReturnRefused,
     AddedMcpSignInProblem.refused => AddedMcpServerProblem.signInRefused,
     AddedMcpSignInProblem.serverChanged => AddedMcpServerProblem.serverChanged,
+    AddedMcpSignInProblem.setupClosed => AddedMcpServerProblem.setupClosed,
   };
 }

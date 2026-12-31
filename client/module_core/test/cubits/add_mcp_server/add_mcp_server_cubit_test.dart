@@ -7,6 +7,8 @@ import "package:test/test.dart";
 
 class _MockApi() extends Mock implements AddedMcpServersApi;
 
+class _MockSignIns() extends Mock implements AddedMcpSignInService;
+
 const _added = AddAddedMcpServerResult.added(
   server: AddedMcpServerSummary(
     id: "posts",
@@ -20,6 +22,7 @@ const _added = AddAddedMcpServerResult.added(
 
 void main() {
   late _MockApi api;
+  late _MockSignIns signIns;
   late AddMcpServerCubit cubit;
 
   setUpAll(() {
@@ -28,12 +31,16 @@ void main() {
       const AddAddedMcpServerRequest(attemptId: "", profileId: "", name: "", address: "", key: null),
     );
     registerFallbackValue(const CancelAddedMcpServerAddRequest(attemptId: ""));
+    registerFallbackValue(const AddedMcpSignInTarget.unknown());
+    registerFallbackValue(({required AddedMcpSignInPhase phase}) {});
   });
 
   setUp(() {
     api = _MockApi();
+    signIns = _MockSignIns();
     cubit = AddMcpServerCubit(
       repository: AddedMcpServersRepository(api: api),
+      signIns: signIns,
       profileId: "main",
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
@@ -145,5 +152,69 @@ void main() {
         computer: any(named: "computer"),
       ),
     );
+  });
+
+  group("with a sign-in in the browser", () {
+    late Completer<AddedMcpSignInOutcome> outcome;
+
+    setUp(() {
+      outcome = Completer();
+      when(() => signIns.cancel(attemptId: any(named: "attemptId"))).thenAnswer((_) async {});
+      when(
+        () => signIns.signIn(
+          computer: any(named: "computer"),
+          attemptId: any(named: "attemptId"),
+          target: any(named: "target"),
+          onPhase: any(named: "onPhase"),
+        ),
+      ).thenAnswer((_) => outcome.future);
+    });
+
+    Future<void> signIn() => cubit.signIn(name: "Posts", address: "https://a.example/mcp");
+
+    test("shows each phase, and is done once the computer added it", () async {
+      final signing = signIn();
+      final [target, onPhase] = verify(
+        () => signIns.signIn(
+          computer: const OnlyComputer(bridgeId: "bridge"),
+          attemptId: any(named: "attemptId"),
+          target: captureAny(named: "target"),
+          onPhase: captureAny(named: "onPhase"),
+        ),
+      ).captured;
+      expect(
+        target,
+        const AddedMcpSignInTarget.newServer(profileId: "main", name: "Posts", address: "https://a.example/mcp"),
+      );
+      expect(cubit.state, isA<AddMcpServerSigningIn>().having((state) => state.phase, "phase", isNull));
+      (onPhase as void Function({required AddedMcpSignInPhase phase}))(phase: const AddedMcpSignInInBrowser());
+      expect(
+        cubit.state,
+        isA<AddMcpServerSigningIn>().having((state) => state.phase, "phase", const AddedMcpSignInInBrowser()),
+      );
+      outcome.complete(const AddedMcpSignInDone());
+      await signing;
+      expect(cubit.state, isA<AddMcpServerDone>());
+    });
+
+    test("says why it failed, and nothing when the user closed the page", () async {
+      outcome.complete(const AddedMcpSignInRefused(problem: AddedMcpServerProblem.signInDeclined));
+      await signIn();
+      expect(
+        (cubit.state as AddMcpServerEditing).failure,
+        isA<AddMcpServerSignInFailed>().having((failure) => failure.name, "name", "Posts"),
+      );
+      outcome = Completer()..complete(const AddedMcpSignInCancelled());
+      await signIn();
+      expect((cubit.state as AddMcpServerEditing).failure, isNull);
+    });
+
+    test("closing stops it, and its late outcome changes nothing", () async {
+      final signing = signIn();
+      await cubit.close();
+      verify(() => signIns.cancel(attemptId: any(named: "attemptId"))).called(1);
+      outcome.complete(const AddedMcpSignInDone());
+      await signing;
+    });
   });
 }
