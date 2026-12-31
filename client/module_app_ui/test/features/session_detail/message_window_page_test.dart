@@ -166,7 +166,6 @@ SessionMessageWindowAvailable _window({required int from, required int to}) => S
   messages: [for (var turn = from; turn <= to; turn++) ..._turn(turn)],
   olderCursor: from == 0 ? null : from * 10,
   newerCursor: to == 51 ? null : to * 10 + 1,
-  userMessagesBefore: from,
   promptBefore: const SessionPromptBefore.none(),
 );
 
@@ -329,7 +328,6 @@ void main() {
         messages: page.messages.skip(1).toList(),
         olderCursor: page.olderCursor,
         newerCursor: null,
-        userMessagesBefore: page.userMessagesBefore,
         promptBefore: page.promptBefore,
       ),
     );
@@ -387,7 +385,6 @@ void main() {
           messages: page.messages.skip(1).toList(),
           olderCursor: 61,
           newerCursor: page.newerCursor,
-          userMessagesBefore: 7,
           promptBefore: const SessionPromptBefore.prompt(
             messageId: "u6",
             seq: 60,
