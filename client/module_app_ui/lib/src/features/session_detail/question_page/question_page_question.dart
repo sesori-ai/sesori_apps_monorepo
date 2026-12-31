@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
@@ -139,20 +141,35 @@ class const QuestionPageTextField({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final hasVoice = VoiceFieldsScope.maybeOf(context) != null;
-    final box = Padding(
-      // With a microphone, one line is as tall as its touch target.
-      padding: hasVoice
-          ? const EdgeInsetsDirectional.fromSTEB(12, 13, 12 + voiceFieldEndRoom, 13)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: TextField(
-        controller: controller,
-        readOnly: !enabled,
-        minLines: minLines,
-        maxLines: 8,
-        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
-        decoration: InputDecoration(hintText: hint, border: InputBorder.none, isCollapsed: true),
-        onChanged: onChanged,
+    // With a microphone, one line is as tall as its touch target.
+    final verticalPadding = hasVoice ? 13.0 : 10.0;
+    final endRoom = hasVoice ? 12 + voiceFieldEndRoom : 12.0;
+    final style = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary);
+    Widget box({required double bottomRoom}) => TextField(
+      controller: controller,
+      readOnly: !enabled,
+      minLines: 1,
+      maxLines: 8,
+      style: style,
+      textAlignVertical: TextAlignVertical.top,
+      decoration: InputDecoration(
+        hintText: hint,
+        border: InputBorder.none,
+        isDense: true,
+        visualDensity: VisualDensity.standard,
+        contentPadding: EdgeInsetsDirectional.fromSTEB(
+          12,
+          verticalPadding,
+          endRoom,
+          math.max(verticalPadding, bottomRoom),
+        ),
+        suffixIcon: PregoInputFieldMinHeight(
+          endRoom: endRoom,
+          height: minLines * MediaQuery.textScalerOf(context).lineHeightOf(style: style) + 2 * verticalPadding,
+        ),
+        suffixIconConstraints: const BoxConstraints(),
       ),
+      onChanged: onChanged,
     );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -167,7 +184,7 @@ class const QuestionPageTextField({
               fill: prego.colors.bgSecondary,
               box: box,
             )
-          : box,
+          : box(bottomRoom: 0),
     );
   }
 }
