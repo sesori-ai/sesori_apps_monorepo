@@ -215,15 +215,17 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
         request: SettleTodoRequest(todoId: todoId, outcome: outcome),
       );
 
-  /// Answers the open approval To-do [todoId] with the user's [decision].
+  /// Answers the open approval To-do [todoId] with the user's [decision];
+  /// [allowFor] is how long an allowForTime one allows, null with every other.
   Future<ApiResponse<TodoSettleResult>> answerApproval({
     required String todoId,
     required SesoriApprovalDecision decision,
+    required Duration? allowFor,
   }) => _api.answerApproval(
     request: AnswerApprovalRequest(
       todoId: todoId,
       decision: decision,
-      allowForSeconds: null,
+      allowForSeconds: allowFor?.inSeconds,
       note: null,
       key: null,
       attemptId: null,

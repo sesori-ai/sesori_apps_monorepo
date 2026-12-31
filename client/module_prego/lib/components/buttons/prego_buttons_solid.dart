@@ -262,8 +262,8 @@ class PregoButtonsSolid extends StatefulWidget {
   /// main choice at large text sizes.
   final bool labelWraps;
 
-  /// The colour of an enabled regular [PregoButtonsSolidHierarchy.tertiary]
-  /// label, for a surface its own is too faint on.
+  /// The colour of an enabled regular [PregoButtonsSolidHierarchy.secondary] or
+  /// [PregoButtonsSolidHierarchy.tertiary] label, for a surface its own is too faint on.
   final Color? labelColor;
 
   @override
@@ -821,7 +821,8 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
       // No hover change — overlay handles the hover/press feedback.
       PregoButtonsSolidHierarchy.primaryAlt => colors.textPrimaryOnWhite,
       // Secondary text colour does not change on hover (only background does).
-      PregoButtonsSolidHierarchy.secondary => _pointer ? colors.textPrimary : colors.textSecondary,
+      PregoButtonsSolidHierarchy.secondary =>
+        widget.labelColor ?? (_pointer ? colors.textPrimary : colors.textSecondary),
       PregoButtonsSolidHierarchy.tertiary => widget.labelColor ?? colors.textTertiary,
       PregoButtonsSolidHierarchy.link => isHovered ? colors.textBrandSecondaryHover : colors.textBrandSecondary,
     };

@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:clock/clock.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
@@ -16,6 +17,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../support/image_actions_fixture.dart";
@@ -343,20 +345,19 @@ void main() {
     );
     final state = navigator.currentState;
     if (state == null) throw StateError("no navigator");
+    final detail = SesoriTodoDetail(
+      todo: todo,
+      openExternalLink: openExternalLink,
+      createFilePreviewCubit: createFilePreviewCubit,
+      knownClosed: knownClosed,
+      createMcpSignInCubit: createMcpSignInCubit,
+      openIssueReportEditor: openIssueReportEditor,
+      openSender: openSender,
+    );
     state.push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          body: SingleChildScrollView(
-            child: SesoriTodoDetail(
-              todo: todo,
-              openExternalLink: openExternalLink,
-              createFilePreviewCubit: createFilePreviewCubit,
-              knownClosed: knownClosed,
-              createMcpSignInCubit: createMcpSignInCubit,
-              openIssueReportEditor: openIssueReportEditor,
-              openSender: openSender,
-            ),
-          ),
+          body: SesoriTodoDetail.scrollsItself(todo: todo) ? detail : SingleChildScrollView(child: detail),
         ),
       ),
     );
@@ -2935,7 +2936,7 @@ void main() {
         find.descendant(of: row, matching: find.byKey(const Key("prego-grouped-row-icon-dot"))),
         findsOneWidget,
       );
-      for (final answer in ["Approve", "Deny", "Always allow"]) {
+      for (final answer in ["Approve", "Allow once", "Deny", "Always allow"]) {
         expect(find.text(answer), findsNothing);
       }
 
@@ -2971,10 +2972,10 @@ void main() {
             retention: PageSecretRetention.persistent,
             sessionId: "ses",
             sessionTitle: session,
-            reason: null,
-            timeOffer: null,
+            reason: "Reads yesterday's sales, once for each of the four shops.",
+            timeOffer: SesoriSecretTimeOffer(askedMinutes: 1440, secretExpiresAt: null),
           ),
-          ["approve", "deny", "always-allow"],
+          ["allow-for-time", "approve", "deny", "always-allow"],
         ),
         (
           const SesoriInboxApproval.secretSave(
@@ -3082,7 +3083,7 @@ void main() {
     testWidgets("in full it says what runs and closes once answered", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [_approval]));
       when(
-        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny),
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null),
       ).thenAnswer((_) async => TodoOutcomeResult.sent);
       await pumpDetail(tester, todo: _approval);
 
@@ -3103,6 +3104,127 @@ void main() {
       expect(home, findsOneWidget);
     });
 
+    group("a time", () {
+      SesoriInboxTodo asking({required int? askedMinutes, required int? secretExpiresAt, String command = "make"}) =>
+          _approval.copyWith(
+            kind: SesoriInboxApproval.secretRun(
+              command: command,
+              folder: "/Users/ana/code/app",
+              secretId: "s1",
+              secretTitle: "Sentry auth token",
+              form: PageSecretForm.key,
+              retention: PageSecretRetention.persistent,
+              sessionId: "ses",
+              sessionTitle: "Release notes",
+              reason: "Checks the new release every ten minutes.",
+              timeOffer: SesoriSecretTimeOffer(askedMinutes: askedMinutes, secretExpiresAt: secretExpiresAt),
+            ),
+          );
+      Finder answer(String key) => find.byKey(Key("sesori-approval-$key-run"));
+      Finder labelled(String key, String label) => find.descendant(of: answer(key), matching: find.text(label));
+
+      Future<void> open(WidgetTester tester, {required SesoriInboxTodo todo}) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        when(() => cubit.state).thenReturn(loaded(open: [todo]));
+        await pumpDetail(tester, todo: todo);
+      }
+
+      void sends({required Duration? allowFor}) => when(
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.allowForTime, allowFor: allowFor),
+      ).thenAnswer((_) async => TodoOutcomeResult.sent);
+
+      testWidgets("asked for leads, with once and always side by side and Deny apart", (tester) async {
+        await open(tester, todo: asking(askedMinutes: 1440, secretExpiresAt: null));
+
+        expect(find.text("Checks the new release every ten minutes."), findsOneWidget);
+        expect(labelled("allow-for-time", "Allow for 24 hours"), findsOneWidget);
+        expect(labelled("approve", "Allow once"), findsOneWidget);
+        final main = tester.getRect(answer("allow-for-time"));
+        final once = tester.getRect(answer("approve"));
+        final always = tester.getRect(answer("always-allow"));
+        final deny = tester.getRect(answer("deny"));
+        expect(once.top, greaterThan(main.bottom));
+        expect((once.top, once.height, once.width), (always.top, always.height, always.width));
+        expect(deny.top - once.bottom, greaterThan(once.top - main.bottom));
+
+        sends(allowFor: const Duration(hours: 24));
+        await tester.tap(answer("allow-for-time"));
+        await tester.pumpAndSettle();
+        expect(detail, findsNothing);
+      });
+
+      testWidgets("not asked for is picked after Allow for a time", (tester) async {
+        await open(tester, todo: asking(askedMinutes: null, secretExpiresAt: null));
+        expect(
+          tester.getTopLeft(answer("approve")).dy,
+          lessThan(tester.getTopLeft(answer("allow-for-time")).dy),
+          reason: "Allow once leads",
+        );
+
+        await tester.tap(answer("allow-for-time"));
+        await tester.pumpAndSettle();
+        for (final label in ["1 hour", "4 hours", "24 hours", "7 days"]) {
+          expect(find.text(label), findsOneWidget);
+        }
+        await tester.tap(find.text("4 hours"));
+        await tester.pumpAndSettle();
+        sends(allowFor: const Duration(hours: 4));
+        await tester.tap(find.text("Allow for 4 hours"));
+        await tester.pumpAndSettle();
+        expect(detail, findsNothing);
+      });
+
+      testWidgets("is cut to the secret's own life", (tester) async {
+        final now = DateTime.utc(2026, 5, 4, 10);
+        final deletedAt = now.add(const Duration(minutes: 40)).millisecondsSinceEpoch;
+        await withClock(Clock.fixed(now), () async {
+          await open(tester, todo: asking(askedMinutes: 1440, secretExpiresAt: deletedAt));
+          expect(labelled("allow-for-time", "Allow for 40 minutes"), findsOneWidget);
+
+          await tester.pumpWidget(const SizedBox());
+          await open(tester, todo: asking(askedMinutes: null, secretExpiresAt: deletedAt));
+          await tester.tap(answer("allow-for-time"));
+          await tester.pumpAndSettle();
+          expect(find.byType(Radio<Duration>), findsOneWidget);
+          expect(find.text("40 minutes"), findsOneWidget);
+        });
+      });
+
+      testWidgets("a long command scrolls to its end while every answer stays in place", (tester) async {
+        final command = [for (var line = 0; line < 60; line++) "echo line $line"].join("\n");
+        await open(tester, todo: asking(askedMinutes: 60, secretExpiresAt: null, command: command));
+        final keys = ["allow-for-time", "approve", "always-allow", "deny"];
+        final before = [for (final key in keys) tester.getRect(answer(key))];
+        double fade() => tester
+            .widget<AnimatedOpacity>(
+              find.descendant(of: find.byType(MoreBelowFade), matching: find.byType(AnimatedOpacity)),
+            )
+            .opacity;
+        expect(fade(), 1, reason: "more of the command follows");
+        for (final key in keys) {
+          expect(answer(key).hitTestable(), findsOneWidget);
+        }
+
+        await tester.drag(find.byType(MoreBelowFade), const Offset(0, -5000));
+        await tester.pumpAndSettle();
+        expect(fade(), 0);
+        expect(tester.getBottomLeft(find.text(command)).dy, lessThan(before.first.top));
+        expect([for (final key in keys) tester.getRect(answer(key))], before);
+      });
+    });
+
+    testWidgets("one another answer covered shows why it closed", (tester) async {
+      final covered = _approval.copyWith(
+        state: const SesoriInboxTodoState.done(note: "Covered by your answer to another request.", settledAt: 5),
+      );
+      when(() => cubit.state).thenReturn(loaded(open: const [], settled: [covered]));
+      await pumpDetail(tester, todo: covered);
+      expect(find.textContaining("Covered by your answer to another request."), findsOneWidget);
+      expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
+    });
+
     testWidgets("a reply token command is approved or denied, with no Always allow", (tester) async {
       final token = _approval.copyWith(
         title: "Use a new reply token command",
@@ -3114,7 +3236,7 @@ void main() {
       );
       when(() => cubit.state).thenReturn(loaded(open: [token]));
       when(
-        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve),
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve, allowFor: null),
       ).thenAnswer((_) async => TodoOutcomeResult.sent);
       await pump(
         tester,
@@ -3136,7 +3258,8 @@ void main() {
       expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
       await tester.tap(find.byKey(const Key("sesori-approval-approve-run")));
       await tester.pumpAndSettle();
-      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve)).called(1);
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve, allowFor: null))
+          .called(1);
     });
 
     testWidgets("a secret save shows its command, folder and secret, with no Always allow", (tester) async {
@@ -3153,7 +3276,7 @@ void main() {
       );
       when(() => cubit.state).thenReturn(loaded(open: [save]));
       when(
-        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny),
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null),
       ).thenAnswer((_) async => TodoOutcomeResult.sent);
       await pump(
         tester,
@@ -3177,14 +3300,15 @@ void main() {
       expect(find.byKey(const Key("sesori-approval-always-allow-run")), findsNothing);
       await tester.tap(find.byKey(const Key("sesori-approval-deny-run")));
       await tester.pumpAndSettle();
-      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny)).called(1);
+      verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null))
+          .called(1);
     });
 
     testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {
       final states = StreamController<InboxState>();
       addTearDown(states.close);
       when(
-        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve),
+        () => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.approve, allowFor: null),
       ).thenAnswer((_) async {
         states.add(
           loaded(

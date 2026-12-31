@@ -418,6 +418,15 @@ provided" instead of the fields. The key field, on phone and desktop:
 - A secret run's approval also carries `reason`, the agent's own sentence on why it asks (null when it gave none), and
   `timeOffer`: the minutes it asked for (null when it named no time) and when the secret is deleted. A null `timeOffer`
   is an older bridge that can't allow a time. The push names neither.
+- An open approval shows its tags, "<agent> • <session>", the title, the facts (Reason, Secret, Folder) and the whole
+  command, then that it runs as the user. That part scrolls and fades out at its end while more follows. What the
+  answers cover and the answers stay in place below it, in the phone's sheet and the desktop dialog.
+- A secret run that asked for a time leads with "Allow for <time>"; "Allow once" and "Always allow" stand side by side
+  below it, and Deny apart. One that named no time, or none from an older bridge, leads with "Allow once"; "Allow for a
+  time" asks for 1 hour, 4 hours, 24 hours or 7 days, and is missing for an older bridge. A time never outlasts the
+  secret: one deleted in 40 minutes offers only 40 minutes. A narrow screen or larger text puts all answers in one
+  column, and large text (over 1.3) shows the command first and each fact's label above its value. At 320 px and twice the text
+  size every answer is still reached by scrolling the answers.
 - `allowForTime` counts for the asking agent only, from the answer on and never past the secret's own end; `alwaysAllow`
   counts for every agent that may use the secret, and a time given later in a request leaves it as it is. Either is
   saved first. Then that agent's other waiting requests for
@@ -425,9 +434,9 @@ provided" instead of the fields. The key field, on phone and desktop:
   your answer to another request for this secret." and its session hears the result as usual. Requests of other agents,
   for other secrets or to save a command's output stay open, as do all once the permission is over or revoked, or could
   not be saved. `approve` and `deny` answer only the one request. A request answered at the same moment runs once.
-- A secret save approval To-do (`save_secret_from_command`; see sesori-mcp.md) works the same way with Approve and
+- A secret save approval To-do (`save_secret_from_command`; see sesori-mcp.md) works the same way with Allow once and
   Deny only. Its row shows the title "Save a command's output as the secret “<title>”" and the command; its
-  sheet adds the From, Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
+  sheet adds the Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
   and the agent sees only its id, title and length. An app that predates it shows "Update the Sesori app to answer
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
 - An approval To-do from `request_added_server` (see [Added MCP servers](added-mcp-servers.md)) has Allow and Decline

@@ -6157,6 +6157,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriApprovalApprove => 'Approve';
 
   @override
+  String get sesoriApprovalAllowOnce => 'Allow once';
+
+  @override
+  String get sesoriApprovalAllowForATime => 'Allow for a time';
+
+  @override
+  String sesoriApprovalAllowFor(String time) {
+    return 'Allow for $time';
+  }
+
+  @override
+  String get sesoriSecretTimeTitle => 'Allow for how long?';
+
+  @override
+  String sesoriSecretTimeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriSecretTimeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriSecretTimeDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriSecretTimeUntilToday(String time) {
+    return 'Until $time today';
+  }
+
+  @override
+  String sesoriSecretTimeUntilTomorrow(String time) {
+    return 'Until tomorrow $time';
+  }
+
+  @override
+  String sesoriSecretTimeUntilDay(String day, String time) {
+    return 'Until $day, $time';
+  }
+
+  @override
   String get sesoriApprovalDeny => 'Deny';
 
   @override
@@ -6169,7 +6231,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriApprovalAlreadyAnswered => 'This approval is already answered.';
 
   @override
-  String get sesoriApprovalFrom => 'From';
+  String get sesoriApprovalReason => 'Reason';
 
   @override
   String get sesoriApprovalSecret => 'Secret';
@@ -6187,6 +6249,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sesoriApprovalRunsOnce =>
       'It runs once. Always allow lets later runs with this secret go ahead without asking, until you stop it in Settings › Secrets.';
+
+  @override
+  String sesoriApprovalCoversTime(String time) {
+    return 'For $time, this agent\'s commands with this secret, waiting or later, run without asking.';
+  }
+
+  @override
+  String get sesoriApprovalStopInSettings => 'You can stop it in Settings › Secrets.';
+
+  @override
+  String get sesoriApprovalRunsOnceOrTime =>
+      'It runs once. Allow for a time or Always allow lets waiting and later runs with this secret go ahead without asking, until the time is up or you stop it in Settings › Secrets.';
 
   @override
   String get sesoriApprovalSecretSaveRunsAsYou =>
