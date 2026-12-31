@@ -140,6 +140,7 @@ const _withSettledMx = InboxLoaded(
   olderPages: InboxOlder.none(),
   olderTodos: InboxOlder.none(),
   filter: InboxFilter.open,
+  itemFilter: InboxItemFilter.none,
   waitingPages: [],
   answeredPages: [],
   openTodos: [],
@@ -1403,6 +1404,7 @@ void main() {
         olderPages: InboxOlder.none(),
         olderTodos: InboxOlder.none(),
         filter: InboxFilter.open,
+        itemFilter: InboxItemFilter.none,
         waitingPages: [],
         answeredPages: [],
         openTodos: [
@@ -1595,6 +1597,7 @@ void main() {
         olderPages: InboxOlder.none(),
         olderTodos: InboxOlder.none(),
         filter: InboxFilter.open,
+        itemFilter: InboxItemFilter.none,
         waitingPages: [],
         answeredPages: [],
         openTodos: [

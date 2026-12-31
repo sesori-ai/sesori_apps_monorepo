@@ -5580,6 +5580,155 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxFilterDone => 'Done';
 
   @override
+  String get sesoriInboxItemFilter => 'Filter';
+
+  @override
+  String get sesoriInboxItemFilterKind => 'Kind';
+
+  @override
+  String get sesoriInboxItemFilterAgent => 'Agent';
+
+  @override
+  String get sesoriInboxItemFilterPriority => 'Priority';
+
+  @override
+  String get sesoriInboxItemFilterAll => 'All';
+
+  @override
+  String get sesoriInboxItemFilterEveryone => 'Everyone';
+
+  @override
+  String get sesoriInboxItemFilterQuestions => 'Questions';
+
+  @override
+  String get sesoriInboxItemFilterTodos => 'To-dos';
+
+  @override
+  String get sesoriInboxItemFilterApprovals => 'Approvals';
+
+  @override
+  String get sesoriInboxItemFilterBugReports => 'Bug reports';
+
+  @override
+  String get sesoriInboxItemFilterClear => 'Clear';
+
+  @override
+  String sesoriInboxItemFilterShowCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count items',
+      one: 'Show 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sesoriInboxItemFilterShow => 'Show items';
+
+  @override
+  String sesoriInboxItemFilterRemove(String name) {
+    return 'Remove filter: $name';
+  }
+
+  @override
+  String sesoriInboxItemFilterNone(String priority, String type) {
+    String _temp0 = intl.Intl.selectLogic(
+      priority,
+      {
+        'urgent': 'urgent ',
+        'high': 'high-priority ',
+        'normal': 'normal-priority ',
+        'whenever': 'whenever-priority ',
+        'other': '',
+      },
+    );
+    String _temp1 = intl.Intl.selectLogic(
+      type,
+      {
+        'question': 'questions',
+        'todo': 'to-dos',
+        'approval': 'approvals',
+        'bugReport': 'bug reports',
+        'other': 'items',
+      },
+    );
+    return 'No $_temp0$_temp1';
+  }
+
+  @override
+  String sesoriInboxItemFilterNoneFrom(String priority, String type, String agent) {
+    String _temp0 = intl.Intl.selectLogic(
+      priority,
+      {
+        'urgent': 'urgent ',
+        'high': 'high-priority ',
+        'normal': 'normal-priority ',
+        'whenever': 'whenever-priority ',
+        'other': '',
+      },
+    );
+    String _temp1 = intl.Intl.selectLogic(
+      type,
+      {
+        'question': 'questions',
+        'todo': 'to-dos',
+        'approval': 'approvals',
+        'bugReport': 'bug reports',
+        'other': 'items',
+      },
+    );
+    return 'No $_temp0$_temp1 from $agent';
+  }
+
+  @override
+  String sesoriInboxItemFilterHidesOpen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open items',
+      one: '1 open item',
+    );
+    return 'Your filter hides $_temp0.';
+  }
+
+  @override
+  String sesoriInboxItemFilterHidesSnoozed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count snoozed items',
+      one: '1 snoozed item',
+    );
+    return 'Your filter hides $_temp0.';
+  }
+
+  @override
+  String sesoriInboxItemFilterHidesDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count done items',
+      one: '1 done item',
+    );
+    return 'Your filter hides $_temp0.';
+  }
+
+  @override
+  String sesoriInboxItemFilterHidesWithSesori(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return 'Your filter hides $_temp0 with Sesori.';
+  }
+
+  @override
+  String get sesoriInboxItemFilterClearAll => 'Clear filter';
+
+  @override
   String get sesoriInboxEmpty => 'Nothing waits for you.';
 
   @override

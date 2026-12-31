@@ -39,6 +39,10 @@ sealed class InboxState with _$InboxState {
     /// card in the chat; a reload keeps it, and it is stored nowhere.
     required InboxFilter filter,
 
+    /// Which of [filter]'s items show. Every list and count here follows it;
+    /// the Inbox badge does not. Kept and changed as [filter] is.
+    required InboxItemFilter itemFilter,
+
     /// To-do outcomes sent from the list, by To-do id, until the bridge takes
     /// them.
     required Map<String, InboxSend> todoOutcomes,
@@ -73,6 +77,55 @@ enum InboxFilter() {
 
   /// [InboxLoadedTodos.doneItems].
   done,
+}
+
+/// Narrows the Inbox's lists to the items that match all of its choices.
+@Freezed()
+sealed class const InboxItemFilter._() with _$InboxItemFilter {
+  const factory({
+    /// The one type to show, or null for all.
+    required InboxItemType? type,
+    required InboxAgentFilter agent,
+
+    /// The one priority to show, or null for all.
+    required SesoriInboxPriority? priority,
+  }) = _InboxItemFilter;
+
+  /// Everything shows.
+  static const none = InboxItemFilter(type: null, agent: InboxAgentFilter.everyone(), priority: null);
+
+  /// How many of the three choices leave something out.
+  int get activeCount => [type != null, agent is! InboxAgentFilterEveryone, priority != null].where((on) => on).length;
+
+  bool matches({required InboxOpenItem item}) =>
+      (type == null || item.type == type) &&
+      (priority == null || item.priority == priority) &&
+      switch (agent) {
+        InboxAgentFilterEveryone() => true,
+        InboxAgentFilterSesori() => item.agent == null,
+        InboxAgentFilterAgent(:final agent) => item.agent?.id == agent.id,
+      };
+}
+
+/// Whose items the Inbox shows.
+@Freezed()
+sealed class InboxAgentFilter with _$InboxAgentFilter {
+  const factory everyone() = InboxAgentFilterEveryone;
+
+  /// Sesori's own: the items that name no agent.
+  const factory sesori() = InboxAgentFilterSesori;
+
+  /// [agent]'s, named as when the user chose it, so its choice can still be
+  /// shown and removed once no item names it.
+  const factory agent({required SesoriInboxAgentTag agent}) = InboxAgentFilterAgent;
+}
+
+/// What an item is to the user, as its glyph in the list says.
+enum InboxItemType() {
+  question,
+  todo,
+  approval,
+  bugReport,
 }
 
 /// The two lists the bridge pages separately and Done shows as one.
@@ -140,13 +193,18 @@ extension InboxLoadedTodos on InboxLoaded {
 
   /// Whether the user's part of page or To-do [id] is over and Sesori or an
   /// agent still acts on it.
-  bool isWithSesori({required String id}) => withSesoriItems.any((item) => item.id == id);
+  bool isWithSesori({required String id}) => _handedOverItems.any((item) => item.id == id);
 
   /// What Sesori or an agent still acts on, the newest handed over first.
   List<InboxOpenItem> get withSesoriItems => [
+    for (final item in _handedOverItems)
+      if (itemFilter.matches(item: item)) item,
+  ]..sort((a, b) => (b.handedOverAt ?? 0).compareTo(a.handedOverAt ?? 0));
+
+  Iterable<InboxOpenItem> get _handedOverItems => [
     for (final page in handedOverPages) InboxOpenPage(page: page),
     for (final todo in handedOverTodos) InboxOpenTodo(todo: todo),
-  ]..sort((a, b) => (b.handedOverAt ?? 0).compareTo(a.handedOverAt ?? 0));
+  ];
 
   /// The settled pages and To-dos nobody acts on any more in one list, newest
   /// settled first, down to where both loaded lists are complete. What is
@@ -157,7 +215,7 @@ extension InboxLoadedTodos on InboxLoaded {
     final notDone = {
       for (final page in waitingPages) page.page.id,
       for (final todo in openTodos) todo.id,
-      for (final item in withSesoriItems) item.id,
+      for (final item in _handedOverItems) item.id,
     };
     final end = _doneEnd;
     return [
@@ -165,7 +223,10 @@ extension InboxLoadedTodos on InboxLoaded {
         for (final page in answeredPages) InboxOpenPage(page: page),
         for (final todo in settledTodos) InboxOpenTodo(todo: todo),
       ])
-        if (!notDone.contains(item.id) && (end == null || _byNewestSettled(a: item, b: end.last) <= 0)) item,
+        if (itemFilter.matches(item: item) &&
+            !notDone.contains(item.id) &&
+            (end == null || _byNewestSettled(a: item, b: end.last) <= 0))
+          item,
     ]..sort((a, b) => _byNewestSettled(a: a, b: b));
   }
 
@@ -201,7 +262,7 @@ extension InboxLoadedTodos on InboxLoaded {
   /// The open approvals, which the Inbox pins on top.
   List<SesoriInboxTodo> get openApprovals => [
     for (final todo in openTodos)
-      if (todo.kind is SesoriInboxApproval) todo,
+      if (todo.kind is SesoriInboxApproval && itemFilter.matches(item: InboxOpenTodo(todo: todo))) todo,
   ];
 
   /// How many items Open lists: the approvals and the bug reports count. The
@@ -222,7 +283,30 @@ extension InboxLoadedTodos on InboxLoaded {
         InboxTodoPlacement.approval => null,
         InboxTodoPlacement.usersWork || InboxTodoPlacement.bugReport => InboxOpenTodo(todo: todo),
       },
-  ];
+  ].where((item) => itemFilter.matches(item: item));
+
+  /// How many items [filter] lists; of Done, how many are loaded.
+  int countOf({required InboxFilter filter}) => switch (filter) {
+    InboxFilter.open => openCount,
+    InboxFilter.withSesori => withSesoriItems.length,
+    InboxFilter.snoozed => snoozedItems.length,
+    InboxFilter.done => doneItems.length,
+  };
+
+  /// The agents to narrow the lists to: Sesori, then those the loaded items
+  /// name, by name. The chosen one stays even when no item names it.
+  List<InboxAgentFilter> get agentChoices {
+    final agents = {
+      for (final page in [...waitingPages, ...handedOverPages, ...answeredPages]) ?page.forAgent?.id: ?page.forAgent,
+      for (final todo in [...openTodos, ...handedOverTodos, ...settledTodos]) ?todo.forAgent?.id: ?todo.forAgent,
+      if (itemFilter.agent case InboxAgentFilterAgent(:final agent)) agent.id: agent,
+    };
+    return [
+      const InboxAgentFilter.sesori(),
+      for (final agent in agents.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))
+        InboxAgentFilter.agent(agent: agent),
+    ];
+  }
 }
 
 /// A question page or a To-do as the Inbox lists them together: waiting on the
@@ -238,13 +322,30 @@ sealed class const InboxOpenItem() {
     InboxOpenTodo() => SesoriInboxItemKind.todo,
   };
 
-  /// Whether it is an agent's bug report for Sesori rather than the user's work.
-  bool get isIssueReport => switch (this) {
-    InboxOpenPage() => false,
+  InboxItemType get type => switch (this) {
+    InboxOpenPage() => InboxItemType.question,
     InboxOpenTodo(:final todo) => switch (InboxTodoPlacement.of(kind: todo.kind)) {
-      InboxTodoPlacement.bugReport => true,
-      InboxTodoPlacement.approval || InboxTodoPlacement.usersWork => false,
+      InboxTodoPlacement.usersWork => InboxItemType.todo,
+      InboxTodoPlacement.approval => InboxItemType.approval,
+      InboxTodoPlacement.bugReport => InboxItemType.bugReport,
     },
+  };
+
+  /// Whether it is an agent's bug report for Sesori rather than the user's work.
+  bool get isIssueReport => type == InboxItemType.bugReport;
+
+  /// The agent that asks, sent it or waits on it, or null when it is Sesori.
+  SesoriInboxAgentTag? get agent => switch (this) {
+    InboxOpenPage(:final page) => page.forAgent,
+    InboxOpenTodo(:final todo) => todo.forAgent,
+  };
+
+  /// Its priority to the user. An agent's bug report is not the user's work,
+  /// so whatever it was filed with, it is a normal one to them.
+  SesoriInboxPriority get priority => switch (this) {
+    _ when isIssueReport => SesoriInboxPriority.normal,
+    InboxOpenPage(:final page) => page.priority,
+    InboxOpenTodo(:final todo) => todo.priority,
   };
 
   /// When the user last read it, or null while unread.

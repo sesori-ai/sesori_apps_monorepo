@@ -9418,6 +9418,132 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get sesoriInboxFilterDone;
 
+  /// Button in the Inbox, and the title of the choices it opens: which kind, agent and priority of items the lists show.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get sesoriInboxItemFilter;
+
+  /// Heading over the kinds of Inbox items to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get sesoriInboxItemFilterKind;
+
+  /// Heading over the agents whose Inbox items to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get sesoriInboxItemFilterAgent;
+
+  /// Heading over the priorities of Inbox items to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get sesoriInboxItemFilterPriority;
+
+  /// Choice that shows Inbox items of every kind, or of every priority.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get sesoriInboxItemFilterAll;
+
+  /// Choice that shows the Inbox items of Sesori and every agent.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get sesoriInboxItemFilterEveryone;
+
+  /// Choice that shows only Questions in the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get sesoriInboxItemFilterQuestions;
+
+  /// Choice that shows only To-dos in the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos'**
+  String get sesoriInboxItemFilterTodos;
+
+  /// Choice that shows only the approvals agents wait for in the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Approvals'**
+  String get sesoriInboxItemFilterApprovals;
+
+  /// Choice that shows only agents' bug reports for Sesori in the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Bug reports'**
+  String get sesoriInboxItemFilterBugReports;
+
+  /// Takes back every choice of kind, agent and priority in the Inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get sesoriInboxItemFilterClear;
+
+  /// Closes the Inbox's filter choices and shows the items they leave.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 item} other{Show {count} items}}'**
+  String sesoriInboxItemFilterShowCount(int count);
+
+  /// As the button with a count, while Done has older items not loaded yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Show items'**
+  String get sesoriInboxItemFilterShow;
+
+  /// Screen reader label of a kind, agent or priority the Inbox is filtered by; a tap removes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove filter: {name}'**
+  String sesoriInboxItemFilterRemove(String name);
+
+  /// The Inbox is empty because of the filter; names the chosen priority and kind.
+  ///
+  /// In en, this message translates to:
+  /// **'No {priority, select, urgent{urgent } high{high-priority } normal{normal-priority } whenever{whenever-priority } other{}}{type, select, question{questions} todo{to-dos} approval{approvals} bugReport{bug reports} other{items}}'**
+  String sesoriInboxItemFilterNone(String priority, String type);
+
+  /// As without an agent, with the chosen one, such as: No bug reports from Orders.
+  ///
+  /// In en, this message translates to:
+  /// **'No {priority, select, urgent{urgent } high{high-priority } normal{normal-priority } whenever{whenever-priority } other{}}{type, select, question{questions} todo{to-dos} approval{approvals} bugReport{bug reports} other{items}} from {agent}'**
+  String sesoriInboxItemFilterNoneFrom(String priority, String type, String agent);
+
+  /// Under the empty Inbox filter Open: how many items the choices leave out.
+  ///
+  /// In en, this message translates to:
+  /// **'Your filter hides {count, plural, =1{1 open item} other{{count} open items}}.'**
+  String sesoriInboxItemFilterHidesOpen(int count);
+
+  /// Under the empty Inbox filter Snoozed: how many items the choices leave out.
+  ///
+  /// In en, this message translates to:
+  /// **'Your filter hides {count, plural, =1{1 snoozed item} other{{count} snoozed items}}.'**
+  String sesoriInboxItemFilterHidesSnoozed(int count);
+
+  /// Under the empty Inbox filter Done: how many items the choices leave out.
+  ///
+  /// In en, this message translates to:
+  /// **'Your filter hides {count, plural, =1{1 done item} other{{count} done items}}.'**
+  String sesoriInboxItemFilterHidesDone(int count);
+
+  /// Under the empty Inbox filter With Sesori: how many items the choices leave out.
+  ///
+  /// In en, this message translates to:
+  /// **'Your filter hides {count, plural, =1{1 item} other{{count} items}} with Sesori.'**
+  String sesoriInboxItemFilterHidesWithSesori(int count);
+
+  /// Button in the empty Inbox that takes back every choice of kind, agent and priority.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get sesoriInboxItemFilterClearAll;
+
   /// No description provided for @sesoriInboxEmpty.
   ///
   /// In en, this message translates to:
