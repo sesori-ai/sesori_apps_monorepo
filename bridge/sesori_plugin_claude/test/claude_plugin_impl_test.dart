@@ -2828,6 +2828,8 @@ void main() {
       final midTurn = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(midTurn.mainAgentRunning, isTrue);
       expect(midTurn.backgroundCommands, isEmpty);
+      // A restart stops it all the same; the call said it runs in the background.
+      expect(await _backgroundCommandsStopped(harness.plugin), ["caffeinate -dimsu -t 7100\necho done"]);
 
       final events = <BridgeSseEvent>[];
       final subscription = harness.plugin.events.listen(events.add);
@@ -2919,6 +2921,17 @@ void main() {
       expect(afterAgent.backgroundCommands.map((command) => command.id), ["sub-agent-shell"]);
       // No tool call for the shell reached the stream, so its text is unknown.
       expect(afterAgent.backgroundCommands.single.command, isNull);
+    });
+
+    test("a restart's stopped commands leave out one the turn waits for", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+      process.emit(_assistantToolUse(id: "toolu-shell", name: "Bash", input: {"command": "flutter test"}));
+      process.emit(_shellTaskStarted(taskId: "shell-task-1", toolUseId: "toolu-shell"));
+      await pump();
+
+      expect(await _backgroundCommandsStopped(harness.plugin), isEmpty);
     });
 
     test("resumes a sub-agent by Claude Code's own id", () {
@@ -3955,3 +3968,8 @@ final Matcher _isProbeMirror = predicate<String>(
   (path) => path.split(Platform.pathSeparator).last.startsWith("sesori-claude-catalog-"),
   "a catalog probe mirror",
 );
+
+Future<List<String?>> _backgroundCommandsStopped(ClaudePlugin plugin) async => switch (await plugin.restartImpact()) {
+  PluginRestartStops(:final backgroundCommands) => backgroundCommands,
+  PluginRestartGoesOn() => fail("Claude Code ends with the bridge"),
+};

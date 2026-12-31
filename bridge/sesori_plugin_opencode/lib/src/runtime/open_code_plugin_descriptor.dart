@@ -58,7 +58,7 @@ typedef OpenCodeManagedApiFactory = OpenCodeManagedApi Function({
   /// server, which may run on another machine where this folder is missing.
   required String? scratchRoot,
 
-  /// Whether the server runs on when the bridge stops: Sesori didn't start it.
+  /// Whether the server runs on when the bridge stops.
   required bool outlivesBridge,
 
   /// Null when the server cannot carry Sesori's tools.
@@ -1027,7 +1027,10 @@ class const OpenCodePluginDescriptor({
         _OpenCodeServerMode.shared || _OpenCodeServerMode.managed => sesoriScratchDirectory(),
       },
       outlivesBridge: switch (mode) {
-        _OpenCodeServerMode.attached || _OpenCodeServerMode.shared => true,
+        _OpenCodeServerMode.attached => true,
+        // systemd sets this for what it runs, and ends a service's processes
+        // with it, the shared server too when this bridge started it.
+        _OpenCodeServerMode.shared => !host.environment.containsKey("INVOCATION_ID"),
         _OpenCodeServerMode.managed => false,
       },
       sesoriMcp: switch (protocol) {

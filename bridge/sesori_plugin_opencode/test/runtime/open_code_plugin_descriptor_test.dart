@@ -993,6 +993,7 @@ void main() {
       expect(plugin.describe().details["mode"], equals("attached"));
       // The attached server may be remote, where the bridge's scratch root is missing.
       expect(apiRecorder.scratchRoot, isNull);
+      expect(apiRecorder.outlivesBridge, isTrue);
       expect(host.ownershipRecord("owner-current"), isNull);
       expect(host.processes.spawnedProcesses, isEmpty);
 
@@ -1357,11 +1358,24 @@ void main() {
 
       expect(plugin.describe().details["mode"], equals("shared"));
       expect(host.processes.commands, equals(["--version", "service get disabled", "service start"]));
+      expect(apiRecorder.outlivesBridge, isTrue);
       expect(signalsAtStart, equals(<String>["graceful:7777"]), reason: "the orphan must stop before the start");
       expect(host.processes.spawnedProcesses, isEmpty);
       expect(host.ownershipRecord("owner-current"), isNull);
       await plugin.shutdown(budget: null);
       expect(host.processes.signals, equals(<String>["graceful:7777"]));
+    });
+
+    test("a shared service may end with a bridge that systemd runs", () async {
+      registerService();
+      final host = sharedHost();
+      host.environment = {...host.environment, "INVOCATION_ID": "a1b2"};
+
+      final plugin = await descriptor().start(host);
+
+      expect(plugin.describe().details["mode"], equals("shared"));
+      expect(apiRecorder.outlivesBridge, isFalse);
+      await plugin.shutdown(budget: null);
     });
 
     test("spawns a private server when OpenCode cannot start the shared service", () async {
@@ -1371,6 +1385,7 @@ void main() {
       final plugin = await descriptor().start(host);
 
       expect(plugin.describe().details["mode"], equals("managed"));
+      expect(apiRecorder.outlivesBridge, isFalse);
       expect(host.processes.commands, contains("service start"));
       expect(host.processes.spawnedProcesses, hasLength(1));
       await plugin.shutdown(budget: null);
@@ -1475,6 +1490,7 @@ class _FakeApiRecorder() {
   OpenCodeProtocol? protocol;
   SesoriMcpAccess? sesoriMcp;
   String? scratchRoot;
+  bool? outlivesBridge;
 
   _FakeManagedApi? get last => built.isEmpty ? null : built.last;
 
@@ -1492,6 +1508,7 @@ class _FakeApiRecorder() {
     this.protocol = protocol;
     this.sesoriMcp = sesoriMcp;
     this.scratchRoot = scratchRoot;
+    this.outlivesBridge = outlivesBridge;
     final api = _FakeManagedApi(
       initializeError: initializeError,
       onInitialize: onInitialize,

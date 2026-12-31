@@ -26,14 +26,14 @@ void main() {
 
   const onlyCounted = [
     "",
-    'API_KEY="made \$(cat up) key" npm run dev',
+    r'API_KEY="made $(cat up) key" npm run dev',
     r"API_KEY=made\ up\ key npm run dev",
     r"API_KEY=$(cat madeupkey) npm run dev",
     "(npm run dev)",
     "madeupkey;npm run dev",
     "sk-madeup-a1b2c3d4e5f6",
     "gh1madeup2key3",
-    "\"\$TOOL\" madeupkey",
+    r'"$TOOL" madeupkey',
   ];
   for (final command in onlyCounted) {
     test("only counted: $command", () => expect(commandShortName(command: command), isNull));

@@ -1,0 +1,237 @@
+import "package:sesori_bridge/src/repositories/agent_approval_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/permission_repository.dart";
+import "package:sesori_bridge/src/repositories/question_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/services/duty_script_service.dart";
+import "package:sesori_bridge/src/services/restart_impact_service.dart";
+import "package:sesori_bridge/src/services/secret_run_service.dart";
+import "package:sesori_bridge/src/services/secret_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show PluginRestartGoesOn, PluginRestartImpact, PluginRestartStops;
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  test("nothing runs, so nothing stops", () async {
+    expect(
+      await _impact(
+        works: [_work(impact: const PluginRestartStops(backgroundCommands: []))],
+      ),
+      _nothing,
+    );
+  });
+
+  test("counts every command, names two and never shows a key", () async {
+    final impact = await _impact(
+      secretRun: "curl -H 'Authorization: Bearer madeupkey' https://x.test",
+      works: [
+        _work(
+          impact: const PluginRestartStops(
+            backgroundCommands: [null, "sk-madeup-a1b2c3d4e5f6", "TOKEN=madeupkey npm run dev", "flutter test --x"],
+          ),
+        ),
+      ],
+    );
+
+    expect(impact, _nothing.copyWith(commandCount: 5, commandNames: ["curl", "npm run dev"]));
+    expect(impact.toJson().toString(), isNot(contains("madeup")));
+  });
+
+  test("sub-agents can be resumed only when every harness that runs some can", () async {
+    const stops = PluginRestartStops(backgroundCommands: []);
+    final claude = _work(
+      impact: stops,
+      sessions: [
+        _session(id: "a", children: ["a1", "a2"]),
+      ],
+    );
+    PluginRestartWork other({required List<String> children}) => _work(
+      pluginId: "other",
+      impact: stops,
+      subAgentsResumable: false,
+      sessions: [_session(id: "b", children: children, running: true)],
+    );
+
+    expect(
+      await _impact(
+        works: [
+          claude,
+          other(children: const []),
+        ],
+      ),
+      _nothing.copyWith(subAgentCount: 2),
+    );
+    expect(
+      await _impact(
+        works: [
+          claude,
+          other(children: const ["b1"]),
+        ],
+      ),
+      _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false),
+    );
+  });
+
+  test("says which harness it can't see into only while that works", () async {
+    PluginRestartWork unseen({required bool running}) => _work(
+      pluginId: "cursor",
+      impact: null,
+      sessions: [_session(id: "c", awaiting: true, running: running)],
+    );
+
+    expect(await _impact(works: [unseen(running: false)]), _nothing.copyWith(requestCount: 1));
+    expect(
+      await _impact(works: [unseen(running: true)]),
+      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"]),
+    );
+  });
+
+  test("a harness that runs on loses nothing", () async {
+    final impact = await _impact(
+      works: [
+        _work(
+          impact: const PluginRestartGoesOn(),
+          sessions: [
+            _session(id: "member", awaiting: true, running: true, children: ["x"]),
+          ],
+        ),
+      ],
+    );
+
+    expect(impact, _nothing);
+  });
+
+  test("a turn counts only for Sesori and its agents", () async {
+    const stops = PluginRestartStops(backgroundCommands: []);
+    for (final (id, running, expected) in [
+      ("member", true, true),
+      ("member", false, false),
+      ("leftover", true, false),
+    ]) {
+      final impact = await _impact(
+        works: [
+          _work(
+            impact: stops,
+            sessions: [_session(id: id, running: running)],
+          ),
+        ],
+      );
+      expect(impact, _nothing.copyWith(agentTurnRunning: expected), reason: "$id $running");
+    }
+  });
+
+  test("counts the bridge's own approvals, secrets and scripts", () async {
+    final impact = await _impact(works: const [], approvals: 2, secrets: 1, scripts: ["Nightly backup", "B", "C"]);
+
+    expect(
+      impact,
+      _nothing.copyWith(
+        requestCount: 2,
+        secretCount: 1,
+        scheduledJobCount: 3,
+        scheduledJobNames: ["Nightly backup", "B"],
+      ),
+    );
+  });
+}
+
+const _nothing = RestartImpact(
+  commandCount: 0,
+  commandNames: [],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: false,
+);
+
+ActiveSession _session({
+  required String id,
+  bool running = false,
+  bool awaiting = false,
+  List<String> children = const [],
+}) => ActiveSession(
+  id: id,
+  mainAgentRunning: running,
+  awaitingInput: awaiting,
+  childSessionIds: children,
+  lastUserActivityAt: null,
+  updatedAt: null,
+  sending: null,
+);
+
+PluginRestartWork _work({
+  required PluginRestartImpact? impact,
+  String pluginId = "claude",
+  bool subAgentsResumable = true,
+  List<ActiveSession> sessions = const [],
+}) => (pluginId: pluginId, impact: impact, subAgentsResumable: subAgentsResumable, sessions: sessions);
+
+Future<RestartImpact> _impact({
+  required List<PluginRestartWork> works,
+  String? secretRun,
+  int approvals = 0,
+  int secrets = 0,
+  List<String> scripts = const [],
+}) => RestartImpactService(
+  sessions: _Sessions(works: works),
+  agents: _Agents(),
+  permissions: _Permissions(),
+  questions: _Questions(),
+  agentApprovals: _Approvals(pendingCount: approvals),
+  secrets: _Secrets(memoryOnlyCount: secrets),
+  secretRuns: _SecretRuns(runningCommands: [?secretRun]),
+  dutyScripts: _Scripts(runningNames: scripts),
+).impact();
+
+class _Fake() {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Sessions({required final List<PluginRestartWork> works}) extends _Fake implements SessionRepository {
+  @override
+  Future<List<PluginRestartWork>> restartImpacts() async => works;
+}
+
+class _Agents() extends _Fake implements SesoriAgentRepository {
+  @override
+  Future<List<SesoriAgent>> activeMembers() async => [_member];
+}
+
+final _member = SesoriAgent(
+  id: "agent",
+  profileId: "profile",
+  role: SesoriAgentRole.agent,
+  name: "Member",
+  label: null,
+  sessionId: "member",
+  sessionNumber: 1,
+  pluginId: "claude",
+  pause: null,
+  createdAt: DateTime.utc(2026, 12, 31),
+  retiredAt: null,
+);
+
+class _Permissions() extends _Fake implements PermissionRepository {
+  @override
+  Future<List<PendingPermission>> getPendingPermissions({required String sessionId}) async => const [];
+}
+
+class _Questions() extends _Fake implements QuestionRepository {
+  @override
+  Future<List<PendingQuestion>> getPendingQuestions({required String sessionId}) async => const [];
+}
+
+class _Approvals({@override required final int pendingCount}) extends _Fake implements AgentApprovalRepository;
+
+class _Secrets({@override required final int memoryOnlyCount}) extends _Fake implements SecretService;
+
+class _SecretRuns({@override required final List<String> runningCommands}) extends _Fake implements SecretRunService;
+
+class _Scripts({@override required final List<String> runningNames}) extends _Fake implements DutyScriptService;

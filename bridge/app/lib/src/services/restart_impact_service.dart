@@ -1,5 +1,4 @@
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
-    show Log, PluginRestartGoesOn, PluginRestartStops;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginRestartGoesOn, PluginRestartStops;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/command_short_name.dart";

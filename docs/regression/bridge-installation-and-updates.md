@@ -266,6 +266,20 @@ client's update steps shown wherever a feature needs a newer bridge.
       any more. Restart it on that computer."; any other failure shows "Couldn't
       restart the bridge. Try again."
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
+- `GET /restart-impact` answers what a restart of the bridge would stop right now. No client shows it yet;
+  a bridge older than it answers 404. It stops and changes nothing.
+  - Background commands are counted, and at most two named in a short form: the program's name, plus up to two
+    plain words for known task runners such as npm or git. Variables, flags, headers, addresses and paths never
+    get into a name; a command without a safe name is only counted. A command a turn waits for is left out.
+  - Claude Code's come from its running tasks, also while its main agent works; Codex's from its own list of
+    background commands, which can include one a working turn still polls. Pi and OpenCode 1 have none.
+  - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex), open
+    approvals and questions, secrets kept only until a restart, and running duty scripts, at most two by name.
+  - It says whether Sesori or one of its agents is mid-turn.
+  - OpenCode 2's shared server runs on, so nothing of it is counted, except when systemd runs the bridge.
+  - A harness that can't tell is listed only while one of its sessions works.
+  - Failure signal: any part of a key or address in a name; a running background command missing from the count;
+    the request failing because one harness doesn't answer.
 - A restart a client asked a systemd-run command-line bridge for (**Restart now** in its
   updates sheet) gets the same banner while the bridge is offline, and after 60 seconds the
   warning "If the bridge doesn't come back, check it on <computer>." The banner clears once
