@@ -156,6 +156,8 @@ participates.
   runs, the analytics preference while signing out, loading or saving) shows a
   notice saying why. On the phone, removing this device's push registration
   holds logout for at most 5 seconds and never blocks later push work.
+- The account row in Settings and on the Account page wraps the name and
+  "Signed in with …" at large text sizes instead of cutting them.
 - Mobile Settings runs Account, Bridge, Preferences, Appearance, Support,
   Legal. Bridge opens with the current computer's entry (platform,
   name, presence), in a card of its own under the caption, as on desktop, above

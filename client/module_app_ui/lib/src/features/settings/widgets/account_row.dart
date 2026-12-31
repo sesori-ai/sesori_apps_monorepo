@@ -28,7 +28,7 @@ class const AccountRow({
       iconDot: null,
       leading: const PregoAvatarUser(),
       leadingWidth: 40,
-      title: hasUsername ? Text(username, overflow: TextOverflow.ellipsis) : provider,
+      title: hasUsername ? Text(username) : provider,
       subtitle: hasUsername ? provider : null,
       trailing: onTap != null ? const Icon(TablerRegular.chevron_right) : null,
       onTap: onTap,
@@ -46,11 +46,7 @@ class const _ProviderLine({required final AuthProvider provider}) extends Statel
         // The icon takes the colour of the line it leads, title or subtitle.
         Icon(_providerIcon(provider), size: PregoIconSize.sm, color: DefaultTextStyle.of(context).style.color),
         Flexible(
-          child: Text(
-            context.loc.settingsAccountSignedInWith(provider.label),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(context.loc.settingsAccountSignedInWith(provider.label)),
         ),
       ],
     );
