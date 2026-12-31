@@ -104,6 +104,7 @@ class const McpServersSettingsView({
                                     key: ValueKey("mcp-server-${server.id}"),
                                     server: server,
                                     isRemoving: removing.contains(server.id),
+                                    canSignInInBrowser: canSignInInBrowser,
                                     createSignInCubit: createSignInCubit,
                                   ),
                               ],
@@ -126,6 +127,9 @@ class const _ServerRow({
   super.key,
   required final AddedMcpServerSummary server,
   required final bool isRemoving,
+
+  /// Whether the computer can sign in to a server in the browser.
+  required final bool canSignInInBrowser,
   required final McpServerSignInCubit Function({required String serverId}) createSignInCubit,
 }) extends StatelessWidget {
   @override
@@ -149,6 +153,7 @@ class const _ServerRow({
       AddedMcpServerStatus.signInNeeded => (
         switch (server.signIn) {
           AddedMcpServerSignIn.key => loc.settingsMcpServersKeyRefused,
+          AddedMcpServerSignIn.none when canSignInInBrowser => loc.settingsMcpServersSignInWanted,
           AddedMcpServerSignIn.none => loc.settingsMcpServersSignInAsked,
           AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown => loc.settingsMcpServersSignInAgain,
         },
@@ -157,7 +162,12 @@ class const _ServerRow({
       AddedMcpServerStatus.unknown => (loc.settingsMcpServersStatusUnknown, prego.colors.textTertiary),
     };
     final needsBrowserSignIn =
-        server.status == AddedMcpServerStatus.signInNeeded && server.signIn == AddedMcpServerSignIn.browser;
+        server.status == AddedMcpServerStatus.signInNeeded &&
+        switch (server.signIn) {
+          AddedMcpServerSignIn.browser => true,
+          AddedMcpServerSignIn.none => canSignInInBrowser,
+          AddedMcpServerSignIn.key || AddedMcpServerSignIn.unknown => false,
+        };
     // Beside a button, large text would break within words.
     final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final signInButton = PregoButtonsSolid(

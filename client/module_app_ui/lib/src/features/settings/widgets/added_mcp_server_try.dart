@@ -237,26 +237,30 @@ class const AddedMcpServerStartButton({
 }
 
 class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton> {
-  /// How long the button stays busy once the page's host shows, so the second
-  /// tap of a double tap never opens a page the user hasn't seen the host of.
-  static const Duration _hostsSeenAfter = Duration(seconds: 1);
+  /// How long the button stays busy once it opens the page, or opens it again.
+  /// So the second tap of a double tap never opens a page the user hasn't seen
+  /// the host of, nor the same page twice.
+  static const Duration _busyFor = Duration(seconds: 1);
 
-  /// Runs while the host has only just come up.
-  Timer? _hostsNew;
-
-  bool get _showsHosts => widget.signIn?.phase is AddedMcpSignInElsewhere;
+  /// Runs while the button has only just changed what it opens.
+  Timer? _changed;
 
   @override
   void didUpdateWidget(AddedMcpServerStartButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_showsHosts || oldWidget.signIn?.phase is AddedMcpSignInElsewhere) return;
-    _hostsNew?.cancel();
-    _hostsNew = Timer(_hostsSeenAfter, () => setState(() {}));
+    final hasChanged = switch (widget.signIn?.phase) {
+      AddedMcpSignInElsewhere() => oldWidget.signIn?.phase is! AddedMcpSignInElsewhere,
+      AddedMcpSignInInBrowser() => oldWidget.signIn?.phase is! AddedMcpSignInInBrowser,
+      AddedMcpSignInFinishing() || null => false,
+    };
+    if (!hasChanged) return;
+    _changed?.cancel();
+    _changed = Timer(_busyFor, () => setState(() {}));
   }
 
   @override
   void dispose() {
-    _hostsNew?.cancel();
+    _changed?.cancel();
     super.dispose();
   }
 
@@ -264,21 +268,22 @@ class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton>
   Widget build(BuildContext context) {
     final AddedMcpServerStartButton(:label, :isRunning, :signIn, :onStart, :onOpenPage) = widget;
     final openLabel = switch (signIn?.phase) {
-      AddedMcpSignInElsewhere() => (_hostsNew?.isActive ?? false) ? null : context.loc.mcpSignInOpen,
+      AddedMcpSignInElsewhere() => context.loc.mcpSignInOpen,
       AddedMcpSignInInBrowser() => context.loc.mcpSignInOpenAgain,
       AddedMcpSignInFinishing() || null => null,
     };
+    final isBusy = isRunning && (openLabel == null || (_changed?.isActive ?? false));
     return PregoButtonsSolid(
       label: openLabel ?? label,
       hierarchy: PregoButtonsSolidHierarchy.primary,
       size: PregoButtonsSolidSize.lg,
       fullWidth: true,
       labelWraps: true,
-      isLoading: isRunning && openLabel == null,
-      onPressed: openLabel != null
-          ? onOpenPage
-          : isRunning
+      isLoading: isBusy,
+      onPressed: isBusy
           ? null
+          : openLabel != null
+          ? onOpenPage
           : onStart,
     );
   }

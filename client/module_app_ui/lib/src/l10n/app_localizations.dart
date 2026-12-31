@@ -11854,6 +11854,12 @@ abstract class AppLocalizations {
   /// **'The server no longer answers without a key. Remove it and add it again with one.'**
   String get settingsMcpServersSignInAsked;
 
+  /// Under an added MCP server that worked without a sign-in and now asks for one, beside a Sign in button.
+  ///
+  /// In en, this message translates to:
+  /// **'The server now wants you to sign in'**
+  String get settingsMcpServersSignInWanted;
+
   /// Under an added MCP server whose sign-in ended.
   ///
   /// In en, this message translates to:
@@ -11932,23 +11938,17 @@ abstract class AppLocalizations {
   /// **'Sign in'**
   String get settingsMcpServersSignIn;
 
-  /// Choice of how to sign in to an MCP server: on a page in the browser.
+  /// Quiet button under the address of a new MCP server that opens the field for a key.
   ///
   /// In en, this message translates to:
-  /// **'In the browser'**
-  String get settingsMcpServersSignInBrowser;
+  /// **'Use a key instead'**
+  String get settingsMcpServersUseKey;
 
-  /// Sign-in choice: the user enters a key.
+  /// Quiet button in place of “Use a key instead” that closes the field for a key.
   ///
   /// In en, this message translates to:
-  /// **'With a key'**
-  String get settingsMcpServersSignInKey;
-
-  /// Sign-in choice: the server needs none.
-  ///
-  /// In en, this message translates to:
-  /// **'No sign-in'**
-  String get settingsMcpServersSignInNone;
+  /// **'Try without a key'**
+  String get settingsMcpServersNoKey;
 
   /// Label of the field for an MCP server's key.
   ///
@@ -11962,10 +11962,10 @@ abstract class AppLocalizations {
   /// **'Who can use it'**
   String get settingsMcpServersAccess;
 
-  /// Note on the sheet that adds an MCP server with a sign-in in the browser.
+  /// Note on the sheet that adds an MCP server without a key; the user may have to sign in in the browser.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work. Your sign-in is kept safely on your computer. Agents never see it.'**
+  /// **'Agents send this server what they need for their work. If you sign in, your sign-in is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyBrowser;
 
   /// Note above the button that adds an MCP server with a key.
@@ -11974,16 +11974,10 @@ abstract class AppLocalizations {
   /// **'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyKey;
 
-  /// Note above the button that adds an MCP server without a sign-in.
+  /// Button that tries the new MCP server and goes on to its sign-in when it needs one.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work.'**
-  String get settingsMcpServersPrivacyNone;
-
-  /// Button that opens the MCP server's sign-in page in the browser, to add the server.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue to sign in'**
+  /// **'Continue'**
   String get settingsMcpServersContinue;
 
   /// On the sheet that signs in again to an MCP server.
@@ -12052,13 +12046,13 @@ abstract class AppLocalizations {
   /// **'{server} didn\'t accept this key. Nothing was added. Check it and try again.'**
   String settingsMcpServersKeyNotAccepted(String server);
 
-  /// Error under the sign-in choice of a new MCP server that was tried without a key.
+  /// Error under the key field of a new MCP server that was tried without a key.
   ///
   /// In en, this message translates to:
-  /// **'{server} wants you to sign in. Choose “In the browser”, or “With a key” if it gives out keys.'**
+  /// **'{server} wants you to sign in. This works only if {server} gives you a key.'**
   String settingsMcpServersKeyNeeded(String server);
 
-  /// Error under the address of a new MCP server that was tried without a key.
+  /// Error under the key field of a new MCP server that was tried without a key.
   ///
   /// In en, this message translates to:
   /// **'{server} refused access. Nothing was added. It may need a key.'**
@@ -12121,7 +12115,7 @@ abstract class AppLocalizations {
   /// The server offers no sign-in in the browser that Sesori can use.
   ///
   /// In en, this message translates to:
-  /// **'Sesori can\'t sign in to {server} in the browser. If it offers keys, choose “With a key” and enter one.'**
+  /// **'Sesori can\'t sign in to {server} in the browser. This works only if {server} gives you a key.'**
   String settingsMcpServersSignInUnavailable(String server);
 
   /// The sign-in address is not https or not public.
