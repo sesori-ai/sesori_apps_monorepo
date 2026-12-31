@@ -2222,6 +2222,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filePreviewFailed => 'Couldn’t load this file';
 
   @override
+  String filePreviewMegabytes(String count) {
+    return '$count MB';
+  }
+
+  @override
+  String filePreviewGigabytes(String count) {
+    return '$count GB';
+  }
+
+  @override
+  String filePreviewOverLimit(String name, String size) {
+    return '$name is $size';
+  }
+
+  @override
+  String get filePreviewOverLimitBody => 'Files over 20 MB load only when you ask.';
+
+  @override
+  String filePreviewLoadAnyway(String size) {
+    return 'Load anyway · $size';
+  }
+
+  @override
+  String filePreviewLoaded(String loaded, String total) {
+    return '$loaded of $total';
+  }
+
+  @override
+  String get filePreviewCancel => 'Cancel';
+
+  @override
+  String get filePreviewConnectionLost => 'Connection lost. It goes on by itself once it’s back.';
+
+  @override
+  String get filePreviewChanged => 'It changed on your computer while it was loading.';
+
+  @override
+  String get filePreviewOtherComputer => 'This file is on another computer.';
+
+  @override
+  String get filePreviewTryAgain => 'Try again';
+
+  @override
+  String get filePreviewNoSpacePhone => 'Not enough free space on this phone';
+
+  @override
+  String get filePreviewNoSpaceComputer => 'Not enough free space on this computer';
+
+  @override
+  String filePreviewNoSpaceBody(String name, String size, String free) {
+    return '$name needs $size, and $free are free. Free up some space, then try again.';
+  }
+
+  @override
+  String filePreviewFirstPart(String loaded, String total) {
+    return 'First $loaded of $total';
+  }
+
+  @override
+  String get filePreviewLoadMore => 'Load more';
+
+  @override
   String get sessionDetailImageOpen => 'Open image';
 
   @override

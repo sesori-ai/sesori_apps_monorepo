@@ -44,6 +44,8 @@ import 'package:sesori_desktop/core/platform/desktop_firebase_analytics.dart'
     as _i286;
 import 'package:sesori_desktop/core/platform/desktop_firebase_sdk.dart'
     as _i644;
+import 'package:sesori_desktop/core/platform/desktop_free_disk_space.dart'
+    as _i1065;
 import 'package:sesori_desktop/core/platform/desktop_installed_app_build_source.dart'
     as _i1050;
 import 'package:sesori_desktop/core/platform/desktop_lifecycle_observer.dart'
@@ -140,6 +142,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.singleton<_i948.LifecycleSource>(() => _i670.DesktopLifecycleObserver());
+    gh.lazySingleton<_i948.FreeDiskSpace>(
+      () => const _i1065.DesktopFreeDiskSpace(),
+    );
     gh.lazySingleton<_i316.LaunchAtLogin>(() => _i122.IoLaunchAtLogin());
     gh.lazySingleton<_i316.SystemTray>(
       () => _i81.FlutterSystemTray(),

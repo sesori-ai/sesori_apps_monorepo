@@ -24,6 +24,7 @@ import "../../../widgets/top_bar_leading_clearance.dart";
 import "../session_detail_presentation_scope.dart";
 import "../widgets/image_attachment_viewer.dart";
 import "../widgets/push_transient_route.dart";
+import "large_file_views.dart";
 
 const _openDuration = Duration(milliseconds: 320);
 const _closeDuration = Duration(milliseconds: 240);
@@ -158,7 +159,9 @@ class _FilePreviewRoute({
 
 /// A read-only view of one file from the bridge's computer: highlighted text
 /// with line numbers, rendered Markdown or HTML with a source toggle, a PDF, or
-/// a video. An image takes the whole page as the image viewer. Every other outcome is a one-line
+/// a video. An image takes the whole page as the image viewer. A file over the
+/// preview limit says its size and loads on request; a long text shows its
+/// first part, with a bar to load more. Every other outcome is a one-line
 /// message. Web and mail links in the file open through [openExternalLink].
 class const FilePreviewScreen({
   super.key,
@@ -219,7 +222,14 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewLoading() ||
       FilePreviewShowsImage() ||
       FilePreviewShowsPdf() ||
+      FilePreviewShowsPdfFile() ||
       FilePreviewShowsVideo() ||
+      // Part of a page or document would not render as it should.
+      FilePreviewShowsLongText() ||
+      FilePreviewOverLimit() ||
+      FilePreviewLoadingAnyway() ||
+      FilePreviewInterrupted() ||
+      FilePreviewNeedsSpace() ||
       FilePreviewUnavailable() => null,
     };
     final page = switch (state) {
@@ -231,7 +241,13 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
       FilePreviewLoading() ||
       FilePreviewShowsText() ||
       FilePreviewShowsPdf() ||
+      FilePreviewShowsPdfFile() ||
       FilePreviewShowsVideo() ||
+      FilePreviewShowsLongText() ||
+      FilePreviewOverLimit() ||
+      FilePreviewLoadingAnyway() ||
+      FilePreviewInterrupted() ||
+      FilePreviewNeedsSpace() ||
       FilePreviewUnavailable() => Material(
         color: Theme.of(context).scaffoldBackgroundColor,
         // Clear of a cutout or, on a foldable, the clock beside the page.
@@ -245,7 +261,7 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
                 reference: widget.reference,
                 onClose: widget.onClose,
                 actions: [
-                  if (state case FilePreviewShowsText(:final content)) ...[
+                  if (state case FilePreviewShowsText(:final content) || FilePreviewShowsLongText(:final content)) ...[
                     if (rendering != null)
                       IconButton(
                         key: const Key("file-preview-source-toggle"),
@@ -332,8 +348,47 @@ class _FilePreviewScreenState() extends State<FilePreviewScreen> {
     FilePreviewShowsText(:final content) => _source(content: content),
     // The image viewer takes the whole page instead.
     FilePreviewShowsImage() => const SizedBox.shrink(),
-    FilePreviewShowsPdf(:final bytes) => _PdfPreview(bytes: bytes, path: widget.reference.absolutePath),
+    FilePreviewShowsPdf(:final bytes) => _PdfPreview(
+      document: PdfDocumentRefData(
+        bytes,
+        sourceName: widget.reference.absolutePath,
+        // pdfrx shares one open document per key while a viewer shows it, so the
+        // key holds this load's bytes: an edited file read again while an
+        // earlier preview of it is still closing gets its own document.
+        key: PdfDocumentRefKey(widget.reference.absolutePath, [bytes]),
+      ),
+      path: widget.reference.absolutePath,
+    ),
+    // Each load has its own file.
+    FilePreviewShowsPdfFile(:final filePath) => _PdfPreview(
+      document: PdfDocumentRefFile(filePath),
+      path: widget.reference.absolutePath,
+    ),
     FilePreviewShowsVideo(:final pagePath) => _VideoPreview(pagePath: pagePath),
+    final FilePreviewShowsLongText text => LongTextView(
+      text: text,
+      onLoadMore: context.read<FilePreviewCubit>().loadMore,
+      source: _source(content: text.content),
+    ),
+    FilePreviewOverLimit(:final byteLength) => LargeFileOffer(
+      fileName: widget.reference.fileName,
+      byteLength: byteLength,
+      onLoad: context.read<FilePreviewCubit>().loadAnyway,
+    ),
+    final FilePreviewLoadingAnyway progress => LargeFileProgressView(
+      progress: progress,
+      onCancel: context.read<FilePreviewCubit>().cancelLoading,
+    ),
+    FilePreviewInterrupted(:final reason) => LargeFileInterruptedView(
+      reason: reason,
+      onTryAgain: context.read<FilePreviewCubit>().loadAnyway,
+    ),
+    FilePreviewNeedsSpace(:final byteLength, :final freeBytes) => LargeFileNeedsSpaceView(
+      fileName: widget.reference.fileName,
+      byteLength: byteLength,
+      freeBytes: freeBytes,
+      onTryAgain: context.read<FilePreviewCubit>().loadAnyway,
+    ),
     FilePreviewUnavailable(:final reason) => _UnavailableMessage(reason: reason),
   };
 
@@ -650,7 +705,7 @@ class const _CodePreview({
 
 class _CodePreviewState() extends State<_CodePreview> {
   ScrollController? _controller;
-  (Brightness, TextStyle, TextScaler)? _linesKey;
+  (String, Brightness, TextStyle, TextScaler)? _linesKey;
   _Lines _laidOut = (texts: const [], highlighted: null, widest: 0);
 
   /// The file's lines, cut to [_maxShownLineLength], and the width of the
@@ -668,7 +723,7 @@ class _CodePreviewState() extends State<_CodePreview> {
     required TextScaler textScaler,
     required double charWidth,
   }) {
-    final key = (brightness, style, textScaler);
+    final key = (widget.content, brightness, style, textScaler);
     if (key == _linesKey) return _laidOut;
     _linesKey = key;
     final code = widget.content.replaceAll("\t", "    ");
@@ -959,17 +1014,10 @@ class _ImagePreviewState() extends State<_ImagePreview> {
 /// room at the end to scroll the last page clear of it. A document PDFium
 /// cannot open, such as a broken or password-protected one, shows as a file
 /// that did not load.
-class const _PdfPreview({required final Uint8List bytes, required final String path}) extends StatelessWidget {
+class const _PdfPreview({required final PdfDocumentRef document, required final String path}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PdfViewer(
-    PdfDocumentRefData(
-      bytes,
-      sourceName: path,
-      // pdfrx shares one open document per key while a viewer shows it, so the
-      // key holds this load's bytes: an edited file read again while an
-      // earlier preview of it is still closing gets its own document.
-      key: PdfDocumentRefKey(path, [bytes]),
-    ),
+    document,
     params: PdfViewerParams(
       backgroundColor: context.prego.colors.bgSecondary,
       boundaryMargin: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),

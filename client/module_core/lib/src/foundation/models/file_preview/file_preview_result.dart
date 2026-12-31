@@ -18,6 +18,28 @@ final class const FilePreviewPdfContent({required final Uint8List bytes}) extend
 /// A video, decoded from the bridge's base64.
 final class const FilePreviewVideoContent({required final Uint8List bytes}) extends FilePreviewResult;
 
+/// A file over the preview limit, of [byteLength] bytes, which can be read in
+/// parts.
+final class const FilePreviewOverLimitContent({
+  required final int byteLength,
+  required final LargeFileKind kind,
+}) extends FilePreviewResult;
+
+/// How a file over the preview limit shows once it is loaded.
+sealed class const LargeFileKind();
+
+/// Text shows its first part at once, and more of it on request.
+final class const LargeTextFile() extends LargeFileKind;
+
+/// Shows once all of it is on this device.
+sealed class const LargeMediaFile() extends LargeFileKind;
+
+final class const LargeImageFile({required final String mime}) extends LargeMediaFile;
+
+final class const LargePdfFile() extends LargeMediaFile;
+
+final class const LargeVideoFile() extends LargeMediaFile;
+
 /// The bridge answered but has nothing to show, for [reason].
 final class const FilePreviewContentUnavailable({required final FilePreviewUnavailableReason reason})
     extends FilePreviewResult;

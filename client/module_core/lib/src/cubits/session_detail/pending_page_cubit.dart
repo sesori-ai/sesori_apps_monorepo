@@ -330,6 +330,7 @@ class PendingPageCubit({
       case FilePreviewTextContent() ||
           FilePreviewPdfContent() ||
           FilePreviewVideoContent() ||
+          FilePreviewOverLimitContent() ||
           FilePreviewContentUnavailable() ||
           FilePreviewBridgeTooOld():
         logw("Image $path of page ${_source.pageId} is unavailable: ${preview.runtimeType.toString()}");

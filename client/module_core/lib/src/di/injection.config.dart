@@ -103,10 +103,10 @@ import 'package:sesori_dart_core/src/foundation/io/host_file_client.dart'
     as _i685;
 import 'package:sesori_dart_core/src/foundation/io/plugin_authentication_loopback_server.dart'
     as _i456;
+import 'package:sesori_dart_core/src/foundation/io/preview_file_storage.dart'
+    as _i559;
 import 'package:sesori_dart_core/src/foundation/io/temporary_directory_client.dart'
     as _i682;
-import 'package:sesori_dart_core/src/foundation/io/video_preview_file_storage.dart'
-    as _i318;
 import 'package:sesori_dart_core/src/foundation/models/product_analytics/analytics_runtime_capability.dart'
     as _i684;
 import 'package:sesori_dart_core/src/foundation/platform/active_bridge_locality.dart'
@@ -127,6 +127,8 @@ import 'package:sesori_dart_core/src/foundation/platform/feedback_prompt_config_
     as _i294;
 import 'package:sesori_dart_core/src/foundation/platform/founder_call_config_source.dart'
     as _i1059;
+import 'package:sesori_dart_core/src/foundation/platform/free_disk_space.dart'
+    as _i133;
 import 'package:sesori_dart_core/src/foundation/platform/installed_app_build_source.dart'
     as _i957;
 import 'package:sesori_dart_core/src/foundation/platform/on_device_speech_source.dart'
@@ -306,6 +308,8 @@ import 'package:sesori_dart_core/src/services/installation_analytics_service.dar
     as _i285;
 import 'package:sesori_dart_core/src/services/issue_report_service.dart'
     as _i399;
+import 'package:sesori_dart_core/src/services/large_file_load_service.dart'
+    as _i881;
 import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
     as _i586;
 import 'package:sesori_dart_core/src/services/mcp_service.dart' as _i948;
@@ -658,8 +662,8 @@ extension GetItInjectableX on _i174.GetIt {
         deviceIdStorage: gh<_i407.NotificationPreferencesDeviceIdStorage>(),
       ),
     );
-    gh.lazySingleton<_i318.VideoPreviewFileStorage>(
-      () => _i318.VideoPreviewFileStorage(
+    gh.lazySingleton<_i559.PreviewFileStorage>(
+      () => _i559.PreviewFileStorage(
         temporaryDirectoryClient: gh<_i682.TemporaryDirectoryClient>(),
       ),
     );
@@ -913,12 +917,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),
     );
-    gh.lazySingleton<_i703.FilePreviewRepository>(
-      () => _i703.FilePreviewRepository(
-        api: gh<_i1068.FilesystemApi>(),
-        videoFiles: gh<_i318.VideoPreviewFileStorage>(),
-      ),
-    );
     gh.lazySingleton<_i888.AnalyticsRouteListener>(
       () => _i888.AnalyticsRouteListener(
         routeSource: gh<_i366.RouteSource>(),
@@ -952,12 +950,25 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i703.FilePreviewRepository>(
+      () => _i703.FilePreviewRepository(
+        api: gh<_i1068.FilesystemApi>(),
+        files: gh<_i559.PreviewFileStorage>(),
+        diskSpace: gh<_i133.FreeDiskSpace>(),
+      ),
+    );
     gh.lazySingleton<_i322.AgentsRepository>(
       () => _i322.AgentsRepository(api: gh<_i611.AgentsApi>()),
     );
     gh.lazySingleton<_i7.SessionRepository>(
       () => _i7.SessionRepository(api: gh<_i603.SessionApi>()),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i881.LargeFileLoadService>(
+      () => _i881.LargeFileLoadService(
+        repository: gh<_i703.FilePreviewRepository>(),
+        connection: gh<_i369.ConnectionService>(),
+      ),
     );
     gh.lazySingleton<_i773.HostUpdateRepository>(
       () => _i773.HostUpdateRepository(api: gh<_i848.HostUpdateApi>()),

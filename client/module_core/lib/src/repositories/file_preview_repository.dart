@@ -1,5 +1,6 @@
 import "dart:convert";
 import "dart:isolate";
+import "dart:math" show min;
 import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
@@ -9,20 +10,33 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/filesystem_api.dart";
 import "../capabilities/server_connection/request_computer.dart";
-import "../foundation/io/video_preview_file_storage.dart";
+import "../foundation/io/preview_file_storage.dart";
+import "../foundation/models/file_preview/file_load_event.dart";
 import "../foundation/models/file_preview/file_preview_result.dart";
+import "../foundation/platform/free_disk_space.dart";
+import "../logging/logging.dart";
 
 /// Loads read-only file previews from the connected bridge. Nothing is cached:
-/// each preview reads the file as it is now. A loaded video is staged on disk
-/// for the web view that plays it, until its preview discards it.
+/// each preview reads the file as it is now. A loaded video, or any file over the
+/// preview limit but text, is on disk until its preview discards it.
 @lazySingleton
 class FilePreviewRepository({
   required final FilesystemApi _api,
-  required final VideoPreviewFileStorage _videoFiles,
+  required final PreviewFileStorage _files,
+  required final FreeDiskSpace _diskSpace,
 }) {
+  /// The images the bridge serves, by extension, with their MIME types.
+  static const _imageMimeTypes = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+  };
+
   Future<FilePreviewResult> load({required OnlyComputer computer, required String path}) async {
     return switch (await _api.readFilePreview(path: path, computer: computer)) {
-      SuccessResponse(:final data) => await _resultFor(response: data),
+      SuccessResponse(:final data) => await _resultFor(path: path, response: data),
       // COMPATIBILITY 2026-10-27 (v1.10.2): a bridge without the
       // /filesystem/file route answers 404, while every outcome of a bridge
       // that has it is a 200. Remove once no supported bridge predates the route.
@@ -36,16 +50,107 @@ class FilePreviewRepository({
 
   /// Stages the video [bytes] of the file at [path] beside a page that plays
   /// it, and returns that page's path.
-  Future<String> stageVideo({required String path, required Uint8List bytes}) => _videoFiles.write(
-    bytes: bytes,
-    // The bridge sends only videos whose extension the web views play.
-    extension: path_.extension(path).toLowerCase(),
-  );
+  Future<String> stageVideo({required String path, required Uint8List bytes}) async {
+    final filePath = await createFile(path: path);
+    await appendToFile(filePath: filePath, bytes: bytes);
+    return writeVideoPage(filePath: filePath);
+  }
 
-  /// Deletes a video [stageVideo] staged, with its page.
-  Future<void> discardVideo({required String pagePath}) => _videoFiles.delete(pagePath: pagePath);
+  /// Creates an empty file on this device for the bytes of the file at [path],
+  /// and returns its path.
+  Future<String> createFile({required String path}) =>
+      // A viewer may tell a file's format by its extension.
+      _files.create(extension: path_.extension(path).toLowerCase());
 
-  Future<FilePreviewResult> _resultFor({required FilePreviewResponse response}) async {
+  Future<void> appendToFile({required String filePath, required Uint8List bytes}) =>
+      _files.append(filePath: filePath, bytes: bytes);
+
+  Future<Uint8List> readFile({required String filePath}) => _files.read(filePath: filePath);
+
+  /// Writes a page that plays the video at [filePath], and returns its path.
+  Future<String> writeVideoPage({required String filePath}) => _files.writeVideoPage(filePath: filePath);
+
+  /// Deletes a file [createFile] made, or a video [stageVideo] staged, with
+  /// everything beside it.
+  Future<void> discardFile({required String filePath}) => _files.delete(filePath: filePath);
+
+  /// Deletes the files earlier runs of the app left behind, such as after a
+  /// crash.
+  Future<void> deleteLeftovers() async {
+    try {
+      await _files.deleteLeftovers();
+    } on Object catch (error, stackTrace) {
+      logw("Failed to look for leftover file previews", error, stackTrace);
+    }
+  }
+
+  /// The free space for [createFile]'s files, or null when this device does not
+  /// say.
+  Future<int?> freeBytes() async {
+    try {
+      return await _diskSpace.freeBytes(folder: await _files.root);
+    } on Object catch (error, stackTrace) {
+      logw("Failed to read this device's free space", error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Reads part [part], of [filePartBytes], of the file at [path] on
+  /// [computer].
+  Future<FilePartResult> readPart({
+    required OnlyComputer computer,
+    required String path,
+    required int part,
+  }) async {
+    switch (await _api.readFilePart(computer: computer, path: path, part: part)) {
+      case SuccessResponse(data: FilePartContent(:final base64, :final byteLength, :final changeMark)):
+        final Uint8List bytes;
+        try {
+          bytes = base64Decode(base64);
+        } on FormatException catch (error, stackTrace) {
+          loge("Failed to decode part $part of $path", error, stackTrace);
+          return const FileLoadStopped(reason: FileLoadStopReason.failed);
+        }
+        final start = part * filePartBytes;
+        // Cut short, or past the end: the file shrank while it was read.
+        if (bytes.length != min(filePartBytes, byteLength - start)) return FileLoadChanged(byteLength: byteLength);
+        return FileLoadPart(
+          bytes: bytes,
+          loadedBytes: start + bytes.length,
+          byteLength: byteLength,
+          changeMark: changeMark,
+        );
+      case SuccessResponse(data: FilePartWithinLimit()):
+        return const FileLoadWithinLimit();
+      case SuccessResponse(data: FilePartMissing()):
+        return const FileLoadStopped(reason: FileLoadStopReason.missing);
+      case SuccessResponse(data: FilePartUnsupported()):
+        return const FileLoadStopped(reason: FileLoadStopReason.unsupported);
+      case SuccessResponse(data: FilePartDenied()):
+        return const FileLoadStopped(reason: FileLoadStopReason.denied);
+      case ErrorResponse(error: DartHttpClientError(innerError: OtherComputerConnectedException())):
+        return const FileLoadStopped(reason: FileLoadStopReason.otherComputer);
+      // The request or its answer got lost on the way.
+      case ErrorResponse(error: DartHttpClientError(:final innerError)):
+        logw("Lost part $part of $path", innerError);
+        return const FileLoadConnectionLost();
+      case ErrorResponse(:final error):
+        loge("Failed to load part $part of $path", error, error.stackTrace);
+        return const FileLoadStopped(reason: FileLoadStopReason.failed);
+    }
+  }
+
+  LargeFileKind _kindOf({required String path}) {
+    final extension = path_.extension(path).toLowerCase();
+    if (_imageMimeTypes[extension] case final mime?) return LargeImageFile(mime: mime);
+    return switch (extension) {
+      ".pdf" => const LargePdfFile(),
+      ".mp4" || ".m4v" || ".mov" => const LargeVideoFile(),
+      _ => const LargeTextFile(),
+    };
+  }
+
+  Future<FilePreviewResult> _resultFor({required String path, required FilePreviewResponse response}) async {
     switch (response) {
       case FilePreviewText(:final content):
         return FilePreviewTextContent(content: content);
@@ -69,6 +174,12 @@ class FilePreviewRepository({
         }
       case FilePreviewMissing():
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.missing);
+      case FilePreviewTooLarge(:final byteLength?):
+        return FilePreviewOverLimitContent(
+          byteLength: byteLength,
+          kind: _kindOf(path: path),
+        );
+      // A bridge that sends no size can't read the file in parts either.
       case FilePreviewTooLarge():
         return const FilePreviewContentUnavailable(reason: FilePreviewUnavailableReason.tooLarge);
       case FilePreviewUnsupported():

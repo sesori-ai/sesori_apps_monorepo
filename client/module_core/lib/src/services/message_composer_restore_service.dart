@@ -86,6 +86,7 @@ class MessageComposerRestoreService({
           FilePreviewImageContent() ||
           FilePreviewPdfContent() ||
           FilePreviewVideoContent() ||
+          FilePreviewOverLimitContent() ||
           FilePreviewContentUnavailable() ||
           FilePreviewBridgeTooOld():
         break;

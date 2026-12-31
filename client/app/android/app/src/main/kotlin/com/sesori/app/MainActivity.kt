@@ -21,6 +21,7 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
     private var onDeviceSpeechService: OnDeviceSpeechService? = null
     private var appReviewService: AppReviewService? = null
     private var documentPickerService: DocumentPickerService? = null
+    private var diskSpaceService: DiskSpaceService? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +50,12 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
             channel = MethodChannel(
                 flutterEngine.dartExecutor.binaryMessenger,
                 DocumentPickerService.channelName,
+            ),
+        )
+        diskSpaceService = DiskSpaceService(
+            channel = MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                DiskSpaceService.channelName,
             ),
         )
     }
@@ -82,6 +89,8 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
         appReviewService = null
         documentPickerService?.dispose()
         documentPickerService = null
+        diskSpaceService?.dispose()
+        diskSpaceService = null
         flutterEngine?.renderer?.removeIsDisplayingFlutterUiListener(this)
         super.onDestroy()
     }

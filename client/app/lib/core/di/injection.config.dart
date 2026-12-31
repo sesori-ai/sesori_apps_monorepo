@@ -34,6 +34,8 @@ import 'package:sesori_mobile/core/platform/app_lifecycle_observer.dart'
 import 'package:sesori_mobile/core/platform/app_settings_client.dart' as _i273;
 import 'package:sesori_mobile/core/platform/application_support_directory_client.dart'
     as _i441;
+import 'package:sesori_mobile/core/platform/channel_free_disk_space.dart'
+    as _i299;
 import 'package:sesori_mobile/core/platform/channel_on_device_speech_source.dart'
     as _i140;
 import 'package:sesori_mobile/core/platform/crashlytics_failure_reporter.dart'
@@ -204,6 +206,9 @@ extension GetItInjectableX on _i174.GetIt {
         plugin: gh<_i163.FlutterLocalNotificationsPlugin>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i948.FreeDiskSpace>(
+      () => const _i299.ChannelFreeDiskSpace(),
     );
     gh.lazySingleton<_i903.PersistenceDirectory>(
       () => _i512.FlutterPersistenceDirectory(
