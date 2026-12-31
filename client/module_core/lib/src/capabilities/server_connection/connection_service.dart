@@ -96,6 +96,11 @@ class ConnectionService(
   final RelayRequestIdGenerator _requestIdGenerator = RelayRequestIdGenerator();
   int _authRetryCount = 0;
   Duration _relayReconnectBackoff = const Duration(seconds: 1);
+  Timer? _bridgeOfflineRetryTimer;
+  // When a bridge that came online last made this reconnect, and how long the
+  // next such reconnect waits if it follows soon.
+  DateTime? _lastOnlineReconnectAt;
+  Duration _onlineReconnectBackoff = const Duration(seconds: 1);
   // Last health the bridge reported. Resumed reconnects skip the
   // /global/health round-trip, so this is reused to keep the degraded
   // filesystem-access warning stable across reconnects instead of clearing it.
@@ -110,6 +115,14 @@ class ConnectionService(
   DateTime? _droppedAt;
 
   static const _maxRelayReconnectBackoff = Duration(seconds: 30);
+
+  /// How often a connection parked offline is made anew, in case the relay's
+  /// notice that the bridge came online never arrived.
+  static const _bridgeOfflineRetryInterval = Duration(minutes: 1);
+
+  /// Reconnects for a bridge that came online count as in a row up to this far
+  /// apart: longer than [_maxRelayReconnectBackoff] with its jitter.
+  static const _onlineReconnectWindow = Duration(minutes: 1);
 
   /// Once the app has been backgrounded longer than this, the relay has very
   /// likely already closed our phone socket: it pings every 30s with a 15s
@@ -391,12 +404,15 @@ class ConnectionService(
           return _RelayConnectFailed(closeCode: relayClient.lastCloseCode);
         }
         _logRelayConnected(detail: "bridge offline");
-        _status.add(ConnectionStatus.bridgeOffline(config: config));
+        final parked = ConnectionStatus.bridgeOffline(config: config);
+        // Still offline after a retry is no news.
+        if (_status.value != parked) _status.add(parked);
+        _scheduleBridgeOfflineRetry();
         // The bridge can come online between the relay's offline notice and the
         // watcher above. That notice does not come again.
         if (relayClient.lastBridgeStatus == BridgeStatus.online) {
           logd("Bridge came online while parking — reconnecting to establish encryption");
-          unawaited(_reconnectRelayWithRefresh(config, immediate: true));
+          _reconnectForOnlineBridge(config: config);
         }
         return const _RelayConnected();
       }
@@ -642,16 +658,13 @@ class ConnectionService(
               } else {
                 logd("Bridge came back online — reconnecting to re-establish encryption");
               }
-              // immediate: the bridge is provably present and the parked (or
-              // stale) socket needs replacing now, so skip the reconnect backoff
-              // delay. Backoff still applies to genuinely failed retries, so a
-              // flapping bridge is not hammered.
-              unawaited(_reconnectRelayWithRefresh(config, immediate: true));
+              _reconnectForOnlineBridge(config: config);
             }
           case BridgeStatus.offline:
             if (_status.value is ConnectionConnected) {
               logd("Bridge went offline — entering bridge offline state");
               _status.add(ConnectionStatus.bridgeOffline(config: config));
+              _scheduleBridgeOfflineRetry();
             }
         }
       },
@@ -660,6 +673,45 @@ class ConnectionService(
       },
     );
   }
+
+  /// Replaces the parked or stale socket of a bridge that just came online. The
+  /// bridge is provably present, so the first time skips the reconnect delay.
+  /// Every further one soon after waits, twice as long each time: a bridge that
+  /// keeps going offline and online must not make the app reconnect in a loop.
+  void _reconnectForOnlineBridge({required ServerConnectionConfig config}) {
+    // One already waits, and starting its delay again could put it off for good.
+    if (_reconnectDelayCompleter != null) return;
+    final now = _clock();
+    final last = _lastOnlineReconnectAt;
+    _lastOnlineReconnectAt = now;
+    if (last == null || now.difference(last) > _onlineReconnectWindow) {
+      _onlineReconnectBackoff = const Duration(seconds: 1);
+      unawaited(_reconnectRelayWithRefresh(config, immediate: true));
+      return;
+    }
+    _relayReconnectBackoff = _onlineReconnectBackoff;
+    _onlineReconnectBackoff = _doubled(_onlineReconnectBackoff);
+    unawaited(_reconnectRelayWithRefresh(config));
+  }
+
+  /// The relay says once that a bridge came online; when that notice is lost,
+  /// nothing else ends [ConnectionBridgeOffline]. So a parked connection is made
+  /// anew once in a while, which stays parked without a status change while the
+  /// bridge is still away. Without a target no computer was ever connected, and
+  /// there is nothing to wait for.
+  void _scheduleBridgeOfflineRetry() {
+    _bridgeOfflineRetryTimer?.cancel();
+    _bridgeOfflineRetryTimer = Timer(_bridgeOfflineRetryInterval, () {
+      if (_isInBackground) return;
+      if (_status.value case ConnectionBridgeOffline(:final config) when config.bridgeId != null) {
+        logd("Bridge still offline — connecting anew in case its return was missed");
+        unawaited(_reconnectRelayWithRefresh(config, immediate: true));
+      }
+    });
+  }
+
+  static Duration _doubled(Duration backoff) =>
+      Duration(milliseconds: min(backoff.inMilliseconds * 2, _maxRelayReconnectBackoff.inMilliseconds));
 
   void _forwardBridgePresence({required RelayClient relayClient}) {
     _bridgePresenceSubscription = relayClient.bridgePresence.listen(
@@ -872,7 +924,10 @@ class ConnectionService(
         (status is ConnectionLost && status.reason == ConnectionLostReason.dropped) ||
         status is ConnectionReconnecting ||
         connectionLikelyStale;
-    if (!needsReconnect) return;
+    if (!needsReconnect) {
+      if (status is ConnectionBridgeOffline) _scheduleBridgeOfflineRetry();
+      return;
+    }
 
     logd("App resumed — triggering reconnect (status=${status.runtimeType}, backgrounded=$backgroundedFor)");
     // Detach the likely-dead socket immediately so requests fired right after
@@ -964,6 +1019,7 @@ class ConnectionService(
     // wakes from an await boundary below sees it has been superseded and bails —
     // keeping two attempts from opening relay sockets concurrently.
     final attemptId = ++_reconnectAttemptId;
+    _bridgeOfflineRetryTimer?.cancel();
 
     void handleFailure({required int? closeCode}) {
       if (attemptId != _reconnectAttemptId) return;
@@ -978,14 +1034,13 @@ class ConnectionService(
         return;
       }
 
-      _relayReconnectBackoff = Duration(
-        milliseconds: min(
-          _relayReconnectBackoff.inMilliseconds * 2,
-          _maxRelayReconnectBackoff.inMilliseconds,
-        ),
-      );
+      _relayReconnectBackoff = _doubled(_relayReconnectBackoff);
       logw("Relay reconnect failed; retrying automatically");
-      _status.add(ConnectionStatus.reconnecting(config: config));
+      // One that started from a parked connection stays "Bridge disconnected",
+      // so a failed retry doesn't flash another status.
+      if (_status.value is! ConnectionBridgeOffline) {
+        _status.add(ConnectionStatus.reconnecting(config: config));
+      }
       unawaited(_reconnectRelayWithRefresh(config));
     }
 
@@ -1076,6 +1131,7 @@ class ConnectionService(
   }
 
   void _cancelReconnectDelay() {
+    _bridgeOfflineRetryTimer?.cancel();
     _reconnectTimer?.cancel();
     if (_reconnectDelayCompleter case final completer? when !completer.isCompleted) {
       completer.complete();
