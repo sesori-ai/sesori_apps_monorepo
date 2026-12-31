@@ -9,6 +9,7 @@ import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 
 const _chat = "ses_sesori";
+const _otherChat = "ses_sesori_too";
 const _agentChat = "ses_agent";
 
 void main() {
@@ -249,10 +250,13 @@ void main() {
 
   test("nothing is compared once a stop is over, so the store can close", () async {
     await service.dispose();
-    await import(
-      messages: [_reply(id: "a1", text: "zebrafinch")],
-      syncedAt: 100,
-    );
+    for (final sessionId in [_chat, _otherChat]) {
+      await import(
+        messages: [for (var index = 1; index <= 600; index++) _reply(id: "m$index", text: "bread $index")],
+        syncedAt: 100,
+        sessionId: sessionId,
+      );
+    }
 
     service = createService()..start();
     await service.dispose();
@@ -285,11 +289,11 @@ void main() {
 
 class const _Agents() extends FakeSesoriAgents {
   @override
-  Set<String> get pivotSessionIds => const {_chat, _agentChat};
+  Set<String> get pivotSessionIds => const {_chat, _otherChat, _agentChat};
 
   @override
   SesoriAgentRole? roleOfSession({required String sessionId}) => switch (sessionId) {
-    _chat => SesoriAgentRole.orchestrator,
+    _chat || _otherChat => SesoriAgentRole.orchestrator,
     _agentChat => SesoriAgentRole.agent,
     _ => null,
   };
