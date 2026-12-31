@@ -143,11 +143,12 @@ String toString() {
 
 
 class HostUpdateShown implements HostUpdateState {
-  const HostUpdateShown({required this.status, required this.requesting});
+  const HostUpdateShown({required this.status, required this.requesting, required this.notRestarted});
   
 
  final  HostUpdateStatus status;
  final  bool requesting;
+ final  bool notRestarted;
 
 /// Create a copy of HostUpdateState
 /// with the given fields replaced by the non-null parameter values.
@@ -159,18 +160,18 @@ $HostUpdateShownCopyWith<HostUpdateShown> get copyWith => _$HostUpdateShownCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateShown&&(identical(other.status, status) || other.status == status)&&(identical(other.requesting, requesting) || other.requesting == requesting));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is HostUpdateShown&&(identical(other.status, status) || other.status == status)&&(identical(other.requesting, requesting) || other.requesting == requesting)&&(identical(other.notRestarted, notRestarted) || other.notRestarted == notRestarted));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,requesting);
+    return Object.hash(runtimeType,status,requesting,notRestarted);
 }
 
 @override
 String toString() {
-    return 'HostUpdateState.shown(status: $status, requesting: $requesting)';
+    return 'HostUpdateState.shown(status: $status, requesting: $requesting, notRestarted: $notRestarted)';
 }
 
 
@@ -181,7 +182,7 @@ abstract mixin class $HostUpdateShownCopyWith<$Res> implements $HostUpdateStateC
   factory $HostUpdateShownCopyWith(HostUpdateShown value, $Res Function(HostUpdateShown) _then) = _$HostUpdateShownCopyWithImpl;
 @useResult
 $Res call({
- HostUpdateStatus status, bool requesting
+ HostUpdateStatus status, bool requesting, bool notRestarted
 });
 
 
@@ -198,10 +199,11 @@ class _$HostUpdateShownCopyWithImpl<$Res>
 
 /// Create a copy of HostUpdateState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? status = null,Object? requesting = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? status = null,Object? requesting = null,Object? notRestarted = null,}) {
   return _then(HostUpdateShown(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as HostUpdateStatus,requesting: null == requesting ? _self.requesting : requesting // ignore: cast_nullable_to_non_nullable
+as bool,notRestarted: null == notRestarted ? _self.notRestarted : notRestarted // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

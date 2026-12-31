@@ -33,8 +33,8 @@ class HostRestartService({
   /// How long "Updated to …" stays.
   static const Duration updatedHold = Duration(seconds: 10);
 
-  /// How long a restart waits for the bridge to go before it is dropped and
-  /// the update offered again.
+  /// How long a restart waits for the bridge to go before it counts as never
+  /// happened and the update is offered again.
   static const Duration stoppingTimeout = Duration(seconds: 60);
 
   final BehaviorSubject<HostRestart?> _restart = BehaviorSubject<HostRestart?>.seeded(null);
@@ -57,11 +57,12 @@ class HostRestartService({
     _statuses = _connectionService.status.listen(_onStatus);
   }
 
-  /// The restart under way or just finished; null when none is.
+  /// The restart under way, just finished or never happened; null otherwise.
   ValueStream<HostRestart?> get restart => _restart.stream;
 
   /// Asks the connected bridge to restart into its installed [version].
   Future<HostRestartResult> request({required OnlyComputer computer, required String version}) async {
+    if (_restart.value is HostRestartNotRestarted) _end();
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
     final attempt = _attempts;
     final result = await _repository.requestRestart(computer: computer);
@@ -103,7 +104,7 @@ class HostRestartService({
     }
     switch (status) {
       case ConnectionBridgeOffline():
-        _advance(stage: HostRestartStage.starting);
+        if (!_advance(stage: HostRestartStage.starting) && _restart.value is HostRestartNotRestarted) _end();
       case ConnectionReconnecting():
         _advance(stage: HostRestartStage.reconnecting);
       case ConnectionConnected():
@@ -149,8 +150,8 @@ class HostRestartService({
   void _abandon() {
     if (_restart.value case HostRestartRunning(:final bridgeId)) {
       _bridgeRestartTracker.markAbandoned(bridgeId: bridgeId);
+      _restart.add(HostRestart.notRestarted(bridgeId: bridgeId));
     }
-    _end();
   }
 
   void _end() {

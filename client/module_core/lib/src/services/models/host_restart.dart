@@ -29,4 +29,8 @@ sealed class HostRestart with _$HostRestart {
   /// The bridge came back and its fresh health reports [version]; shown for
   /// a moment.
   const factory updated({required String bridgeId, required String version}) = HostRestartUpdated;
+
+  /// The bridge accepted the restart but never went. It stays until the next
+  /// try or until the bridge goes offline.
+  const factory notRestarted({required String bridgeId}) = HostRestartNotRestarted;
 }

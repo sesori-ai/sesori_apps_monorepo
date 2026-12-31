@@ -63,6 +63,15 @@ class const HostUpdateRow({
         true,
         const _AlreadyChecking(),
       ),
+      HostUpdateShown(status: HostUpdateInstalled(:final version, restartable: true), notRestarted: true) => (
+        loc.settingsHostRestartNotRestarted(
+          context.select((ComputerSwitcherCubit cubit) => cubit.state.currentName) ??
+              loc.settingsHostRestartSheetThatComputer,
+        ),
+        chevron,
+        false,
+        _OpenRestartSheet(version: version, restartable: true),
+      ),
       HostUpdateShown(:final status) => _forStatus(loc: loc, status: status, chevron: chevron),
       // Each stage of the restart names itself; the row has nothing to do
       // until it is over.

@@ -21,7 +21,7 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 class _MockBridgeKindCubit() extends MockCubit<BridgeKind?> implements BridgeKindCubit;
 
 HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false}) =>
-    HostUpdateState.shown(status: status, requesting: requesting);
+    HostUpdateState.shown(status: status, requesting: requesting, notRestarted: false);
 
 void main() {
   setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
@@ -115,18 +115,25 @@ void main() {
 
   const manualSteps = <String, HostUpdateState>{
     "Update the bridge to check from here": HostUpdateState.bridgeTooOld(),
-    "Couldn't read the update status": HostUpdateState.shown(status: HostUpdateStatus.unknown(), requesting: false),
+    "Couldn't read the update status": HostUpdateState.shown(
+      status: HostUpdateStatus.unknown(),
+      requesting: false,
+      notRestarted: false,
+    ),
     "This is a development build, so it doesn't update itself": HostUpdateState.shown(
       status: HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.developmentBuild),
       requesting: false,
+      notRestarted: false,
     ),
     "This bridge wasn't set up by the installer, so it can't update itself": HostUpdateState.shown(
       status: HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.notManagedInstall),
       requesting: false,
+      notRestarted: false,
     ),
     "This bridge runs straight from its npm package, so it can't update itself": HostUpdateState.shown(
       status: HostUpdateStatus.cannotUpdate(reason: HostUpdateBlocker.npmPackagePayload),
       requesting: false,
+      notRestarted: false,
     ),
   };
   for (final MapEntry(key: subtitle, value: state) in manualSteps.entries) {
@@ -285,6 +292,7 @@ void main() {
     const restartable = HostUpdateState.shown(
       status: HostUpdateStatus.installed(version: "2.4.0", restartable: true),
       requesting: false,
+      notRestarted: false,
     );
 
     testWidgets("offers the restart only once an update is installed", (tester) async {
@@ -296,6 +304,24 @@ void main() {
       expect(find.textContaining("systemd starts the bridge again on the new version"), findsOneWidget);
       expect(find.text("In the bridge's terminal, press Ctrl+C, then run:"), findsNothing);
 
+      await tester.tap(find.byKey(const Key("host_restart_now")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
+    });
+
+    testWidgets("a restart that never happened says so and can be tried again", (tester) async {
+      when(() => cubit.restart(computer: any(named: "computer"))).thenAnswer((_) async => HostRestartResult.accepted);
+      await pumpRow(
+        tester,
+        state: const HostUpdateState.shown(
+          status: HostUpdateStatus.installed(version: "2.4.0", restartable: true),
+          requesting: false,
+          notRestarted: true,
+        ),
+      );
+
+      expect(shownSubtitle(tester), "The bridge didn't restart. Try again, or restart it on Studio Mac.");
+      await tapRow(tester);
       await tester.tap(find.byKey(const Key("host_restart_now")));
       await tester.pumpAndSettle();
       verify(() => cubit.restart(computer: any(named: "computer"))).called(1);

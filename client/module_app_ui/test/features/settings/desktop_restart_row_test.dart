@@ -8,6 +8,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_app_ui/src/features/settings/widgets/desktop_restart_row.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -20,8 +21,10 @@ class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState
 
 const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42);
 
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+
 DesktopRestartOfferState _ready({required int running, required bool busy}) =>
-    DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy);
+    DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy, notRestarted: false);
 
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
     DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
@@ -35,10 +38,20 @@ void main() {
   setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
 
   late _MockDesktopRestartOfferCubit cubit;
+  late _MockComputerSwitcherCubit computers;
   late StreamController<DesktopRestartOfferState> states;
 
   setUp(() {
     cubit = _MockDesktopRestartOfferCubit();
+    computers = _MockComputerSwitcherCubit();
+    when(() => computers.state).thenReturn(
+      ComputerSwitcherState(
+        computers: [testBridgeSummary(id: "bridge", name: "Studio Mac")],
+        targetId: "bridge",
+        localId: null,
+        waitingCounts: const {},
+      ),
+    );
     states = StreamController<DesktopRestartOfferState>.broadcast();
     addTearDown(states.close);
   });
@@ -52,8 +65,11 @@ void main() {
   }
 
   Future<void> pumpRow(WidgetTester tester, {required bool offline}) => tester.pumpWidget(
-    BlocProvider<DesktopRestartOfferCubit>.value(
-      value: cubit,
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<DesktopRestartOfferCubit>.value(value: cubit),
+        BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+      ],
       child: MaterialApp(
         theme: buildPregoThemeData(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -83,6 +99,20 @@ void main() {
 
   double dotScale(WidgetTester tester) =>
       tester.widget<AnimatedScale>(find.byKey(const Key("settings-update-dot"))).scale;
+
+  testWidgets("a restart that never happened says so until the next try", (tester) async {
+    stubState(
+      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+    );
+    await pumpRow(tester, offline: false);
+    expect(shown("Sesori Desktop didn't restart. Try again, or restart it on Studio Mac."), findsOneWidget);
+    expect(find.text("Sesori Desktop 1.11.0 (build 42) is ready"), findsNothing);
+    // The offer itself stays, dot included.
+    expect(dotScale(tester), 1);
+
+    await emit(tester, _restarting(stage: _stopping));
+    expect(find.textContaining("didn't restart"), findsNothing);
+  });
 
   testWidgets("a ready update names its build and opens the confirm sheet", (tester) async {
     stubState(_ready(running: 2, busy: false));

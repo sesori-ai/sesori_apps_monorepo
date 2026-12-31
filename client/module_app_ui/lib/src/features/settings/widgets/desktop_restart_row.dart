@@ -29,8 +29,13 @@ class const DesktopRestartRow({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final (String? subtitle, Widget? trailing, bool busy, VoidCallback? onTap) = switch (offer) {
-      DesktopRestartOfferReady(:final update, :final busy) => (
-        loc.settingsDesktopRestartReady(_versionLabel(loc: loc, update: update)),
+      DesktopRestartOfferReady(:final update, :final busy, :final notRestarted) => (
+        notRestarted
+            ? loc.settingsDesktopRestartNotRestarted(
+                context.select((ComputerSwitcherCubit cubit) => cubit.state.currentName) ??
+                    loc.settingsHostRestartSheetThatComputer,
+              )
+            : loc.settingsDesktopRestartReady(_versionLabel(loc: loc, update: update)),
         const Icon(TablerRegular.chevron_right, key: ValueKey("chevron")),
         busy,
         () => unawaited(_openSheet(context: context)),
@@ -88,7 +93,7 @@ class const DesktopRestartRow({
       DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <String>[],
     };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
-    return PregoGroupedRow(
+    final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("desktop_restart_setting"),
       icon: offer is DesktopRestartOfferUpdated ? TablerRegular.circle_check : TablerRegular.rotate_clockwise,
@@ -118,6 +123,10 @@ class const DesktopRestartRow({
       ),
       onTap: offline ? null : onTap,
     );
+    // The line about a restart that never happened can take more room, so the
+    // row grows instead of jumping.
+    if (context.isReducedMotion) return row;
+    return AnimatedSize(duration: _switchDuration, alignment: AlignmentDirectional.topStart, child: row);
   }
 
   /// Every line a restart into [update] can show.

@@ -19,8 +19,13 @@ sealed class HostUpdateState with _$HostUpdateState {
 
   /// The bridge's [status], as its `GET` and `hostUpdate.changed` events
   /// report it. [requesting] while a check request from here is on its way;
-  /// it never changes [status].
-  const factory shown({required HostUpdateStatus status, required bool requesting}) = HostUpdateShown;
+  /// it never changes [status]. [notRestarted] after an accepted restart never
+  /// happened, until the next try or until the bridge goes offline.
+  const factory shown({
+    required HostUpdateStatus status,
+    required bool requesting,
+    required bool notRestarted,
+  }) = HostUpdateShown;
 
   /// A restart from here into [version], at [stage]; [slow] once it takes
   /// longer than usual.

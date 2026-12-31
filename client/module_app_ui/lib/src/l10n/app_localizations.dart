@@ -1522,6 +1522,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach Sesori Desktop. Try again.'**
   String get settingsDesktopRestartFailed;
 
+  /// Restart to update row after the computer accepted a restart that never happened. Falls back to 'that computer' for the name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop didn\'t restart. Try again, or restart it on {computerName}.'**
+  String settingsDesktopRestartNotRestarted(String computerName);
+
   /// Error toast when withdrawing a scheduled restart failed.
   ///
   /// In en, this message translates to:
@@ -1689,6 +1695,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t restart the bridge. Try again.'**
   String get settingsHostRestartFailed;
+
+  /// Updates row after a command-line bridge accepted a restart that never happened. Falls back to 'that computer' for the name.
+  ///
+  /// In en, this message translates to:
+  /// **'The bridge didn\'t restart. Try again, or restart it on {computerName}.'**
+  String settingsHostRestartNotRestarted(String computerName);
 
   /// Toast when the bridge refused a restart, for example because its service no longer restarts it.
   ///

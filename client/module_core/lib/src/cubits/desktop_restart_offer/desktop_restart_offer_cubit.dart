@@ -69,6 +69,9 @@ class DesktopRestartOfferCubit({
   /// A restart now from here, from its acceptance until a moment after it
   /// came back; none otherwise.
   _Restart? _restart;
+
+  /// Whether the last accepted restart never happened.
+  bool _notRestarted = false;
   Timer? _updatedTimer;
   Timer? _stoppingTimer;
 
@@ -93,20 +96,23 @@ class DesktopRestartOfferCubit({
   Future<DesktopRestartRequestOutcome> restart({
     required OnlyComputer computer,
     required DesktopRestartTiming timing,
-  }) => _request(
-    send: () => _repository.requestRestart(timing: timing, computer: computer),
-    onAccepted: () {
-      if (timing == DesktopRestartTiming.now) {
-        switch (_offer) {
-          case DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update):
-            _startRestart(update: update);
-          case DesktopUpdateOfferNone():
-            break;
+  }) {
+    _notRestarted = false;
+    return _request(
+      send: () => _repository.requestRestart(timing: timing, computer: computer),
+      onAccepted: () {
+        if (timing == DesktopRestartTiming.now) {
+          switch (_offer) {
+            case DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update):
+              _startRestart(update: update);
+            case DesktopUpdateOfferNone():
+              break;
+          }
         }
-      }
-      _logRequested(timing: timing);
-    },
-  );
+        _logRequested(timing: timing);
+      },
+    );
+  }
 
   /// Withdraws a restart that waits for the computer to be idle.
   Future<DesktopRestartRequestOutcome> cancelScheduled() => _request(
@@ -180,11 +186,12 @@ class DesktopRestartOfferCubit({
   }
 
   /// Desktop never went after the restart was accepted: the update is offered
-  /// again, so it can be retried.
+  /// again, saying so, so it can be retried.
   void _abandonRestart() {
     if (isClosed || _restart is! _Restarting) return;
     _stoppingTimer?.cancel();
     _restart = null;
+    _notRestarted = true;
     if (_connectionService.currentStatus.targetBridgeId case final bridgeId?) {
       _bridgeRestartTracker.markAbandoned(bridgeId: bridgeId);
     }
@@ -219,7 +226,9 @@ class DesktopRestartOfferCubit({
       // A reset on a switch leaves no restart to advance.
       case ConnectionBridgeOffline():
         if (targetChanged) _reset();
+        _notRestarted = false;
         _advance(stage: _Stage.installing);
+        _emitState();
       case ConnectionReconnecting():
         if (targetChanged) _reset();
         _advance(stage: _Stage.reconnecting);
@@ -313,6 +322,7 @@ class DesktopRestartOfferCubit({
     _offersRestart = false;
     _busy = false;
     _restart = null;
+    _notRestarted = false;
     _updatedTimer?.cancel();
     _stoppingTimer?.cancel();
     _emitState();
@@ -337,6 +347,7 @@ class DesktopRestartOfferCubit({
           update: update,
           runningSessionCount: _runningSessionCount,
           busy: _busy,
+          notRestarted: _notRestarted,
         ),
         DesktopUpdateOfferRestartWhenIdle(:final update) => DesktopRestartOfferState.scheduled(
           update: update,

@@ -234,17 +234,22 @@ class HostUpdateCubit({
   void _emitState() {
     if (isClosed) return;
     final target = _connectionService.currentStatus.targetBridgeId;
-    emit(switch (_hostRestartService.restart.value) {
+    final restart = _hostRestartService.restart.value;
+    emit(switch (restart) {
       HostRestartRunning(:final bridgeId, :final version, :final stage) when bridgeId == target =>
         HostUpdateState.restarting(version: version, stage: stage, slow: _slow),
       HostRestartUpdated(:final bridgeId, :final version) when bridgeId == target => HostUpdateState.updated(
         version: version,
       ),
-      HostRestartRunning() || HostRestartUpdated() || null => switch (_status) {
+      HostRestartRunning() || HostRestartUpdated() || HostRestartNotRestarted() || null => switch (_status) {
         _ when _bridgeTooOld => const HostUpdateState.bridgeTooOld(),
         _ when _loadFailed => const HostUpdateState.loadFailed(),
         null => const HostUpdateState.hidden(),
-        final status => HostUpdateState.shown(status: status, requesting: _requesting),
+        final status => HostUpdateState.shown(
+          status: status,
+          requesting: _requesting,
+          notRestarted: restart is HostRestartNotRestarted && restart.bridgeId == target,
+        ),
       },
     });
   }

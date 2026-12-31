@@ -46,8 +46,8 @@ ConnectionStatus _reconnecting({String bridgeId = "bridge"}) => ConnectionStatus
   config: ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId),
 );
 
-HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false}) =>
-    HostUpdateState.shown(status: status, requesting: requesting);
+HostUpdateState _shown(HostUpdateStatus status, {bool requesting = false, bool notRestarted = false}) =>
+    HostUpdateState.shown(status: status, requesting: requesting, notRestarted: notRestarted);
 
 void main() {
   setUpAll(registerAllFallbackValues);
@@ -481,7 +481,7 @@ void main() {
           expect(cubit.state, restarting(HostRestartStage.stopping));
           async.elapse(const Duration(seconds: 1));
 
-          expect(cubit.state, _shown(installed));
+          expect(cubit.state, _shown(installed, notRestarted: true));
           expect(restartService.restart.value, isNull);
         });
       });

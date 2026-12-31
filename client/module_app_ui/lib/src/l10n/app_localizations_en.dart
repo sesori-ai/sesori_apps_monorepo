@@ -874,6 +874,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartFailed => 'Couldn\'t reach Sesori Desktop. Try again.';
 
   @override
+  String settingsDesktopRestartNotRestarted(String computerName) {
+    return 'Sesori Desktop didn\'t restart. Try again, or restart it on $computerName.';
+  }
+
+  @override
   String get settingsDesktopRestartCancelFailed => 'Couldn\'t cancel the scheduled restart. Try again.';
 
   @override
@@ -969,6 +974,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHostRestartFailed => 'Couldn\'t restart the bridge. Try again.';
+
+  @override
+  String settingsHostRestartNotRestarted(String computerName) {
+    return 'The bridge didn\'t restart. Try again, or restart it on $computerName.';
+  }
 
   @override
   String get settingsHostRestartUnavailable =>
