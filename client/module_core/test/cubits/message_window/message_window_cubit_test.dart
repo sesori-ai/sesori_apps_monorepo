@@ -56,27 +56,26 @@ void main() {
 
   late MockSessionRepository repository;
 
-  void onWindow(SessionMessageWindowPosition position, FutureOr<SessionMessageWindowResult> Function() result) => when(
+  void onWindow(SessionMessageWindowPosition position, Future<SessionMessageWindowResult> Function() result) => when(
     () => repository.getMessageWindow(
       sessionId: _sessionId,
       position: position,
       limit: any(named: "limit"),
     ),
-  ).thenAnswer((_) async => result());
+  ).thenAnswer((_) => result());
 
-  void onOlder({required int before, required FutureOr<ApiResponse<MessageWithPartsResponse>> Function() result}) =>
-      when(
-        () => repository.getMessages(
-          sessionId: _sessionId,
-          limit: MessageWindowCubit.pageSize + 1,
-          before: before,
-          storedOnly: true,
-        ),
-      ).thenAnswer((_) async => result());
+  void onOlder({required int before, required Future<ApiResponse<MessageWithPartsResponse>> Function() result}) => when(
+    () => repository.getMessages(
+      sessionId: _sessionId,
+      limit: MessageWindowCubit.pageSize + 1,
+      before: before,
+      storedOnly: true,
+    ),
+  ).thenAnswer((_) => result());
 
   /// The window m40 to m60 around m50, of a history that ends at m100.
   Future<MessageWindowCubit> open({required SessionMessageWindowResult result}) async {
-    onWindow(const SessionMessageWindowPosition.around(seq: 50), () => result);
+    onWindow(const SessionMessageWindowPosition.around(seq: 50), () async => result);
     final cubit = MessageWindowCubit(
       sessionRepository: repository,
       sessionId: _sessionId,
@@ -107,11 +106,11 @@ void main() {
 
     onOlder(
       before: 41,
-      result: () => _older(from: 1, to: 40),
+      result: () async => _older(from: 1, to: 40),
     );
     onWindow(
       const SessionMessageWindowPosition.after(seq: 59),
-      () => _window(from: 60, to: 100, newest: 100),
+      () async => _window(from: 60, to: 100, newest: 100),
     );
     await Future.wait([cubit.loadOlder(), cubit.loadNewer()]);
 
@@ -150,8 +149,8 @@ void main() {
 
   test("a failed page keeps the window, and asking again brings it", () async {
     final cubit = await openAroundM50();
-    onOlder(before: 41, result: () => ApiResponse.error(_error));
-    onWindow(const SessionMessageWindowPosition.after(seq: 59), () => SessionMessageWindowFailure(error: _error));
+    onOlder(before: 41, result: () async => ApiResponse.error(_error));
+    onWindow(const SessionMessageWindowPosition.after(seq: 59), () async => SessionMessageWindowFailure(error: _error));
     await cubit.loadOlder();
     await cubit.loadNewer();
     expect(ids(cubit), idsOf(from: 40, to: 60));
@@ -159,7 +158,7 @@ void main() {
 
     onOlder(
       before: 41,
-      result: () => _older(from: 20, to: 40),
+      result: () async => _older(from: 20, to: 40),
     );
     await cubit.loadOlder();
     expect(ids(cubit), idsOf(from: 20, to: 60));
@@ -170,7 +169,7 @@ void main() {
       final cubit = await openAroundM50();
       onOlder(
         before: 41,
-        result: () => _older(from: 1, to: 39),
+        result: () async => _older(from: 1, to: 39),
       );
       await cubit.loadOlder();
       expect(loaded(cubit).isStale, isTrue);
@@ -185,7 +184,7 @@ void main() {
       final cubit = await openAroundM50();
       onWindow(
         const SessionMessageWindowPosition.after(seq: 59),
-        () => _window(from: 61, to: 80, newest: 100),
+        () async => _window(from: 61, to: 80, newest: 100),
       );
       await cubit.loadNewer();
       expect(loaded(cubit).isStale, isTrue);

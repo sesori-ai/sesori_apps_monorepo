@@ -65,7 +65,7 @@ class MessageWindowCubit({
   }
 
   static MessageWindowState _failed({required ApiError error}) {
-    logw("Failed to load the messages around an old one: $error");
+    logw("Failed to load the messages around an old one: ${error.toString()}");
     return const MessageWindowUnavailable(problem: MessageWindowProblem.failed);
   }
 
@@ -75,7 +75,7 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingOlder || current.isStale) return;
     final cursor = current.olderCursor;
     if (cursor == null) return;
-    emit(_loaded(from: current, isLoadingOlder: true));
+    emit(current.withPaging(isLoadingOlder: true, isLoadingNewer: current.isLoadingNewer, isStale: current.isStale));
     final response = await _sessionRepository.getMessages(
       sessionId: _sessionId,
       // One past the cursor, which brings the edge message again.
@@ -87,10 +87,10 @@ class MessageWindowCubit({
     if (isClosed || latest is! MessageWindowLoaded) return;
     switch (response) {
       case ErrorResponse(:final error):
-        logw("Failed to load older messages of a window: $error");
-        emit(_loaded(from: latest, isLoadingOlder: false));
+        logw("Failed to load older messages of a window: ${error.toString()}");
+        emit(latest.withPaging(isLoadingOlder: false, isLoadingNewer: latest.isLoadingNewer, isStale: latest.isStale));
       case SuccessResponse(:final data) when data.messages.lastOrNull?.info.id != latest.messages.first.info.id:
-        emit(_loaded(from: latest, isLoadingOlder: false, isStale: true));
+        emit(latest.withPaging(isLoadingOlder: false, isLoadingNewer: latest.isLoadingNewer, isStale: true));
       case SuccessResponse(:final data):
         emit(
           MessageWindowLoaded(
@@ -113,7 +113,7 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingNewer || current.isStale) return;
     final cursor = current.newerCursor;
     if (cursor == null) return;
-    emit(_loaded(from: current, isLoadingNewer: true));
+    emit(current.withPaging(isLoadingOlder: current.isLoadingOlder, isLoadingNewer: true, isStale: current.isStale));
     final result = await _sessionRepository.getMessageWindow(
       sessionId: _sessionId,
       // One before the cursor, which brings the edge message again.
@@ -124,14 +124,14 @@ class MessageWindowCubit({
     if (isClosed || latest is! MessageWindowLoaded) return;
     switch (result) {
       case SessionMessageWindowFailure(:final error):
-        logw("Failed to load newer messages of a window: $error");
-        emit(_loaded(from: latest, isLoadingNewer: false));
+        logw("Failed to load newer messages of a window: ${error.toString()}");
+        emit(latest.withPaging(isLoadingOlder: latest.isLoadingOlder, isLoadingNewer: false, isStale: latest.isStale));
       // Another bridge took over meanwhile; it can't continue this window.
       case SessionMessageWindowUnsupported():
-        emit(_loaded(from: latest, isLoadingNewer: false, isStale: true));
+        emit(latest.withPaging(isLoadingOlder: latest.isLoadingOlder, isLoadingNewer: false, isStale: true));
       case SessionMessageWindowAvailable(:final messages)
           when messages.firstOrNull?.info.id != latest.messages.last.info.id:
-        emit(_loaded(from: latest, isLoadingNewer: false, isStale: true));
+        emit(latest.withPaging(isLoadingOlder: latest.isLoadingOlder, isLoadingNewer: false, isStale: true));
       case SessionMessageWindowAvailable(:final messages, :final newerCursor):
         emit(
           MessageWindowLoaded(
@@ -147,20 +147,4 @@ class MessageWindowCubit({
         );
     }
   }
-
-  static MessageWindowLoaded _loaded({
-    required MessageWindowLoaded from,
-    bool? isLoadingOlder,
-    bool? isLoadingNewer,
-    bool? isStale,
-  }) => MessageWindowLoaded(
-    messages: from.messages,
-    olderCursor: from.olderCursor,
-    newerCursor: from.newerCursor,
-    userMessagesBefore: from.userMessagesBefore,
-    promptBefore: from.promptBefore,
-    isLoadingOlder: isLoadingOlder ?? from.isLoadingOlder,
-    isLoadingNewer: isLoadingNewer ?? from.isLoadingNewer,
-    isStale: isStale ?? from.isStale,
-  );
 }
