@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -307,6 +308,18 @@ abstract class const RequestHandlerBase({
   String requireNonEmpty({required RelayRequest request, required String value, required String label}) {
     if (value.isEmpty) throw buildErrorResponse(request: request, status: 400, message: "empty $label");
     return value;
+  }
+
+  /// The path a file preview may read: [path] when it is absolute and has no
+  /// `..` segment. Anything else is a client bug and gets a 400.
+  String requirePreviewPath({required RelayRequest request, required String path}) {
+    if (!p.isAbsolute(path)) {
+      throw buildErrorResponse(request: request, status: 400, message: "path must be absolute");
+    }
+    if (p.split(path).contains("..")) {
+      throw buildErrorResponse(request: request, status: 400, message: "path traversal not allowed");
+    }
+    return path;
   }
 
   /// Builds an error response with the given [status] and plain-text [message].

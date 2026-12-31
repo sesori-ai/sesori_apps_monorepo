@@ -1,4 +1,6 @@
 import "dart:io";
+import "dart:math" show max, min;
+import "dart:typed_data";
 
 import "package:collection/collection.dart";
 import "package:path/path.dart" as p;
@@ -174,6 +176,49 @@ class const FilesystemApi() {
 
   /// Moves the directory at [from] to [to], which must not exist yet.
   Future<void> renameDirectory({required String from, required String to}) => Directory(from).rename(to);
+
+  /// The size in bytes of the file at [path], following links.
+  int fileLength({required String path}) => File(path).lengthSync();
+
+  /// The size of the file at [path], following links, and the bytes of each of
+  /// [ranges], all from one opened file, so they belong together even when
+  /// another file takes its path meanwhile. A range past the end is cut short,
+  /// down to nothing. `modified` is from right before opening: a change from
+  /// then on shows as another time in the next call.
+  ({int byteLength, DateTime modified, List<Uint8List> ranges}) readFileRanges({
+    required String path,
+    required List<({int start, int length})> ranges,
+  }) {
+    final modified = File(path).statSync().modified;
+    final file = File(path).openSync();
+    try {
+      final byteLength = file.lengthSync();
+      return (
+        byteLength: byteLength,
+        modified: modified,
+        ranges: [
+          for (final (:start, :length) in ranges)
+            _readRange(file: file, start: start, length: min(length, max(0, byteLength - start))),
+        ],
+      );
+    } finally {
+      file.closeSync();
+    }
+  }
+
+  /// One read may return fewer bytes than asked for, so this reads until
+  /// [length] or the end of [file].
+  static Uint8List _readRange({required RandomAccessFile file, required int start, required int length}) {
+    final bytes = Uint8List(length);
+    file.setPositionSync(start);
+    var filled = 0;
+    while (filled < length) {
+      final count = file.readIntoSync(bytes, filled);
+      if (count == 0) break;
+      filled += count;
+    }
+    return Uint8List.sublistView(bytes, 0, filled);
+  }
 
   List<int> readFilePrefix({required String path, required int maxBytes}) {
     final file = File(path).openSync();

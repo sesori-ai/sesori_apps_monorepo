@@ -1,12 +1,15 @@
 import "dart:async";
 import "dart:convert";
 import "dart:io";
+import "dart:math" show Random, min;
+import "dart:typed_data";
 
 import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/drive_roots_api.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
+import "package:sesori_bridge/src/foundation/relay_plaintext_codec.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
@@ -322,7 +325,7 @@ void main() {
       File("${tempDir.path}/over.txt").writeAsBytesSync(List.filled(maxFilePreviewBytes + 1, 0x61));
 
       expect(preview("fits.txt"), isA<FilePreviewText>());
-      expect(preview("over.txt"), const FilePreviewResponse.tooLarge());
+      expect(preview("over.txt"), const FilePreviewResponse.tooLarge(byteLength: maxFilePreviewBytes + 1));
     });
 
     test("returns a known image as base64 with its MIME type", () {
@@ -344,7 +347,7 @@ void main() {
 
       expect(
         oversizedRepository.readPreviewFile(absolutePath: "/big.jpg", acceptsPdf: false, acceptsVideo: false),
-        const FilePreviewResponse.tooLarge(),
+        const FilePreviewResponse.tooLarge(byteLength: maxTranscriptImageBytes + 1),
       );
     });
 
@@ -368,7 +371,7 @@ void main() {
 
       expect(
         oversizedRepository.readPreviewFile(absolutePath: "/big.pdf", acceptsPdf: true, acceptsVideo: false),
-        const FilePreviewResponse.tooLarge(),
+        const FilePreviewResponse.tooLarge(byteLength: maxFilePreviewBytes + 1),
       );
     });
 
@@ -394,7 +397,7 @@ void main() {
 
       expect(
         oversizedRepository.readPreviewFile(absolutePath: "/big.mp4", acceptsPdf: false, acceptsVideo: true),
-        const FilePreviewResponse.tooLarge(),
+        const FilePreviewResponse.tooLarge(byteLength: maxFilePreviewBytes + 1),
       );
     });
 
@@ -544,6 +547,175 @@ void main() {
     });
   });
 
+  group("FilesystemRepository.readFilePart", () {
+    late Directory tempDir;
+    late FilesystemRepository repository;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync("fs_part_test_");
+      repository = FilesystemRepository(
+        filesystemApi: const FilesystemApi(),
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      );
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    FilePartResponse part(String name, {required int part}) =>
+        repository.readFilePart(absolutePath: "${tempDir.path}/$name", part: part);
+
+    FilePartContent content(String name, {required int part}) =>
+        switch (repository.readFilePart(absolutePath: "${tempDir.path}/$name", part: part)) {
+          final FilePartContent content => content,
+          final FilePartWithinLimit other => fail("$other"),
+          final FilePartMissing other => fail("$other"),
+          final FilePartUnsupported other => fail("$other"),
+          final FilePartDenied other => fail("$other"),
+        };
+
+    /// Three bytes over the limit of 20 parts, each part filled with its number
+    /// plus [first].
+    File large(String name, {required int first}) {
+      final bytes = Uint8List(maxFilePreviewBytes + 3);
+      for (var part = 0; part <= 20; part++) {
+        bytes.fillRange(part * filePartBytes, min(bytes.length, (part + 1) * filePartBytes), first + part);
+      }
+      return File("${tempDir.path}/$name")..writeAsBytesSync(bytes);
+    }
+
+    test("returns whole parts: the first, a middle and the last, and nothing past the end", () {
+      large("clip.mp4", first: 0);
+
+      final parts = [
+        for (final part in [0, 7, 20, 21, 5000]) content("clip.mp4", part: part),
+      ];
+
+      final [first, middle, last, past, farPast] = [for (final part in parts) base64Decode(part.base64)];
+      expect(first, List.filled(filePartBytes, 0));
+      expect(middle, List.filled(filePartBytes, 7));
+      expect(last, [20, 20, 20]);
+      expect(past, isEmpty);
+      expect(farPast, isEmpty);
+      expect({for (final part in parts) part.byteLength}, {maxFilePreviewBytes + 3});
+      expect({for (final part in parts) part.changeMark}, hasLength(1));
+    });
+
+    test("reads only a file over the limit for its kind", () {
+      File("${tempDir.path}/empty.txt").createSync();
+      File("${tempDir.path}/small.txt").writeAsStringSync("abc");
+      File("${tempDir.path}/nul.txt").writeAsBytesSync([0x61, 0x00, 0x62]);
+      File("${tempDir.path}/fits.pdf").writeAsBytesSync(Uint8List(maxFilePreviewBytes));
+      File("${tempDir.path}/fits.png").writeAsBytesSync(Uint8List(maxTranscriptImageBytes));
+
+      for (final name in ["empty.txt", "small.txt", "nul.txt", "fits.pdf", "fits.png"]) {
+        expect(part(name, part: 0), const FilePartResponse.withinLimit(), reason: name);
+      }
+    });
+
+    test("refuses every part of a binary file whose first part has a NUL", () {
+      final file = large("core", first: 1).openSync(mode: FileMode.append)
+        ..setPositionSync(filePartBytes - 1)
+        ..writeByteSync(0);
+      file.closeSync();
+
+      for (var part = 0; part <= 20; part++) {
+        expect(
+          repository.readFilePart(absolutePath: "${tempDir.path}/core", part: part),
+          const FilePartResponse.unsupported(),
+          reason: "$part",
+        );
+      }
+    });
+
+    test("refuses a whole text part with a NUL, and other binary endings", () {
+      final file = large("log.txt", first: 1).openSync(mode: FileMode.append)
+        ..setPositionSync(5 * filePartBytes)
+        ..writeByteSync(0);
+      file.closeSync();
+      large("archive.zip", first: 1);
+      Directory("${tempDir.path}/folder").createSync();
+
+      expect(part("log.txt", part: 4), isA<FilePartContent>());
+      expect(part("log.txt", part: 5), const FilePartResponse.unsupported());
+      expect(part("archive.zip", part: 0), const FilePartResponse.unsupported());
+      expect(part("folder", part: 0), const FilePartResponse.unsupported());
+    });
+
+    test("judges and reads one opened file, even when another takes its path", () {
+      large("core", first: 0);
+      File("${tempDir.path}/other").writeAsBytesSync(Uint8List(maxFilePreviewBytes + 1)..fillRange(0, 9, 1));
+
+      final result = IOOverrides.runWithIOOverrides(
+        () => part("core", part: 3),
+        _SwappingFiles(replacement: "${tempDir.path}/other"),
+      );
+
+      expect(result, const FilePartResponse.unsupported());
+      expect(File("${tempDir.path}/core").lengthSync(), maxFilePreviewBytes + 1);
+      // Windows does not replace a file that is open.
+    }, testOn: "!windows");
+
+    test("marks a file that grew, or changed at the same size, as changed", () {
+      final file = large("log.txt", first: 1)..setLastModifiedSync(DateTime(2026));
+      final before = content("log.txt", part: 0);
+
+      file.writeAsStringSync("more", mode: FileMode.append);
+      file.setLastModifiedSync(DateTime(2026));
+      final grown = content("log.txt", part: 1);
+      expect(grown.changeMark, isNot(before.changeMark));
+      expect(grown.byteLength, before.byteLength + 4);
+
+      file.setLastModifiedSync(DateTime(2027));
+      expect(content("log.txt", part: 1).changeMark, isNot(grown.changeMark));
+    });
+
+    test("tells a file that shrank or was deleted between two parts", () {
+      final file = large("shot.png", first: 0);
+      content("shot.png", part: 0);
+
+      file.writeAsBytesSync([1, 2, 3]);
+      expect(part("shot.png", part: 1), const FilePartResponse.withinLimit());
+
+      file.deleteSync();
+      expect(part("shot.png", part: 1), const FilePartResponse.missing());
+    });
+
+    test("reports a permission denial as denied, and never opens a pipe", () {
+      final denied = FilesystemRepository(
+        filesystemApi: _LookupFilesystemApi(
+          type: FileSystemEntityType.notFound,
+          resolveError: const FileSystemException("denied", "/locked/a.txt", OSError("Permission denied", 13)),
+        ),
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      );
+      final pipe = FilesystemRepository(
+        filesystemApi: _LookupFilesystemApi(type: FileSystemEntityType.pipe, resolveError: null),
+        permissionValidator: const FilesystemPermissionValidator(),
+        driveRootsApi: windowsDriveRootsApi,
+      );
+
+      expect(denied.readFilePart(absolutePath: "/locked/a.txt", part: 0), const FilePartResponse.denied());
+      expect(pipe.readFilePart(absolutePath: "/run/a.txt", part: 0), const FilePartResponse.unsupported());
+    });
+
+    test("adds little to a part of random bytes on the wire once deflated", () {
+      final random = Random(1);
+      final bytes = Uint8List(maxFilePreviewBytes + 1);
+      for (var i = 0; i < filePartBytes; i++) {
+        bytes[i] = random.nextInt(256);
+      }
+      File("${tempDir.path}/clip.mov").writeAsBytesSync(bytes);
+
+      final json = utf8.encode(jsonEncode(content("clip.mov", part: 0)));
+
+      expect(encodeRelayPlaintext(json: json, deflate: true).length, lessThan(filePartBytes * 1.05));
+    });
+  });
+
   group("FilesystemRepository folders", () {
     FilesystemRepository repositoryOver(FilesystemApi api) => FilesystemRepository(
       filesystemApi: api,
@@ -604,6 +776,28 @@ void main() {
   });
 }
 
+/// Moves the file at [replacement] over each file right after it is opened.
+final class _SwappingFiles({required final String replacement}) extends IOOverrides {
+  @override
+  File createFile(String path) =>
+      _SwappingFile(file: super.createFile(path), replacement: super.createFile(replacement));
+}
+
+class _SwappingFile({required final File file, required final File replacement}) implements File {
+  @override
+  FileStat statSync() => file.statSync();
+
+  @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) {
+    final opened = file.openSync(mode: mode);
+    replacement.renameSync(file.path);
+    return opened;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Fake whose link resolution answers with [resolve].
 class _ResolveFilesystemApi({required final Future<String> Function(String path) resolve}) implements FilesystemApi {
   @override
@@ -625,6 +819,9 @@ class _PrefixFilesystemApi({required final List<int> bytes, required final FileS
     if (failure != null) throw failure;
     return bytes;
   }
+
+  @override
+  int fileLength({required String path}) => bytes.length;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -734,6 +931,15 @@ class _PermissionDeniedFilesystemApi() implements FilesystemApi {
 
   @override
   List<int> readFilePrefix({required String path, required int maxBytes}) => throw UnimplementedError();
+
+  @override
+  int fileLength({required String path}) => throw UnimplementedError();
+
+  @override
+  ({int byteLength, DateTime modified, List<Uint8List> ranges}) readFileRanges({
+    required String path,
+    required List<({int start, int length})> ranges,
+  }) => throw UnimplementedError();
 
   @override
   String resolveDirectoryPath({required String path}) => throw UnimplementedError();

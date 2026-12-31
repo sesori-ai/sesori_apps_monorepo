@@ -1,6 +1,5 @@
 import "dart:io";
 
-import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -24,14 +23,7 @@ class ReadFilePreviewHandler({required final FilesystemRepository _filesystemRep
     required RelayRequest request,
     required FilePreviewRequest body,
   }) async {
-    final path = body.path;
-    if (!p.isAbsolute(path)) {
-      throw buildErrorResponse(request: request, status: 400, message: "path must be absolute");
-    }
-    if (p.split(path).contains("..")) {
-      throw buildErrorResponse(request: request, status: 400, message: "path traversal not allowed");
-    }
-
+    final path = requirePreviewPath(request: request, path: body.path);
     try {
       return _filesystemRepository.readPreviewFile(
         absolutePath: path,

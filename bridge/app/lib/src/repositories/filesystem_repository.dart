@@ -7,7 +7,14 @@ import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart"
-    show FilePreviewResponse, FilesystemSuggestion, FilesystemSuggestions, maxFilePreviewBytes, maxTranscriptImageBytes;
+    show
+        FilePartResponse,
+        FilePreviewResponse,
+        FilesystemSuggestion,
+        FilesystemSuggestions,
+        filePartBytes,
+        maxFilePreviewBytes,
+        maxTranscriptImageBytes;
 
 import "../api/drive_roots_api.dart";
 import "../api/filesystem_api.dart";
@@ -67,7 +74,7 @@ final class const ImageFileMissing() extends ImageFileReadResult;
 final class const ImageFileDenied() extends ImageFileReadResult;
 
 /// Over [maxTranscriptImageBytes].
-final class const ImageFileTooLarge() extends ImageFileReadResult;
+final class const ImageFileTooLarge({required final int byteLength}) extends ImageFileReadResult;
 
 /// Not a regular file, or its extension is not a previewable image's.
 final class const ImageFileUnsupported() extends ImageFileReadResult;
@@ -273,10 +280,13 @@ class FilesystemRepository({
         ),
         ImageFileMissing() => const FilePreviewResponse.missing(),
         ImageFileDenied() => const FilePreviewResponse.denied(),
-        ImageFileTooLarge() => const FilePreviewResponse.tooLarge(),
+        ImageFileTooLarge(:final byteLength) => FilePreviewResponse.tooLarge(byteLength: byteLength),
         ImageFileUnsupported() => const FilePreviewResponse.unsupported(),
       };
     }
+    final limit = _previewLimitOf(extension: extension);
+    FilePreviewResponse tooLarge() =>
+        FilePreviewResponse.tooLarge(byteLength: _filesystemApi.fileLength(path: absolutePath));
     return _readRegularFile(
       path: absolutePath,
       missing: const FilePreviewResponse.missing(),
@@ -284,20 +294,21 @@ class FilesystemRepository({
       notRegularFile: const FilePreviewResponse.unsupported(),
       read: () {
         if (extension == "pdf" && acceptsPdf) {
-          final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-          if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+          final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: limit);
+          if (bytes.length > limit) return tooLarge();
           return FilePreviewResponse.pdf(base64: base64Encode(bytes));
         }
         if (acceptsVideo && _previewVideoExtensions.contains(extension)) {
-          final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-          if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
+          final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: limit);
+          if (bytes.length > limit) return tooLarge();
           return FilePreviewResponse.video(base64: base64Encode(bytes));
         }
-        if (_binaryExtensions.contains(extension)) return const FilePreviewResponse.unsupported();
+        // Asked before reading too, so a large archive is refused as one.
+        if (_isBinary(extension: extension, bytes: const [])) return const FilePreviewResponse.unsupported();
 
-        final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxFilePreviewBytes);
-        if (bytes.length > maxFilePreviewBytes) return const FilePreviewResponse.tooLarge();
-        if (bytes.contains(0)) return const FilePreviewResponse.unsupported();
+        final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: limit);
+        if (bytes.length > limit) return tooLarge();
+        if (_isBinary(extension: extension, bytes: bytes)) return const FilePreviewResponse.unsupported();
         try {
           return FilePreviewResponse.text(content: utf8.decode(bytes));
         } on FormatException {
@@ -307,6 +318,60 @@ class FilesystemRepository({
     );
   }
 
+  /// Part [part] of the file at [absolutePath], [filePartBytes] long but for
+  /// the last. Every part follows [readPreviewFile]'s rules for the whole file,
+  /// as it is now: only a file over the limit for its kind is read in parts,
+  /// and [_isBinary] sees its first part along with the asked one. Whether the
+  /// whole text is UTF-8 is up to the client, as a part can end inside a
+  /// character.
+  ///
+  /// Rethrows a [FileSystemException] that is neither a permission denial nor
+  /// a missing file.
+  FilePartResponse readFilePart({required String absolutePath, required int part}) {
+    final extension = _extensionOf(path: absolutePath);
+    final isMedia =
+        extension == "pdf" ||
+        _previewImageMimeTypes.containsKey(extension) ||
+        _previewVideoExtensions.contains(extension);
+    return _readRegularFile(
+      path: absolutePath,
+      missing: const FilePartResponse.missing(),
+      denied: const FilePartResponse.denied(),
+      notRegularFile: const FilePartResponse.unsupported(),
+      read: () {
+        if (!isMedia && _isBinary(extension: extension, bytes: const [])) return const FilePartResponse.unsupported();
+
+        ({int start, int length}) rangeOf({required int part}) => (start: part * filePartBytes, length: filePartBytes);
+        // Read before the limit is known; what may not be shown is dropped.
+        final (:byteLength, :modified, :ranges) = _filesystemApi.readFileRanges(
+          path: absolutePath,
+          ranges: [
+            if (!isMedia && part != 0) rangeOf(part: 0),
+            rangeOf(part: part),
+          ],
+        );
+        if (byteLength <= _previewLimitOf(extension: extension)) return const FilePartResponse.withinLimit();
+        if (!isMedia && ranges.any((bytes) => _isBinary(extension: extension, bytes: bytes))) {
+          return const FilePartResponse.unsupported();
+        }
+        return FilePartResponse.part(
+          base64: base64Encode(ranges.last),
+          byteLength: byteLength,
+          changeMark: "$byteLength-${modified.millisecondsSinceEpoch}",
+        );
+      },
+    );
+  }
+
+  /// The largest file with [extension] that a preview returns whole.
+  int _previewLimitOf({required String? extension}) =>
+      _previewImageMimeTypes.containsKey(extension) ? maxTranscriptImageBytes : maxFilePreviewBytes;
+
+  /// Whether no preview shows a file with [extension] that holds [bytes]. Not
+  /// asked for the images, PDFs and videos a preview does show.
+  bool _isBinary({required String? extension, required List<int> bytes}) =>
+      _binaryExtensions.contains(extension) || bytes.contains(0);
+
   /// The image at [absolutePath], following links, when its extension is a
   /// previewable image's (png, jpg, jpeg, gif or webp), up to
   /// [maxTranscriptImageBytes]. Files are classified as [readPreviewFile]
@@ -315,16 +380,20 @@ class FilesystemRepository({
   /// Rethrows a [FileSystemException] that is neither a permission denial nor
   /// a missing file.
   ImageFileReadResult readImageFile({required String absolutePath}) {
-    final mime = _previewImageMimeTypes[_extensionOf(path: absolutePath)];
+    final extension = _extensionOf(path: absolutePath);
+    final mime = _previewImageMimeTypes[extension];
     if (mime == null) return const ImageFileUnsupported();
+    final limit = _previewLimitOf(extension: extension);
     return _readRegularFile(
       path: absolutePath,
       missing: const ImageFileMissing(),
       denied: const ImageFileDenied(),
       notRegularFile: const ImageFileUnsupported(),
       read: () {
-        final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: maxTranscriptImageBytes);
-        if (bytes.length > maxTranscriptImageBytes) return const ImageFileTooLarge();
+        final bytes = _filesystemApi.readFilePrefix(path: absolutePath, maxBytes: limit);
+        if (bytes.length > limit) {
+          return ImageFileTooLarge(byteLength: _filesystemApi.fileLength(path: absolutePath));
+        }
         return ImageFileContent(bytes: Uint8List.fromList(bytes), mime: mime);
       },
     );
