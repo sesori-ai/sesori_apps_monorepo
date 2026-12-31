@@ -28,7 +28,7 @@ class MockHttpClient() extends Mock implements http.Client;
 class MockTokenStorageService() extends Mock implements TokenStorageService {
   this {
     when(getUser).thenAnswer((_) async => null);
-    when(getLastAccountId).thenAnswer((_) async => null);
+    when(getKnownAccountIds).thenAnswer((_) async => {});
     when(clearEndedSession).thenAnswer((_) async {});
   }
 }
@@ -490,7 +490,7 @@ void main() {
       // Only the account's id is left, so the next sign-in can still tell
       // whether it is the same account.
       expect(await tokenStorage.getUser(), isNull);
-      expect(await tokenStorage.getLastAccountId(), user.id);
+      expect(await tokenStorage.getKnownAccountIds(), {user.id});
       for (final (id, replacesAccount) in [(user.id, false), ("another-user", true)]) {
         when(
           () => relaunchedClient.post(
@@ -518,6 +518,75 @@ void main() {
           ),
         );
       }
+    });
+
+    group("unsent input of the last account, when the app closes before it is cleared", () {
+      late TokenStorageService tokenStorage;
+      final other = user.copyWith(id: "another-user");
+
+      AuthManager launch() => AuthManager(
+        mockHttpClient,
+        tokenStorage,
+        mockOAuthStorage,
+        FakeOAuthDeviceDescriptorProvider(),
+        lastSignInStorage: lastSignInStorage,
+        keyDirectory: mockKeyDirectory,
+      );
+
+      // What a sign-in stores before it says that the user is signed in.
+      Future<void> saveSignIn({required AuthUser account}) async {
+        await tokenStorage.saveTokens(
+          accessToken: _jwtExpiringIn(const Duration(hours: 1)),
+          refreshToken: "refresh-token",
+        );
+        await tokenStorage.saveUser(account);
+      }
+
+      Future<AuthState> restore() async {
+        final manager = launch();
+        expect(await manager.restoreLocalSession(), isTrue);
+        return manager.currentState;
+      }
+
+      setUp(() => tokenStorage = TokenStorageService(storage: _MemorySecrets()));
+
+      for (final sessionEnded in [true, false]) {
+        test(
+          "${sessionEnded ? "after its session ended" : "replaced directly"}, each start asks until it is",
+          () async {
+            await saveSignIn(account: user);
+            if (sessionEnded) await tokenStorage.clearEndedSession();
+            await saveSignIn(account: other);
+
+            final replaced = AuthState.authenticated(user: other, replacesAccount: true);
+            expect(await restore(), replaced);
+            expect(await restore(), replaced);
+
+            final manager = launch();
+            await manager.restoreLocalSession();
+            await manager.confirmReplacedAccountCleared();
+            expect(await restore(), AuthState.authenticated(user: other));
+          },
+        );
+      }
+
+      test("the same account keeps it", () async {
+        await saveSignIn(account: user);
+        await tokenStorage.clearEndedSession();
+        await saveSignIn(account: user);
+        expect(await restore(), const AuthState.authenticated(user: user));
+      });
+
+      test("nobody gets it once the next session ended too", () async {
+        await saveSignIn(account: user);
+        await tokenStorage.clearEndedSession();
+        await saveSignIn(account: other);
+        await tokenStorage.clearEndedSession();
+        for (final account in [user, other]) {
+          await saveSignIn(account: account);
+          expect(await restore(), AuthState.authenticated(user: account, replacesAccount: true));
+        }
+      });
     });
 
     test("keeps local credentials on a refresh transport failure", () async {
@@ -2686,6 +2755,11 @@ void main() {
       expect(authManager.currentState, isA<AuthInitial>());
     });
   });
+}
+
+String _jwtExpiringIn(Duration validity) {
+  final expiry = DateTime.now().add(validity).millisecondsSinceEpoch ~/ 1000;
+  return "e30.${base64Url.encode(utf8.encode(jsonEncode({"exp": expiry}))).replaceAll("=", "")}.signature";
 }
 
 class _MemorySecrets() implements SecureStorageRepository {

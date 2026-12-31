@@ -121,7 +121,8 @@ participates.
   page's picks and texts, a To-do's note and messages still queued. It is there
   after the same account signs in again and never shown to another account, also
   when the app was restarted in between (images and files only without a
-  restart). A secret answer, a staged command and words not yet written out from
+  restart) or closed right as the other account signed in. Text on the New
+  Session page, a secret answer, a staged command and words not yet written out from
   a recording are gone. A terminal bridge then stops with "You're signed out
   of Sesori. Run `sesori-bridge` again to sign in." Standalone
   bridge logout remains clean and idempotent when tokens are

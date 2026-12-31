@@ -20,7 +20,7 @@ enum AuthSecretKey({@override required final String storageKey}) implements Secr
   /// The device public key this install enrolled, so logout can delete it.
   enrolledDeviceKey(storageKey: "enrolled_device_key_v1"),
 
-  /// The id of the account whose session ended by itself, until someone signs
-  /// in or logs out.
+  /// The id of the account whose session ended by itself, until someone logs
+  /// out or another account signed in and what it left unsent is cleared.
   endedSessionAccountId(storageKey: "ended_session_account_id"),
 }

@@ -7,6 +7,9 @@ import "package:sesori_shared/sesori_shared.dart" show AuthUser, jsonDecodeMap, 
 
 import "../models/auth_secret_key.dart";
 
+/// Stored in place of an account id; no account has it.
+const _severalAccounts = "several";
+
 @lazySingleton
 class TokenStorageService({required final SecureStorageRepository _storage}) {
   /// Lets the next read start a fresh native key read instead of waiting on
@@ -36,8 +39,12 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
       if (user == null) {
         await _storage.delete(key: AuthSecretKey.user);
       } else {
+        // First, so an app closed in between still knows what to clear.
+        final previous = await getUser();
+        if (previous != null && previous.id != user.id) {
+          await _storage.write(key: AuthSecretKey.endedSessionAccountId, value: previous.id);
+        }
         await _storage.write(key: AuthSecretKey.user, value: jsonEncode(user.toJson()));
-        await _storage.delete(key: AuthSecretKey.endedSessionAccountId);
       }
     } catch (error, stackTrace) {
       developer.log(
@@ -114,12 +121,13 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
     }
   }
 
-  /// The account that is signed in, or was until its session ended by itself.
-  Future<String?> getLastAccountId() async {
+  /// The accounts whose unsent input can still be on this device: the one that
+  /// is signed in, and the one whose session ended or that was replaced.
+  Future<Set<String>> getKnownAccountIds() async {
     final user = await getUser();
-    if (user != null) return user.id;
+    String? endedId;
     try {
-      return await _storage.read(key: AuthSecretKey.endedSessionAccountId);
+      endedId = await _storage.read(key: AuthSecretKey.endedSessionAccountId);
     } catch (error, stackTrace) {
       developer.log(
         "Failed to read the account of the ended session",
@@ -127,17 +135,24 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
         stackTrace: stackTrace,
         name: "sesori_auth",
       );
-      return null;
     }
+    return {?user?.id, ?endedId};
   }
+
+  /// Forgets the account before the signed-in one, once nothing of it is left.
+  Future<void> clearReplacedAccount() => _storage.delete(key: AuthSecretKey.endedSessionAccountId);
 
   /// Clears the session and keeps only the account's id, so the next sign-in
   /// can tell whether it is the same account.
   Future<void> clearEndedSession() async {
-    final user = await getUser();
-    if (user == null) return await clearTokens();
+    final accountIds = await getKnownAccountIds();
+    if (accountIds.isEmpty) return await clearTokens();
     try {
-      await _storage.write(key: AuthSecretKey.endedSessionAccountId, value: user.id);
+      await _storage.write(
+        key: AuthSecretKey.endedSessionAccountId,
+        // Input of two accounts can be left, so it goes at any next sign-in.
+        value: accountIds.length == 1 ? accountIds.single : _severalAccounts,
+      );
     } catch (error, stackTrace) {
       developer.log(
         "Failed to keep the account of the ended session",

@@ -13,7 +13,8 @@ sealed class AuthState with _$AuthState {
   const factory authenticating() = AuthAuthenticating;
 
   /// [replacesAccount] is true for a sign-in with another account than the one
-  /// this device was signed in to last, or when that one is not known.
+  /// this device was signed in to last, or when that one is not known. It is
+  /// true again at each start until what the other one left unsent is cleared.
   const factory authenticated({
     required AuthUser user,
     @Default(false) bool replacesAccount,

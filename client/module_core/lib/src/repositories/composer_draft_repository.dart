@@ -38,8 +38,7 @@ class ComposerDraftRepository({
     // so the next account's chats never open with them.
     _accountEnds = _authSession.accountEnded.listen((_) {
       _attachments.clear();
-      unawaited(_storage.clearAll());
-      unawaited(_queuedMessages.clearAll());
+      unawaited(_clearStored());
     });
     _authStates = _authSession.authStateStream.listen(
       (state) => _sessionEnded = state is AuthUnauthenticated && state.sessionEnded,
@@ -51,6 +50,11 @@ class ComposerDraftRepository({
         unawaited(_queuedMessages.write(sessionId: info.id, messages: const []));
       }
     });
+  }
+
+  Future<void> _clearStored() async {
+    final (drafts, messages) = await (_storage.clearAll(), _queuedMessages.clearAll()).wait;
+    if (drafts && messages) await _authSession.confirmReplacedAccountCleared();
   }
 
   /// Reads what earlier launches stored, once at launch and before a composer

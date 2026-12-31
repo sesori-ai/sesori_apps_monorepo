@@ -381,7 +381,7 @@ class AuthManager(
           return false;
         }
 
-        final String? lastAccountId = await _tokenStorage.getLastAccountId();
+        final Set<String> knownAccountIds = await _tokenStorage.getKnownAccountIds();
         await _tokenStorage.saveTokens(
           accessToken: accessToken,
           refreshToken: refreshToken,
@@ -422,7 +422,12 @@ class AuthManager(
           await _clearTokensAfterSupersededResult();
           return false;
         }
-        _authState.add(AuthState.authenticated(user: user, replacesAccount: lastAccountId != user.id));
+        _authState.add(
+          AuthState.authenticated(
+            user: user,
+            replacesAccount: knownAccountIds.isEmpty || knownAccountIds.any((id) => id != user.id),
+          ),
+        );
         if (signInProvider != null) {
           await _lastSignInStorage.save(provider: signInProvider);
         }
@@ -678,6 +683,31 @@ class AuthManager(
   @override
   Future<AuthProvider?> lastSignedInProvider() => _lastSignInStorage.read();
 
+  /// The app may have closed before the last account's unsent input was cleared.
+  Future<void> _emitRestored({required AuthUser user}) async {
+    final Set<String> knownAccountIds = await _tokenStorage.getKnownAccountIds();
+    _authState.add(
+      AuthState.authenticated(user: user, replacesAccount: knownAccountIds.any((id) => id != user.id)),
+    );
+  }
+
+  @override
+  Future<void> confirmReplacedAccountCleared() => _mutationLock.run(
+    action: () async {
+      if (currentState is! AuthAuthenticated) return;
+      try {
+        await _tokenStorage.clearReplacedAccount();
+      } on Object catch (error, stackTrace) {
+        developer.log(
+          "Failed to forget the replaced account",
+          error: error,
+          stackTrace: stackTrace,
+          name: "sesori_auth",
+        );
+      }
+    },
+  );
+
   @override
   Future<bool> restoreSession() async {
     final int generation = _logoutGeneration;
@@ -702,7 +732,7 @@ class AuthManager(
         if (!userSaved || !_isCurrentGeneration(generation: generation)) {
           return false;
         }
-        _authState.add(AuthState.authenticated(user: user));
+        await _emitRestored(user: user);
         return true;
       },
     );
@@ -725,7 +755,7 @@ class AuthManager(
           if (!_isCurrentGeneration(generation: generation)) {
             return false;
           }
-          _authState.add(AuthState.authenticated(user: user));
+          await _emitRestored(user: user);
           return true;
         },
       );
