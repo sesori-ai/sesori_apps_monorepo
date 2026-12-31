@@ -83,3 +83,4 @@ export 'theme/prego_glass.dart';
 export 'theme/prego_theme.dart';
 export 'utils/prego_system_date_patterns.dart';
 export 'utils/prego_text_spacing_overrides.dart';
+export 'utils/text_growth.dart';

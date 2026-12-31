@@ -107,7 +107,7 @@ class const _InventoryHeader({required final McpActionClientState action}) exten
     final message = actionMessage ?? _status(state: state, loc: loc);
     // This fixed slot changes independently of either reader's scroll area.
     return SizedBox(
-      height: MediaQuery.textScalerOf(context).scale(64),
+      height: 64 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
       child: Row(
         children: [
           Expanded(
@@ -210,7 +210,9 @@ class const _Catalog({required final McpInventorySnapshot inventory}) extends St
             return LayoutBuilder(
               key: ValueKey(offer.offerTarget),
               builder: (context, constraints) {
-                final stacked = constraints.maxWidth < MediaQuery.textScalerOf(context).scale(440);
+                final stacked =
+                    constraints.maxWidth <
+                    440 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular);
                 final button = offer.actions.contains(McpConnectorAction.setup)
                     ? _SetupButton(target: offer.offerTarget, fullWidth: stacked)
                     : null;

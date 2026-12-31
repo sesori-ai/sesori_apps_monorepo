@@ -351,7 +351,9 @@ class _SesoriAiSheetState() extends State<_SesoriAiSheet> {
               // shares its height, so nothing moves whether it shows or not.
               SliverLayoutBuilder(
                 builder: (context, constraints) {
-                  final least = MediaQuery.textScalerOf(context).scale(_SesoriAiSheet.minModelsHeight);
+                  final least =
+                      _SesoriAiSheet.minModelsHeight *
+                      MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular);
                   final most = math.max(least, _SesoriAiSheet.modelsHeight);
                   final room = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent;
                   return SliverToBoxAdapter(

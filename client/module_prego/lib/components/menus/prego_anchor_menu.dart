@@ -12,6 +12,7 @@ import "../../motion/prego_pointer_motion.dart";
 import "../../motion/prego_reduced_motion.dart";
 import "../../theme/prego_glass.dart";
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 import "../navigation/prego_nav_subtitle.dart";
 import "anchored_flat_panel.dart";
 import "anchored_spotlight_backdrop.dart";
@@ -506,7 +507,12 @@ class _PregoAnchorMenuState() extends State<PregoAnchorMenu> {
             },
       // A pointer menu's rows keep their shortcut and trailing glyphs on one
       // line, so it widens with its text; the phone's keeps its width.
-      width: compact ? MediaQuery.textScalerOf(context).scale(widget.menuWidth) : widget.menuWidth,
+      width: compact
+          ? widget.menuWidth *
+                MediaQuery.textScalerOf(
+                  context,
+                ).growthOf(style: _titleStyle(context.prego, isDestructive: false, isWarning: false))
+          : widget.menuWidth,
       // The panel measures its rows for real, so the cap is all it needs: it
       // shrink-wraps below it and scrolls above it.
       maxHeight: widget.menuMaxHeight,

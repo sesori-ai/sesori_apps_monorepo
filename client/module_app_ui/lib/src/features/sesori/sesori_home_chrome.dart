@@ -125,7 +125,7 @@ class const _ProfileTitle({
     final titleWidth = widthOf(text: title);
     if (titleWidth <= room) return title;
     final roomForName = room - (titleWidth - widthOf(text: name));
-    return roomForName < scaler.scale(_minWordsWidth) ? name : title;
+    return roomForName < _minWordsWidth * scaler.growthOf(style: style) ? name : title;
   }
 
   @override
@@ -165,7 +165,7 @@ class const _ProfileTitle({
     return LayoutBuilder(
       builder: (context, constraints) {
         final wordsRoom = constraints.maxWidth - PregoSpacing.xs - PregoIconSize.sm;
-        final showsWords = wordsRoom >= MediaQuery.textScalerOf(context).scale(_minWordsWidth);
+        final showsWords = wordsRoom >= _minWordsWidth * MediaQuery.textScalerOf(context).growthOf(style: titleStyle);
         final words = _wordsFor(context: context, title: title, style: titleStyle, room: wordsRoom);
         return Align(
           alignment: AlignmentDirectional.centerStart,

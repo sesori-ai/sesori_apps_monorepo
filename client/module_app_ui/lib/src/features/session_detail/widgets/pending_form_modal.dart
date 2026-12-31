@@ -64,7 +64,10 @@ class const PendingFormModal({
       final bottomInset = keyboard > 0 ? keyboard : MediaQuery.paddingOf(context).bottom;
       final available = MediaQuery.sizeOf(context).height - topInset - PregoBottomSheet.contentTopInset - bottomInset;
       final bodyHeight = math.max(0.0, math.min(620.0, available));
-      final statusHeight = math.min(bodyHeight, MediaQuery.textScalerOf(context).scale(84) + PregoSpacing.lg);
+      final statusHeight = math.min(
+        bodyHeight,
+        84 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular) + PregoSpacing.lg,
+      );
       return PregoModalSurface(
         anchorsTop: false,
         title: loc.mcpNativeRequestTitle,

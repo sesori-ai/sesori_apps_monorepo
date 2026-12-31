@@ -4,6 +4,7 @@ import "package:material_ui/material_ui.dart";
 
 import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
+import "../../utils/text_growth.dart";
 import "../prego_single_child_scroll_view.dart";
 import "prego_modal.dart";
 
@@ -111,7 +112,7 @@ class const _DecisionFlow({
         // Below a comfortable 400px decision viewport, prefer a single
         // scrollable flow. Scale the breakpoint for accessibility text;
         // it is a layout policy, not a measurement of the action slot.
-        final scrollAll = constraints.maxHeight < textScaler.scale(400);
+        final scrollAll = constraints.maxHeight < 400 * textScaler.growthOf(style: prego.textTheme.textSm.regular);
         final body = Padding(
           padding: padding,
           child: Column(

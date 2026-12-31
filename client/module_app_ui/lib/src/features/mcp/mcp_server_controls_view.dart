@@ -88,7 +88,7 @@ class const McpServerControlsView({required final McpServerTarget target, super.
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: MediaQuery.textScalerOf(context).scale(64),
+          height: 64 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
           child: Semantics(
             liveRegion: true,
             child: Text(
@@ -302,16 +302,16 @@ class const _AuthenticationStatus({required final McpServerTarget target, requir
         requestState is McpAuthenticationRequestPending &&
         requestState.kind == McpAuthenticationRequestKind.cancellation;
     return SizedBox(
-      height: MediaQuery.textScalerOf(context).scale(196),
+      height: 196 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(48),
+            height: 48 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
             child: _LiveStatus(message: message),
           ),
           SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(40),
+            height: 40 * MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular),
             child: note != null && note != message ? _LiveStatus(message: note) : const SizedBox.shrink(),
           ),
           const SizedBox(height: PregoSpacing.sm),

@@ -799,7 +799,9 @@ class const _LoginRow({
               label: signIn.label,
               entriesBuilder: signIn.entriesBuilder,
             );
-            if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(_minWidthForButton)) {
+            if (constraints.maxWidth <
+                _minWidthForButton *
+                    MediaQuery.textScalerOf(context).growthOf(style: context.prego.textTheme.textSm.regular)) {
               shownSubtitle = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
