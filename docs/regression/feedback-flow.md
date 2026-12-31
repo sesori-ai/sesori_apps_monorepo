@@ -21,6 +21,7 @@ neither shows the row nor fires the automatic prompt.
   Sesori?" and offers **Yes, love it!** and **Could be better**. A close button
   labelled for assistive technology dismisses it without an answer. It sits on
   a dark disc so it stays legible over the celebration artwork.
+- The artwork shows a phone with a Sesori chat in the middle, in light and dark. The rising hearts pass behind it.
 - An answer is final. After the first tap, both answers are locked, so repeated
   or crossed taps cannot change it.
 - **Yes, love it!** plays the 1.5 s celebration. At the tap, the answers lift
