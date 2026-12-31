@@ -44,7 +44,9 @@ class HermesEventMapper({
   @override
   Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) {
     final update = params["update"];
-    if (update is! Map || update["sessionUpdate"] != "agent_message_chunk") return params;
+    if (update is! Map) return params;
+    if (update["sessionUpdate"] == "tool_call_update") return _withPlainShellOutput(params: params);
+    if (update["sessionUpdate"] != "agent_message_chunk") return params;
     final content = update["content"];
     if (content is! Map || content["type"] != "text") return params;
     final text = content["text"];
@@ -57,6 +59,60 @@ class HermesEventMapper({
         ..remove("messageId")
         ..["content"] = {...content, "text": withoutInlineCodeMarkers(notice: notice)},
     };
+  }
+
+  /// How Hermes frames a finished `terminal` call
+  /// (`acp_adapter/tools.py::_format_generic_structured_result`, read on
+  /// `1.0.8` and `1.1.2`): the output, when there is any, then the exit code
+  /// and single-line notes.
+  static final RegExp _shellResult = RegExp(
+    r"^terminal result(?:\n- \*\*output:\*\* ([\s\S]*))?\n- \*\*exit_code:\*\* -?\d+(?:\n- \*\*[a-z_]+:\*\* .*)*$",
+  );
+
+  /// Shows what a shell command printed, without Hermes's frame. A failed
+  /// command that printed nothing keeps the frame, for its exit code, and a
+  /// frame this doesn't know stays as it came.
+  static Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
+    if (params["update"]
+        case {
+              "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
+            } &&
+            final Map<Object?, Object?> update) {
+      final match = _shellResult.firstMatch(text);
+      if (match == null) return params;
+      final output = match.group(1);
+      if (output == null && update["status"] != "completed") return params;
+      return {
+        ...params,
+        "update": {
+          ...update.cast<String, dynamic>(),
+          "content": [
+            {
+              "type": "content",
+              "content": {"type": "text", "text": output ?? ""},
+            },
+          ],
+        },
+      };
+    }
+    return params;
+  }
+
+  /// Hermes's shell tool names itself in the title and puts the whole command
+  /// after `$ ` in the content (`acp_adapter/tools.py`, `1.0.8` and `1.1.2`);
+  /// the title shortens a chained one. Without it the bridge drops the output.
+  @override
+  String? shellCommandForToolUpdate({required Map<String, dynamic> update}) {
+    if (update
+        case {
+          "title": final String title,
+          "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
+        }
+        when title.startsWith("terminal: ") && text.startsWith(r"$ ")) {
+      final command = text.substring(2).trim();
+      return command.isEmpty ? null : command;
+    }
+    return null;
   }
 
   /// Drops Hermes's "Queued for the next turn. (N queued)" acknowledgement.
@@ -86,8 +142,19 @@ class HermesEventMapper({
   ///
   /// Drops the leading whitespace of each reply, as Hermes's replay does (see
   /// [_replyStart]).
+  ///
+  /// Drops the close of an approval, which would show a nameless tool row
+  /// beside the command it was about.
   @override
   List<BridgeSseEvent> map(AcpNotification notification) {
+    // Hermes closes each approval as a tool call of its own that never started.
+    if (notification.params
+        case {
+          "update": {"sessionUpdate": "tool_call_update", "toolCallId": final String id},
+        }
+        when id.startsWith("perm-check-")) {
+      return const [];
+    }
     if (_splitCompactionSessionId(notification: notification) case final String sessionId) {
       return [
         ...super.map(notification),
