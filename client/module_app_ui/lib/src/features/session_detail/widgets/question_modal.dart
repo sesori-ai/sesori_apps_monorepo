@@ -343,8 +343,7 @@ class _QuestionModalState() extends State<QuestionModal> {
   Widget build(BuildContext context) {
     final prego = context.prego;
     final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink);
-    Widget buildImage(Uri uri, String? title, String? alt) =>
-        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false);
+    final buildImage = markdownMessageImageBuilder(isStreaming: false);
     final loc = context.loc;
     final screenHeight = MediaQuery.heightOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;

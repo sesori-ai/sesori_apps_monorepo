@@ -51,8 +51,7 @@ class const TranscriptSheetMarkdown({
       prego: prego,
       paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
     );
-    Widget buildImage(Uri uri, String? title, String? alt) =>
-        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false);
+    final buildImage = markdownMessageImageBuilder(isStreaming: false);
     return MarkdownBody(
       data: markdown,
       selectable: false,

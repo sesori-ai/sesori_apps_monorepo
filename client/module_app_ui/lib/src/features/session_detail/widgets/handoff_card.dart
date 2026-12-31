@@ -172,8 +172,7 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       context: context,
       openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
     );
-    Widget buildImage(Uri uri, String? title, String? alt) =>
-        MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false);
+    final buildImage = markdownMessageImageBuilder(isStreaming: false);
     return MarkdownBody(
       data: summary,
       selectable: false,
