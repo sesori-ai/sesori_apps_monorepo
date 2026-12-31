@@ -239,7 +239,13 @@ void main() {
     test("Settings and Sesori's agent page share one AI state and queue: a pick on either shows on both", () async {
       final service = createService();
       for (final model in [sonnet, haiku]) {
-        when(() => agentsRepository.setModel(agentId: "sesori", model: model)).thenAnswer(
+        when(
+          () => agentsRepository.setModel(
+            computer: any(named: "computer"),
+            agentId: "sesori",
+            model: model,
+          ),
+        ).thenAnswer(
           (_) async => ApiResponse.success(SessionPromptDefaults(agent: null, model: model, fastMode: false)),
         );
       }
@@ -296,6 +302,7 @@ void main() {
         expect(await writes.writeAccount(pluginId: "claude", accountId: null), isNull);
         verifyNever(
           () => agentsRepository.setAccount(
+            computer: any(named: "computer"),
             agentId: any(named: "agentId"),
             accountId: any(named: "accountId"),
           ),
@@ -330,7 +337,13 @@ void main() {
         ),
       );
       when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: "personal"),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "sesori",
+          pluginId: "codex",
+          model: null,
+          accountId: "personal",
+        ),
       ).thenAnswer(
         (_) async => const AgentHarnessSwitched(
           agent: SesoriAgentSummary(
@@ -365,6 +378,7 @@ void main() {
       expect(await writes.writeAccount(pluginId: "claude", accountId: null), isNull);
       verifyNever(
         () => agentsRepository.setAccount(
+          computer: any(named: "computer"),
           agentId: any(named: "agentId"),
           accountId: any(named: "accountId"),
         ),
@@ -389,7 +403,13 @@ void main() {
           ),
         );
         final reset = Completer<AgentAccountSwitch>();
-        when(() => agentsRepository.setAccount(agentId: "sesori", accountId: null)).thenAnswer((_) => reset.future);
+        when(
+          () => agentsRepository.setAccount(
+            computer: any(named: "computer"),
+            agentId: "sesori",
+            accountId: null,
+          ),
+        ).thenAnswer((_) => reset.future);
         final writes = createService().of(target: "sesori");
         await writes.reload();
 
@@ -476,6 +496,7 @@ void main() {
         expect(await writes.writeAccount(pluginId: "claude", accountId: null), isNull);
         verifyNever(
           () => agentsRepository.setAccount(
+            computer: any(named: "computer"),
             agentId: any(named: "agentId"),
             accountId: any(named: "accountId"),
           ),
@@ -495,7 +516,13 @@ void main() {
         );
         final move = Completer<AgentHarnessSwitch>();
         when(
-          () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: "personal"),
+          () => agentsRepository.setHarness(
+            computer: any(named: "computer"),
+            agentId: "sesori",
+            pluginId: "codex",
+            model: null,
+            accountId: "personal",
+          ),
         ).thenAnswer((_) => move.future);
         final writes = createService().of(target: "sesori");
         await writes.reload();
@@ -533,7 +560,13 @@ void main() {
       );
       final move = Completer<AgentHarnessSwitch>();
       when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "sesori",
+          pluginId: "codex",
+          model: null,
+          accountId: null,
+        ),
       ).thenAnswer((_) => move.future);
       final writes = createService().of(target: "sesori");
       await writes.reload();
@@ -562,7 +595,13 @@ void main() {
       );
       final move = Completer<AgentHarnessSwitch>();
       when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: "personal"),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "sesori",
+          pluginId: "codex",
+          model: null,
+          accountId: "personal",
+        ),
       ).thenAnswer((_) => move.future);
       final writes = createService().of(target: "sesori");
       await writes.reload();
@@ -597,7 +636,13 @@ void main() {
       );
       final move = Completer<AgentHarnessSwitch>();
       when(
-        () => agentsRepository.setHarness(agentId: "sesori", pluginId: "codex", model: null, accountId: null),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "sesori",
+          pluginId: "codex",
+          model: null,
+          accountId: null,
+        ),
       ).thenAnswer((_) => move.future);
       final writes = createService().of(target: "sesori");
       await writes.reload();

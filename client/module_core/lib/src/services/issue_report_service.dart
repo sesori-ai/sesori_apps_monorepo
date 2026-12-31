@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/issue_report/issue_report_submit_request.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/issue_report/issue_report_origin.dart";
 import "../foundation/models/issue_report/issue_report_source.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
@@ -128,15 +129,21 @@ class IssueReportService({
         },
       );
     }
-    if (origin case IssueReportFromAgent(:final todoId)) await _settleTodo(todoId: todoId);
+    if (origin case IssueReportFromAgent(:final bridgeId, :final todoId)) {
+      await _settleTodo(
+        computer: OnlyComputer(bridgeId: bridgeId),
+        todoId: todoId,
+      );
+    }
     return const IssueReportSent();
   }
 
   /// A To-do that fails to settle (the computer is offline) stays open; its
   /// report sends again under the To-do's id, which the server answers as a
   /// duplicate.
-  Future<void> _settleTodo({required String todoId}) async {
+  Future<void> _settleTodo({required OnlyComputer computer, required String todoId}) async {
     final response = await _inboxRepository.settleTodo(
+      computer: computer,
       todoId: todoId,
       outcome: const SesoriTodoOutcome.done(note: sentTodoNote),
     );

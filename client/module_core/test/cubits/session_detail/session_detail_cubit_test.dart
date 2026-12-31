@@ -224,7 +224,13 @@ void main() {
 
       test("offers the harness's added accounts and shows the one a switch set", () async {
         final agents = orchestratorAgents(agentId: "sesori");
-        when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
+        when(
+          () => agents.setAccount(
+            computer: any(named: "computer"),
+            agentId: "sesori",
+            accountId: "work",
+          ),
+        ).thenAnswer(
           (_) async => AgentAccountSwitched(
             session: testSession(id: sessionId).copyWith(accountId: "work"),
           ),
@@ -246,7 +252,13 @@ void main() {
 
       test("says why the bridge refused a switch", () async {
         final agents = orchestratorAgents(agentId: "sesori");
-        when(() => agents.setAccount(agentId: "sesori", accountId: "work")).thenAnswer(
+        when(
+          () => agents.setAccount(
+            computer: any(named: "computer"),
+            agentId: "sesori",
+            accountId: "work",
+          ),
+        ).thenAnswer(
           (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.turnNotStopped),
         );
         final cubit = buildCubit(
@@ -552,13 +564,21 @@ void main() {
 
       test("resolves against the session directory and returns how the file opened", () async {
         const outcome = FileReferenceOpenedLocally();
-        when(() => openService.open(reference: any(named: "reference"))).thenAnswer((_) async => outcome);
+        when(
+          () => openService.open(
+            computer: any(named: "computer"),
+            reference: any(named: "reference"),
+          ),
+        ).thenAnswer((_) async => outcome);
         final cubit = await loadedCubit();
         final directory = cubit.state.hydratedSession?.directory;
 
         expect(await cubit.openFileReference(raw: "lib/main.dart:9"), same(outcome));
         verify(
-          () => openService.open(reference: FileReference(absolutePath: "$directory/lib/main.dart", line: 9)),
+          () => openService.open(
+            computer: any(named: "computer"),
+            reference: FileReference(absolutePath: "$directory/lib/main.dart", line: 9),
+          ),
         ).called(1);
       });
 
@@ -566,7 +586,12 @@ void main() {
         final cubit = await loadedCubit();
 
         expect(await cubit.openFileReference(raw: "foo()"), isNull);
-        verifyNever(() => openService.open(reference: any(named: "reference")));
+        verifyNever(
+          () => openService.open(
+            computer: any(named: "computer"),
+            reference: any(named: "reference"),
+          ),
+        );
       });
     });
 
@@ -4638,16 +4663,28 @@ void main() {
         inputMode: ComposerInputMode.typed,
       );
 
+      // Another computer does not know the chat.
+      final found = await mockSessionRepository.getSession(sessionId: sessionId);
+      when(
+        () => mockSessionRepository.getSession(sessionId: sessionId),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       move(on("b"));
       await pumpEventQueue();
       expect(sentFor, isEmpty);
       final waiting = cubit.state;
       expect(waiting is SessionDetailLoaded && waiting.queuedMessages.isNotEmpty, isTrue);
 
+      when(() => mockSessionRepository.getSession(sessionId: sessionId)).thenAnswer((_) async => found);
       move(on("a"));
       await _awaitQueuedMessages(cubit, isEmpty);
       await pumpEventQueue();
       expect(sentFor, ["a"]);
+
+      // The same computer, registered again under a new id.
+      move(on("a2"));
+      mockConnectionService.emitDataMayBeStale();
+      await pumpEventQueue();
+      expect(cubit.computer.bridgeId, "a2");
     });
 
     blocTest<SessionDetailCubit, SessionDetailState>(

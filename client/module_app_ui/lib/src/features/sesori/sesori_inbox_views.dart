@@ -39,12 +39,13 @@ part "sesori_setup_request_views.dart";
 /// [InboxCubit].
 MarkdownTapLinkCallback _inboxLinkTapHandler({
   required BuildContext context,
+  required OnlyComputer computer,
   required ExternalLinkOpener openExternalLink,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
 }) => buildPageLinkTapHandler(
   context: context,
   openExternalLink: openExternalLink,
-  openFile: ({required raw}) => context.read<InboxCubit>().openFileReference(raw: raw),
+  openFile: ({required raw}) => context.read<InboxCubit>().openFileReference(raw: raw, computer: computer),
   createFilePreviewCubit: createFilePreviewCubit,
 );
 
@@ -1069,7 +1070,7 @@ Future<void> showSesoriTodo({
   required BuildContext context,
   required SesoriInboxTodo todo,
   required ExternalLinkOpener openExternalLink,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
@@ -1147,7 +1148,7 @@ class const SesoriTodoPage({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
@@ -1219,7 +1220,7 @@ class const SesoriTodoDetail({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// Whether the To-do is known to be closed, as when it opens from a card in
   /// Sesori's chat about its outcome: while the lists still hold it open, it
@@ -1266,6 +1267,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   late final InboxCubit _inbox = context.read<InboxCubit>();
   late final VoiceFields? _voiceFields;
 
+  /// The computer whose lists last held the To-do, however the app moves
+  /// while it is open.
+  late OnlyComputer _computer;
+
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
   ({int? updatedAt})? _read;
@@ -1273,6 +1278,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void initState() {
     super.initState();
+    _computer = _inbox.computer;
     _inbox.dropClosedTodoNote(todoId: widget.todo.id);
     _note = TextEditingController(text: _inbox.todoNote(todoId: widget.todo.id));
     _inbox.attachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
@@ -1336,7 +1342,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   Widget _buildDetail({required BuildContext context}) {
     final loc = context.loc;
     final prego = context.prego;
-    final state = context.watch<InboxCubit>().state;
+    final inbox = context.watch<InboxCubit>();
+    final state = inbox.state;
+    if (state is InboxLoaded && state.todoById(id: widget.todo.id) != null) _computer = inbox.computer;
     // Until the lists load, and once they no longer hold it (another profile
     // opened, or Sesori removed it), the To-do shows as it opened without
     // its actions' effect: the reason replaces or disables them.
@@ -1350,13 +1358,14 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final onTapLink = _inboxLinkTapHandler(
       context: context,
+      computer: _computer,
       openExternalLink: widget.openExternalLink,
       createFilePreviewCubit: widget.createFilePreviewCubit,
     );
     if (todo.kind case final SesoriInboxApproval approval) {
       if (_setupRequest(approval: approval) case final request?) {
         return BlocProvider(
-          create: (_) => widget.createMcpServerSetupCubit(todoId: todo.id),
+          create: (_) => widget.createMcpServerSetupCubit(computer: _computer, todoId: todo.id),
           child: _SetupDetail(todo: todo, request: request, blocked: blocked, knownClosed: widget.knownClosed),
         );
       }
@@ -1625,6 +1634,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                               widget.openIssueReportEditor(
                                 context: context,
                                 origin: IssueReportFromAgent(
+                                  bridgeId: _computer.bridgeId,
                                   todoId: todo.id,
                                   title: todo.title,
                                   description: todo.details,

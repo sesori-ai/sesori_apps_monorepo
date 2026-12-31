@@ -151,8 +151,8 @@ class const DesktopSesoriScreen({
         fileReferenceOpener: getIt<FileReferenceOpenService>(),
       ),
       panelContent: DesktopSesoriPanelContent(
-        createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
-          computer: getIt<ConnectionService>().currentComputer,
+        createFilePreviewCubit: ({required reference, required computer}) => FilePreviewCubit(
+          computer: computer,
           repository: getIt<FilePreviewRepository>(),
           largeFiles: getIt<LargeFileLoadService>(),
           videos: getIt<VideoStreamService>(),

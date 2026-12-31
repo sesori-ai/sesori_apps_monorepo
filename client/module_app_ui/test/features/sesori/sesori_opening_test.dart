@@ -571,6 +571,7 @@ void main() {
 
     setUp(() {
       inbox = _MockInboxCubit();
+      when(() => inbox.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
       page = _MockPendingPageCubit();
       pageCubitsMade = [];
       when(

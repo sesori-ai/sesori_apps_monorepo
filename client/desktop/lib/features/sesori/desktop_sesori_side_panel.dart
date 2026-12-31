@@ -19,7 +19,7 @@ import "desktop_todo_openers.dart";
 class const DesktopSesoriPanelContent({
   /// Makes the preview a file link in a page, Question or To-do opens in
   /// when the bridge runs on another computer.
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
   required final AgentDetailCubit Function({required String agentId}) createAgentCubit,
 
   /// The AI sheet write queue of agent `agentId`, which outlives every sheet.

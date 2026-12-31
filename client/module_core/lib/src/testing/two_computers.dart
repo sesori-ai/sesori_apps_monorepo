@@ -41,6 +41,7 @@ class TwoComputers() {
     health: const HealthResponse(healthy: true, version: "2.0.1", filesystemAccessDegraded: false),
   );
 
+  void switchToA() => _status.add(_connectedTo(bridgeId: "a"));
   void switchToB() => _status.add(_connectedTo(bridgeId: "b"));
 
   RelayClient _clientOf({required String bridgeId}) {

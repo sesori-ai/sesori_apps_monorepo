@@ -55,6 +55,7 @@ void main() {
     final rootNavigatorKey = GlobalKey<NavigatorState>();
     shellNavigatorKey = GlobalKey<NavigatorState>();
     final inbox = _MockInboxCubit();
+    when(() => inbox.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loading());
     selectedComputer = _MockSelectedComputerService();
     final router = GoRouter(
@@ -135,10 +136,10 @@ void main() {
           context: home,
           todo: _todo,
           openExternalLink: ({required url, required mode}) async => true,
-          createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+          createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
           knownClosed: false,
           createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
-          createMcpServerSetupCubit: ({required todoId}) => throw UnimplementedError(),
+          createMcpServerSetupCubit: ({required computer, required todoId}) => throw UnimplementedError(),
           openIssueReportEditor: ({required context, required origin}) async {},
           openSender: ({required agent}) {},
         ),
@@ -163,7 +164,7 @@ void main() {
         showInboxQuestionPage(
           context: home,
           createCubit: () => page,
-          createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+          createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
           pageId: "p1",
           title: "Release plan",
           source: null,

@@ -76,12 +76,12 @@ Future<void> showFilePreview({required BuildContext context, required FileRefere
 Future<void> showPageFilePreview({
   required BuildContext context,
   required FileReference reference,
-  required FilePreviewCubitFactory createCubit,
+  required FilePreviewCubit Function() createCubit,
   required ExternalLinkOpener openExternalLink,
 }) => _pushFilePreview(
   context: context,
   reference: reference,
-  createCubit: () => createCubit(reference: reference),
+  createCubit: createCubit,
   openExternalLink: openExternalLink,
   around: ({required navigator, required child}) => child,
 );

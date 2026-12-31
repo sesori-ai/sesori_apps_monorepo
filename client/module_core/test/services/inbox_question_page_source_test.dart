@@ -111,38 +111,67 @@ void main() {
       profileId: "main",
       pageId: "page",
     );
-    when(() => repository.openPage(pageId: "page"))
-        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
   });
 
   test("opens a waiting page the first time only", () async {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
     expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
-    verify(() => repository.openPage(pageId: "page")).called(1);
+    verify(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    ).called(1);
     expect(reported(), [
       const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.twoToFive),
     ]);
 
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())]);
     expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
-    verifyNever(() => repository.openPage(pageId: "page"));
+    verifyNever(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    );
     expectNothingReported();
   });
 
   test("reads an opened page that is unread again, without reporting a new open", () async {
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
     expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
-    verify(() => repository.openPage(pageId: "page")).called(1);
+    verify(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    ).called(1);
     expectNothingReported();
 
     inboxHas(pages: [_entry(openedAt: 2, readAt: 3, state: const SesoriInboxPageState.pending())], tracksRead: true);
     expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
-    verifyNever(() => repository.openPage(pageId: "page"));
+    verifyNever(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    );
   });
 
   test("still shows an unread page when reading it fails", () async {
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())], tracksRead: true);
-    when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     expect(await source.lookup(), const QuestionPageLookup.pending(round: QuestionPageRound.whole, page: _page));
   });
 
@@ -164,7 +193,12 @@ void main() {
 
   test("reports no open when opening the page fails", () async {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
-    when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
     expectNothingReported();
   });

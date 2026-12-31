@@ -126,7 +126,10 @@ void main() {
     addTearDown(counts.close);
     when(() => repository.countChanges).thenAnswer((_) => counts.stream);
     when(
-      () => repository.openPage(pageId: "page"),
+      () => repository.openPage(
+        computer: any(named: "computer"),
+        pageId: "page",
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     when(() => connection.status).thenAnswer((_) => BehaviorSubject.seeded(const ConnectionStatus.disconnected()));
   });
@@ -539,7 +542,12 @@ void main() {
     test("the change that opening the page makes itself is looked up once, without opening it again", () async {
       final unopened = _entry(questions: [whenIsIt], openedAt: null);
       inboxHas(unopened, tracksRead: true);
-      when(() => repository.openPage(pageId: "page")).thenAnswer((_) async {
+      when(
+        () => repository.openPage(
+          computer: any(named: "computer"),
+          pageId: "page",
+        ),
+      ).thenAnswer((_) async {
         inboxHas(unopened.copyWith(openedAt: 2, readAt: 2), tracksRead: true);
         inboxChanged();
         return ApiResponse.success(const SuccessEmptyResponse());
@@ -547,7 +555,12 @@ void main() {
       final cubit = await opened();
       await pumpEventQueue();
       expect(cubit.state, isA<PageEditing>());
-      verify(() => repository.openPage(pageId: "page")).called(1);
+      verify(
+        () => repository.openPage(
+          computer: any(named: "computer"),
+          pageId: "page",
+        ),
+      ).called(1);
       // The first lookup before and after opening, and the one for the change.
       verify(() => repository.findPage(profileId: "main", pageId: "page")).called(3);
     });
@@ -606,7 +619,12 @@ void main() {
       expect(state.reason, isA<PageWithSesori>().having((r) => r.refineNote, "refineNote", isNull));
       expect(state.draft.answers, {"when": _pickA});
       expect(state.sentEarlier.map((part) => part.question.id), ["where"]);
-      verifyNever(() => repository.openPage(pageId: "page"));
+      verifyNever(
+        () => repository.openPage(
+          computer: any(named: "computer"),
+          pageId: "page",
+        ),
+      );
 
       inboxHas(_entry(questions: [why], revision: 1, result: "Narrowed it down."));
       inboxChanged();

@@ -939,13 +939,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         serverKey: serverKey,
       );
 
-  static McpServerSetupCubit _createMcpServerSetupCubit({required String todoId}) => McpServerSetupCubit(
-    inbox: getIt<InboxRepository>(),
-    servers: getIt<AddedMcpServersRepository>(),
-    signIns: getIt<AddedMcpSignInService>(),
-    computer: getIt<ConnectionService>().currentComputer,
-    todoId: todoId,
-  );
+  static McpServerSetupCubit _createMcpServerSetupCubit({required OnlyComputer computer, required String todoId}) =>
+      McpServerSetupCubit(
+        inbox: getIt<InboxRepository>(),
+        servers: getIt<AddedMcpServersRepository>(),
+        signIns: getIt<AddedMcpSignInService>(),
+        computer: computer,
+        todoId: todoId,
+      );
 
   static Future<void> _openIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>
       showIssueReportEditor(context: context, origin: origin, createService: getIt.call<IssueReportService>);
@@ -1192,8 +1193,11 @@ class const _TabPage({required final bool isSelected, required final Widget chil
 
 /// The preview a page's, Question's or To-do's file link opens in when the
 /// bridge runs on another computer.
-FilePreviewCubit _createFilePreviewCubit({required FileReference reference}) => FilePreviewCubit(
-  computer: getIt<ConnectionService>().currentComputer,
+FilePreviewCubit _createFilePreviewCubit({
+  required FileReference reference,
+  required OnlyComputer computer,
+}) => FilePreviewCubit(
+  computer: computer,
   repository: getIt<FilePreviewRepository>(),
   largeFiles: getIt<LargeFileLoadService>(),
   videos: getIt<VideoStreamService>(),

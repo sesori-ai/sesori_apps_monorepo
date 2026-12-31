@@ -143,6 +143,8 @@ void main() {
     return cubit;
   }
 
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   setUp(() {
     aiWriteService = null;
     abortService = _MockSessionAbortService();
@@ -227,11 +229,23 @@ void main() {
       (_) async =>
           ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true, orchestratorOutage: null)),
     );
-    when(() => agentsRepository.loadWork(agentId: "seo"))
-        .thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
     when(
-      () => agentsRepository.loadWorktrees(agentId: "seo"),
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success([_open, _blocked, _done]));
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(_skills));
+    when(
+      () => agentsRepository.loadWorktrees(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const [_merged, _dirty]));
     when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
       (_) async => ApiResponse.success(
@@ -316,20 +330,42 @@ void main() {
   test("loads the worktrees once when the page opens and again on a pull to refresh, not on every turn", () async {
     final cubit = createCubit();
     await pumpEventQueue();
-    verify(() => agentsRepository.loadWorktrees(agentId: "seo")).called(1);
+    verify(
+      () => agentsRepository.loadWorktrees(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
 
     await cubit.refresh();
     await pumpEventQueue();
-    verify(() => agentsRepository.loadWorktrees(agentId: "seo")).called(1);
+    verify(
+      () => agentsRepository.loadWorktrees(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
   });
 
   test("a removed worktree leaves the list, a kept one says why, and a failed remove reloads the list", () async {
-    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty")).thenAnswer(
+    when(
+      () => agentsRepository.removeWorktree(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        worktreeId: "wt-dirty",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(
         const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.uncommittedChanges),
       ),
     );
-    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-merged")).thenAnswer(
+    when(
+      () => agentsRepository.removeWorktree(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        worktreeId: "wt-merged",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(
         const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable),
       ),
@@ -358,9 +394,18 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).worktrees, const [_dirty]);
 
     when(
-      () => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty"),
+      () => agentsRepository.removeWorktree(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        worktreeId: "wt-dirty",
+      ),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
-    when(() => agentsRepository.loadWorktrees(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(const []));
+    when(
+      () => agentsRepository.loadWorktrees(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const []));
     expect(await cubit.removeWorktree(worktreeId: "wt-dirty"), isA<AgentWorktreeRemoveFailed>());
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).worktrees, isEmpty);
@@ -368,9 +413,20 @@ void main() {
 
   test("two removals answered in reverse order leave both rows gone", () async {
     final first = Completer<ApiResponse<SesoriAgentWorktreeRemoval>>();
-    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-merged"))
-        .thenAnswer((_) => first.future);
-    when(() => agentsRepository.removeWorktree(agentId: "seo", worktreeId: "wt-dirty")).thenAnswer(
+    when(
+      () => agentsRepository.removeWorktree(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        worktreeId: "wt-merged",
+      ),
+    ).thenAnswer((_) => first.future);
+    when(
+      () => agentsRepository.removeWorktree(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        worktreeId: "wt-dirty",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(const SesoriAgentWorktreeRemoval(verdict: SesoriAgentWorktreeVerdict.removable)),
     );
     final cubit = createCubit();
@@ -389,7 +445,13 @@ void main() {
 
   test("sets the agent's model and shows it, or says it could not", () async {
     const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
-    when(() => agentsRepository.setModel(agentId: "seo", model: low)).thenAnswer(
+    when(
+      () => agentsRepository.setModel(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        model: low,
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: low, fastMode: false)),
     );
     final cubit = createCubit();
@@ -400,7 +462,11 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).ai?.current.model, low);
 
     when(
-      () => agentsRepository.setModel(agentId: "seo", model: _astra),
+      () => agentsRepository.setModel(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        model: _astra,
+      ),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await aiWrites.writeModel(pluginId: "codex", model: _astra), isFalse);
     await pumpEventQueue();
@@ -410,7 +476,13 @@ void main() {
   test("moves the agent to another harness and shows its new session, or says why it could not", () async {
     final moved = _seo.copyWith(pluginId: "claude", sessionId: "seo-moved", sessionNumber: 2);
     when(
-      () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work"),
+      () => agentsRepository.setHarness(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        pluginId: "claude",
+        model: null,
+        accountId: "work",
+      ),
     ).thenAnswer((_) async {
       when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
         (_) async => ApiResponse.success(
@@ -442,7 +514,13 @@ void main() {
     expect(loaded.ai?.current, (pluginId: "claude", model: null, accountId: "work"));
 
     when(
-      () => agentsRepository.setHarness(agentId: "seo", pluginId: "codex", model: _astra, accountId: null),
+      () => agentsRepository.setHarness(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        pluginId: "codex",
+        model: _astra,
+        accountId: null,
+      ),
     ).thenAnswer((_) async => const AgentHarnessSwitchNotDone(outcome: AgentHarnessSwitchOutcome.refused));
     expect(
       await aiWrites.writeMove(pluginId: "claude", to: (pluginId: "codex", model: _astra, accountId: null)),
@@ -460,7 +538,13 @@ void main() {
     void moveThen({required void Function() pageFails}) {
       pluginManagement = pluginManagementServiceWithAccounts(pluginId: "claude", accounts: const [claudeWork]);
       when(
-        () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: opus, accountId: "claude-work"),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          pluginId: "claude",
+          model: opus,
+          accountId: "claude-work",
+        ),
       ).thenAnswer((_) async {
         // The bridge now lists the agent on its new session.
         when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
@@ -489,7 +573,10 @@ void main() {
     test("the work failing to load leaves the page on the move's harness, model and account", () async {
       moveThen(
         pageFails: () => when(
-          () => agentsRepository.loadWork(agentId: "seo"),
+          () => agentsRepository.loadWork(
+            computer: any(named: "computer"),
+            agentId: "seo",
+          ),
         ).thenAnswer((_) async => ApiResponse.error(GenericError())),
       );
       final cubit = createCubit();
@@ -518,7 +605,11 @@ void main() {
       expect(shown.last.moving, isFalse);
       expect((cubit.state as AgentDetailLoaded).agent, moved);
       when(
-        () => agentsRepository.setModel(agentId: "seo", model: opus),
+        () => agentsRepository.setModel(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          model: opus,
+        ),
       ).thenAnswer(
         (_) async => ApiResponse.success(const SessionPromptDefaults(agent: null, model: opus, fastMode: false)),
       );
@@ -540,7 +631,13 @@ void main() {
     void moveToClaude({required Future<void> switched, required String? Function() claudeAccount}) {
       pluginManagement = pluginManagementServiceWithAccounts(pluginId: "claude", accounts: const [claudeWork]);
       when(
-        () => agentsRepository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "claude-work"),
+        () => agentsRepository.setHarness(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          pluginId: "claude",
+          model: null,
+          accountId: "claude-work",
+        ),
       ).thenAnswer((_) async {
         await switched;
         when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
@@ -576,7 +673,12 @@ void main() {
 
       // Opened again: its load reads Codex Work, and its skills hang.
       final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-      when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+      when(
+        () => agentsRepository.loadSkills(
+          computer: any(named: "computer"),
+          agentId: "seo",
+        ),
+      ).thenAnswer((_) => skills.future);
       final reopened = createCubit();
       await pumpEventQueue();
       switched.complete();
@@ -598,12 +700,23 @@ void main() {
 
       // The reload after the move reads Claude Work, then its skills hang.
       final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-      when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+      when(
+        () => agentsRepository.loadSkills(
+          computer: any(named: "computer"),
+          agentId: "seo",
+        ),
+      ).thenAnswer((_) => skills.future);
       expect(await aiWrites.writeMove(pluginId: "codex", to: toClaudeWork), AgentHarnessSwitchOutcome.done);
       await pumpEventQueue();
 
       // Back to the computer's login on Claude.
-      when(() => agentsRepository.setAccount(agentId: "seo", accountId: null)).thenAnswer((_) async {
+      when(
+        () => agentsRepository.setAccount(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          accountId: null,
+        ),
+      ).thenAnswer((_) async {
         claudeAccount = null;
         return AgentAccountSwitched(
           session: testSession(id: "seo-moved", pluginId: "claude"),
@@ -825,10 +938,19 @@ void main() {
     );
     final paused = agentSummary(id: "seo", pause: pause);
     when(
-      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+      () => agentsRepository.setPaused(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        paused: true,
+      ),
     ).thenAnswer((_) async => ApiResponse.success(paused));
-    when(() => agentsRepository.setPaused(agentId: "seo", paused: false))
-        .thenAnswer((_) async => ApiResponse.success(_seo));
+    when(
+      () => agentsRepository.setPaused(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        paused: false,
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(_seo));
     final cubit = createCubit();
     await pumpEventQueue();
 
@@ -838,11 +960,19 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).agent, _seo);
 
     when(
-      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+      () => agentsRepository.setPaused(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        paused: true,
+      ),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await cubit.setPaused(paused: true), AgentPauseOutcome.failed);
     when(
-      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+      () => agentsRepository.setPaused(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        paused: true,
+      ),
     ).thenThrow(SesoriAgentPauseUnavailableException(innerError: GenericError()));
     expect(await cubit.setPaused(paused: true), AgentPauseOutcome.olderBridge);
     expect((cubit.state as AgentDetailLoaded).agent, _seo);
@@ -853,7 +983,12 @@ void main() {
     await pumpEventQueue();
     // The refresh reads the old wake-ups, then waits on its skills.
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final refreshed = cubit.refresh();
     await pumpEventQueue();
 
@@ -872,7 +1007,12 @@ void main() {
     await pumpEventQueue();
     // The refresh reads the running agent, then waits on its skills.
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final refreshed = cubit.refresh();
     await pumpEventQueue();
 
@@ -883,7 +1023,11 @@ void main() {
     );
     final paused = agentSummary(id: "seo", pause: pause);
     when(
-      () => agentsRepository.setPaused(agentId: "seo", paused: true),
+      () => agentsRepository.setPaused(
+        computer: any(named: "computer"),
+        agentId: "seo",
+        paused: true,
+      ),
     ).thenAnswer((_) async => ApiResponse.success(paused));
     expect(await cubit.setPaused(paused: true), AgentPauseOutcome.done);
     skills.complete(ApiResponse.success(_skills));
@@ -910,12 +1054,22 @@ void main() {
     sseEventTracker.emitSessionActivity(runningSessions(["seo-session"], backgroundTasks: 1));
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).activity, const SesoriAgentActivity.working(backgroundTasks: 1));
-    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+    verifyNever(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    );
 
     sseEventTracker.emitSessionActivity(const {});
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).activity, const SesoriAgentActivity.idle());
-    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+    verify(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
   });
 
   test("loads again when a turn of Sesori ends, which changes a paused agent's work", () async {
@@ -925,11 +1079,114 @@ void main() {
 
     sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
     await pumpEventQueue();
-    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+    verifyNever(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    );
 
     sseEventTracker.emitSessionActivity(const {});
     await pumpEventQueue();
-    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+    verify(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
+  });
+
+  group("the computer an open agent is on", () {
+    const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
+
+    ConnectionStatus connectedTo({required String bridgeId}) => ConnectionStatus.connected(
+      config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: bridgeId),
+      health: const HealthResponse(
+        healthy: true,
+        version: "2.0.0",
+        filesystemAccessDegraded: false,
+        bridgeKind: BridgeKind.cli,
+      ),
+    );
+
+    Future<List<String?>> actedOn({required AgentDetailCubit cubit}) async {
+      clearInteractions(agentsRepository);
+      await cubit.setPaused(paused: true);
+      await aiWrites.writeModel(
+        pluginId: "codex",
+        model: low,
+      );
+      return [
+        verify(
+          () => agentsRepository.setPaused(
+            computer: captureAny(named: "computer"),
+            agentId: "seo",
+            paused: true,
+          ),
+        ).captured.single,
+        verify(
+          () => agentsRepository.setModel(
+            computer: captureAny(named: "computer"),
+            agentId: "seo",
+            model: low,
+          ),
+        ).captured.single,
+      ].whereType<OnlyComputer>().map((computer) => computer.bridgeId).toList();
+    }
+
+    setUp(() {
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-a"));
+      when(
+        () => agentsRepository.setPaused(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          paused: true,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+      when(
+        () => agentsRepository.setModel(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          model: low,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    });
+
+    test("stays the one it was found on, and another one not knowing it changes nothing", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final shown = cubit.state;
+
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-b"));
+      when(
+        () => sessionRepository.getSession(sessionId: "seo-session"),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+      when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async =>
+            ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true, orchestratorOutage: null)),
+      );
+      expect(await cubit.refresh(), AgentDetailRefresh.failed);
+
+      expect(cubit.state, shown);
+      expect(await actedOn(cubit: cubit), ["bridge-a", "bridge-a"]);
+
+      computer.add(const SesoriComputerState.pending());
+      computer.add(readyComputer(profile: mainProfile));
+      await pumpEventQueue();
+      expect(cubit.state, const AgentDetailState.loadFailed());
+    });
+
+    test("follows its computer when that registers under a new id", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-a2"));
+      await cubit.refresh();
+      await pumpEventQueue();
+
+      expect(await actedOn(cubit: cubit), ["bridge-a2", "bridge-a2"]);
+    });
   });
 
   test("is missing once another profile without the agent opens", () async {
@@ -937,7 +1194,12 @@ void main() {
     await pumpEventQueue();
 
     // The agent's own routes answer 404 once it is gone.
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     computer.add(readyComputer(profile: workProfile));
     await pumpEventQueue();
 
@@ -945,16 +1207,31 @@ void main() {
   });
 
   test("shows a failed first load, and keeps a shown page through later failures", () async {
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     final cubit = createCubit();
     await pumpEventQueue();
     expect(cubit.state, const AgentDetailState.loadFailed());
 
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(_skills));
     await cubit.refresh();
     expect(cubit.state, isA<AgentDetailLoaded>());
 
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     status.add(connectedStatus());
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
@@ -976,7 +1253,12 @@ void main() {
     events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
     await pumpEventQueue();
 
-    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+    verifyNever(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    );
     expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
 
     when(
@@ -990,7 +1272,12 @@ void main() {
     expect(await cubit.refresh(), AgentDetailRefresh.pullRequestsFailed);
     expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
 
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await cubit.refresh(), AgentDetailRefresh.failed);
   });
 
@@ -1010,7 +1297,12 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final refreshed = cubit.refresh();
     await pumpEventQueue();
 
@@ -1037,14 +1329,34 @@ void main() {
 
     events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "billing")));
     await pumpEventQueue();
-    verifyNever(() => agentsRepository.loadWork(agentId: any(named: "agentId")));
+    verifyNever(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: any(named: "agentId"),
+      ),
+    );
 
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success([_done]));
     events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
     await pumpEventQueue();
 
-    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
-    verifyNever(() => agentsRepository.loadSkills(agentId: "seo"));
+    verify(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
+    verifyNever(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    );
     final loaded = cubit.state as AgentDetailLoaded;
     expect(loaded.openItems, isEmpty);
     expect(loaded.blockedItems, isEmpty);
@@ -1055,11 +1367,21 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final refreshed = cubit.refresh();
     await pumpEventQueue();
 
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success([_done]));
     events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
     await pumpEventQueue();
     skills.complete(ApiResponse.success(_skills));
@@ -1071,13 +1393,23 @@ void main() {
 
   test("a list change during the first load loads the work again once the page shows", () async {
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final cubit = createCubit();
     // The first load has read the old work and waits on the skills.
     await pumpEventQueue();
     expect(cubit.state, const AgentDetailState.loading());
 
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_done]));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success([_done]));
     events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
     await pumpEventQueue();
     skills.complete(ApiResponse.success(_skills));
@@ -1090,7 +1422,12 @@ void main() {
 
   test("a watch change during the first load loads the pull requests again once the page shows", () async {
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final cubit = createCubit();
     await pumpEventQueue();
 
@@ -1112,23 +1449,43 @@ void main() {
 
   test("a failed reload of work that changed during the first load runs again after the next full load", () async {
     final skills = Completer<ApiResponse<SesoriAgentSkills>>();
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) => skills.future);
     final cubit = createCubit();
     await pumpEventQueue();
 
     events.add(SseEvent(data: const SesoriSseEvent.workListChanged(agentId: "seo")));
     await pumpEventQueue();
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     skills.complete(ApiResponse.success(_skills));
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
 
     // The next full load reads old work, then the pending reload reads the new.
     var calls = 0;
-    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer(
+    when(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(++calls == 1 ? [_open, _blocked, _done] : [_done]),
     );
-    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    when(
+      () => agentsRepository.loadSkills(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(_skills));
     await cubit.refresh();
     await pumpEventQueue();
     expect(calls, 2);
@@ -1139,7 +1496,12 @@ void main() {
     clearInteractions(agentsRepository);
     await cubit.refresh();
     await pumpEventQueue();
-    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+    verify(
+      () => agentsRepository.loadWork(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
+    ).called(1);
   });
 
   group("account switch", () {
@@ -1162,7 +1524,13 @@ void main() {
 
     test("lists each harness's added accounts and shows the one a switch set", () async {
       bridgeSwitchesAccounts(supported: true);
-      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
+      when(
+        () => agentsRepository.setAccount(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          accountId: "work",
+        ),
+      ).thenAnswer(
         (_) async => AgentAccountSwitched(
           session: testSession(id: "seo-session", pluginId: "codex").copyWith(accountId: "work"),
         ),
@@ -1191,7 +1559,13 @@ void main() {
 
     test("a refused switch says why and keeps the account shown", () async {
       bridgeSwitchesAccounts(supported: true);
-      when(() => agentsRepository.setAccount(agentId: "seo", accountId: "work")).thenAnswer(
+      when(
+        () => agentsRepository.setAccount(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          accountId: "work",
+        ),
+      ).thenAnswer(
         (_) async => const AgentAccountSwitchNotDone(outcome: AgentAccountSwitchOutcome.processKept),
       );
       final cubit = createCubit();

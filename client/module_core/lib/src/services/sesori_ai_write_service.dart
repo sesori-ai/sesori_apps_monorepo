@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 import "../repositories/models/agent_account_switch.dart";
 import "../repositories/models/agent_harness_switch.dart";
@@ -118,13 +119,21 @@ class SesoriAiWriteService({
   }
 
   /// The AI state and write queue of the agent [target].
-  SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(
-    target,
-    () => SesoriAiWrites(
-      read: ({required known}) => _agentsService.loadAi(agentId: target, known: known),
+  SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(target, () {
+    // The computer the agent was last read on. Its writes wait here longer
+    // than its page is open.
+    OnlyComputer? foundOn;
+    OnlyComputer computer() => foundOn ?? _connectionService.currentComputer;
+    return SesoriAiWrites(
+      read: ({required known}) async {
+        final askedOn = _connectionService.currentComputer;
+        final read = await _agentsService.loadAi(agentId: target, known: known);
+        if (read != null) foundOn = askedOn;
+        return read;
+      },
       loadModels: _agentsService.loadModels,
       setModel: ({required model}) async {
-        switch (await _agentsService.setModel(agentId: target, model: model)) {
+        switch (await _agentsService.setModel(computer: computer(), agentId: target, model: model)) {
           case SuccessResponse():
             return true;
           case ErrorResponse(:final error):
@@ -133,14 +142,19 @@ class SesoriAiWriteService({
         }
       },
       setAccount: ({required accountId}) async =>
-          switch (await _agentsService.setAccount(agentId: target, accountId: accountId)) {
+          switch (await _agentsService.setAccount(computer: computer(), agentId: target, accountId: accountId)) {
             AgentAccountSwitched() => AgentAccountSwitchOutcome.done,
             AgentAccountSwitchNotDone(:final outcome) => outcome,
           },
-      move: ({required pluginId, required model, required accountId}) =>
-          _agentsService.setHarness(agentId: target, pluginId: pluginId, model: model, accountId: accountId),
-    ),
-  );
+      move: ({required pluginId, required model, required accountId}) => _agentsService.setHarness(
+        computer: computer(),
+        agentId: target,
+        pluginId: pluginId,
+        model: model,
+        accountId: accountId,
+      ),
+    );
+  });
 }
 
 /// What an agent runs on now: its harness, its model and effort (null while

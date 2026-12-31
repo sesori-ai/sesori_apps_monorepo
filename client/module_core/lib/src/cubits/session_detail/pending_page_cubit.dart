@@ -423,7 +423,7 @@ class PendingPageCubit({
   Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
     final reference = parseAbsoluteFileReference(raw: raw);
     if (reference == null) return null;
-    return await _fileReferenceOpener.open(reference: reference);
+    return await _fileReferenceOpener.open(reference: reference, computer: _source.computer);
   }
 
   Future<void> _lookup() async {

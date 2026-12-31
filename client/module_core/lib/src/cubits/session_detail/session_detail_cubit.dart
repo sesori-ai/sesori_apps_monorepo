@@ -471,7 +471,7 @@ class SessionDetailCubit(
     if (_switchingAccount) return AgentAccountSwitchOutcome.busy;
     _switchingAccount = true;
     try {
-      switch (await _agentsService.setAccount(agentId: agentId, accountId: accountId)) {
+      switch (await _agentsService.setAccount(computer: computer, agentId: agentId, accountId: accountId)) {
         case AgentAccountSwitched(:final session):
           if (!isClosed) _onSessionUpdated(session);
           return AgentAccountSwitchOutcome.done;
@@ -2392,7 +2392,7 @@ class SessionDetailCubit(
     if (session == null) return null;
     final reference = parseFileReference(raw: raw, sessionDirectory: session.directory);
     if (reference == null) return null;
-    return await _fileReferenceOpenService.open(reference: reference);
+    return await _fileReferenceOpenService.open(reference: reference, computer: computer);
   }
 
   /// The session a handoff marker or card links to, read from the bridge so
@@ -3632,13 +3632,17 @@ class SessionDetailCubit(
     return failed;
   }
 
-  /// The computer this chat is on, known once it loaded from there.
+  /// The computer this chat last loaded from.
   OnlyComputer? _loadedOn;
 
   void _rememberComputer() {
     final connected = _connectionService.currentComputer;
-    if (connected.bridgeId != null) _loadedOn ??= connected;
+    if (connected.bridgeId != null) _loadedOn = connected;
   }
+
+  /// The computer this chat's reads and actions are for: the one it is on, or
+  /// the connected one until it loaded.
+  OnlyComputer get computer => _loadedOn ?? _connectionService.currentComputer;
 
   Future<void> _drainQueuedMessages() {
     if (_promptQueue.isSending || _earlierSendRunning) return Future.value();
@@ -3655,7 +3659,6 @@ class SessionDetailCubit(
     if (!_isConnected) return;
     // What waits here is for the chat's own computer, and waits until it is back.
     final connected = _connectionService.currentComputer;
-    final computer = _loadedOn ?? connected;
     if (computer.bridgeId != connected.bridgeId) return;
     if (_canConfirmRestored && _promptQueue.holdUnconfirmedHead()) return _emitQueueUpdate(current);
     if (_refuseWhenInteractionBlocked(action: "drain the prompt queue")) return;
@@ -4521,7 +4524,7 @@ class SessionDetailCubit(
     final restored = await _composerRestore.restore(
       sessionId: _sessionId,
       message: message,
-      computer: _connectionService.currentComputer,
+      computer: computer,
     );
     // Cancelled meanwhile. A return meanwhile changed only what it holds.
     final latest = _edit;

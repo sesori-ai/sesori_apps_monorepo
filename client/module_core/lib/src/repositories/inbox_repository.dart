@@ -177,8 +177,11 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   }
 
   /// Stops Sesori adding questions to page [pageId], which the user opened.
-  Future<ApiResponse<SuccessEmptyResponse>> openPage({required String pageId}) =>
-      _api.openPage(request: OpenInboxPageRequest(pageId: pageId));
+  Future<ApiResponse<SuccessEmptyResponse>> openPage({required OnlyComputer computer, required String pageId}) =>
+      _api.openPage(
+        computer: computer,
+        request: OpenInboxPageRequest(pageId: pageId),
+      );
 
   /// The user's answers to page [pageId] as of [revision], the page's
   /// revision when the user loaded it; some answers may be missing.
@@ -217,18 +220,24 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     computer: computer,
   );
 
-  Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>
-      _api.settleTodo(
-        request: SettleTodoRequest(todoId: todoId, outcome: outcome),
-      );
+  Future<ApiResponse<TodoSettleResult>> settleTodo({
+    required OnlyComputer computer,
+    required String todoId,
+    required SesoriTodoOutcome outcome,
+  }) => _api.settleTodo(
+    computer: computer,
+    request: SettleTodoRequest(todoId: todoId, outcome: outcome),
+  );
 
   /// Answers the open approval To-do [todoId] with the user's [decision];
   /// [allowFor] is how long an allowForTime one allows, null with every other.
   Future<ApiResponse<TodoSettleResult>> answerApproval({
+    required OnlyComputer computer,
     required String todoId,
     required SesoriApprovalDecision decision,
     required Duration? allowFor,
   }) => _api.answerApproval(
+    computer: computer,
     request: AnswerApprovalRequest(
       todoId: todoId,
       decision: decision,
@@ -238,7 +247,6 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
       attemptId: null,
     ),
     timeout: _answerTimeout,
-    computer: const ConnectedComputer(),
   );
 
   /// Allows the open MCP server setup request [todoId], with the [key] the
@@ -307,27 +315,36 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
 
   /// Asks Sesori [question] about the open To-do [todoId], replacing any
   /// earlier question and its answer.
-  Future<ApiResponse<TodoSettleResult>> askTodo({required String todoId, required String question}) => _api.askTodo(
+  Future<ApiResponse<TodoSettleResult>> askTodo({
+    required OnlyComputer computer,
+    required String todoId,
+    required String question,
+  }) => _api.askTodo(
+    computer: computer,
     request: AskTodoRequest(todoId: todoId, question: question),
   );
 
   /// Marks the [kind] item [id] read, or unread when [read] is false, on
   /// every surface. Only a bridge that keeps read state has the route.
   Future<ApiResponse<SuccessEmptyResponse>> setRead({
+    required OnlyComputer computer,
     required SesoriInboxItemKind kind,
     required String id,
     required bool read,
   }) => _api.setItemRead(
+    computer: computer,
     request: SetInboxItemReadRequest(kind: kind, id: id, read: read),
   );
 
   /// Puts the [kind] item [id] away until [until], when it comes back unread
   /// on every surface. Only a bridge that keeps read state has the route.
   Future<ApiResponse<SuccessEmptyResponse>> snooze({
+    required OnlyComputer computer,
     required SesoriInboxItemKind kind,
     required String id,
     required DateTime until,
   }) => _api.snoozeItem(
+    computer: computer,
     request: SnoozeInboxItemRequest(kind: kind, id: id, until: until.millisecondsSinceEpoch),
   );
 

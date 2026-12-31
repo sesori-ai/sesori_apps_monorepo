@@ -110,7 +110,14 @@ class const SessionDetailPresentationScope({
 
 typedef SessionDetailCapabilityProvider<T> = T Function();
 
+/// Makes the preview of a file on the chat's computer.
 typedef FilePreviewCubitFactory = FilePreviewCubit Function({required FileReference reference});
+
+/// Makes the preview of a file outside a chat, on [computer].
+typedef PageFilePreviewCubitFactory = FilePreviewCubit Function({
+  required FileReference reference,
+  required OnlyComputer computer,
+});
 
 typedef SessionDetailSessionOpener = void Function({
   required String projectId,

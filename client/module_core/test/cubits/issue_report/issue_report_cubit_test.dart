@@ -73,6 +73,7 @@ void main() {
     final cubit = IssueReportCubit(
       service: service,
       origin: const IssueReportFromAgent(
+        bridgeId: "bridge-a",
         todoId: "todo-1",
         title: "Draft title",
         description: "Draft description",

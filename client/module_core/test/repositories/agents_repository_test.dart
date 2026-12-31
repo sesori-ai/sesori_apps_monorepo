@@ -40,14 +40,25 @@ void main() {
     ]) {
       reply(error: error);
       await expectLater(
-        repository.setPaused(agentId: "seo", paused: true),
+        repository.setPaused(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          agentId: "seo",
+          paused: true,
+        ),
         throwsA(isA<SesoriAgentPauseUnavailableException>().having((e) => e.innerError, "cause", same(error))),
       );
     }
 
     final missing = ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "agent not found");
     reply(error: missing);
-    expect(await repository.setPaused(agentId: "seo", paused: false), ApiResponse<SesoriAgentSummary>.error(missing));
+    expect(
+      await repository.setPaused(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        agentId: "seo",
+        paused: false,
+      ),
+      ApiResponse<SesoriAgentSummary>.error(missing),
+    );
     verify(
       () => client.post<SesoriAgentSummary>(
         "/agents/seo/resume",
@@ -68,7 +79,11 @@ void main() {
           computer: any(named: "computer"),
         ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: code, rawErrorString: body)));
-      return repository.setAccount(agentId: "seo", accountId: "work");
+      return repository.setAccount(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        agentId: "seo",
+        accountId: "work",
+      );
     }
 
     Matcher notDone(AgentAccountSwitchOutcome outcome) =>
@@ -109,7 +124,11 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(session));
 
       expect(
-        await repository.setAccount(agentId: "seo", accountId: "work"),
+        await repository.setAccount(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          agentId: "seo",
+          accountId: "work",
+        ),
         isA<AgentAccountSwitched>().having((result) => result.session, "session", session),
       );
       verify(
@@ -136,8 +155,13 @@ void main() {
       ).thenAnswer((_) async => response);
     }
 
-    Future<AgentHarnessSwitch> move() =>
-        repository.setHarness(agentId: "seo", pluginId: "claude", model: null, accountId: "work");
+    Future<AgentHarnessSwitch> move() => repository.setHarness(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
+      agentId: "seo",
+      pluginId: "claude",
+      model: null,
+      accountId: "work",
+    );
 
     Matcher notDone(AgentHarnessSwitchOutcome outcome) =>
         isA<AgentHarnessSwitchNotDone>().having((result) => result.outcome, "outcome", outcome);

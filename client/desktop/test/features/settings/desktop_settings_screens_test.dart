@@ -866,7 +866,13 @@ void main() {
       ..registerSingleton<SessionAbortService>(SessionAbortService(repository: sessionRepository))
       ..registerSingleton<RouteDispatcher>(routeDispatcher);
     when(() => routeDispatcher.homePath).thenReturn("/sesori");
-    when(() => sesoriAgents.loadAgentPage(profileId: "main", agentId: "seo")).thenAnswer(
+    when(
+      () => sesoriAgents.loadAgentPage(
+        computer: any(named: "computer"),
+        profileId: "main",
+        agentId: "seo",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(
         SesoriAgentPage.found(
           agent: _seo,
@@ -886,7 +892,10 @@ void main() {
       () => sesoriAgents.loadPullRequests(profileId: "main"),
     ).thenAnswer((_) async => ApiResponse.success(const <SesoriPullRequest>[]));
     when(
-      () => sesoriAgents.loadWorktrees(agentId: "seo"),
+      () => sesoriAgents.loadWorktrees(
+        computer: any(named: "computer"),
+        agentId: "seo",
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const <SesoriAgentWorktree>[]));
     when(
       () => sesoriAgents.loadAi(

@@ -99,8 +99,8 @@ class const DesktopSessionDetailScreen({
                 requestId: requestId,
                 sessionId: sessionId,
               ),
-              createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
-                computer: getIt<ConnectionService>().currentComputer,
+              createFilePreviewCubit: ({required reference, required computer}) => FilePreviewCubit(
+                computer: computer,
                 repository: getIt<FilePreviewRepository>(),
                 largeFiles: getIt<LargeFileLoadService>(),
                 videos: getIt<VideoStreamService>(),
@@ -157,7 +157,7 @@ class const DesktopSessionDetailView({
   required final SessionExternalActionCubitFactory createExternalActionCubit,
   required final PendingFormCubitFactory createPendingFormCubit,
   required final PendingPageCubitFactory createPendingPageCubit,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
   required final DesktopSideChatCubitFactory createSideChatCubit,
 }) extends StatelessWidget {
   @override
@@ -170,7 +170,8 @@ class const DesktopSessionDetailView({
         createExternalActionCubit: createExternalActionCubit,
         createPendingFormCubit: createPendingFormCubit,
         createPendingPageCubit: createPendingPageCubit,
-        createFilePreviewCubit: createFilePreviewCubit,
+        createFilePreviewCubit: ({required reference}) =>
+            createFilePreviewCubit(reference: reference, computer: context.read<SessionDetailCubit>().computer),
         openExternalLink: openDesktopExternalLink,
         openSession: onOpenSession,
         returnToSession: onReturnToSession,

@@ -244,10 +244,11 @@ const _draft = SesoriInboxIssueReport(
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
-FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
+FilePreviewCubit _noPreview({required FileReference reference, required OnlyComputer computer}) =>
+    throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
     throw UnimplementedError();
-McpServerSetupCubit _noSetup({required String todoId}) => throw UnimplementedError();
+McpServerSetupCubit _noSetup({required OnlyComputer computer, required String todoId}) => throw UnimplementedError();
 void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
@@ -329,7 +330,7 @@ void main() {
     McpSignInCubitFactory createMcpSignInCubit = _noMcp,
     McpServerSetupCubitFactory createMcpServerSetupCubit = _noSetup,
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
-    FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
+    PageFilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
     ImageSaver? imageSaver,
     String? spoken,
@@ -413,6 +414,7 @@ void main() {
 
   setUp(() {
     cubit = _MockInboxCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     notes = {};
     when(() => cubit.todoNote(todoId: any(named: "todoId"))).thenAnswer(
       (invocation) => notes[invocation.namedArguments[#todoId]],
@@ -1693,6 +1695,7 @@ void main() {
         (origin.todoId, origin.title, origin.description, origin.report),
         ("dns", report.title, report.details, _draft),
       );
+      expect(origin.bridgeId, "bridge-a");
 
       await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
       await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
@@ -2069,13 +2072,54 @@ void main() {
     await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
   });
 
+  testWidgets("a link in an open To-do is for the computer that last listed it", (tester) async {
+    const video = "/Users/me/prototypes/calm.mp4";
+    final todo = _dns.copyWith(details: "Watch [calm.mp4]($video).");
+    final states = StreamController<InboxState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: loaded(open: [todo]));
+    final asked = <Object?>[];
+    when(
+      () => cubit.openFileReference(
+        raw: video,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((invocation) async {
+      asked.add(invocation.namedArguments[#computer]);
+      return const FileReferenceOpenedLocally();
+    });
+    await pumpDetail(tester, todo: todo);
+
+    // Another computer's lists do not hold it; the same one under a new id does.
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-b"));
+    for (final open in [
+      <SesoriInboxTodo>[],
+      [todo],
+    ]) {
+      states.add(loaded(open: open));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining("calm.mp4", findRichText: true));
+      await tester.pumpAndSettle();
+    }
+
+    expect(asked, const [OnlyComputer(bridgeId: "bridge-a"), OnlyComputer(bridgeId: "bridge-b")]);
+  });
+
   testWidgets("a link to a file on the bridge's computer in a To-do previews it from the bridge", (tester) async {
     const video = "/Users/me/prototypes/calm.mp4";
     const reference = FileReference(absolutePath: video, line: null);
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Watch [calm.mp4]($video).")]));
     when(
-      () => cubit.openFileReference(raw: video),
-    ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+      () => cubit.openFileReference(
+        raw: video,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+      ),
+    ).thenAnswer(
+      (_) async => const FileReferenceNeedsPreview(
+        computer: OnlyComputer(bridgeId: "bridge-a"),
+        reference: reference,
+      ),
+    );
     final previews = _MockFilePreviewRepository();
     when(
       () => previews.load(
@@ -2087,7 +2131,7 @@ void main() {
     await pumpDetail(
       tester,
       todo: _dns,
-      createFilePreviewCubit: ({required reference}) {
+      createFilePreviewCubit: ({required reference, required computer}) {
         previewed.add(reference);
         return FilePreviewCubit(
           repository: previews,
@@ -2115,8 +2159,16 @@ void main() {
   testWidgets("an image opened from a To-do can be saved, copied and shared", (tester) async {
     const poster = "/Users/me/prototypes/poster.png";
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Check [poster.png]($poster).")]));
-    when(() => cubit.openFileReference(raw: poster)).thenAnswer(
-      (_) async => const FileReferenceNeedsPreview(reference: FileReference(absolutePath: poster, line: null)),
+    when(
+      () => cubit.openFileReference(
+        raw: poster,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+      ),
+    ).thenAnswer(
+      (_) async => const FileReferenceNeedsPreview(
+        computer: OnlyComputer(bridgeId: "bridge-a"),
+        reference: FileReference(absolutePath: poster, line: null),
+      ),
     );
     final previews = _MockFilePreviewRepository();
     when(
@@ -2129,7 +2181,7 @@ void main() {
     await pumpDetail(
       tester,
       todo: _dns,
-      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+      createFilePreviewCubit: ({required reference, required computer}) => FilePreviewCubit(
         repository: previews,
         largeFiles: _MockLargeFileLoadService(),
         videos: _MockVideoStreamService(),

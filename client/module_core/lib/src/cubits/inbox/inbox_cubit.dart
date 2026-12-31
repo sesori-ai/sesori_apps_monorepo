@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
@@ -47,6 +48,12 @@ class InboxCubit({
 
   /// The profile shown, or null while the computer has no open profile.
   SesoriProfileSelection? _profile;
+
+  /// The computer the lists shown are from.
+  OnlyComputer get computer => switch (_profile) {
+    SesoriProfileSelection(:final bridgeId) => OnlyComputer(bridgeId: bridgeId),
+    null => _connectionService.currentComputer,
+  };
 
   /// The items with a read or snooze change on its way to the bridge.
   final Set<(SesoriInboxItemKind, String)> _changingItems = {};
@@ -308,6 +315,7 @@ class InboxCubit({
     return _settle(
       todoId: todoId,
       send: () => _inboxRepository.settleTodo(
+        computer: computer,
         todoId: todoId,
         outcome: SesoriTodoOutcome.done(note: trimmed),
       ),
@@ -322,6 +330,7 @@ class InboxCubit({
   Future<TodoOutcomeResult> reject({required String todoId, required String note}) => _settle(
     todoId: todoId,
     send: () => _inboxRepository.settleTodo(
+      computer: computer,
       todoId: todoId,
       outcome: SesoriTodoOutcome.cantDo(note: note.trim()),
     ),
@@ -346,7 +355,8 @@ class InboxCubit({
     };
     return _settle(
       todoId: todoId,
-      send: () => _inboxRepository.answerApproval(todoId: todoId, decision: decision, allowFor: allowFor),
+      send: () =>
+          _inboxRepository.answerApproval(computer: computer, todoId: todoId, decision: decision, allowFor: allowFor),
       settledState: ({required settledAt}) => approved
           ? SesoriInboxTodoState.done(note: null, settledAt: settledAt)
           : SesoriInboxTodoState.cantDo(note: "", settledAt: settledAt),
@@ -469,7 +479,7 @@ class InboxCubit({
     // The request it replaces, so an answer to that one never passes for one to this.
     final previous = current.todoById(id: todoId)?.question;
     final unsent = _noteDrafts.get(todoId: todoId);
-    final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
+    final response = await _inboxRepository.askTodo(computer: computer, todoId: todoId, question: question);
     // Reported before the disposal check: an accepted request counts even when the user left the screen.
     if (response case SuccessResponse(data: TodoSettleAccepted())) {
       _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
@@ -672,7 +682,12 @@ class InboxCubit({
     final readAt = DateTime.now().millisecondsSinceEpoch;
     _setField(kind: SesoriInboxItemKind.todo, id: todoId, field: _ItemField.readAt, from: null, to: readAt);
     _readingTodos.add(todoId);
-    final response = await _inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: todoId, read: true);
+    final response = await _inboxRepository.setRead(
+      computer: computer,
+      kind: SesoriInboxItemKind.todo,
+      id: todoId,
+      read: true,
+    );
     _readingTodos.remove(todoId);
     if (response case ErrorResponse(:final error)) {
       logw("Could not mark To-do $todoId read", error);
@@ -695,7 +710,7 @@ class InboxCubit({
       item: item,
       field: _ItemField.readAt,
       to: null,
-      send: () => _inboxRepository.setRead(kind: item.kind, id: item.id, read: false),
+      send: () => _inboxRepository.setRead(computer: computer, kind: item.kind, id: item.id, read: false),
       action: "mark ${item.kind.name} ${item.id} unread",
     );
   }
@@ -708,7 +723,7 @@ class InboxCubit({
       item: item,
       field: _ItemField.snoozedUntil,
       to: until.millisecondsSinceEpoch,
-      send: () => _inboxRepository.snooze(kind: item.kind, id: item.id, until: until),
+      send: () => _inboxRepository.snooze(computer: computer, kind: item.kind, id: item.id, until: until),
       action: "snooze ${item.kind.name} ${item.id} until ${until.toString()}",
     );
   }
@@ -796,10 +811,10 @@ class InboxCubit({
   /// must be an absolute path: the lists have no directory to resolve a
   /// relative one against. Returns how it opened, or `null` when [raw] is not
   /// an absolute file path.
-  Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
+  Future<FileReferenceOpenOutcome?> openFileReference({required String raw, required OnlyComputer computer}) async {
     final reference = parseAbsoluteFileReference(raw: raw);
     if (reference == null) return null;
-    return await _fileReferenceOpener.open(reference: reference);
+    return await _fileReferenceOpener.open(reference: reference, computer: computer);
   }
 
   @override

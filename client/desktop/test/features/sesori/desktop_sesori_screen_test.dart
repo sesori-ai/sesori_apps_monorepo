@@ -147,6 +147,7 @@ void main() {
       initialState: const ProfileSwitcherState.ready(profiles: [profile], openProfileId: "main"),
     );
     inbox = _MockInboxCubit();
+    when(() => inbox.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     when(() => inbox.markTodoRead(todoId: any(named: "todoId"))).thenAnswer((_) async {});
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     // Not disposed: the page releases it as the test tears the tree down.
@@ -363,7 +364,7 @@ void main() {
                     onNewProfile: () => newProfileOpens++,
                     createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
                     panelContent: DesktopSesoriPanelContent(
-                      createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+                      createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
                       createAgentCubit: ({required agentId}) => agent,
                       aiWritesOf: ({required agentId}) => testAiWrites(),
                       loadAgentModels: ({required projectId, required pluginId}) async => const [],
