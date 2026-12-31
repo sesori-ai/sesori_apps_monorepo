@@ -30,7 +30,7 @@ class ChatSearchService({
   final Map<String, Set<String>> _written = {};
   final Map<String, Future<void>> _following = {};
   Future<void> _comparison = Future.value();
-  bool _isDisposed = false;
+  bool _isStopping = false;
 
   /// Compares every chat, without making the caller wait. Messages written from
   /// now on must reach [observeWritten].
@@ -51,7 +51,7 @@ class ChatSearchService({
       final sessionIds = _sesoriAgents.pivotSessionIds.where((id) => _isSearchable(sessionId: id)).toSet();
       await _chatSearchRepository.keepOnly(sessionIds: sessionIds);
       for (final sessionId in sessionIds) {
-        if (_isDisposed) return;
+        if (_isStopping) return;
         await _follow(sessionId: sessionId);
       }
     } on Object catch (error, stackTrace) {
@@ -61,7 +61,7 @@ class ChatSearchService({
 
   /// Finds [query] in the session's messages as [ChatSearchRepository.find]
   /// does; null when its texts are not kept, as an archived chat's, or not
-  /// ready in time.
+  /// ready in time or before the bridge stops.
   Future<ChatSearchPage?> search({
     required String sessionId,
     required String query,
@@ -73,6 +73,7 @@ class ChatSearchService({
     try {
       if (await _chatHistoryRepository.hasArchive(sessionId: sessionId)) return null;
       await _follow(sessionId: sessionId).timeout(_followTimeout);
+      if (_isStopping) return null;
     } on TimeoutException {
       return null;
     } on Object catch (error, stackTrace) {
@@ -96,7 +97,7 @@ class ChatSearchService({
       });
 
   Future<void> _bringUpToDate({required String sessionId}) async {
-    if (!_compared.contains(sessionId) && !_isDisposed) {
+    if (!_compared.contains(sessionId) && !_isStopping) {
       int? before;
       do {
         final page = await _chatHistoryRepository.getMessageTextsBefore(
@@ -110,11 +111,11 @@ class ChatSearchService({
           texts: page.texts,
         );
         before = page.nextCursor;
-      } while (before != null && !_isDisposed);
-      if (_isDisposed) return;
+      } while (before != null && !_isStopping);
+      if (_isStopping) return;
       _compared.add(sessionId);
     }
-    while (!_isDisposed) {
+    while (!_isStopping) {
       final written = _written[sessionId];
       if (written == null) return;
       final messageIds = written.take(_messagesPerStep).toList();
@@ -134,10 +135,14 @@ class ChatSearchService({
     }
   }
 
+  /// Ends the comparison after its running step, and with it every search that
+  /// waits for it. The next start compares again.
+  void beginShutdown() => _isStopping = true;
+
   /// Stops comparing and waits for the step that is running, so the store can
   /// close.
   Future<void> dispose() async {
-    _isDisposed = true;
+    beginShutdown();
     await _comparison;
     try {
       await Future.wait(_following.values.toList());

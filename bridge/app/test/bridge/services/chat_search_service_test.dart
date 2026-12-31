@@ -275,7 +275,7 @@ void main() {
     await checkIndex();
   });
 
-  test("nothing is compared once a stop is over, so the store can close", () async {
+  test("nothing is compared once a stop is over, so the store can close, and the next start goes on", () async {
     await stop();
     for (final sessionId in [_chat, _otherChat]) {
       await import(
@@ -291,6 +291,10 @@ void main() {
     await pumpEventQueue();
 
     expect(await texts(), kept);
+    expect(kept, lessThan(600));
+
+    start();
+    expect((await find(query: "bread")).total, 600);
   });
 
   test("keeps no texts of other chats, and none of a deleted one", () async {
@@ -315,10 +319,11 @@ void main() {
 
   group("while the texts are still being compared", () {
     late _SlowHistory slowHistory;
+    late _EmptySearch slowSearch;
 
     ChatSearchService createSlow() => ChatSearchService(
       chatHistoryRepository: slowHistory = _SlowHistory(),
-      chatSearchRepository: _EmptySearch(),
+      chatSearchRepository: slowSearch = _EmptySearch(),
       sesoriAgents: const _Agents(),
     );
 
@@ -341,6 +346,27 @@ void main() {
         slowHistory.compared.complete();
         async.flushMicrotasks();
         expect(answers, [null, _emptyPage]);
+      });
+    });
+
+    test("a stop ends waiting and later searches after the running step, without a query", () {
+      fakeAsync((async) {
+        final service = createSlow()..start();
+        final answers = <ChatSearchPage?>[];
+        void search() => unawaited(
+          service.search(sessionId: _chat, query: "zebra", author: null, before: null, limit: 9).then(answers.add),
+        );
+
+        search();
+        search();
+        async.flushMicrotasks();
+        service.beginShutdown();
+        slowHistory.compared.complete();
+        search();
+        async.flushMicrotasks();
+
+        expect(answers, [null, null, null]);
+        expect(slowSearch.queries, 0);
       });
     });
 
@@ -384,6 +410,8 @@ class _SlowHistory() extends Fake implements ChatHistoryRepository {
 }
 
 class _EmptySearch() extends Fake implements ChatSearchRepository {
+  int queries = 0;
+
   @override
   Future<void> keepOnly({required Set<String> sessionIds}) async {}
 
@@ -401,7 +429,10 @@ class _EmptySearch() extends Fake implements ChatSearchRepository {
     required MessageAuthor? author,
     required int? before,
     required int limit,
-  }) async => _emptyPage;
+  }) async {
+    queries++;
+    return _emptyPage;
+  }
 }
 
 class const _Agents() extends FakeSesoriAgents {

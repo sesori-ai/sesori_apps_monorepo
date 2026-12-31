@@ -2078,6 +2078,7 @@ class Orchestrator({
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
       signInRecheckListener: SignInRecheckListener(pluginLifecycleRepository: _pluginLifecycleRepository),
       voiceSummaryService: voiceSummaryService,
+      chatSearchService: chatSearchService,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
       projectActivityService: projectActivityService,
@@ -2286,6 +2287,7 @@ class OrchestratorSession._({
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
   required final SignInRecheckListener _signInRecheckListener,
   required final VoiceSummaryService _voiceSummaryService,
+  required final ChatSearchService _chatSearchService,
   required final SessionUnseenService _sessionUnseenService,
   required final SessionViewTracker _sessionViewTracker,
   required final ProjectActivityService _projectActivityService,
@@ -2819,6 +2821,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _voiceSummaryService.beginShutdown();
+    _chatSearchService.beginShutdown();
     // First, so a tool call or group waiting on the user's Allow ends now
     // instead of holding up the drains below.
     _toolGroupApprovalService.dispose();
@@ -3118,6 +3121,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _voiceSummaryService.beginShutdown();
+    _chatSearchService.beginShutdown();
     _permissionApprovalRetryService.stop();
     if (_cancelRequestedAt == null) {
       _cancelRequestedAt = clock.now();
