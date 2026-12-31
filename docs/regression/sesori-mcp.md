@@ -899,6 +899,9 @@ own, because there a session given one breaks the profile's own servers
   harness without MCP management (`McpManagementPluginApi.startSessionProcess` is where a harness starts the process).
   Once connected, the bridge settles the To-do and the To-do closes. Closing the sheet keeps the sign-in running; its
   Cancel stops it.
+- The sign-in sheet never stays on preparing for good: when the computer shows no sign-in for 30 seconds after it
+  answered the start, such as one it forgot in a restart, the sheet ends on "Your computer couldn't finish the sign-in.
+  …" with Try again.
 - While an MCP sign-in To-do is open, Not now replaces Done: it closes the To-do's view and sends nothing.
 - The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
   note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps

@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -186,6 +187,36 @@ void main() {
       cubit.state,
       isA<McpSignInFailed>().having((state) => state.problem, "problem", McpSignInProblem.failedOnComputer),
     );
+  });
+
+  test("a sign-in the computer still prepares is not ended for taking long", () {
+    fakeAsync((async) {
+      unawaited(build());
+      async.elapse(const Duration(minutes: 2));
+      expect(cubits.single.state, isA<McpSignInPreparing>());
+      states.add(_observed(_challenge()));
+      async.flushMicrotasks();
+      expect(cubits.single.state, isA<McpSignInApproving>());
+      unawaited(cubits.removeLast().close());
+      async.flushMicrotasks();
+    });
+  });
+
+  test("a second try gets the whole wait for its sign-in to show", () {
+    afterStart = () => _observed(const McpAuthenticationIdle());
+    fakeAsync((async) {
+      unawaited(build());
+      async.elapse(const Duration(seconds: 31));
+      final sheet = cubits.single;
+      expect(sheet.state, isA<McpSignInFailed>());
+      unawaited(sheet.retry());
+      async.elapse(const Duration(seconds: 29));
+      expect(sheet.state, isA<McpSignInPreparing>());
+      async.elapse(const Duration(seconds: 2));
+      expect(sheet.state, isA<McpSignInFailed>());
+      unawaited(cubits.removeLast().close());
+      async.flushMicrotasks();
+    });
   });
 
   test("ignores an attempt on this server that ended before", () async {

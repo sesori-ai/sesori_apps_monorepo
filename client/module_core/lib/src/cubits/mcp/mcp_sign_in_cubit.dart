@@ -11,6 +11,10 @@ import "../../services/models/mcp_sign_in_start.dart";
 import "../../services/plugin_authentication_browser_service.dart";
 import "mcp_sign_in_state.dart";
 
+/// How long an answered start may stay without an attempt on the computer: as
+/// long as one read of the computer may take.
+const _attemptTimeout = Duration(seconds: 30);
+
 /// Follows the sign-in of [serverKey], in the inventory [inventory] names,
 /// that the user started from its To-do, and opens the sign-in page once it
 /// is ready. Closing it stops watching, not the sign-in; only [cancel] stops
@@ -26,6 +30,7 @@ class McpSignInCubit({
     unawaited(_begin());
   }
   StreamSubscription<McpAuthenticationClientState>? _subscription;
+  Timer? _attemptWait;
 
   /// The sign-in followed, once its start answered, until it settles.
   McpSignInTracking? _tracking;
@@ -90,6 +95,7 @@ class McpSignInCubit({
   Future<void> _begin() async {
     _cancelled = false;
     _opensBrowser = true;
+    _attemptWait?.cancel();
     _tracking = null;
     _attemptId = null;
     emit(const McpSignInPreparing());
@@ -111,7 +117,15 @@ class McpSignInCubit({
         // as if the computer had forgotten this sign-in.
         unawaited(_subscription?.cancel());
         _subscription = _authentication.states.listen((state) => _onAuthentication(authentication: state));
+        _attemptWait = Timer(_attemptTimeout, _endWithoutAttempt);
     }
+  }
+
+  /// The computer can forget a sign-in before any read showed it here, and then nothing else ends it.
+  void _endWithoutAttempt() {
+    if (_tracking == null || _attemptId != null) return;
+    _tracking = null;
+    emit(const McpSignInFailed(problem: McpSignInProblem.failedOnComputer));
   }
 
   void _onAuthentication({required McpAuthenticationClientState authentication}) {
@@ -201,6 +215,7 @@ class McpSignInCubit({
   @override
   Future<void> close() async {
     if (!isClosed) _authentication.sheetClosed();
+    _attemptWait?.cancel();
     await _subscription?.cancel();
     await super.close();
   }
