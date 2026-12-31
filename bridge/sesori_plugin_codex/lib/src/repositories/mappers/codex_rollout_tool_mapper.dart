@@ -116,6 +116,13 @@ class const CodexRolloutToolMapper({
     return false;
   }
 
+  /// Whether the one command in the script surely runs no more than once: the
+  /// script has no loop or function that could repeat it.
+  bool runsSingleCommandOnce({required CodexRolloutResponseItemDto payload}) =>
+      payload is CodexRolloutCustomToolCallDto &&
+      isSingleCodeModeCommandExecutionCall(payload: payload) &&
+      !_mayRepeatPattern.hasMatch(payload.input);
+
   String? codeModeFileChangePatch({
     required CodexRolloutResponseItemDto payload,
   }) {
@@ -900,6 +907,8 @@ final RegExp _nestedToolInvocationPrefixPattern = RegExp(
 final RegExp _codeModeCommandInvocationPrefixPattern = RegExp(
   r"\btools\.exec_command\s*\(",
 );
+
+final RegExp _mayRepeatPattern = RegExp(r"=>|\b(?:for|while|do|function)\b");
 
 bool _hasSingleCodeModeCommandInvocation({required String source}) {
   var invocationCount = 0;

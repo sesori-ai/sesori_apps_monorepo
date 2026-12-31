@@ -1,5 +1,6 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../api/models/codex_command_execution_dto.dart";
 import "../api/models/codex_correlatable_item_event_dto.dart";
 import "../api/models/codex_image_bearing_item_dto.dart";
 import "../api/models/codex_rollout_dto.dart";
@@ -396,6 +397,7 @@ class CodexToolLifecycleTracker({
       tool.time ??= time;
       tool.title ??= call.title;
       tool.shellCommand = call.shellCommand ?? tool.shellCommand;
+      tool.runsSingleCommandOnce = _rolloutToolMapper.runsSingleCommandOnce(payload: payload);
       if (fileChangePatch != null) {
         tool.rolloutOutput ??= _rolloutToolMapper.clipOutput(output: fileChangePatch);
         thread.codeModeFileCallIds.add(call.id);
@@ -497,6 +499,11 @@ class CodexToolLifecycleTracker({
         turnId: turnId ?? thread.activeTurnId,
         status: PluginToolStatus.error,
       ),
+      CodexRolloutItemCompletedEventDto(
+        :final turnId,
+        item: CodexRolloutCompletedCommandExecutionDto(:final command, :final status),
+      ) =>
+        _observeCommandOutcome(thread: thread, turnId: turnId, command: command, status: status),
       CodexRolloutItemCompletedEventDto() => const [],
       CodexRolloutImageGenerationEndEventDto() => _observeImageGenerationEnd(
         thread: thread,
@@ -505,6 +512,60 @@ class CodexToolLifecycleTracker({
       ),
       CodexRolloutThreadRolledBackEventDto() || CodexRolloutUnknownEventDto() => const [],
     };
+  }
+
+  /// Marks the call whose command failed. A code-mode script completes whatever
+  /// its command did, so its own output cannot tell.
+  List<CodexProjectedTool> _observeCommandOutcome({
+    required _ThreadToolLifecycle thread,
+    required String turnId,
+    required String? command,
+    required CodexCommandExecutionStatus status,
+  }) {
+    final tool = _callOfCommand(
+      calls: [
+        for (final tool in thread.tools.values)
+          if (tool.isRolloutCall && tool.turnId == turnId) tool,
+      ],
+      command: command?.trim(),
+    );
+    if (tool == null) return const [];
+    tool.hasCommandOutcome = true;
+    switch (status) {
+      case CodexCommandExecutionStatus.failed || CodexCommandExecutionStatus.declined:
+        tool.status = PluginToolStatus.error;
+        return [tool.snapshot()];
+      case CodexCommandExecutionStatus.completed ||
+          CodexCommandExecutionStatus.inProgress ||
+          CodexCommandExecutionStatus.unknown:
+        return const [];
+    }
+  }
+
+  /// The one of the turn's [calls] that ran [command], or null when that is not
+  /// certain: a command's item does not name its call.
+  _TrackedTool? _callOfCommand({required List<_TrackedTool> calls, required String? command}) {
+    final waiting = calls.where((tool) => !tool.hasCommandOutcome);
+    if (command != null) {
+      final texts = {command, _rolloutToolMapper.logicalCommandTitle(command: command)};
+      if (calls.any((tool) => texts.contains(tool.shellCommand))) {
+        return waiting.where((tool) => texts.contains(tool.shellCommand)).singleOrNull;
+      }
+    }
+    // A script whose command its text does not tell takes the outcome only when
+    // no other call is open or could still get one.
+    final only = waiting
+        .where(
+          (tool) =>
+              tool.status == PluginToolStatus.running || tool.shellCommand != null || tool.runsSingleCommandOnce,
+        )
+        .singleOrNull;
+    return only != null &&
+            only.status == PluginToolStatus.running &&
+            only.runsSingleCommandOnce &&
+            only.shellCommand == null
+        ? only
+        : null;
   }
 
   List<CodexProjectedTool> _observeImageGenerationEnd({
@@ -767,6 +828,8 @@ class _TrackedTool({
   String? appServerOutput;
   PluginMessageTime? time;
   bool hasRolloutResult = false;
+  bool hasCommandOutcome = false;
+  bool runsSingleCommandOnce = false;
   final List<PluginMessageAttachment> attachments = [];
   final Set<String> outstandingCellIds = {};
 

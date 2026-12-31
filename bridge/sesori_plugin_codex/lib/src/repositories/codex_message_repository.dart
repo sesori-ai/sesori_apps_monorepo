@@ -181,7 +181,8 @@ class CodexMessageRepository({
           CodexRolloutCompletedSubAgentActivityDto(:final id) ||
           CodexRolloutCompletedCollabAgentToolCallDto(:final id) ||
           CodexRolloutCompletedMcpToolCallDto(:final id) => [id],
-          CodexRolloutUnknownCompletedItemDto() => const [],
+          // Replay shows the command under its tool call's id.
+          CodexRolloutCompletedCommandExecutionDto() || CodexRolloutUnknownCompletedItemDto() => const [],
         },
       ),
       CodexRolloutImageGenerationEndEventDto(:final callId) => (turnId: activeTurnId, ids: [callId]),
@@ -396,6 +397,7 @@ class CodexMessageRepository({
             CodexRolloutCompletedContextCompactionDto() ||
             CodexRolloutCompletedUserMessageDto() ||
             CodexRolloutCompletedMcpToolCallDto() ||
+            CodexRolloutCompletedCommandExecutionDto() ||
             CodexRolloutUnknownCompletedItemDto():
           break;
       }
