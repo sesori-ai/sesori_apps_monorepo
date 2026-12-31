@@ -7,15 +7,15 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/os_secret_storage_api.dart";
 import "package:sesori_bridge/src/repositories/added_mcp_server_repository.dart";
+import "package:sesori_bridge/src/repositories/added_mcp_sign_in_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
 import "package:sesori_bridge/src/services/added_mcp_setup_service.dart";
 import "package:sesori_bridge/src/services/added_mcp_setup_text_builder.dart";
+import "package:sesori_bridge/src/services/added_mcp_token_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
-import "package:sesori_bridge/src/repositories/added_mcp_sign_in_repository.dart";
-import "package:sesori_bridge/src/services/added_mcp_token_service.dart";
 
 import "secret_test_support.dart";
 

@@ -768,6 +768,7 @@ class InboxService({
     required String details,
   }) async {
     final todo = await _todos.add(
+      id: null,
       profileId: profileId,
       title: title,
       details: details,

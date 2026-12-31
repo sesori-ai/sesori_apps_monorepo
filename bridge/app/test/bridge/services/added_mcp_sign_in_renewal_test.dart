@@ -245,11 +245,13 @@ void main() {
     mcp.holdsList = holdsList.future;
     mcp.requests.clear();
     final change = servers.change(
+      attemptId: null,
       id: server.id,
       name: null,
       address: "${mcp.address}",
       signIn: AddedMcpServerService.bearerSignIn(typed: signInServer.accessToken),
       access: null,
+      allowed: null,
     );
     while (mcp.count(rpcMethod: "tools/list") == 0) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
