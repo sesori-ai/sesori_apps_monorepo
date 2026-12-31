@@ -345,7 +345,7 @@ own, because there a session given one breaks the profile's own servers
   stops the way Stop does (sub-agents included), its harness process is let go, its auto-continuation is turned off,
   and its waiting opening notice is dropped. Its one-off duties are handed back with the rest. No bridge notice starts
   a turn in a retired agent's session. The reply names each handed-back duty with its id, in one line the items about
-  the user's answers in the Inbox that moved to Sesori's list, and each other open work item, which stays on the retired agent's list as history. From then on every tool reads the agent id as unknown
+  the user's answers in the Inbox that moved to Sesori's list (the first three by name, then "and N more"), and each other open work item, which stays on the retired agent's list as history. From then on every tool reads the agent id as unknown
   (`message_agent`, work, duty, learning and `retire_agent` again), `list_agents` and `get_brief` leave it out, no
   outbox delivers to it, and its name is free for a new agent. The tool host reports its session as ended, so the PR
   monitor ends its watches silently at the next poll. Its history routes (`/agents/:id/work`, messages, skills) still
@@ -357,7 +357,7 @@ own, because there a session given one breaks the profile's own servers
   take up to 15 minutes). Once the target accepted the handoff: the source is retired as `retire_agent` does, except
   that its duties go to the target; each open work item is added to the target's list with its open subtasks only,
   and the target hears of it as of any Sesori change; a work item the target's list refuses stays on the source's
-  list. Sesori then gets a notice naming the moved duties, work and, in one line, the Inbox items that came to its own list. A failed send leaves the source's conversation, work
+  list. Sesori then gets a notice naming the moved duties, work and, in one line, the Inbox items that came to its own list (the first three by name, then "and N more"). A failed send leaves the source's conversation, work
   and duties (its opening notice stays dropped), and Sesori gets a notice with the reason (the send's user-facing
   reason, else its error code); any other failure is logged and Sesori is told to check both agents. A restart during
   the merge fails the send the same way. A target paused, retired or moved to another profile while the summary is

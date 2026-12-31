@@ -192,11 +192,13 @@ final class const SesoriAgentRetirement({
   /// The open items that stay on the retired agent's list.
   required final List<WorkItem> openWork,
 }) {
-  /// Names [inboxItems] for the orchestrator, or null without any.
+  /// Names the first [inboxItems] for the orchestrator, which reads the rest
+  /// on its list, or null without any.
   String? get inboxItemsLine {
     if (inboxItems.isEmpty) return null;
-    final names = [for (final item in inboxItems) "${item.name} (id: ${item.id})"].join(", ");
-    return "These Inbox items are on your list now: $names.";
+    final names = [for (final item in inboxItems.take(3)) "${item.name} (id: ${item.id})"].join(", ");
+    final more = inboxItems.length > 3 ? " and ${inboxItems.length - 3} more" : "";
+    return "These Inbox items are on your list now: $names$more.";
   }
 }
 
