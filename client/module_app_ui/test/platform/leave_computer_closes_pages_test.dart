@@ -138,6 +138,7 @@ void main() {
           createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
           knownClosed: false,
           createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
+          createMcpServerSetupCubit: ({required todoId}) => throw UnimplementedError(),
           openIssueReportEditor: ({required context, required origin}) async {},
           openSender: ({required agent}) {},
         ),
