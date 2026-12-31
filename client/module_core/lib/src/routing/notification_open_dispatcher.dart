@@ -44,7 +44,7 @@ class NotificationOpenDispatcher({
   NotificationOpenRequest? _pendingOpenRequest;
 
   /// Counts dispatches, so one still waiting for a profile can tell
-  /// that a newer tap took over.
+  /// that a newer tap or a sign-out took over.
   int _dispatches = 0;
   bool _started = false;
   bool _disposed = false;
@@ -118,7 +118,10 @@ class NotificationOpenDispatcher({
         }
         _pendingOpenRequest = null;
         unawaited(_dispatch(pendingOpenRequest));
-      case AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthFailed():
+      case AuthUnauthenticated():
+        // One still waiting must not replace the sign-in screen.
+        _dispatches++;
+      case AuthInitial() || AuthAuthenticating() || AuthFailed():
         return;
     }
   }

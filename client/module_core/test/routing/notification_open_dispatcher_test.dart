@@ -189,6 +189,23 @@ void main() {
         expect(routeDispatcher.replacedStacks, isEmpty);
       });
 
+      test("a sign-out while it waits for Sesori drops it", () async {
+        when(
+          () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+        ).thenAnswer((_) async => ApiResponse.success([agentSummary(id: "ops", pause: null)]));
+        computer.add(const SesoriComputerState.pending());
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request);
+        await Future<void>.delayed(Duration.zero);
+
+        authSession.emit(const AuthState.unauthenticated());
+        await Future<void>.delayed(Duration.zero);
+        computer.add(_currentComputerReady);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(routeDispatcher.replacedStacks, isEmpty);
+      });
+
       test("keeps the open profile when it holds the agent", () async {
         when(
           () => agentsRepository.listAgents(profileId: "main"),

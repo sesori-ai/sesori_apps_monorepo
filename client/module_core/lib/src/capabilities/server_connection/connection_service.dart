@@ -217,6 +217,9 @@ class ConnectionService(
       switch (result) {
         case _RelayConnected():
           break;
+        // A sign-out during the attempt has already disconnected this service.
+        case _RelayConnectFailed() when _authSession.currentState is AuthUnauthenticated:
+          break;
         case _RelayConnectFailed(:final closeCode):
           if (RelayCloseCodes.shouldReconnect(closeCode) || _claimsAuthRetry(closeCode: closeCode)) {
             _retryFirstConnect(config: config);
