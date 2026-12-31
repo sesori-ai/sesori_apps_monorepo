@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -2368,6 +2369,15 @@ void main() {
   });
 
   group("the item filter", () {
+    // The test font is wider than the app's, which the buttons' widths are for.
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
     const todos = InboxItemFilter(type: InboxItemType.todo, agent: InboxAgentFilter.everyone(), priority: null);
     const gone = InboxAgentFilter.agent(
       agent: SesoriInboxAgentTag(id: "gone", name: "Gone"),
@@ -2448,6 +2458,15 @@ void main() {
         expect(find.text("Open 1"), findsOneWidget);
         expect(find.byKey(const Key("sesori-todo-report")), findsNothing);
         expect(find.descendant(of: find.byType(MergeSemantics), matching: find.text("2")), findsOneWidget);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        for (final control in [find.bySemanticsLabel("Remove filter: High"), clear]) {
+          await mouse.moveTo(tester.getCenter(control));
+          await tester.pump();
+          expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+        }
+        await mouse.removePointer();
 
         await tester.tap(find.bySemanticsLabel("Remove filter: High"));
         await tester.pumpAndSettle();
@@ -2568,6 +2587,35 @@ void main() {
         await tester.pumpAndSettle();
       }
       verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(2);
+    });
+
+    testWidgets("its button is never cut, whatever its count and the text size", (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (width, compact) in [(320.0, false), (390.0, false), (800.0, true)]) {
+        tester.view.physicalSize = Size(width, 900);
+        for (final count in [4, 75, 120]) {
+          for (final textScaler in const [TextScaler.noScaling, TextScaler.linear(1.3), _UnevenTextScaler()]) {
+            await tester.pumpWidget(const SizedBox());
+            await pumpList(
+              tester,
+              initial: loaded(open: [for (var i = 0; i < count; i++) _dns.copyWith(id: "$i")]),
+              compact: compact,
+              textScaler: textScaler,
+            );
+            await tester.tap(button);
+            await tester.pumpAndSettle();
+            final label = tester.renderObject<RenderParagraph>(
+              find.descendant(of: find.text("Show $count items"), matching: find.byType(RichText)),
+            );
+            expect(
+              label.getMaxIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(label.constraints.maxWidth),
+              reason: "$count items, $width wide, $textScaler",
+            );
+          }
+        }
+      }
     });
   });
 

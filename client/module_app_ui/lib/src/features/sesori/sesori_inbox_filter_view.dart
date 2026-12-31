@@ -247,7 +247,12 @@ class _FilterChoicesState() extends State<_FilterChoices> {
           chosen: _chosen.priority,
           choose: (priority) => _chosen.copyWith(priority: priority),
         ),
-        PregoSheetActions(secondary: clear, primary: show),
+        PregoSheetActions(
+          // Room for "Show 120 items" at each size.
+          minWidthForRow: widget.dense ? 254 : 313,
+          secondary: clear,
+          primary: show,
+        ),
       ],
     );
   }
@@ -398,6 +403,7 @@ class const _Tappable({
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
             onTap: onTap,
             borderRadius: BorderRadius.circular(PregoRadius.full),
             child: ConstrainedBox(
