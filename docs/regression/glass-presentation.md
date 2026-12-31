@@ -37,9 +37,10 @@ mobile and desktop shells without turning solid content or product menus into gl
   (2.5 times, and 1.8 times for one that fades in on scrolling; less with a second line).
 - Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
   their existing composition. Premium and glass navigation-shell morphing are not enabled.
-- At large text sizes (1.5 times and up) a phone sheet's title that is too wide for one line takes as many as it needs, at
-  most half the screen. The header is as tall as the title needs and the content starts below it. A title with a line of its own below it, with
-  actions beside it, or on a sheet that opens at full height stays on one line. Smaller sizes keep the header as it is.
+- At large text sizes (1.5 times and up) a phone sheet's title that is too wide for one line takes as many as it
+  needs, at most half the screen. The header is as tall as the title needs and the content starts below it. A title
+  with a line of its own below it, with actions beside it, or on a sheet that opens at full height stays on one line.
+  Smaller sizes keep the header as it is.
 - At large text sizes (above 1.3 times) a shared Prego button whose label is too wide wraps it and grows taller instead
   of cutting it. Up to there a button keeps its one line and its height, unless it asks to wrap at every size.
 - On iOS a status-bar tap animates the foreground Prego glass page (Settings
