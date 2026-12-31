@@ -150,39 +150,50 @@ void main() {
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
 
-  testWidgets("the title names the app while the restart runs, and offers it again if it fails", (tester) async {
+  testWidgets("the title follows the restart, stands alone once updated, and offers it again if it fails", (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     void expectTitle(String title, {required String not}) {
-      expect(find.text(title), findsOneWidget);
-      expect(find.text(not), findsNothing);
-      expect(find.bySemanticsLabel(RegExp("^$title")), findsOneWidget);
+      expect(shown(title), findsOneWidget);
+      expect(shown(not), findsNothing);
+      expect(find.bySemanticsLabel(RegExp("^${RegExp.escape(title)}")), findsOneWidget);
     }
 
     double height() => tester.getSize(find.byKey(const Key("desktop_restart_setting"))).height;
 
     stubState(_ready(running: 0, busy: false));
     await pumpRow(tester, offline: false);
-    expectTitle("Restart to update", not: "Sesori Desktop");
+    expectTitle("Restart to update", not: "Restarting to update");
     final start = height();
     await emit(tester, _scheduled(busy: false));
-    expectTitle("Restart to update", not: "Sesori Desktop");
+    expectTitle("Restart to update", not: "Restarting to update");
 
     for (final state in [
       _restarting(stage: _stopping),
       _restarting(stage: const DesktopRestartStage.installing()),
       _restarting(stage: const DesktopRestartStage.reconnecting()),
-      const DesktopRestartOfferState.updated(update: _update),
     ]) {
       await emit(tester, state);
-      expectTitle("Sesori Desktop", not: "Restart to update");
+      expectTitle("Restarting to update", not: "Restart to update");
       expect(height(), start, reason: "$state");
     }
+
+    await emit(tester, const DesktopRestartOfferState.updated(update: _update));
+    expectTitle("Updated to 1.11.0 (build 42)", not: "Restarting to update");
+    expect(height(), start);
+    // Alone and centred: no line below it.
+    expect(shown("Reconnecting…"), findsNothing);
+    expect(
+      tester.getCenter(shown("Updated to 1.11.0 (build 42)")).dy,
+      moreOrLessEquals(tester.getCenter(find.byIcon(TablerRegular.circle_check)).dy, epsilon: 0.5),
+    );
 
     await emit(
       tester,
       const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
     );
-    expectTitle("Restart to update", not: "Sesori Desktop");
+    expectTitle("Restart to update", not: "Restarting to update");
     semantics.dispose();
   });
 

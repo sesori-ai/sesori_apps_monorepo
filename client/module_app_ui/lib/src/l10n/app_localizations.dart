@@ -1414,10 +1414,10 @@ abstract class AppLocalizations {
   /// **'Restart to update'**
   String get settingsDesktopRestartTitle;
 
-  /// Title of the same row from the moment the restart runs until it is done and the row goes away.
+  /// Title of the same row while the restart runs.
   ///
   /// In en, this message translates to:
-  /// **'Sesori Desktop'**
+  /// **'Restarting to update'**
   String get settingsDesktopRestartRunningTitle;
 
   /// Subtitle of the restart-to-update row: the downloaded update's version waits for a restart.
@@ -1450,7 +1450,7 @@ abstract class AppLocalizations {
   /// **'Reconnecting…'**
   String get settingsDesktopRestartReconnecting;
 
-  /// Subtitle of the restart-to-update row for a moment after the computer came back on the update.
+  /// Title of the restart-to-update row, without a subtitle, for a moment after the computer came back on the update.
   ///
   /// In en, this message translates to:
   /// **'Updated to {version}'**

@@ -792,7 +792,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartTitle => 'Restart to update';
 
   @override
-  String get settingsDesktopRestartRunningTitle => 'Sesori Desktop';
+  String get settingsDesktopRestartRunningTitle => 'Restarting to update';
 
   @override
   String settingsDesktopRestartReady(String version) {
