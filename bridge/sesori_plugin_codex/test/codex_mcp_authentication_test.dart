@@ -2,7 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:codex_plugin/src/api/codex_app_server_api.dart";
-import "package:codex_plugin/src/api/codex_mcp_callback_api.dart";
+import "package:codex_plugin/src/api/codex_callback_api.dart";
 import "package:codex_plugin/src/api/models/codex_mcp_oauth_dto.dart";
 import "package:codex_plugin/src/codex_app_server_client.dart";
 import "package:codex_plugin/src/repositories/codex_mcp_authentication_repository.dart";
@@ -10,7 +10,7 @@ import "package:codex_plugin/src/repositories/codex_mcp_repository.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_mcp_mapper.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_user_agent_mapper.dart";
 import "package:codex_plugin/src/repositories/models/codex_mcp_authentication_exception.dart";
-import "package:codex_plugin/src/repositories/models/codex_mcp_login_challenge.dart";
+import "package:codex_plugin/src/repositories/models/codex_oauth_challenge.dart";
 import "package:codex_plugin/src/services/codex_mcp_authentication_service.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
@@ -80,7 +80,7 @@ class _Harness({required final http.Client? callbackClient, required final Strin
   );
   late final repository = CodexMcpAuthenticationRepository(
     appServerApi: api,
-    callbackApi: CodexMcpCallbackApi(
+    callbackApi: CodexCallbackApi(
       client:
           callbackClient ??
           MockClient((request) async {
@@ -120,7 +120,7 @@ void main() {
           }
         }, onDone: peerClosed.complete);
       });
-      final api = CodexMcpCallbackApi(client: http.Client(), budget: const Duration(milliseconds: 100));
+      final api = CodexCallbackApi(client: http.Client(), budget: const Duration(milliseconds: 100));
       addTearDown(() async {
         api.close();
         peer?.destroy();
@@ -471,9 +471,9 @@ void main() {
       "http://user@localhost/callback",
       "http://localhost/callback#fragment",
     ]) {
-      expect(() => CodexMcpLoginChallenge.parse(value: _authorization(callback: callback)), throwsFormatException);
+      expect(() => CodexOAuthChallenge.parse(value: _authorization(callback: callback)), throwsFormatException);
     }
-    final challenge = CodexMcpLoginChallenge.parse(value: _authorization(callback: _callback));
+    final challenge = CodexOAuthChallenge.parse(value: _authorization(callback: _callback));
     expect(challenge.toString(), isNot(contains("fixture-state")));
     expect(CodexMcpOAuthLoginDto.fromJson({"authorizationUrl": "private"}).toString(), isNot(contains("private")));
   });

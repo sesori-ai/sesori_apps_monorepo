@@ -116,6 +116,27 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
     );
   }
 
+  /// Starts a sign-in whose page returns to a listener Codex opens on this
+  /// computer.
+  Future<CodexBrowserLoginStartResponseDto> startBrowserLogin({
+    required Duration timeout,
+  }) async {
+    const params = CodexBrowserLoginStartParamsDto(
+      type: CodexAccountLoginType.chatgpt,
+      useHostedLoginSuccessPage: true,
+    );
+    final result = await _client.request(
+      method: "account/login/start",
+      params: params.toJson(),
+      timeout: timeout,
+    );
+    return await _decodeAccountResponse(
+      result: result,
+      operation: "account/login/start",
+      decode: CodexBrowserLoginStartResponseDto.fromJson,
+    );
+  }
+
   Future<CodexAccountLoginCancelResponseDto> cancelLogin({
     required String loginId,
     required Duration timeout,

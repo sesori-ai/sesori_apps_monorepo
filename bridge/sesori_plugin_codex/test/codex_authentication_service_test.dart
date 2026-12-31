@@ -3,6 +3,7 @@ import "dart:async";
 import "package:codex_plugin/src/codex_app_server_client.dart";
 import "package:codex_plugin/src/codex_stdio_app_server_client.dart";
 import "package:codex_plugin/src/repositories/codex_authentication_repository.dart";
+import "package:codex_plugin/src/repositories/models/codex_oauth_challenge.dart";
 import "package:codex_plugin/src/services/codex_authentication_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -17,6 +18,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
 
@@ -50,6 +52,7 @@ void main() {
         repository: repository,
         aborted: abort.signal,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
       final events = service.authenticate().toList();
@@ -78,6 +81,7 @@ void main() {
         repository: repository,
         aborted: abort.signal,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
       final events = service.authenticate().toList();
@@ -106,6 +110,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
       final events = service.authenticate().toList();
@@ -136,6 +141,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
 
@@ -162,6 +168,7 @@ void main() {
         repository: repository,
         aborted: StartAbortSignal.never,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: false,
       );
       final events = service.authenticate().toList();
@@ -175,6 +182,35 @@ void main() {
       expect(result.last, isA<PluginAuthenticationFailed>());
       expect(repository.disposed, isTrue);
       expect(client.disposed, isTrue);
+    });
+
+    test("offers the browser first when the app passes the return on", () async {
+      final repository = _FakeAuthenticationRepository(
+        browser: () async => CodexOAuthChallenge.parse(value: _authorizationUrl),
+      );
+      final events = _service(repository: repository, suggestLabel: false, inBrowser: true).authenticate().toList();
+      await repository.browserStarted;
+      repository.complete();
+
+      expect(await events, [
+        isA<PluginAuthenticationBrowserChallenge>()
+            .having((event) => event.authorizationUri, "authorizationUri", Uri.parse(_authorizationUrl))
+            .having(
+              (event) => event.expectedCallbackUri,
+              "expectedCallbackUri",
+              Uri.parse("http://127.0.0.1:1455/auth/callback"),
+            ),
+        isA<PluginAuthenticationCompleted>(),
+      ]);
+    });
+
+    test("uses a code in the same attempt when the browser sign-in can't start", () async {
+      final repository = _FakeAuthenticationRepository(browser: () async => throw StateError("port in use"));
+      final events = _service(repository: repository, suggestLabel: false, inBrowser: true).authenticate().toList();
+      await repository.started;
+      repository.complete();
+
+      expect(await events, [isA<PluginAuthenticationDeviceCodeChallenge>(), isA<PluginAuthenticationCompleted>()]);
     });
 
     test("suggests the signed-in email as an account's name", () async {
@@ -219,6 +255,7 @@ void main() {
         repository: repository,
         aborted: abort.signal,
         requestTimeout: const Duration(seconds: 2),
+        inBrowser: false,
         suggestLabel: true,
       ).authenticate().toList();
       await repository.started;
@@ -238,22 +275,42 @@ void main() {
 CodexAuthenticationService _service({
   required _FakeAuthenticationRepository repository,
   required bool suggestLabel,
+  bool inBrowser = false,
 }) => CodexAuthenticationService(
   client: _FakeStdioClient(),
   repository: repository,
   aborted: StartAbortSignal.never,
   requestTimeout: const Duration(seconds: 2),
+  inBrowser: inBrowser,
   suggestLabel: suggestLabel,
 );
 
-class _FakeAuthenticationRepository({final Future<void>? cancelGate, final Future<String?> Function()? email})
-    implements CodexAuthenticationRepository {
+const _authorizationUrl =
+    "https://auth.example/authorize?state=made-up-state&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback";
+
+class _FakeAuthenticationRepository({
+  final Future<void>? cancelGate,
+  final Future<String?> Function()? email,
+  final Future<CodexOAuthChallenge> Function()? browser,
+}) implements CodexAuthenticationRepository {
+  final Completer<void> _browserStarted = Completer<void>();
   final Completer<void> _started = Completer<void>();
   final Completer<void> _completion = Completer<void>();
   bool cancelled = false;
   bool disposed = false;
 
   Future<void> get started => _started.future;
+
+  Future<void> get browserStarted => _browserStarted.future;
+
+  @override
+  Future<CodexOAuthChallenge> startBrowser() {
+    _browserStarted.complete();
+    return (browser ?? (throw StateError("the browser sign-in must not start")))();
+  }
+
+  @override
+  Future<void> submitRedirect({required Uri redirectUri}) => throw UnimplementedError();
 
   @override
   Future<CodexAuthenticationChallenge> start() async {

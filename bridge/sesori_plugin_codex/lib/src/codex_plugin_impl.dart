@@ -1,14 +1,12 @@
 import "dart:async";
 
-import "package:http/io_client.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show createLoopbackDirectHttpClient, normalizeProjectDirectory;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show normalizeProjectDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show ManagedRuntimeApi;
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
 import "api/codex_app_server_api.dart";
-import "api/codex_mcp_callback_api.dart";
+import "api/codex_callback_api.dart";
 import "api/models/codex_correlatable_item_event_dto.dart";
 import "api/models/codex_image_bearing_item_dto.dart";
 import "api/models/codex_pending_input.dart";
@@ -456,10 +454,7 @@ class CodexPlugin._({
           inventory: inventory,
           repository: CodexMcpAuthenticationRepository(
             appServerApi: appServerApi,
-            callbackApi: CodexMcpCallbackApi(
-              client: IOClient(createLoopbackDirectHttpClient()),
-              budget: const Duration(seconds: 10),
-            ),
+            callbackApi: CodexCallbackApi.direct(budget: const Duration(seconds: 10)),
             timeoutSecs: 180,
           ),
         );

@@ -118,7 +118,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
     do. Claude Code opens Anthropic's page and takes the whole code it shows in one paste; coming back to the app lands
     on the same page with the sign-in still waiting. The empty code field has a paste button; an empty
     clipboard says so. A wrong or expired code, or an ended sign-in, says so under the field; "Open the page again" is
-    then the main button, there is no Continue, and the new sign-in starts with an empty field. Codex shows its device code with "Copy code and open the page".
+    then the main button, there is no Continue, and the new sign-in starts with an empty field. Codex opens its page right away
+    and offers "Open the page again" and "Use a code instead", which shows its device code with "Copy code and open the
+    page".
   - **Cancelled**: a cancelled sign-in reads "The sign-in was cancelled, so nothing changed.", never as a failed one.
   - **Ready**: "‹tool› is ready on ‹computer›." for 1.5 s, then Sesori is set up on it and the first chat opens by itself,
     once.

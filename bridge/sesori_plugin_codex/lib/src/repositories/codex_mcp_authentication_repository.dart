@@ -1,16 +1,16 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/codex_app_server_api.dart";
-import "../api/codex_mcp_callback_api.dart";
+import "../api/codex_callback_api.dart";
 import "../api/models/codex_mcp_oauth_dto.dart";
 import "../codex_app_server_client.dart";
 import "models/codex_mcp_authentication_exception.dart";
-import "models/codex_mcp_login_challenge.dart";
 import "models/codex_mcp_login_completion.dart";
+import "models/codex_oauth_challenge.dart";
 
 class CodexMcpAuthenticationRepository({
   required final CodexAppServerApi _appServerApi,
-  required final CodexMcpCallbackApi _callbackApi,
+  required final CodexCallbackApi _callbackApi,
   required final int _timeoutSecs,
 }) {
   Stream<CodexMcpLoginCompletion> get completions => _appServerApi.mcpOAuthCompletions.map((completion) {
@@ -27,7 +27,7 @@ class CodexMcpAuthenticationRepository({
     );
   });
 
-  Future<CodexMcpLoginChallenge> start({required PluginMcpServerTarget target}) async {
+  Future<CodexOAuthChallenge> start({required PluginMcpServerTarget target}) async {
     final response = await _appServerApi
         .startMcpOAuth(
           name: target.serverKey,
@@ -46,10 +46,10 @@ class CodexMcpAuthenticationRepository({
             stackTrace,
           ),
         );
-    return CodexMcpLoginChallenge.parse(value: response.authorizationUrl);
+    return CodexOAuthChallenge.parse(value: response.authorizationUrl);
   }
 
-  Future<void> submitCallback({required CodexMcpLoginChallenge challenge, required Uri callbackUri}) async {
+  Future<void> submitCallback({required CodexOAuthChallenge challenge, required Uri callbackUri}) async {
     try {
       challenge.validateCallback(callback: callbackUri);
     } on FormatException catch (error, stackTrace) {
@@ -57,7 +57,7 @@ class CodexMcpAuthenticationRepository({
     }
     try {
       await _callbackApi.submit(callbackUri: callbackUri);
-    } on CodexMcpCallbackHttpException catch (error, stackTrace) {
+    } on CodexCallbackHttpException catch (error, stackTrace) {
       // Both pins consume provider denial with HTTP 400, then emit the native
       // failure notification. Delivery is complete; settlement remains native.
       if (error.statusCode == 400 && (callbackUri.queryParameters["error"]?.isNotEmpty ?? false)) return;

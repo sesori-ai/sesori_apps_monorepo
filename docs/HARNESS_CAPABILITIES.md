@@ -1450,7 +1450,7 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 |---|---|---|
 | Claude | Implemented: claude.ai pasted-code login on mobile and desktop; "Sign in again" while ready | `claude auth login` on the bridge machine remains an alternative. |
 | OpenCode | Not implemented | Local `opencode auth login` or provider configuration. |
-| Codex | Implemented: ChatGPT device-code login; "Sign in again" while ready | Local Codex login/configuration remains an alternative. |
+| Codex | Implemented: ChatGPT sign-in through the browser, with a device code as the way out; "Sign in again" while ready | Local Codex login/configuration remains an alternative. |
 | Copilot | Not implemented | `copilot login` on the bridge machine. |
 | Cursor | Not implemented | Local Cursor CLI login, or `CURSOR_API_KEY`. |
 | Hermes | Not implemented | Configure the provider/model through `hermes setup` or `hermes model`. |
@@ -1466,7 +1466,11 @@ Claude drives `claude auth login --claudeai` on the bridge: the user opens the s
 code it shows, for claude.ai subscription accounts only. The login sets `BROWSER=true` to keep the host browser closed,
 which is verified on macOS but not on Windows, where the host may still open a sign-in tab. See
 [Claude Code authentication](regression/claude-code-authentication.md).
-Codex uses the existing Sesori device-code UI. Antigravity uses the same pasted-code UI as Claude: the bridge runs
+Codex signs in through the browser when the app passes the return on, and with a device code otherwise: for older apps,
+when the browser way can't start, and after "Use a code instead". The bridge asks its app-server for the sign-in page
+(`account/login/start` with `chatgpt` and the hosted success page) and hands the page's return to the listener Codex
+opens on the computer. Older Codex versions, and some organisation owners, end on Codex's own local page instead; the
+bridge then opens that page. Antigravity uses the same pasted-code UI as Claude: the bridge runs
 `antigravity acp --login --gemini-dir <profile>`, sends the `accounts.google.com` URL it prints as the challenge, and
 writes the code the user pastes to the CLI's stdin; exit 0 completes the login. See
 [Antigravity personal authentication](regression/antigravity-personal-authentication.md). It permits personal Google
@@ -1483,7 +1487,7 @@ changes per account; config, skills, MCP servers and history stay shared. See
 | Harness | Added accounts | How an account's login is used | Computer "Sign in again" while ready |
 |---|---|---|---|
 | Claude | ✅ macOS and Linux (`claude setup-token`, pasted code); 🚫 Windows | `CLAUDE_CODE_OAUTH_TOKEN` per process; the computer's login is untouched | ✅ New processes read the new login; nothing restarts |
-| Codex | ✅ macOS and Linux (device-code login into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`; `CODEX_SQLITE_HOME` keeps the bridge's value, else the shared home; the home links shared entries such as `sessions/`, skills and config, but not logins, caches, install state or SQLite files | ✅ Restarts once idle; a busy harness switches after it restarts |
+| Codex | ✅ macOS and Linux (the same sign-in into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`; `CODEX_SQLITE_HOME` keeps the bridge's value, else the shared home; the home links shared entries such as `sessions/`, skills and config, but not logins, caches, install state or SQLite files | ✅ Restarts once idle; a busy harness switches after it restarts |
 | Every other harness | 🚫 No accounts capability | — | 🚫 |
 
 A Claude computer login is still required before Claude accounts can be added. Accounts are not offered on Windows.

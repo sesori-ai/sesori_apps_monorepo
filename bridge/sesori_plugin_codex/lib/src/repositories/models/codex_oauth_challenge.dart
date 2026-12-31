@@ -1,5 +1,5 @@
 /// Native authorization data stays within the live operation, never diagnostics.
-final class const CodexMcpLoginChallenge({
+final class const CodexOAuthChallenge({
   required final Uri authorizationUri,
   required final Uri callbackUri,
   required final String state,
@@ -23,10 +23,14 @@ final class const CodexMcpLoginChallenge({
         !_loopback(uri: callback) ||
         callback.userInfo.isNotEmpty ||
         callback.hasFragment) {
-      throw const FormatException("Codex MCP authorization has an invalid native callback");
+      throw const FormatException("Codex authorization has an invalid native callback");
     }
-    return CodexMcpLoginChallenge(authorizationUri: authorization, callbackUri: callback, state: state);
+    return CodexOAuthChallenge(authorizationUri: authorization, callbackUri: callback, state: state);
   }
+
+  /// The listener's own success page, without anything the sign-in returned.
+  Uri get localSuccessUri =>
+      Uri(scheme: callbackUri.scheme, host: callbackUri.host, port: callbackUri.port, path: "/success");
 
   void validateCallback({required Uri callback}) {
     final hasCode = callback.queryParameters["code"]?.isNotEmpty ?? false;
@@ -43,12 +47,12 @@ final class const CodexMcpLoginChallenge({
         (callback.queryParametersAll["code"]?.length ?? 0) > 1 ||
         (callback.queryParametersAll["error"]?.length ?? 0) > 1 ||
         hasCode == hasError) {
-      throw const FormatException("Callback does not match this Codex MCP login");
+      throw const FormatException("Callback does not match this Codex login");
     }
   }
 
   @override
-  String toString() => "Codex MCP login challenge";
+  String toString() => "Codex login challenge";
 }
 
 bool _loopback({required Uri uri}) => const {"localhost", "127.0.0.1", "::1"}.contains(uri.host);

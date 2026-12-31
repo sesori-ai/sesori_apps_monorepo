@@ -1,7 +1,9 @@
 import "dart:async";
 
 import "../api/codex_app_server_api.dart";
+import "../api/codex_callback_api.dart";
 import "../api/models/codex_account_dto.dart";
+import "models/codex_oauth_challenge.dart";
 
 final class const CodexAuthenticationChallenge({
   required final Uri verificationUri,
@@ -19,16 +21,17 @@ final class const CodexAuthenticationException({
 /// Owns Codex's private login identifier and completion correlation.
 class CodexAuthenticationRepository({
   required final CodexAppServerApi _appServerApi,
+  required final CodexCallbackApi _callbackApi,
   required final Duration _requestTimeout,
 }) {
   StreamSubscription<CodexAccountLoginCompletedNotificationDto>? _completionSubscription;
   Completer<void>? _completion;
   String? _loginId;
+  CodexOAuthChallenge? _browserChallenge;
 
-  Future<CodexAuthenticationChallenge> start() async {
-    if (_completion != null) {
-      throw StateError("Codex authentication already started");
-    }
+  /// Follows the outcome of the login started last.
+  void _listenForCompletion() {
+    if (_completion != null) return;
     final completion = Completer<void>();
     _completion = completion;
     _completionSubscription = _appServerApi.accountLoginCompletions.listen(
@@ -42,7 +45,7 @@ class CodexAuthenticationRepository({
         } else {
           completion.completeError(
             CodexAuthenticationException(
-              message: "Codex device login did not complete",
+              message: "Codex login did not complete",
               cause: event.error,
             ),
             StackTrace.current,
@@ -55,7 +58,48 @@ class CodexAuthenticationRepository({
         }
       },
     );
+  }
 
+  /// Starts a sign-in through the browser. Codex ends it when another login
+  /// starts, so [start] may follow when this fails.
+  Future<CodexOAuthChallenge> startBrowser() async {
+    _listenForCompletion();
+    final response = await _appServerApi.startBrowserLogin(timeout: _requestTimeout);
+    _loginId = response.loginId;
+    final challenge = CodexOAuthChallenge.parse(value: response.authUrl);
+    _browserChallenge = challenge;
+    return challenge;
+  }
+
+  /// Hands the sign-in page's return to Codex. Its errors say what went wrong.
+  Future<void> submitRedirect({required Uri redirectUri}) async {
+    final challenge = _browserChallenge;
+    if (challenge == null) throw StateError("No Codex browser login waits for a return");
+    challenge.validateCallback(callback: redirectUri);
+    try {
+      switch (await _callbackApi.submitLogin(callbackUri: redirectUri)) {
+        case CodexLoginCallbackAnswer.received:
+          return;
+        case CodexLoginCallbackAnswer.opensLocalPage:
+          await _callbackApi.submit(callbackUri: challenge.localSuccessUri);
+          await waitForCompletion().timeout(_requestTimeout);
+      }
+    } on Object catch (error, stackTrace) {
+      // Codex already reported the outcome, and with it the listener closed.
+      if (_completion?.isCompleted ?? false) return;
+      Error.throwWithStackTrace(
+        CodexAuthenticationException(
+          message: "Codex did not take the sign-in's return (${error.runtimeType})",
+          cause: null,
+        ),
+        stackTrace,
+      );
+    }
+  }
+
+  Future<CodexAuthenticationChallenge> start() async {
+    _browserChallenge = null;
+    _listenForCompletion();
     final response = await _appServerApi.startDeviceLogin(
       timeout: _requestTimeout,
     );
@@ -99,5 +143,6 @@ class CodexAuthenticationRepository({
   Future<void> dispose() async {
     await _completionSubscription?.cancel();
     _completionSubscription = null;
+    _callbackApi.close();
   }
 }

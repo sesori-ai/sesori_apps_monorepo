@@ -5,8 +5,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "../repositories/codex_mcp_authentication_repository.dart";
 import "../repositories/codex_mcp_repository.dart";
 import "../repositories/models/codex_mcp_authentication_exception.dart";
-import "../repositories/models/codex_mcp_login_challenge.dart";
 import "../repositories/models/codex_mcp_login_completion.dart";
+import "../repositories/models/codex_oauth_challenge.dart";
 
 sealed class const _Ownership();
 final class const _Idle() extends _Ownership;
@@ -96,7 +96,7 @@ final class _CodexMcpLogin({
 }) {
   final _settlement = Completer<PluginMcpAuthenticationEvent>();
   final _done = Completer<void>();
-  CodexMcpLoginChallenge? _challenge;
+  CodexOAuthChallenge? _challenge;
 
   PluginMcpNativeSettlementAuthentication operation() {
     late final StreamController<PluginMcpAuthenticationEvent> events;

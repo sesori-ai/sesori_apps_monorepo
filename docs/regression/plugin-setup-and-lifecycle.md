@@ -632,7 +632,7 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   the active operation, management commands conflict while it runs, cancellation settles
   upstream cleanup, and setup reinspection remains authoritative before normal startup.
 - Client authentication orchestration accepts only absolute HTTPS challenge URLs, retains
-  challenge data ephemerally, and opens the browser only after an explicit user action.
+  challenge data ephemerally, and opens the browser only after the user asked for the sign-in or the page.
   Start and cancel response loss remain uncertain; terminal SSE is presented only for an
   operation this client started, then triggers an authoritative management refresh.
 - Browser challenges require a current client, exact loopback callback-shape validation, and one-shot redirect
@@ -644,6 +644,13 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   login; the replaced one reports no outcome and a cancellation meanwhile wins. A later request returns the same code; a
   second one during the switch gets a conflict. When the bridge has no such way (an older one answers 404), the sign-in
   is cancelled. No log or error text holds the return address.
+- Codex signs in through the browser: sign in, and the page leads back to Sesori without a code to copy, for the
+  computer's login, "Sign in again" and added accounts. The bridge passes on only a return with this sign-in's exact
+  address and state, once, directly to Codex. When Codex answers with its own local page, the bridge opens that page
+  too. When that doesn't finish the sign-in, the app goes on with a code.
+- While a browser sign-in waits, the sheet and the first setup screen offer "Open the sign-in page again" and "Use a
+  code instead". Closing the page on the phone keeps the sign-in open and says so; it used to cancel it. On the
+  computer the page is in the user's browser, so Sesori can't tell that it was closed.
 - Pasted-code challenges carry only an absolute HTTPS sign-in URL. The client and
   `POST /plugin/:id/authentication/code` apply one neutral code rule (trimmed, non-empty, at most 512 characters, no
   whitespace or control characters), so the client keeps an invalid code editable instead of sending it. Redirects
