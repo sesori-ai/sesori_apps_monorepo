@@ -5474,11 +5474,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxEmpty => 'Nothing waits for you.';
 
   @override
-  String sesoriInboxPrioritySection(String priority, int count) {
-    return '$priority · $count';
-  }
-
-  @override
   String sesoriQuestionChoices(String choices) {
     return 'Answer: $choices';
   }
@@ -5758,9 +5753,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriIssueReportTag => 'Agent bug report for Sesori';
-
-  @override
-  String get sesoriIssueReportsHeading => 'Agent bug reports for Sesori';
 
   @override
   String sesoriIssueReportFiledBy(String agent) {

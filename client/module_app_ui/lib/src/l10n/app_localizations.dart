@@ -9232,12 +9232,6 @@ abstract class AppLocalizations {
   /// **'Nothing waits for you.'**
   String get sesoriInboxEmpty;
 
-  /// Heading in the Inbox over the waiting items of one priority: the priority's name and how many there are.
-  ///
-  /// In en, this message translates to:
-  /// **'{priority} · {count}'**
-  String sesoriInboxPrioritySection(String priority, int count);
-
   /// Summary of a waiting question page in the Inbox: the choices of its one question, joined with slashes.
   ///
   /// In en, this message translates to:
@@ -9657,12 +9651,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agent bug report for Sesori'**
   String get sesoriIssueReportTag;
-
-  /// Heading in the Inbox over the issue reports agents filed about Sesori itself, kept apart from the user's To-dos.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent bug reports for Sesori'**
-  String get sesoriIssueReportsHeading;
 
   /// Tag on an agent's bug report for Sesori naming the agent that filed it.
   ///

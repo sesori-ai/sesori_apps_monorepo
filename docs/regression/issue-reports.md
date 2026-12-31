@@ -18,8 +18,8 @@ covers the user's journey and the send.
   a page on mobile, a subpage inside the desktop settings window.
 - An issue report To-do (a To-do with `issueReport`) reads as an **Agent bug report for Sesori**, not as the
   user's work, on mobile and desktop:
-  - While open and not snoozed it waits in its own Inbox section, **Agent bug reports for Sesori**, with its count,
-    below the priority sections. Its row has a bug glyph, no priority bar, an accent **Agent bug report for Sesori**
+  - While open and not snoozed it waits in the Inbox's list by date, among the user's items. Its row has a bug
+    glyph, no priority bar or tag, an accent **Agent bug report for Sesori**
     chip and **Filed by <agent>** (**Filed by Sesori** for Sesori's own). With only reports waiting, the Inbox still
     says "Nothing waits for you." above them.
   - It counts as no To-do: the Inbox heading's open count, the tab badge, the profile counts

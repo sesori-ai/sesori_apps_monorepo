@@ -66,8 +66,8 @@ void main() {
       await _pumpUntil(tester, () => _shows(urgentRow) && _shows(normalRow), "the urgent and normal waiting pages");
       await _step("inbox");
       // Each page sits under its own priority heading, and only the urgent one has a leading bar.
-      expect(_headingAbove(tester, urgentRow), "urgent", reason: "the urgent page lists under Urgent");
-      expect(_headingAbove(tester, normalRow), "normal", reason: "the normal page lists under Normal");
+      expect(_priorityTag(row: urgentRow), findsOneWidget, reason: "the urgent page says Urgent");
+      expect(_priorityTag(row: normalRow), findsNothing, reason: "a normal page has no priority tag");
       expect(find.byKey(const Key("sesori-priority-bar-$_urgent")), findsOneWidget);
       expect(find.byKey(const Key("sesori-priority-bar-$_normal")), findsNothing);
       // Answered starts folded, and stays as the user last left it.
@@ -249,19 +249,9 @@ void _expectSettledPage(WidgetTester tester, {required String title, required St
   expect(find.byKey(const Key("question-page-submit")), findsNothing);
 }
 
-/// The priority of the nearest heading above [row], or null when none shows above it.
-String? _headingAbove(WidgetTester tester, Finder row) {
-  final rowTop = tester.getTopLeft(row).dy;
-  String? nearest;
-  var nearestTop = double.negativeInfinity;
-  for (final priority in ["urgent", "high", "normal", "whenever"]) {
-    final heading = find.byKey(Key("sesori-priority-heading-$priority"));
-    if (!_shows(heading)) continue;
-    final top = tester.getTopLeft(heading).dy;
-    if (top < rowTop && top > nearestTop) (nearest, nearestTop) = (priority, top);
-  }
-  return nearest;
-}
+/// The Urgent tag of the open [row].
+Finder _priorityTag({required Finder row}) =>
+    find.descendant(of: row, matching: find.text(AppLocalizationsEn().sesoriPriorityUrgent));
 
 /// Scrolls the Inbox list from the top until the open [row] shows, then centres
 /// it, clear of the pinned header and the floating tab bar.

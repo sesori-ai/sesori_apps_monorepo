@@ -224,17 +224,7 @@ final class const _ApprovalsHeadingEntry({required final int count}) extends _In
 final class const _ApprovalEntry({required final SesoriInboxTodo todo, required final SesoriInboxApproval approval})
     extends _InboxEntry;
 
-/// The heading over the open items of one priority, with how many there are.
-final class const _PriorityHeadingEntry({required final SesoriInboxPriority priority, required final int count})
-    extends _InboxEntry;
-
 final class const _OpenEntry({required final InboxOpenItem item}) extends _InboxEntry;
-
-/// The heading over the agents' bug reports for Sesori, which wait apart from
-/// the user's To-dos.
-final class const _IssueReportsHeadingEntry({required final int count}) extends _InboxEntry;
-
-final class const _IssueReportEntry({required final InboxOpenTodo item}) extends _InboxEntry;
 
 /// The Snoozed heading, which folds the snoozed items under it.
 final class const _SnoozedHeadingEntry({required final int count, required final bool expanded}) extends _InboxEntry;
@@ -287,11 +277,7 @@ class const _InboxItems({
       :olderTodos,
       :expandedSections,
     ) = loaded;
-    // Each priority's open items under its heading, most urgent first.
-    final sections = <SesoriInboxPriority, List<InboxOpenItem>>{};
-    for (final item in loaded.openItems) {
-      (sections[_sectionOf(priority: _priorityOf(item: item))] ??= []).add(item);
-    }
+    final open = loaded.openItems;
     final withSesori = loaded.withSesoriItems;
     final withSesoriExpanded = expandedSections.contains(InboxSettledSection.withSesori);
     // One the user sent back without ending it is still open, so it is not
@@ -303,7 +289,6 @@ class const _InboxItems({
     final answeredExpanded = expandedSections.contains(InboxSettledSection.answeredPages);
     final closedExpanded = expandedSections.contains(InboxSettledSection.closedTodos);
     final snoozed = loaded.snoozedItems;
-    final issueReports = loaded.issueReports;
     final snoozedExpanded = expandedSections.contains(InboxSettledSection.snoozed);
     // Approvals wait on top: an agent is blocked until the user answers.
     final approvals = [
@@ -315,20 +300,12 @@ class const _InboxItems({
         _ApprovalsHeadingEntry(count: approvals.length),
         ...approvals,
       ],
-      for (final priority in _sections)
-        if (sections[priority] case final items?) ...[
-          _PriorityHeadingEntry(priority: priority, count: items.length),
-          for (final item in items) _OpenEntry(item: item),
-        ],
-      // Bug reports are not the user's work: nothing waits for them above them.
+      // Bug reports are not the user's work: with only those, nothing waits.
       if (approvals.isEmpty &&
-          sections.isEmpty &&
-          issueReports.length + snoozed.length + withSesori.length + answeredCount + closedCount > 0)
+          open.every((item) => item.isIssueReport) &&
+          open.length + snoozed.length + withSesori.length + answeredCount + closedCount > 0)
         const _NoneOpenEntry(),
-      if (issueReports.isNotEmpty) ...[
-        _IssueReportsHeadingEntry(count: issueReports.length),
-        for (final item in issueReports) _IssueReportEntry(item: item),
-      ],
+      for (final item in open) _OpenEntry(item: item),
       if (snoozed.isNotEmpty) _SnoozedHeadingEntry(count: snoozed.length, expanded: snoozedExpanded),
       if (snoozedExpanded)
         for (final item in snoozed) _SnoozedEntry(item: item),
@@ -369,11 +346,8 @@ class const _InboxItems({
       entryKey: (entry) => switch (entry) {
         _ApprovalsHeadingEntry() => const ValueKey("approvals-heading"),
         _ApprovalEntry(:final todo) => ValueKey("approval-${todo.id}"),
-        _PriorityHeadingEntry(:final priority) => ValueKey("priority-heading-${priority.name}"),
         _OpenEntry(item: InboxOpenPage(:final page)) => ValueKey("waiting-${page.page.id}"),
         _OpenEntry(item: InboxOpenTodo(:final todo)) => ValueKey("open-${todo.id}"),
-        _IssueReportsHeadingEntry() => const ValueKey("issue-reports-heading"),
-        _IssueReportEntry(:final item) => ValueKey("open-${item.todo.id}"),
         _NoneOpenEntry() => const ValueKey("none-open"),
         _SnoozedHeadingEntry() => const ValueKey("snoozed-heading"),
         _SnoozedEntry(:final item) => ValueKey("snoozed-${item.id}"),
@@ -397,11 +371,6 @@ class const _InboxItems({
             onOpen: () => onOpenTodo(todo: todo),
           ),
         ),
-        _PriorityHeadingEntry(:final priority, :final count) => _PriorityHeading(
-          priority: priority,
-          count: count,
-          isFirst: index == 0,
-        ),
         _OpenEntry(:final item) => PregoGroupedRowPosition(
           isLast: isLast(index: index, sameGroup: (next) => next is _OpenEntry),
           child: SesoriInboxItemMenu(
@@ -414,19 +383,6 @@ class const _InboxItems({
                 InboxOpenPage(:final page) => onOpenPage(page: page),
                 InboxOpenTodo(:final todo) => onOpenTodo(todo: todo),
               },
-            ),
-          ),
-        ),
-        _IssueReportsHeadingEntry(:final count) => _IssueReportsHeading(count: count, isFirst: index == 0),
-        _IssueReportEntry(:final item) => PregoGroupedRowPosition(
-          isLast: isLast(index: index, sameGroup: (next) => next is _IssueReportEntry),
-          child: SesoriInboxItemMenu(
-            item: item,
-            tracksRead: loaded.tracksRead,
-            child: _InboxRow(
-              item: item,
-              mark: loaded.markOf(item: item),
-              onTap: () => onOpenTodo(todo: item.todo),
             ),
           ),
         ),
@@ -669,6 +625,7 @@ Widget? _snoozedTags({required InboxOpenItem item, required AppLocalizations loc
   InboxOpenPage() => null,
   InboxOpenTodo(:final todo) => switch (InboxTodoPlacement.of(kind: todo.kind)) {
     InboxTodoPlacement.bugReport => _Tags(
+      time: null,
       priority: null,
       issueReport: true,
       labels: _todoTags(todo: todo, loc: loc),
@@ -740,9 +697,10 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
 /// An open page or To-do in the list: a glyph for its kind, its title, a
 /// one-line summary and its tags. An unread item has a red dot on its glyph
 /// and a bold title; one that changed since the user read it has an
-/// orange dot and an orange Updated tag instead. An urgent or high item has a bar in its priority's
-/// colour at its leading edge; a Whenever one is dimmed. The row opens the
-/// item.
+/// orange dot and an orange Updated tag instead. An urgent or high item has a
+/// bar in its priority's colour at its leading edge, and every priority but
+/// Normal a tag. It says when the item was filed: beside the title, or before
+/// the tags at large text sizes. The row opens the item.
 class const _InboxRow({
   required final InboxOpenItem item,
   required final InboxItemMark mark,
@@ -772,6 +730,21 @@ class const _InboxRow({
         tags: _todoTags(todo: todo, loc: loc),
       ),
     };
+    // An agent's bug report is not the user's work, so its priority says
+    // nothing to them.
+    final shownPriority = switch (priority) {
+      _ when item.isIssueReport => null,
+      SesoriInboxPriority.urgent || SesoriInboxPriority.high || SesoriInboxPriority.whenever => priority,
+      SesoriInboxPriority.normal || SesoriInboxPriority.unknown => null,
+    };
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final time = Text(
+      context.formatTimeOrDate(item.createdAt),
+      key: Key("sesori-inbox-time-${item.id}"),
+      style: context.prego.textTheme.textXs.regular.copyWith(
+        color: mark == InboxItemMark.none ? context.prego.colors.textTertiary : context.prego.colors.textPrimary,
+      ),
+    );
     final row = PregoGroupedRow(
       key: key,
       selectableText: true,
@@ -781,27 +754,37 @@ class const _InboxRow({
         InboxItemMark.unread => context.prego.colors.fgErrorPrimary,
         InboxItemMark.changed => _warningColors(context: context).shape,
       },
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: mark == InboxItemMark.none ? null : const TextStyle(fontWeight: FontWeight.w700),
-        semanticsLabel: switch (mark) {
-          InboxItemMark.none => null,
-          InboxItemMark.unread => loc.sesoriInboxUnreadTitle(title),
-          InboxItemMark.changed => loc.sesoriInboxUpdatedTitle(title),
-        },
+      title: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: PregoSpacing.md,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: large ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: mark == InboxItemMark.none ? null : const TextStyle(fontWeight: FontWeight.w700),
+              semanticsLabel: switch (mark) {
+                InboxItemMark.none => null,
+                InboxItemMark.unread => loc.sesoriInboxUnreadTitle(title),
+                InboxItemMark.changed => loc.sesoriInboxUpdatedTitle(title),
+              },
+            ),
+          ),
+          if (!large) time,
+        ],
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (summary != null && summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
-          // Its section's heading says the priority, so the row leaves it out.
-          if (tags.isNotEmpty || mark == InboxItemMark.changed)
+          if (large || shownPriority != null || tags.isNotEmpty || mark == InboxItemMark.changed)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
               child: _Tags(
-                priority: null,
+                time: large ? time : null,
+                priority: shownPriority,
                 issueReport: item.isIssueReport,
                 labels: tags,
                 changedSinceRead: mark == InboxItemMark.changed,
@@ -809,40 +792,35 @@ class const _InboxRow({
             ),
         ],
       ),
-      trailing: const Icon(TablerRegular.chevron_right),
       onTap: onTap,
     );
-    // A bug report waits in its own section, apart from the priorities.
-    if (item.isIssueReport) return row;
-    final colors = _priorityColors(context: context, priority: priority);
-    return switch ((colors, _sectionOf(priority: priority))) {
-      ((text: _, :final shape), _) => Stack(
-        children: [
-          row,
-          PositionedDirectional(
-            start: 0,
-            top: PregoSpacing.md,
-            bottom: PregoSpacing.md,
-            width: 3,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                key: Key("sesori-priority-bar-${_idOf(item: item)}"),
-                decoration: BoxDecoration(color: shape, borderRadius: BorderRadius.circular(3)),
-              ),
+    final barColor = shownPriority == null ? null : _priorityBarColor(context: context, priority: shownPriority);
+    if (barColor == null) return row;
+    return Stack(
+      children: [
+        row,
+        PositionedDirectional(
+          start: 0,
+          top: PregoSpacing.md,
+          bottom: PregoSpacing.md,
+          width: 3,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              key: Key("sesori-priority-bar-${item.id}"),
+              decoration: BoxDecoration(color: barColor, borderRadius: BorderRadius.circular(3)),
             ),
           ),
-        ],
-      ),
-      (null, SesoriInboxPriority.whenever) => Opacity(opacity: 0.75, child: row),
-      (null, _) => row,
-    };
+        ),
+      ],
+    );
   }
 }
 
-/// [priority]'s tag, when there is one, the bug report chip for an
+/// The [time] when it has no room beside the title, [priority]'s tag, when there is one, the bug report chip for an
 /// [issueReport], the other [labels], then Updated in orange for one that
 /// changed since the user read it.
 class const _Tags({
+  required final Widget? time,
   required final SesoriInboxPriority? priority,
   required final bool issueReport,
   required final List<String> labels,
@@ -854,6 +832,7 @@ class const _Tags({
     runSpacing: PregoSpacing.xs,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
+      ?time,
       if (priority case final priority?) _PriorityTag(priority: priority),
       if (issueReport)
         PregoTag(
@@ -872,54 +851,6 @@ class const _Tags({
   );
 }
 
-/// The heading over the agents' bug reports for Sesori, with how many there
-/// are, set apart from the priorities of the user's own items.
-class const _IssueReportsHeading({required final int count, required final bool isFirst}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final style = prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary);
-    return Padding(
-      padding: EdgeInsetsDirectional.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
-      child: Row(
-        key: const Key("sesori-issue-reports-heading"),
-        children: [
-          Icon(TablerRegular.bug, size: PregoIconSize.md, color: prego.colors.fgTertiary),
-          const SizedBox(width: PregoSpacing.sm),
-          Expanded(child: Text(context.loc.sesoriIssueReportsHeading, style: style)),
-          Text("$count", style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textSecondary)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The open items' sections, in order. An unknown priority joins Normal.
-const _sections = [
-  SesoriInboxPriority.urgent,
-  SesoriInboxPriority.high,
-  SesoriInboxPriority.normal,
-  SesoriInboxPriority.whenever,
-];
-
-SesoriInboxPriority _sectionOf({required SesoriInboxPriority priority}) => switch (priority) {
-  SesoriInboxPriority.unknown => SesoriInboxPriority.normal,
-  SesoriInboxPriority.urgent ||
-  SesoriInboxPriority.high ||
-  SesoriInboxPriority.normal ||
-  SesoriInboxPriority.whenever => priority,
-};
-
-SesoriInboxPriority _priorityOf({required InboxOpenItem item}) => switch (item) {
-  InboxOpenPage(:final page) => page.priority,
-  InboxOpenTodo(:final todo) => todo.priority,
-};
-
-String _idOf({required InboxOpenItem item}) => switch (item) {
-  InboxOpenPage(:final page) => page.page.id,
-  InboxOpenTodo(:final todo) => todo.id,
-};
-
 /// The orange of an urgent item, and of one that changed since the user read
 /// it: [text] for words, [shape] for fills.
 ({Color text, Color shape}) _warningColors({required BuildContext context}) {
@@ -930,65 +861,15 @@ String _idOf({required InboxOpenItem item}) => switch (item) {
       : (text: colors.smallWarningText, shape: colors.pointerWarningFill);
 }
 
-/// The colours of an urgent or high item: [text] for its section's heading,
-/// [shape] for the heading's band and its rows' bars. Urgent is orange and high
-/// blue; never red, which stands for unread. Normal and Whenever have none.
-({Color text, Color shape})? _priorityColors({required BuildContext context, required SesoriInboxPriority priority}) {
+/// The colour of an urgent or high item's bar: orange or blue, never red,
+/// which stands for unread. The other priorities have none.
+Color? _priorityBarColor({required BuildContext context, required SesoriInboxPriority priority}) {
   final colors = context.prego.colors;
-  final dark = colors.brightness == Brightness.dark;
   return switch (priority) {
-    SesoriInboxPriority.urgent => _warningColors(context: context),
-    SesoriInboxPriority.high =>
-      dark
-          ? (text: colors.borderBrand, shape: colors.borderBrand)
-          : (text: colors.textBrandSecondary, shape: colors.fgBrandPrimary),
+    SesoriInboxPriority.urgent => _warningColors(context: context).shape,
+    SesoriInboxPriority.high => colors.brightness == Brightness.dark ? colors.borderBrand : colors.fgBrandPrimary,
     SesoriInboxPriority.normal || SesoriInboxPriority.whenever || SesoriInboxPriority.unknown => null,
   };
-}
-
-/// The heading over one priority's open items, with how many there are: in
-/// the priority's colour on a soft band of it for Urgent and High, plain for
-/// Normal, and grey for Whenever.
-class const _PriorityHeading({
-  required final SesoriInboxPriority priority,
-  required final int count,
-  required final bool isFirst,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final loc = context.loc;
-    final colors = _priorityColors(context: context, priority: priority);
-    final label = switch (priority) {
-      SesoriInboxPriority.urgent => loc.sesoriPriorityUrgent,
-      SesoriInboxPriority.high => loc.sesoriPriorityHigh,
-      SesoriInboxPriority.whenever => loc.sesoriPriorityWhenever,
-      SesoriInboxPriority.normal || SesoriInboxPriority.unknown => loc.sesoriPriorityNormal,
-    };
-    final style = switch (colors) {
-      (:final text, shape: _) => prego.textTheme.textSm.bold.copyWith(color: text),
-      null => prego.textTheme.textSm.medium.copyWith(
-        color: priority == SesoriInboxPriority.whenever ? prego.colors.textTertiary : prego.colors.textSecondary,
-      ),
-    };
-    return Padding(
-      key: Key("sesori-priority-heading-${priority.name}"),
-      padding: EdgeInsetsDirectional.only(top: isFirst ? 0 : PregoSpacing.lg, bottom: PregoSpacing.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors?.shape.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(PregoRadius.sm),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(loc.sesoriInboxPrioritySection(label, count), style: style),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// [page]'s one-line summary: its one question's title when that differs from
@@ -1378,6 +1259,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: _Tags(
+                  time: null,
                   // A bug report waits apart from the priorities of the user's work.
                   priority: issueReport == null ? todo.priority : null,
                   issueReport: issueReport != null,
