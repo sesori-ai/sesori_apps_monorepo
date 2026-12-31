@@ -72,6 +72,18 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   stored. Choosing another filter fades its list in from the top (at once with reduced motion).
 - With nothing to list, the filters say "Nothing waits for you.", "Nothing is with Sesori.", "Nothing is snoozed." and
   "Nothing is done yet."
+- A filter button, beside the heading on the phone and at the end of the row in the panel, opens the choices of kind (All,
+  Questions, To-dos, Approvals, Bug reports), agent (Everyone, Sesori, then the agents the loaded items name) and
+  priority (All, Urgent, High, Normal, Whenever), one each: a sheet on the phone, a popover on desktop. Nothing changes
+  until its button, which says how many items of the list shown are left ("Show 4 items", or "Show items" while Done has
+  older ones to load); closing it any other way keeps the filter as it was, and Clear there only resets the choices.
+- The choices narrow all four lists together, and their counts, but never the badge. An item without an agent is
+  Sesori's, and a bug report counts as Normal, as its row shows no priority. The button then has a blue number, and a
+  row of chips grows in under the filters: a tap on one removes that choice, Clear removes all. An agent whose items are
+  gone stays removable. They fade the list, start at its top, survive and reset as the four filters do; with them on,
+  Done loads until the screen is full or the list ends. A card in the chat that falls back to the Inbox clears them.
+- A list that only the choices leave empty says so, such as "No bug reports from Orders", with how many items they hide
+  and Clear filter; one that is empty anyway keeps its usual text.
 - In Open, approvals pin on top under "Waiting for your approval" and their number. Each is a row like the others in a
   frame of its own: a shield, the title, when it was filed, the command as its summary, then its priority, "Approval"
   and "for <agent>". It has no buttons and no menu; a tap opens the request, which is the only place it is answered.
@@ -481,7 +493,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Done once Sesori completes its work item. |
 | L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, approvals pinned as rows without buttons, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Done and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; each filter with its count, and Done scrolled past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Done and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; each filter with its count, and Done scrolled past the newest 20; the lists narrowed by kind, agent and priority, and cleared; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown (orange dot and "Updated" once it was read); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
 
@@ -508,6 +520,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 - Older Done rows vanishing, repeating or landing above shown ones after a reload or an older slice, or Done loading on
   without a scroll.
 - A filter's count that differs from its rows, or a chosen filter leaking to another profile.
+- The kind, agent or priority choices changing the badge, or hiding items with no chip that says so.
 - A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
 - An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
 - An answer stored without its work item, two work items for one answer, or one for something the bridge carries out.

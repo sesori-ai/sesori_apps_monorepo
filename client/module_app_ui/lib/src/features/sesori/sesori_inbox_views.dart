@@ -22,6 +22,7 @@ import "../session_detail/question_page/question_page_question.dart";
 import "../session_detail/question_page/question_page_screen.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "sesori_agent_parts.dart";
+import "sesori_inbox_filter_view.dart";
 import "sesori_inbox_item_menu.dart";
 import "sesori_status_view.dart";
 
@@ -66,13 +67,24 @@ class const SesoriInboxView({
         : Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
               PregoSpacing.xl,
-              PregoSpacing.x2l,
-              PregoSpacing.xl,
+              PregoSpacing.lg,
+              PregoSpacing.lg,
               PregoSpacing.md,
             ),
-            child: Text(
-              loc.sesoriTabInbox,
-              style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+            child: ConstrainedBox(
+              // As tall with the filter button as before it shows.
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      loc.sesoriTabInbox,
+                      style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                  if (state case final InboxLoaded loaded) SesoriInboxFilterButton(loaded: loaded, compact: false),
+                ],
+              ),
             ),
           );
     // Loading and failing have nothing to scroll: the heading stays above them.
@@ -157,7 +169,7 @@ final class const _OlderEntry({required final InboxDoneList list, required final
 
 /// The filters and the list the chosen one shows, under the tab's [heading]
 /// when it has one. Rows open and close as they come and go. A change of
-/// filter fades the other list in, from its top.
+/// either filter fades the other list in, from its top.
 class const _InboxItems({
   required final InboxLoaded loaded,
   required final Widget? heading,
@@ -226,12 +238,13 @@ class _InboxItemsState() extends State<_InboxItems> {
     final heading = widget.heading;
     final compact = heading == null;
     final entries = _entries(loc: loc);
+    final hidden = loaded.copyWith(itemFilter: InboxItemFilter.none).countOf(filter: loaded.filter);
     // Rows reach closer to the edges than the rest, for the priority bars.
     final rowInset = compact ? 0.0 : PregoSpacing.xs;
     final otherInset = PregoSpacing.xl - rowInset;
     return BlocListener<InboxCubit, InboxState>(
       listenWhen: (previous, current) => switch ((previous, current)) {
-        (InboxLoaded(filter: final was), InboxLoaded(filter: final now)) => was != now,
+        (final InboxLoaded was, final InboxLoaded now) => was.filter != now.filter || was.itemFilter != now.itemFilter,
         _ => false,
       },
       listener: (_, _) {
@@ -249,8 +262,11 @@ class _InboxItemsState() extends State<_InboxItems> {
           SliverToBoxAdapter(
             child: _Filters(loaded: loaded, compact: compact),
           ),
+          SliverToBoxAdapter(
+            child: SesoriInboxActiveFilters(itemFilter: loaded.itemFilter, compact: compact),
+          ),
           SesoriSliverFadeIn(
-            key: ValueKey(loaded.filter),
+            key: ValueKey((loaded.filter, loaded.itemFilter)),
             sliver: SliverPadding(
               padding: EdgeInsetsDirectional.fromSTEB(
                 rowInset,
@@ -288,14 +304,16 @@ class _InboxItemsState() extends State<_InboxItems> {
                   if (entries.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: _EmptyText(
-                        text: switch (loaded.filter) {
-                          InboxFilter.open => loc.sesoriInboxEmpty,
-                          InboxFilter.withSesori => loc.sesoriInboxWithSesoriEmpty,
-                          InboxFilter.snoozed => loc.sesoriInboxSnoozedEmpty,
-                          InboxFilter.done => loc.sesoriInboxDoneEmpty,
-                        },
-                      ),
+                      child: hidden > 0
+                          ? SesoriInboxNothingMatches(loaded: loaded, hidden: hidden)
+                          : _EmptyText(
+                              text: switch (loaded.filter) {
+                                InboxFilter.open => loc.sesoriInboxEmpty,
+                                InboxFilter.withSesori => loc.sesoriInboxWithSesoriEmpty,
+                                InboxFilter.snoozed => loc.sesoriInboxSnoozedEmpty,
+                                InboxFilter.done => loc.sesoriInboxDoneEmpty,
+                              },
+                            ),
                     ),
                 ],
               ),
@@ -331,14 +349,18 @@ class _InboxItemsState() extends State<_InboxItems> {
 }
 
 /// The Inbox's four filters, the chosen one filled, each but Done with how
-/// many items it lists. They scroll sideways where they don't fit.
+/// many items it lists. They scroll sideways where they don't fit. A [compact]
+/// row ends in the button for the choices that narrow every list.
 class const _Filters({required final InboxLoaded loaded, required final bool compact}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    return SingleChildScrollView(
+    final filters = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: compact ? PregoSpacing.lg : PregoSpacing.xl),
+      padding: EdgeInsetsDirectional.only(
+        start: compact ? PregoSpacing.lg : PregoSpacing.xl,
+        end: compact ? PregoSpacing.xs : PregoSpacing.xl,
+      ),
       child: Row(
         spacing: compact ? PregoSpacing.xs : PregoSpacing.sm,
         children: [
@@ -352,9 +374,7 @@ class const _Filters({required final InboxLoaded loaded, required final bool com
                 InboxFilter.done => loc.sesoriInboxFilterDone,
               },
               count: switch (filter) {
-                InboxFilter.open => loaded.openCount,
-                InboxFilter.withSesori => loaded.withSesoriItems.length,
-                InboxFilter.snoozed => loaded.snoozedItems.length,
+                InboxFilter.open || InboxFilter.withSesori || InboxFilter.snoozed => loaded.countOf(filter: filter),
                 InboxFilter.done => null,
               },
               isSelected: loaded.filter == filter,
@@ -363,6 +383,16 @@ class const _Filters({required final InboxLoaded loaded, required final bool com
             ),
         ],
       ),
+    );
+    if (!compact) return filters;
+    return Row(
+      children: [
+        Expanded(child: filters),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: PregoSpacing.lg),
+          child: SesoriInboxFilterButton(loaded: loaded, compact: true),
+        ),
+      ],
     );
   }
 }
@@ -612,15 +642,10 @@ List<String> _itemTags({required InboxOpenItem item, required AppLocalizations l
   InboxOpenTodo(:final todo) => _todoTags(todo: todo, loc: loc),
 };
 
-/// The priority [item]'s row names; null for a normal one. An agent's bug
-/// report is not the user's work, so its priority says nothing to them.
+/// The priority [item]'s row names; null for a normal one.
 SesoriInboxPriority? _shownPriority({required InboxOpenItem item}) {
-  final priority = switch (item) {
-    InboxOpenPage(:final page) => page.priority,
-    InboxOpenTodo(:final todo) => todo.priority,
-  };
+  final priority = item.priority;
   return switch (priority) {
-    _ when item.isIssueReport => null,
     SesoriInboxPriority.urgent || SesoriInboxPriority.high || SesoriInboxPriority.whenever => priority,
     SesoriInboxPriority.normal || SesoriInboxPriority.unknown => null,
   };

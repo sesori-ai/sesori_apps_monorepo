@@ -295,6 +295,7 @@ void main() {
         settledTodos: [_withdrawn, _settled],
         olderTodos: const InboxOlder.none(),
         filter: InboxFilter.open,
+        itemFilter: InboxItemFilter.none,
         todoOutcomes: const {},
         tracksRead: false,
         handsOver: false,
@@ -313,6 +314,7 @@ void main() {
       settledTodos: const [],
       olderTodos: const InboxOlder.none(),
       filter: InboxFilter.open,
+      itemFilter: InboxItemFilter.none,
       todoOutcomes: const {},
       tracksRead: true,
       handsOver: false,
@@ -434,6 +436,7 @@ void main() {
         settledTodos: [],
         olderTodos: InboxOlder.none(),
         filter: InboxFilter.open,
+        itemFilter: InboxItemFilter.none,
         todoOutcomes: {},
         tracksRead: false,
         handsOver: false,
@@ -536,6 +539,135 @@ void main() {
     computer.add(_ready(profile: _work));
     await pumpEventQueue();
     expect((cubit.state as InboxLoaded).filter, InboxFilter.open);
+  });
+
+  group("the item filter", () {
+    const orders = SesoriInboxAgentTag(id: "orders", name: "Orders");
+    const site = SesoriInboxAgentTag(id: "site", name: "booking site");
+    const byOrders = InboxAgentFilter.agent(agent: orders);
+    final approval = _todo(id: "approval", priority: SesoriInboxPriority.urgent, createdAt: 9).copyWith(
+      kind: const SesoriInboxApproval.unknown(),
+      forAgent: orders,
+    );
+    final report = _todo(id: "report", priority: SesoriInboxPriority.urgent, createdAt: 4).copyWith(
+      kind: _report,
+      forAgent: orders,
+    );
+    final sent = _answered.copyWith(handedOverAt: 5, forAgent: site);
+    final loaded = InboxLoaded(
+      waitingPages: [
+        _urgentNew.copyWith(forAgent: orders),
+        _normalNew,
+      ],
+      answeredPages: [
+        _page(
+          id: "old",
+          priority: SesoriInboxPriority.urgent,
+          createdAt: 1,
+          state: const SesoriInboxPageState.rejected(note: null, settledAt: 7),
+        ).copyWith(forAgent: orders),
+        sent,
+      ],
+      olderPages: const InboxOlder.none(),
+      openTodos: [approval, _high.copyWith(snoozedUntil: 9), report, _whenever],
+      settledTodos: [_settled],
+      olderTodos: const InboxOlder.none(),
+      filter: InboxFilter.open,
+      itemFilter: InboxItemFilter.none,
+      todoOutcomes: const {},
+      tracksRead: true,
+      handsOver: true,
+      handedOverPages: [sent],
+      handedOverTodos: const [],
+    );
+    List<String> shown({InboxItemType? type, InboxAgentFilter? agent, SesoriInboxPriority? priority}) {
+      final narrowed = loaded.copyWith(
+        itemFilter: InboxItemFilter(
+          type: type,
+          agent: agent ?? const InboxAgentFilter.everyone(),
+          priority: priority,
+        ),
+      );
+      expect(
+        [for (final filter in InboxFilter.values) narrowed.countOf(filter: filter)],
+        [
+          narrowed.openApprovals.length + narrowed.openItems.length,
+          narrowed.withSesoriItems.length,
+          narrowed.snoozedItems.length,
+          narrowed.doneItems.length,
+        ],
+        reason: "the counts follow it",
+      );
+      return [
+        for (final todo in narrowed.openApprovals) todo.id,
+        for (final item in [
+          ...narrowed.openItems,
+          ...narrowed.withSesoriItems,
+          ...narrowed.snoozedItems,
+          ...narrowed.doneItems,
+        ])
+          item.id,
+      ];
+    }
+
+    test("narrows every list by kind, agent and priority together", () {
+      expect(shown(type: InboxItemType.question), unorderedEquals(["urgent-new", "normal-new", "answered", "old"]));
+      expect(shown(type: InboxItemType.todo), unorderedEquals(["whenever", "high", "settled"]));
+      expect(shown(type: InboxItemType.approval), ["approval"]);
+      expect(shown(agent: byOrders), unorderedEquals(["approval", "report", "urgent-new", "old"]));
+      expect(
+        shown(agent: const InboxAgentFilter.sesori()),
+        unorderedEquals(["normal-new", "whenever", "high", "settled"]),
+      );
+      expect(
+        shown(type: InboxItemType.question, agent: byOrders, priority: SesoriInboxPriority.urgent),
+        ["urgent-new", "old"],
+      );
+      expect(shown(type: InboxItemType.bugReport, agent: const InboxAgentFilter.sesori()), isEmpty);
+      expect(
+        shown(type: InboxItemType.bugReport, priority: SesoriInboxPriority.normal),
+        ["report"],
+        reason: "a bug report's own priority is not the user's",
+      );
+    });
+
+    test("keeps an item with Sesori out of Done, and known as such, when it leaves that item out", () {
+      final narrowed = loaded.copyWith(
+        itemFilter: const InboxItemFilter(type: InboxItemType.todo, agent: byOrders, priority: null),
+      );
+      expect(narrowed.withSesoriItems, isEmpty);
+      expect(narrowed.isWithSesori(id: "answered"), isTrue);
+    });
+
+    test("offers Sesori and the agents items name, and a chosen one that is gone", () {
+      expect(loaded.agentChoices, const [
+        InboxAgentFilter.sesori(),
+        InboxAgentFilter.agent(agent: site),
+        byOrders,
+      ]);
+      const gone = InboxAgentFilter.agent(
+        agent: SesoriInboxAgentTag(id: "gone", name: "Gone"),
+      );
+      expect(
+        loaded.copyWith(itemFilter: const InboxItemFilter(type: null, agent: gone, priority: null)).agentChoices,
+        contains(gone),
+      );
+    });
+
+    test("stays through a reload and goes with the profile", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      const chosen = InboxItemFilter(type: InboxItemType.todo, agent: byOrders, priority: null);
+
+      cubit.filterItems(itemFilter: chosen);
+      countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0, unread: null));
+      await pumpEventQueue();
+      expect((cubit.state as InboxLoaded).itemFilter, chosen);
+
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      expect((cubit.state as InboxLoaded).itemFilter, InboxItemFilter.none);
+    });
   });
 
   test("a failed first load fails, and Try again loads again", () async {
@@ -1539,6 +1671,7 @@ void main() {
         ],
         olderTodos: olderTodos,
         filter: InboxFilter.done,
+        itemFilter: InboxItemFilter.none,
         todoOutcomes: const {},
         tracksRead: true,
         handsOver: true,

@@ -100,6 +100,10 @@ class InboxCubit({
     _update(change: (loaded) => loaded.copyWith(filter: filter));
   }
 
+  /// Shows only the items [itemFilter] matches, in every list.
+  void filterItems({required InboxItemFilter itemFilter}) =>
+      _update(change: (loaded) => loaded.copyWith(itemFilter: itemFilter));
+
   /// Loads the next slice of [list], one of the two Done shows as one.
   Future<void> showOlder({required InboxDoneList list}) async {
     final profile = _profile;
@@ -771,8 +775,8 @@ class InboxCubit({
 }
 
 /// [inbox] in the order the lists show, keeping [previous]'s sends for the
-/// items that still wait, its filter, or else [chosenFilter], and the older
-/// settled items it already showed.
+/// items that still wait, its filter, or else [chosenFilter], its item filter,
+/// and the older settled items it already showed.
 InboxLoaded _loaded({
   required SesoriInbox inbox,
   required InboxState previous,
@@ -830,6 +834,7 @@ InboxLoaded _loaded({
     settledTodos: settledTodos,
     olderTodos: olderTodos,
     filter: shown?.filter ?? chosenFilter ?? InboxFilter.open,
+    itemFilter: shown?.itemFilter ?? InboxItemFilter.none,
     todoOutcomes: {
       for (final MapEntry(:key, :value) in (shown?.todoOutcomes ?? const {}).entries)
         if (openTodoIds.contains(key)) key: value,

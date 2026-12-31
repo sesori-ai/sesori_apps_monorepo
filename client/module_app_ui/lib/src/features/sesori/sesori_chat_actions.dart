@@ -81,12 +81,19 @@ void openAnsweredInboxPages({
 
 /// Shows With Sesori when it holds all of the settled items [ids], and Done
 /// otherwise.
-void _filterFor({required InboxCubit inbox, required List<String> ids}) => inbox.showFilter(
+void _filterFor({required InboxCubit inbox, required List<String> ids}) => _showWhole(
+  inbox: inbox,
   filter: switch (inbox.state) {
     final InboxLoaded loaded when ids.every((id) => loaded.isWithSesori(id: id)) => InboxFilter.withSesori,
     InboxLoaded() || InboxLoading() || InboxLoadFailed() => InboxFilter.done,
   },
 );
+
+/// Shows [filter]'s list with nothing filtered out, so what the user came for
+/// is in it.
+void _showWhole({required InboxCubit inbox, required InboxFilter filter}) => inbox
+  ..filterItems(itemFilter: InboxItemFilter.none)
+  ..showFilter(filter: filter);
 
 /// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
 /// read-only. One the loaded lists don't hold while older closed To-dos are
@@ -106,7 +113,7 @@ void openInboxTodo({
       final todo = loaded.todoById(id: todoId);
       if (todo != null) return openTodo(todo: todo);
       if (loaded.olderTodos is InboxOlderNone) return showGone();
-      inbox.showFilter(filter: InboxFilter.done);
+      _showWhole(inbox: inbox, filter: InboxFilter.done);
       showInbox();
     case InboxLoading() || InboxLoadFailed():
       showInbox();

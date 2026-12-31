@@ -71,6 +71,7 @@ InboxState _inbox({required List<SesoriInboxPage> waiting}) => InboxState.loaded
   settledTodos: const [],
   olderTodos: const InboxOlder.none(),
   filter: InboxFilter.open,
+  itemFilter: InboxItemFilter.none,
   todoOutcomes: const {},
   tracksRead: true,
   handsOver: false,

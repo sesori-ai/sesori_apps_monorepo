@@ -111,7 +111,7 @@ String toString() {
 
 
 class InboxLoaded implements InboxState {
-  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.olderTodos, required this.filter, required  Map<String, InboxSend> todoOutcomes, required this.tracksRead, required this.handsOver, required  List<SesoriInboxPage> handedOverPages, required  List<SesoriInboxTodo> handedOverTodos}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_todoOutcomes = todoOutcomes,_handedOverPages = handedOverPages,_handedOverTodos = handedOverTodos;
+  const InboxLoaded({required  List<SesoriInboxPage> waitingPages, required  List<SesoriInboxPage> answeredPages, required this.olderPages, required  List<SesoriInboxTodo> openTodos, required  List<SesoriInboxTodo> settledTodos, required this.olderTodos, required this.filter, required this.itemFilter, required  Map<String, InboxSend> todoOutcomes, required this.tracksRead, required this.handsOver, required  List<SesoriInboxPage> handedOverPages, required  List<SesoriInboxTodo> handedOverTodos}): _waitingPages = waitingPages,_answeredPages = answeredPages,_openTodos = openTodos,_settledTodos = settledTodos,_todoOutcomes = todoOutcomes,_handedOverPages = handedOverPages,_handedOverTodos = handedOverTodos;
   
 
 /// The pages that wait for an answer, most urgent first, then oldest first.
@@ -163,6 +163,9 @@ class InboxLoaded implements InboxState {
 /// Which items the Inbox lists. Only the user changes it, here or with a
 /// card in the chat; a reload keeps it, and it is stored nowhere.
  final  InboxFilter filter;
+/// Which of [filter]'s items show. Every list and count here follows it;
+/// the Inbox badge does not. Kept and changed as [filter] is.
+ final  InboxItemFilter itemFilter;
 /// To-do outcomes sent from the list, by To-do id, until the bridge takes
 /// them.
  final  Map<String, InboxSend> _todoOutcomes;
@@ -210,18 +213,18 @@ $InboxLoadedCopyWith<InboxLoaded> get copyWith => _$InboxLoadedCopyWithImpl<Inbo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&(identical(other.filter, filter) || other.filter == filter)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes)&&(identical(other.tracksRead, tracksRead) || other.tracksRead == tracksRead)&&(identical(other.handsOver, handsOver) || other.handsOver == handsOver)&&const DeepCollectionEquality().equals(other.handedOverPages, _handedOverPages)&&const DeepCollectionEquality().equals(other.handedOverTodos, _handedOverTodos));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxLoaded&&const DeepCollectionEquality().equals(other.waitingPages, _waitingPages)&&const DeepCollectionEquality().equals(other.answeredPages, _answeredPages)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&const DeepCollectionEquality().equals(other.openTodos, _openTodos)&&const DeepCollectionEquality().equals(other.settledTodos, _settledTodos)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos)&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.itemFilter, itemFilter) || other.itemFilter == itemFilter)&&const DeepCollectionEquality().equals(other.todoOutcomes, _todoOutcomes)&&(identical(other.tracksRead, tracksRead) || other.tracksRead == tracksRead)&&(identical(other.handsOver, handsOver) || other.handsOver == handsOver)&&const DeepCollectionEquality().equals(other.handedOverPages, _handedOverPages)&&const DeepCollectionEquality().equals(other.handedOverTodos, _handedOverTodos));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),olderTodos,filter,const DeepCollectionEquality().hash(_todoOutcomes),tracksRead,handsOver,const DeepCollectionEquality().hash(_handedOverPages),const DeepCollectionEquality().hash(_handedOverTodos));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_waitingPages),const DeepCollectionEquality().hash(_answeredPages),olderPages,const DeepCollectionEquality().hash(_openTodos),const DeepCollectionEquality().hash(_settledTodos),olderTodos,filter,itemFilter,const DeepCollectionEquality().hash(_todoOutcomes),tracksRead,handsOver,const DeepCollectionEquality().hash(_handedOverPages),const DeepCollectionEquality().hash(_handedOverTodos));
 }
 
 @override
 String toString() {
-    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, olderTodos: $olderTodos, filter: $filter, todoOutcomes: $todoOutcomes, tracksRead: $tracksRead, handsOver: $handsOver, handedOverPages: $handedOverPages, handedOverTodos: $handedOverTodos)';
+    return 'InboxState.loaded(waitingPages: $waitingPages, answeredPages: $answeredPages, olderPages: $olderPages, openTodos: $openTodos, settledTodos: $settledTodos, olderTodos: $olderTodos, filter: $filter, itemFilter: $itemFilter, todoOutcomes: $todoOutcomes, tracksRead: $tracksRead, handsOver: $handsOver, handedOverPages: $handedOverPages, handedOverTodos: $handedOverTodos)';
 }
 
 
@@ -232,11 +235,11 @@ abstract mixin class $InboxLoadedCopyWith<$Res> implements $InboxStateCopyWith<$
   factory $InboxLoadedCopyWith(InboxLoaded value, $Res Function(InboxLoaded) _then) = _$InboxLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, InboxOlder olderTodos, InboxFilter filter, Map<String, InboxSend> todoOutcomes, bool tracksRead, bool handsOver, List<SesoriInboxPage> handedOverPages, List<SesoriInboxTodo> handedOverTodos
+ List<SesoriInboxPage> waitingPages, List<SesoriInboxPage> answeredPages, InboxOlder olderPages, List<SesoriInboxTodo> openTodos, List<SesoriInboxTodo> settledTodos, InboxOlder olderTodos, InboxFilter filter, InboxItemFilter itemFilter, Map<String, InboxSend> todoOutcomes, bool tracksRead, bool handsOver, List<SesoriInboxPage> handedOverPages, List<SesoriInboxTodo> handedOverTodos
 });
 
 
-$InboxOlderCopyWith<$Res> get olderPages;$InboxOlderCopyWith<$Res> get olderTodos;
+$InboxOlderCopyWith<$Res> get olderPages;$InboxOlderCopyWith<$Res> get olderTodos;$InboxItemFilterCopyWith<$Res> get itemFilter;
 
 }
 /// @nodoc
@@ -249,7 +252,7 @@ class _$InboxLoadedCopyWithImpl<$Res>
 
 /// Create a copy of InboxState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? olderTodos = null,Object? filter = null,Object? todoOutcomes = null,Object? tracksRead = null,Object? handsOver = null,Object? handedOverPages = null,Object? handedOverTodos = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? waitingPages = null,Object? answeredPages = null,Object? olderPages = null,Object? openTodos = null,Object? settledTodos = null,Object? olderTodos = null,Object? filter = null,Object? itemFilter = null,Object? todoOutcomes = null,Object? tracksRead = null,Object? handsOver = null,Object? handedOverPages = null,Object? handedOverTodos = null,}) {
   return _then(InboxLoaded(
 waitingPages: null == waitingPages ? _self._waitingPages : waitingPages // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxPage>,answeredPages: null == answeredPages ? _self._answeredPages : answeredPages // ignore: cast_nullable_to_non_nullable
@@ -258,7 +261,8 @@ as InboxOlder,openTodos: null == openTodos ? _self._openTodos : openTodos // ign
 as List<SesoriInboxTodo>,settledTodos: null == settledTodos ? _self._settledTodos : settledTodos // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxTodo>,olderTodos: null == olderTodos ? _self.olderTodos : olderTodos // ignore: cast_nullable_to_non_nullable
 as InboxOlder,filter: null == filter ? _self.filter : filter // ignore: cast_nullable_to_non_nullable
-as InboxFilter,todoOutcomes: null == todoOutcomes ? _self._todoOutcomes : todoOutcomes // ignore: cast_nullable_to_non_nullable
+as InboxFilter,itemFilter: null == itemFilter ? _self.itemFilter : itemFilter // ignore: cast_nullable_to_non_nullable
+as InboxItemFilter,todoOutcomes: null == todoOutcomes ? _self._todoOutcomes : todoOutcomes // ignore: cast_nullable_to_non_nullable
 as Map<String, InboxSend>,tracksRead: null == tracksRead ? _self.tracksRead : tracksRead // ignore: cast_nullable_to_non_nullable
 as bool,handsOver: null == handsOver ? _self.handsOver : handsOver // ignore: cast_nullable_to_non_nullable
 as bool,handedOverPages: null == handedOverPages ? _self._handedOverPages : handedOverPages // ignore: cast_nullable_to_non_nullable
@@ -284,6 +288,350 @@ $InboxOlderCopyWith<$Res> get olderTodos {
   
   return $InboxOlderCopyWith<$Res>(_self.olderTodos, (value) {
     return _then(_self.copyWith(olderTodos: value));
+  });
+}/// Create a copy of InboxState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$InboxItemFilterCopyWith<$Res> get itemFilter {
+  
+  return $InboxItemFilterCopyWith<$Res>(_self.itemFilter, (value) {
+    return _then(_self.copyWith(itemFilter: value));
+  });
+}
+}
+
+/// @nodoc
+mixin _$InboxItemFilter {
+
+/// The one type to show, or null for all.
+ InboxItemType? get type; InboxAgentFilter get agent;/// The one priority to show, or null for all.
+ SesoriInboxPriority? get priority;
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InboxItemFilterCopyWith<InboxItemFilter> get copyWith => _$InboxItemFilterCopyWithImpl<InboxItemFilter>(this as InboxItemFilter, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as InboxItemFilter;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxItemFilter&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.agent, _this.agent) || other.agent == _this.agent)&&(identical(other.priority, _this.priority) || other.priority == _this.priority));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as InboxItemFilter;
+  return Object.hash(runtimeType,_this.type,_this.agent,_this.priority);
+}
+
+@override
+String toString() {
+  final _this = this as InboxItemFilter;
+  return 'InboxItemFilter(type: ${_this.type}, agent: ${_this.agent}, priority: ${_this.priority})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InboxItemFilterCopyWith<$Res>  {
+  factory $InboxItemFilterCopyWith(InboxItemFilter value, $Res Function(InboxItemFilter) _then) = _$InboxItemFilterCopyWithImpl;
+@useResult
+$Res call({
+ InboxItemType? type, InboxAgentFilter agent, SesoriInboxPriority? priority
+});
+
+
+$InboxAgentFilterCopyWith<$Res> get agent;
+
+}
+/// @nodoc
+class _$InboxItemFilterCopyWithImpl<$Res>
+    implements $InboxItemFilterCopyWith<$Res> {
+  _$InboxItemFilterCopyWithImpl(this._self, this._then);
+
+  final InboxItemFilter _self;
+  final $Res Function(InboxItemFilter) _then;
+
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? type = freezed,Object? agent = null,Object? priority = freezed,}) {
+  return _then(InboxItemFilter(
+type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as InboxItemType?,agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
+as InboxAgentFilter,priority: freezed == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as SesoriInboxPriority?,
+  ));
+}
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$InboxAgentFilterCopyWith<$Res> get agent {
+  
+  return $InboxAgentFilterCopyWith<$Res>(_self.agent, (value) {
+    return _then(_self.copyWith(agent: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+
+
+class _InboxItemFilter extends InboxItemFilter {
+  const _InboxItemFilter({required this.type, required this.agent, required this.priority}): super._();
+  
+
+/// The one type to show, or null for all.
+@override final  InboxItemType? type;
+@override final  InboxAgentFilter agent;
+/// The one priority to show, or null for all.
+@override final  SesoriInboxPriority? priority;
+
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$InboxItemFilterCopyWith<_InboxItemFilter> get copyWith => __$InboxItemFilterCopyWithImpl<_InboxItemFilter>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InboxItemFilter&&(identical(other.type, type) || other.type == type)&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.priority, priority) || other.priority == priority));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,type,agent,priority);
+}
+
+@override
+String toString() {
+    return 'InboxItemFilter(type: $type, agent: $agent, priority: $priority)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$InboxItemFilterCopyWith<$Res> implements $InboxItemFilterCopyWith<$Res> {
+  factory _$InboxItemFilterCopyWith(_InboxItemFilter value, $Res Function(_InboxItemFilter) _then) = __$InboxItemFilterCopyWithImpl;
+@override @useResult
+$Res call({
+ InboxItemType? type, InboxAgentFilter agent, SesoriInboxPriority? priority
+});
+
+
+@override $InboxAgentFilterCopyWith<$Res> get agent;
+
+}
+/// @nodoc
+class __$InboxItemFilterCopyWithImpl<$Res>
+    implements _$InboxItemFilterCopyWith<$Res> {
+  __$InboxItemFilterCopyWithImpl(this._self, this._then);
+
+  final _InboxItemFilter _self;
+  final $Res Function(_InboxItemFilter) _then;
+
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? type = freezed,Object? agent = null,Object? priority = freezed,}) {
+  return _then(_InboxItemFilter(
+type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as InboxItemType?,agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
+as InboxAgentFilter,priority: freezed == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as SesoriInboxPriority?,
+  ));
+}
+
+/// Create a copy of InboxItemFilter
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$InboxAgentFilterCopyWith<$Res> get agent {
+  
+  return $InboxAgentFilterCopyWith<$Res>(_self.agent, (value) {
+    return _then(_self.copyWith(agent: value));
+  });
+}
+}
+
+/// @nodoc
+mixin _$InboxAgentFilter {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxAgentFilter);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'InboxAgentFilter()';
+}
+
+
+}
+
+/// @nodoc
+class $InboxAgentFilterCopyWith<$Res>  {
+$InboxAgentFilterCopyWith(InboxAgentFilter _, $Res Function(InboxAgentFilter) __);
+}
+
+
+
+/// @nodoc
+
+
+class InboxAgentFilterEveryone implements InboxAgentFilter {
+  const InboxAgentFilterEveryone();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxAgentFilterEveryone);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'InboxAgentFilter.everyone()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class InboxAgentFilterSesori implements InboxAgentFilter {
+  const InboxAgentFilterSesori();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxAgentFilterSesori);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'InboxAgentFilter.sesori()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class InboxAgentFilterAgent implements InboxAgentFilter {
+  const InboxAgentFilterAgent({required this.agent});
+  
+
+ final  SesoriInboxAgentTag agent;
+
+/// Create a copy of InboxAgentFilter
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InboxAgentFilterAgentCopyWith<InboxAgentFilterAgent> get copyWith => _$InboxAgentFilterAgentCopyWithImpl<InboxAgentFilterAgent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxAgentFilterAgent&&(identical(other.agent, agent) || other.agent == agent));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agent);
+}
+
+@override
+String toString() {
+    return 'InboxAgentFilter.agent(agent: $agent)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InboxAgentFilterAgentCopyWith<$Res> implements $InboxAgentFilterCopyWith<$Res> {
+  factory $InboxAgentFilterAgentCopyWith(InboxAgentFilterAgent value, $Res Function(InboxAgentFilterAgent) _then) = _$InboxAgentFilterAgentCopyWithImpl;
+@useResult
+$Res call({
+ SesoriInboxAgentTag agent
+});
+
+
+$SesoriInboxAgentTagCopyWith<$Res> get agent;
+
+}
+/// @nodoc
+class _$InboxAgentFilterAgentCopyWithImpl<$Res>
+    implements $InboxAgentFilterAgentCopyWith<$Res> {
+  _$InboxAgentFilterAgentCopyWithImpl(this._self, this._then);
+
+  final InboxAgentFilterAgent _self;
+  final $Res Function(InboxAgentFilterAgent) _then;
+
+/// Create a copy of InboxAgentFilter
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agent = null,}) {
+  return _then(InboxAgentFilterAgent(
+agent: null == agent ? _self.agent : agent // ignore: cast_nullable_to_non_nullable
+as SesoriInboxAgentTag,
+  ));
+}
+
+/// Create a copy of InboxAgentFilter
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriInboxAgentTagCopyWith<$Res> get agent {
+  
+  return $SesoriInboxAgentTagCopyWith<$Res>(_self.agent, (value) {
+    return _then(_self.copyWith(agent: value));
   });
 }
 }
