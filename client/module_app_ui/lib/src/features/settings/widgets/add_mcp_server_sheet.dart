@@ -47,6 +47,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   late AddedMcpServerSignIn _signIn = widget.canSignInInBrowser
       ? AddedMcpServerSignIn.browser
       : AddedMcpServerSignIn.key;
+
+  /// What is wrong. It keeps its room, unseen, during the next try, so that
+  /// nothing moves under the user's finger.
   _Problem? _problem;
 
   @override
@@ -69,8 +72,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     } else {
       missing = null;
     }
-    _show(problem: missing);
-    if (missing != null) return;
+    if (missing != null) return _show(problem: missing);
     final cubit = context.read<AddMcpServerCubit>();
     final name = _name.text.trim();
     final address = _address.text.trim();
@@ -85,9 +87,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   }
 
   /// Shows [problem] below its part.
-  void _show({required _Problem? problem}) {
+  void _show({required _Problem problem}) {
     setState(() => _problem = problem);
-    if (problem != null) unawaited(revealGrown(context: context, target: _parts[problem.part]));
+    unawaited(revealGrown(context: context, target: _parts[problem.part]));
   }
 
   /// An edit answers the problem shown.
@@ -116,7 +118,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     }
   }
 
-  Widget _part({required _Part part, required Widget? child}) {
+  Widget _part({required _Part part, required bool isTrying, required Widget? child}) {
     return Column(
       key: _parts[part],
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,7 +128,10 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           banner: switch (_problem) {
             (part: final shown, :final text) when shown == part => Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
-              child: AddedMcpServerProblemText(textKey: Key("add-mcp-server-problem-${part.name}"), text: text),
+              child: FadedInPlace(
+                isShown: !isTrying,
+                child: AddedMcpServerProblemText(textKey: Key("add-mcp-server-problem-${part.name}"), text: text),
+              ),
             ),
             _ => null,
           },
@@ -177,6 +182,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       AddMcpServerSigningIn(:final phase) => (phase: phase),
       AddMcpServerEditing() || AddMcpServerTrying() || AddMcpServerDone() => null,
     };
+    final tryingText = isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null;
     final cubit = context.read<AddMcpServerCubit>();
     return BlocListener<AddMcpServerCubit, AddMcpServerState>(
       listener: (_, state) => _onState(state: state),
@@ -186,6 +192,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         children: [
           _part(
             part: _Part.address,
+            isTrying: isTrying,
             child: PregoInputField(
               key: const Key("add-mcp-server-address"),
               controller: _address,
@@ -200,6 +207,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           const SizedBox(height: PregoSpacing.xl),
           _part(
             part: _Part.name,
+            isTrying: isTrying,
             child: PregoInputField(
               key: const Key("add-mcp-server-name"),
               controller: _name,
@@ -214,6 +222,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           const SizedBox(height: PregoSpacing.xl),
           _part(
             part: _Part.signIn,
+            isTrying: isTrying,
             child: SettingsSection(
               title: loc.settingsMcpServersSignIn,
               child: PregoGroupedRows(
@@ -250,6 +259,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xl),
                     child: _part(
                       part: _Part.key,
+                      isTrying: isTrying,
                       child: PregoInputField(
                         key: const Key("add-mcp-server-key"),
                         controller: _key,
@@ -279,15 +289,23 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             ),
           ),
           const SizedBox(height: PregoSpacing.xl),
-          Text(
-            switch (_signIn) {
-              AddedMcpServerSignIn.browser => loc.settingsMcpServersPrivacyBrowser,
-              AddedMcpServerSignIn.key => loc.settingsMcpServersPrivacyKey,
-              AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersPrivacyNone,
-            },
-            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+          Stack(
+            children: [
+              FadedInPlace(
+                isShown: tryingText == null,
+                child: Text(
+                  switch (_signIn) {
+                    AddedMcpServerSignIn.browser => loc.settingsMcpServersPrivacyBrowser,
+                    AddedMcpServerSignIn.key => loc.settingsMcpServersPrivacyKey,
+                    AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersPrivacyNone,
+                  },
+                  style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+                ),
+              ),
+              AddedMcpServerTryingLine(text: tryingText, textAlign: TextAlign.start),
+            ],
           ),
-          _part(part: _Part.wholeSheet, child: null),
+          _part(part: _Part.wholeSheet, isTrying: isTrying, child: null),
           const SizedBox(height: PregoSpacing.xl),
           AddedMcpSignInHostsBanner(key: _hosts, signIn: signIn),
           AddedMcpServerStartButton(
@@ -298,27 +316,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
             onStart: _add,
             onOpenPage: cubit.openPage,
           ),
+          const SizedBox(height: PregoSpacing.xl),
           Padding(
             key: _cancel,
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AddedMcpServerTryingBanner(
-                  text: isTrying ? addedMcpServerTryingText(loc: loc, signIn: signIn) : null,
-                ),
-                AnimatedBanner(
-                  banner: isTrying
-                      ? Padding(
-                          padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
-                          child: AddedMcpServerCancelButton(
-                            key: const Key("add-mcp-server-cancel"),
-                            onCancel: cubit.cancel,
-                          ),
-                        )
-                      : null,
-                ),
-              ],
+            child: AddedMcpServerCancelButton(
+              key: const Key("add-mcp-server-cancel"),
+              onCancel: isTrying ? cubit.cancel : context.popModal,
             ),
           ),
         ],

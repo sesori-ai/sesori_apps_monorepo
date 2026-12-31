@@ -155,6 +155,57 @@ class const AddedMcpServerTryingBanner({super.key, required final String? text})
   );
 }
 
+/// How long a line or button takes to fade as a try starts or ends.
+Duration addedMcpServerFadeDuration({required BuildContext context}) =>
+    context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+
+/// Fades [child] in and out, and keeps its room while it can't be seen.
+class const FadedInPlace({super.key, required final bool isShown, required final Widget child})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: !isShown,
+    child: AnimatedOpacity(
+      opacity: isShown ? 1 : 0,
+      duration: addedMcpServerFadeDuration(context: context),
+      child: child,
+    ),
+  );
+}
+
+/// Says what goes on while the computer tries a server or the user signs in to
+/// it. Has the room of a line also while [text] is null.
+class const AddedMcpServerTryingLine({super.key, required final String? text, required final TextAlign textAlign})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final text = this.text;
+    return AnimatedSwitcher(
+      duration: addedMcpServerFadeDuration(context: context),
+      layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+      child: ExcludeSemantics(
+        key: ValueKey(text),
+        excluding: text == null,
+        child: Opacity(
+          opacity: text == null ? 0 : 1,
+          child: SizedBox(
+            width: double.infinity,
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                text ?? context.loc.settingsMcpServersTrying,
+                textAlign: textAlign,
+                style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Stops a try or sign-in.
 class const AddedMcpServerCancelButton({super.key, required final VoidCallback onCancel}) extends StatelessWidget {
   @override

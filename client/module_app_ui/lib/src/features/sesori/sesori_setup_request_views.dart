@@ -386,7 +386,7 @@ class _SetupFormState() extends State<_SetupForm> {
                         top: needsKey ? PregoSpacing.xl : 0,
                         bottom: needsKey ? 0 : PregoSpacing.xl,
                       ),
-                      child: _FadedInPlace(
+                      child: FadedInPlace(
                         isShown: isEditing,
                         child: AddedMcpServerProblemText(textKey: const Key("sesori-setup-problem"), text: problem),
                       ),
@@ -400,11 +400,11 @@ class _SetupFormState() extends State<_SetupForm> {
               const SizedBox(height: PregoSpacing.xl),
               Stack(
                 children: [
-                  _FadedInPlace(
+                  FadedInPlace(
                     isShown: !isTrying,
                     child: Text(loc.sesoriSetupKeyPrivacy, style: secondaryStyle),
                   ),
-                  _TryingLine(isTrying: isTrying, textAlign: TextAlign.start),
+                  AddedMcpServerTryingLine(text: isTrying ? loc.settingsMcpServersTrying : null, textAlign: TextAlign.start),
                 ],
               ),
               const SizedBox(height: PregoSpacing.xl),
@@ -446,7 +446,7 @@ class _SetupFormState() extends State<_SetupForm> {
             ),
             const SizedBox(height: PregoSpacing.xl),
             AnimatedSwitcher(
-              duration: _fadeDuration(context: context),
+              duration: addedMcpServerFadeDuration(context: context),
               // A tap that comes as the buttons change still reaches the one it was meant for.
               transitionBuilder: (child, animation) => AnimatedBuilder(
                 animation: animation,
@@ -471,7 +471,7 @@ class _SetupFormState() extends State<_SetupForm> {
             // Without a sign-in there is no line to take the place of.
             if (!needsKey && request.signIn != AddedMcpServerSignIn.browser) ...[
               const SizedBox(height: PregoSpacing.lg),
-              _TryingLine(isTrying: isTrying, textAlign: TextAlign.center),
+              AddedMcpServerTryingLine(text: isTrying ? loc.settingsMcpServersTrying : null, textAlign: TextAlign.center),
             ],
             _TodoSendFeedback(send: null, blocked: blocked),
           ],
@@ -538,42 +538,4 @@ String _setupProblemText({
           return isChange ? loc.sesoriSetupOldAddressStays(text) : text;
       }
   }
-}
-
-Duration _fadeDuration({required BuildContext context}) =>
-    context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-
-/// Says that the computer tries the server, and has its room also before.
-class const _TryingLine({required final bool isTrying, required final TextAlign textAlign}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    return _FadedInPlace(
-      isShown: isTrying,
-      child: SizedBox(
-        width: double.infinity,
-        child: Semantics(
-          liveRegion: true,
-          child: Text(
-            context.loc.settingsMcpServersTrying,
-            textAlign: textAlign,
-            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fades [child] in and out, and keeps its room while it can't be seen.
-class const _FadedInPlace({required final bool isShown, required final Widget child}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: !isShown,
-    child: AnimatedOpacity(
-      opacity: isShown ? 1 : 0,
-      duration: _fadeDuration(context: context),
-      child: child,
-    ),
-  );
 }
