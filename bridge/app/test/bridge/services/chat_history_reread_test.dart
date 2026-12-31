@@ -121,25 +121,26 @@ void main() {
   });
 
   test("an interrupted message the replay holds under its own id takes nothing from its neighbor", () async {
-    final transcript = [_reply(id: "a", text: "same"), _reply(id: "b", text: "same")];
+    final transcript = [_reply(id: "a", text: "first"), _reply(id: "b", text: "same")];
     await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
     final replaced = await history.repository.replaceSessionMessages(
       sessionId: _sessionId,
       storageScope: testAttachmentStorageScope(sessionId: _sessionId),
       messages: [
+        transcript.first,
         _reply(id: "new", text: "same"),
-        ...transcript,
+        transcript.last,
       ],
       lastImportedAt: 100,
       watermark: 200,
       backendActivityAt: 200,
       syncedAt: 200,
-      interruptedAfterMessageId: "a",
+      interruptedAfterMessageId: "b",
       isTurnOver: true,
     );
 
     expect(replaced, isEmpty);
-    expect(await storedIds(), ["new", "a", "b"]);
+    expect(await storedIds(), ["a", "new", "b"]);
   });
 
   test("the bridge answers other work while a long transcript is compared", () async {
