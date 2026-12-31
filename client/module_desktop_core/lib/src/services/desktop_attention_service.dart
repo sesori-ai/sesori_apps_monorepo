@@ -411,10 +411,11 @@ class DesktopAttentionService({
     if (authState is! AuthAuthenticated) {
       return;
     }
+    final profileName = _chatService.loadedProfileNameOfChat(sessionId: sessionId);
     final announced = {...?_pendingRequests[sessionId]};
     try {
       await _localNotificationClient.show(
-        title: session.title ?? "Sesori",
+        title: profileName == null ? session.title ?? "Sesori" : "Sesori · $profileName",
         body: switch (kind) {
           _DesktopAttentionKind.permission => "Permission approval needed",
           _DesktopAttentionKind.question => "Question waiting for your response",
