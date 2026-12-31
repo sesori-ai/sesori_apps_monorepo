@@ -1,4 +1,5 @@
 import "dart:convert";
+import "dart:io" show IOException;
 import "dart:math";
 
 import "package:clock/clock.dart";
@@ -150,22 +151,23 @@ class AddedMcpSignInRepository({required final AddedMcpSignInApi _api, required 
           Log.i("The sign-in to an added MCP server has ended: ${answer.error?.name}");
           return null;
         case McpTokenError.other:
-          throw _unreachable;
+          throw _unreachable(cause: null);
         case null:
           return _tokensOf(answer: answer, askedAt: askedAt);
       }
     } on AddedMcpException catch (error, stackTrace) {
       Log.w("Renewing the sign-in to an added MCP server failed: ${error.problem}");
-      Error.throwWithStackTrace(_unreachable, stackTrace);
+      Error.throwWithStackTrace(_unreachable(cause: error.cause), stackTrace);
     } on AddedMcpSignInAddressException catch (_, stackTrace) {
       Log.w("Renewing the sign-in to an added MCP server failed: its address isn't public");
-      Error.throwWithStackTrace(_unreachable, stackTrace);
+      Error.throwWithStackTrace(_unreachable(cause: null), stackTrace);
     }
   }
 
-  static const AddedMcpException _unreachable = AddedMcpException(
-    problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
+  static AddedMcpException _unreachable({required IOException? cause}) => AddedMcpException(
+    problem: const AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
     callSent: false,
+    cause: cause,
   );
 
   Future<McpTokenAnswer> _requestTokens({
