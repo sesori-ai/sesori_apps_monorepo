@@ -31,7 +31,6 @@ import "package:sesori_dart_core/src/repositories/models/session_abort_not_accep
 import "package:sesori_dart_core/src/repositories/models/session_abort_rejected_exception.dart";
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
 import "package:sesori_dart_core/src/repositories/session_launch_repository.dart";
-import "package:sesori_dart_core/src/services/new_session_selection_tracker.dart";
 import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
@@ -4064,7 +4063,6 @@ void main() {
           launchRepository: repository,
           feedbackPromptService: FakeFeedbackPromptService(),
           productAnalyticsService: stubbedProductAnalyticsService(),
-          selectionTracker: NewSessionSelectionTracker(),
           authSession: FakeAuthSession(initialState: const AuthState.initial()),
         );
 

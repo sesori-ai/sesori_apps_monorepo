@@ -1,5 +1,4 @@
 import "dart:convert";
-import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -9,7 +8,6 @@ import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
-import "../utils/bounded_json_encoder.dart";
 import "client/relay_http_client.dart";
 
 /// A `confirm` stop the bridge refused because sub-agents are running.
@@ -25,10 +23,9 @@ class const SessionAbortApiNotAcceptedException({
 class SessionApi({required final RelayHttpApiClient _client}) {
   static const Duration _attachmentRequestTimeout = Duration(minutes: 2);
 
-  final BoundedJsonEncoder _attachmentEncoder = BoundedJsonEncoder(
-    chunkSize: BoundedJsonEncoder.defaultChunkSize,
-    yieldTurn: BoundedJsonEncoder.eventLoopTurn,
-  );
+  /// A new harness session can start cold, which takes longer than an ordinary
+  /// request's deadline.
+  static const Duration _createTimeout = Duration(seconds: 180);
 
   Future<ApiResponse<Agents>> listAgents({required String projectId, required String pluginId}) {
     return _client.post(
@@ -81,104 +78,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       },
       timeout: _optionsTimeout,
       computer: const ConnectedComputer(),
-    );
-  }
-
-  /// Creation can start a cold harness and prepare a git worktree before the
-  /// first prompt is accepted, and the cold budgets of those stages exceed an
-  /// ordinary request's deadline. The submitted message is already on screen
-  /// while it runs, so a longer honest wait beats reporting a slow success as
-  /// an uncertain failure.
-  static const Duration _createTimeout = Duration(seconds: 180);
-
-  Future<ApiResponse<Session>> createSessionWithMessage({
-    required OnlyComputer computer,
-    required String projectId,
-    required String pluginId,
-    required String text,
-    required List<ComposerAttachment> attachments,
-    required String? agent,
-    required PromptModel? model,
-    required SessionVariant? variant,
-    required bool fastMode,
-    required String? command,
-    required CommandSource? commandSource,
-    required bool dedicatedWorktree,
-  }) {
-    if (attachments.isEmpty) {
-      return _client.post(
-        "/session/create",
-        fromJson: Session.fromJson,
-        body: CreateSessionRequest(
-          commandSource: commandSource,
-          projectId: projectId,
-          pluginId: pluginId,
-          parts: _buildParts(text: text, attachments: attachments),
-          agent: agent,
-          model: model,
-          variant: variant,
-          fastMode: fastMode,
-          command: command,
-          dedicatedWorktree: dedicatedWorktree,
-          accountId: null,
-        ),
-        timeout: _createTimeout,
-        computer: computer,
-      );
-    }
-
-    return _createSessionWithAttachments(
-      projectId: projectId,
-      pluginId: pluginId,
-      text: text,
-      attachments: attachments,
-      agent: agent,
-      model: model,
-      variant: variant,
-      fastMode: fastMode,
-      command: command,
-      commandSource: commandSource,
-      dedicatedWorktree: dedicatedWorktree,
-      computer: computer,
-    );
-  }
-
-  Future<ApiResponse<Session>> _createSessionWithAttachments({
-    required OnlyComputer computer,
-    required String projectId,
-    required String pluginId,
-    required String text,
-    required List<ComposerAttachment> attachments,
-    required String? agent,
-    required PromptModel? model,
-    required SessionVariant? variant,
-    required bool fastMode,
-    required String? command,
-    required CommandSource? commandSource,
-    required bool dedicatedWorktree,
-  }) async {
-    await BoundedJsonEncoder.eventLoopTurn();
-    final request = CreateSessionRequest(
-      commandSource: commandSource,
-      projectId: projectId,
-      pluginId: pluginId,
-      parts: [if (text.isNotEmpty) PromptPart.text(text: text)],
-      agent: agent,
-      model: model,
-      variant: variant,
-      fastMode: fastMode,
-      command: command,
-      dedicatedWorktree: dedicatedWorktree,
-      accountId: null,
-    );
-    return await _client.post(
-      "/session/create",
-      fromJson: Session.fromJson,
-      body: await _attachmentEncoder.convertToString(
-        value: _BoundedCreateSessionBody(request: request, attachments: attachments).toJson(),
-      ),
-      timeout: _createTimeout,
-      computer: computer,
     );
   }
 
@@ -693,41 +592,4 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       computer: const ConnectedComputer(),
     );
   }
-}
-
-final class _BoundedCreateSessionBody({
-  required final CreateSessionRequest request,
-  required final List<ComposerAttachment> attachments,
-}) {
-  Map<String, dynamic> toJson() {
-    return request.toJson()
-      ..["parts"] = [
-        for (final part in request.parts) part.toJson(),
-        for (final attachment in attachments)
-          switch (attachment) {
-            ComposerImageAttachment(:final mime, :final bytes, :final filename) => _fileDataJson(
-              mime: mime,
-              bytes: bytes,
-              filename: filename,
-            ),
-            ComposerFileAttachment(:final mime, :final bytes, :final filename) => _fileDataJson(
-              mime: mime,
-              bytes: bytes,
-              filename: filename,
-            ),
-            ComposerHostFileAttachment() => SessionApi._hostFilePart(attachment: attachment).toJson(),
-          },
-      ];
-  }
-
-  static Map<String, dynamic> _fileDataJson({
-    required String mime,
-    required Uint8List bytes,
-    required String? filename,
-  }) => {
-    "mime": mime,
-    "base64": BoundedBase64Value(bytes: bytes),
-    "filename": ?filename,
-    "type": "file_data",
-  };
 }

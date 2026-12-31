@@ -6,10 +6,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/request_computer.dart";
-import "../errors/api_error_remote_failure_x.dart";
-import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
-import "../foundation/models/composer/new_session_submission_snapshot.dart";
 import "../foundation/models/composer/prompt_send_failure.dart";
 import "../foundation/models/composer/queued_session_submission.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
@@ -24,21 +21,16 @@ import "../repositories/models/analytics_delivery_result.dart";
 import "../repositories/session_launch_repository.dart";
 import "../repositories/session_repository.dart";
 import "feedback_prompt_service.dart";
-import "models/new_session_selection_intent.dart";
-import "new_session_selection_tracker.dart";
 import "product_analytics_service.dart";
 
-/// Owns creating a session with its first message, for the app's lifetime,
-/// so a user who leaves the composer mid-create still gets the session, its
-/// outcome analytics and its selection cleanup, and delivers the messages sent
-/// after the first one whether or not any screen is open.
+/// Delivers the messages sent after a launched session's first one, for the
+/// app's lifetime, whether or not any screen is open.
 @lazySingleton
 class SessionLaunchService({
   required final SessionRepository _sessionRepository,
   required final SessionLaunchRepository _launchRepository,
   required final FeedbackPromptService _feedbackPromptService,
   required final ProductAnalyticsService _productAnalyticsService,
-  required final NewSessionSelectionTracker _selectionTracker,
   required final AuthSession _authSession,
 }) {
   late final StreamSubscription<AuthState> _authStates;
@@ -122,99 +114,6 @@ class SessionLaunchService({
     required String sessionId,
   }) => _launchRepository.withdrawFollowUps(sessionId: sessionId);
 
-  /// Creates the session and publishes its outcome on [outcomes].
-  ///
-  /// Success clears the composer selection captured here at Send, whether or
-  /// not the composer is still open, so a deliberately chosen option is not
-  /// reapplied to the next new session. A selection changed while creating is
-  /// kept, and so is one the project could not apply: it returns with a
-  /// project that offers it.
-  Future<void> launch({
-    required OnlyComputer computer,
-    required String launchId,
-    required String projectId,
-    required String pluginId,
-    required DateTime startedAt,
-    required String? projectName,
-    required ProjectKind projectKind,
-    required NewSessionSubmissionSnapshot submission,
-    required String? agent,
-    required PromptModel? model,
-    required SessionVariant? variant,
-    required bool fastMode,
-    required bool dedicatedWorktree,
-  }) async {
-    final selection = _selectionTracker.read(pluginId: pluginId);
-    final selectionRevision =
-        selection != null &&
-            _applies(selection: selection, agent: agent, model: model, variant: variant, fastMode: fastMode)
-        ? _selectionTracker.currentRevision(pluginId: pluginId)
-        : null;
-    _launchRepository.start(
-      launchId: launchId,
-      projectId: projectId,
-      pluginId: pluginId,
-      bridgeId: computer.bridgeId,
-      startedAt: startedAt,
-      projectName: projectName,
-      submission: submission,
-    );
-    final attachments = switch (submission) {
-      NewSessionTextSubmissionSnapshot(:final attachments) => attachments,
-      NewSessionCommandSubmissionSnapshot() => const <ComposerAttachment>[],
-    };
-    final response = await _sessionRepository.createSessionWithMessage(
-      projectId: projectId,
-      pluginId: pluginId,
-      text: submission.outgoingText,
-      attachments: attachments,
-      agent: agent,
-      model: model,
-      variant: variant,
-      fastMode: fastMode,
-      command: switch (submission) {
-        NewSessionTextSubmissionSnapshot() => null,
-        NewSessionCommandSubmissionSnapshot(:final command) => command,
-      },
-      commandSource: switch (submission) {
-        NewSessionTextSubmissionSnapshot() => null,
-        NewSessionCommandSubmissionSnapshot(:final commandSource) => commandSource,
-      },
-      dedicatedWorktree: dedicatedWorktree,
-      computer: computer,
-    );
-
-    switch (response) {
-      case SuccessResponse(data: final session):
-        if (selectionRevision != null) {
-          _selectionTracker.clearIfRevision(pluginId: pluginId, revision: selectionRevision);
-        }
-        _reportProductEvent(
-          event: ProductAnalyticsEvent.sessionCreatedWithMessage(
-            submission: _analyticsSubmission(submission: submission),
-            workspaceKind: _workspaceKind(projectKind: projectKind, dedicatedWorktree: session.hasWorktree),
-            harness: AnalyticsHarness.fromPluginId(pluginId: pluginId),
-          ),
-        );
-        if (promptFilesSentEvent(attachments: attachments) case final filesSent?) {
-          _reportProductEvent(event: filesSent);
-        }
-        _launchRepository.promote(launchId: launchId, session: session);
-        unawaited(_deliverFollowUps(launchId: launchId));
-      case ErrorResponse(:final error):
-        loge("New session creation failed", error);
-        // Until creation is idempotent, unconfirmed outcomes remain counted by
-        // the released failure event rather than being guessed as successes.
-        _reportProductEvent(
-          event: ProductAnalyticsEvent.sessionCreationFailed(
-            failureReason: _analyticsFailureReason(error.remoteFailureReason),
-            workspaceKind: _workspaceKind(projectKind: projectKind, dedicatedWorktree: dedicatedWorktree),
-          ),
-        );
-        _launchRepository.fail(launchId: launchId, reason: error.remoteFailureReason);
-    }
-  }
-
   /// Sends the launch's follow-ups one at a time until none is queued. The
   /// repository marks each one sending before it goes, so a second call while
   /// one is in flight finds nothing to begin; a failure stops delivery until
@@ -286,45 +185,6 @@ class SessionLaunchService({
           ComposerInputMode.voiceAssisted => AnalyticsInputMode.voiceAssisted,
         },
       );
-
-  static AnalyticsSubmission _analyticsSubmission({required NewSessionSubmissionSnapshot submission}) =>
-      switch (submission) {
-        NewSessionCommandSubmissionSnapshot() => const AnalyticsSubmission.command(),
-        NewSessionTextSubmissionSnapshot(:final draft) => _analyticsTextSubmission(inputMode: draft.inputMode),
-      };
-
-  static AnalyticsWorkspaceKind _workspaceKind({required ProjectKind projectKind, required bool dedicatedWorktree}) =>
-      switch (projectKind) {
-        ProjectKind.scratch => AnalyticsWorkspaceKind.noProject,
-        ProjectKind.folder =>
-          dedicatedWorktree ? AnalyticsWorkspaceKind.dedicatedWorktree : AnalyticsWorkspaceKind.project,
-      };
-
-  static AnalyticsSessionCreationFailureReason _analyticsFailureReason(RemoteFailureReason reason) => switch (reason) {
-    RemoteFailureReason.notAuthenticated => AnalyticsSessionCreationFailureReason.notAuthenticated,
-    RemoteFailureReason.serverRejected => AnalyticsSessionCreationFailureReason.serverRejected,
-    RemoteFailureReason.networkDown => AnalyticsSessionCreationFailureReason.networkDown,
-    RemoteFailureReason.badResponse => AnalyticsSessionCreationFailureReason.badResponse,
-    RemoteFailureReason.unknown => AnalyticsSessionCreationFailureReason.unknown,
-  };
-
-  /// Whether the launch sent every choice [selection] holds.
-  static bool _applies({
-    required NewSessionSelectionIntent selection,
-    required String? agent,
-    required PromptModel? model,
-    required SessionVariant? variant,
-    required bool fastMode,
-  }) {
-    final pickedModel = selection.model;
-    final pickedVariant = selection.variant;
-    final pickedFastMode = selection.fastMode;
-    return (selection.agentName == null || selection.agentName == agent) &&
-        (pickedModel == null ||
-            (model?.providerID == pickedModel.providerId && model?.modelID == pickedModel.modelId)) &&
-        (pickedVariant == null || variant?.id == pickedVariant.id) &&
-        (pickedFastMode == null || pickedFastMode == fastMode);
-  }
 
   void _reportProductEvent({required ProductAnalyticsEvent event}) {
     unawaited(
