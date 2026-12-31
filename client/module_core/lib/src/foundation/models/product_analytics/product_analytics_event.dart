@@ -144,6 +144,9 @@ enum AnalyticsHarnessInstallOutcome({required final String wireValue}) {
 enum AnalyticsPromptsEntry({required final String wireValue}) {
   sessionBar(wireValue: "session_bar"),
   pinch(wireValue: "pinch"),
+
+  /// The chat's search: the phone's menu row or the computer's button.
+  search(wireValue: "search"),
 }
 
 enum AnalyticsFeedbackSource({required final String wireValue}) {

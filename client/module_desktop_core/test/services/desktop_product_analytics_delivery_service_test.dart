@@ -501,7 +501,7 @@ void main() {
       ),
       (
         client: AnalyticsPromptsEntry.values.map((value) => value.wireValue),
-        contract: const {"session_bar", "pinch"},
+        contract: const {"session_bar", "pinch", "search"},
       ),
       (
         client: ComputerSwitchSource.values.map((value) => value.wireValue),

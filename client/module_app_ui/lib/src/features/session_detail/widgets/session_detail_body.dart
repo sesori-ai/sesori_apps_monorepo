@@ -342,8 +342,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     if (host?.value == _openSearch) host?.value = null;
   }
 
-  // Not reported: the analytics know no such way in yet.
-  void _openSearch({required Offset origin}) => _openPrompts(origin: origin, entry: null);
+  void _openSearch({required Offset origin}) => _openPrompts(origin: origin, entry: AnalyticsPromptsEntry.search);
 
   @override
   void dispose() {
@@ -364,7 +363,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
 
   /// Opens the Prompts screen on the prompt the transcript is on, growing it
   /// from [origin], in global coordinates, and reports the [entry] it came from.
-  void _openPrompts({required Offset origin, required AnalyticsPromptsEntry? entry}) {
+  void _openPrompts({required Offset origin, required AnalyticsPromptsEntry entry}) {
     if (!mounted) return;
     final cubit = context.read<SessionDetailCubit>();
     final state = cubit.state;
@@ -381,7 +380,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     );
     _transition.forward();
     _offerSearch();
-    if (entry != null) cubit.reportPromptsOpened(entry: entry);
+    cubit.reportPromptsOpened(entry: entry);
     if (!_isSesoriChat) cubit.setPromptsOpen(isOpen: true);
   }
 

@@ -280,6 +280,49 @@ void main() {
     expect(service.state.isActive, isTrue);
   });
 
+  test("an opening of the chat search is sent with its way in only, and not at all once analytics are off", () async {
+    createService();
+    final enabled = _record(
+      userId: _userA.id,
+      userKey: _userKeyA,
+      preference: ProductAnalyticsPreference.enabled,
+    );
+    preferenceRepository.localByUser[_userA.id] = LocalProductAnalyticsSynced(record: enabled);
+    preferenceRepository.reconcileHandlers.add(
+      (_, _) async => ProductAnalyticsPreferenceSynchronized(record: enabled),
+    );
+    preferenceRepository.setHandlers.add(
+      (_, _, _) async => ProductAnalyticsPreferenceSynchronized(
+        record: _recordWithRevision(
+          userId: _userA.id,
+          userKey: _userKeyA,
+          preference: ProductAnalyticsPreference.disabled,
+          revision: 2,
+        ),
+      ),
+    );
+    await service.start();
+    await service.markPostSplashReady();
+    Future<AnalyticsDeliveryResult> open() => service.logEvent(
+      event: const ProductAnalyticsEvent.transcriptPromptsOpened(entry: AnalyticsPromptsEntry.search),
+      occurredAtUtc: DateTime.utc(2026, 12, 31),
+    );
+
+    Iterable<Map<String, String>> sent() => [
+      for (final call in analyticsRepository.calls)
+        if (call.envelope.event.wireName == "transcript_prompts_opened") call.envelope.event.parameters,
+    ];
+
+    expect(await open(), AnalyticsDeliveryResult.acceptedBySdk);
+    expect(sent(), [
+      {"entry": "search"},
+    ]);
+
+    await service.setPreference(preference: ProductAnalyticsPreference.disabled);
+    expect(await open(), AnalyticsDeliveryResult.failed);
+    expect(sent(), hasLength(1));
+  });
+
   test("stays local-only and fail-closed until a non-splash readiness signal", () async {
     createService();
     final record = _record(

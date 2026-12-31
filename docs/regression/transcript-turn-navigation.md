@@ -333,9 +333,10 @@ stored or sent to the bridge.
   and it slides off and closes; let go earlier and it springs back. Elsewhere
   the edge does nothing.
 - Each opening from the phone bar reports `transcript_prompts_opened` with
-  `entry: session_bar`, and each opening by a pinch with `entry: pinch`; the
-  desktop reports nothing. Closing and row taps are
-  not reported.
+  `entry: session_bar`, each opening by a pinch with `entry: pinch`, and each
+  opening through the search of Sesori's chat, the phone's menu row or the
+  computer's button, with `entry: search`, on phone and desktop alike. Closing,
+  row taps, and what is searched for or found are not reported.
 - A partial leading segment joins its prompt when an older page arrives.
 
 ## Regression Levels
