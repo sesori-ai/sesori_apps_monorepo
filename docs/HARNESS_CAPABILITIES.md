@@ -1091,7 +1091,7 @@ an error stays the error, also after an earlier refusal in the same turn.
 | OpenCode v2 2.7.0 | ✅ Ends the turn (`aborted`); the line. Only the tool call's fixed text "The user declined this tool call" tells it from a Stop, so a reworded one reads plain "Stopped". |
 | OpenCode v1 1.19.6 | ✅ Ends the turn with no error on the message; the line, from the refused call's fixed text in the turn's last reply. With `continue_loop_on_deny` the agent goes on and there is no line. |
 | Antigravity 1.5.29 | ⚠️ Ends the turn (`end_turn`) with nothing after the refused step, seen on the raw protocol only; the line by the shared ACP rule. |
-| Copilot 1.0.129 | Ends the turn after its own reply text "Info: Operation cancelled by user", which shows as normal text; no line. |
+| Copilot 1.0.129 | ✅ Ends the turn after its own text "Info: Operation cancelled by user", which its history does not keep. The bridge drops exactly that text after a refused call, so the line comes by the shared ACP rule. |
 | Muse 1.5.1, OMP 19.9.1, Hermes 1.0.8, DeepSeek adapter 0.3.1 | The agent goes on; no line. |
 | Cursor | ❓ Not tested; the shared ACP rule decides. |
 

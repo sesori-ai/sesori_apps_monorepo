@@ -1,4 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 /// Reads Copilot's shell calls, whose shapes were seen live on `1.0.129`.
 class CopilotEventMapper({
@@ -7,6 +8,39 @@ class CopilotEventMapper({
   required super.configurationTracker,
   required super.childSessions,
 }) extends AcpEventMapper {
+  /// Sessions with a call Copilot closed as refused in the current turn.
+  final Set<String> _refusedInTurn = {};
+
+  @override
+  void beginTurn({required String sessionId, required String? messageId}) {
+    _refusedInTurn.remove(sessionId);
+    super.beginTurn(sessionId: sessionId, messageId: messageId);
+  }
+
+  /// Drops the notice Copilot sends as chat text when a refused call ends its
+  /// turn. Its history does not keep it. It comes whole and, unlike the model's
+  /// text, without a `messageId`.
+  @override
+  List<BridgeSseEvent> map(AcpNotification notification) {
+    if (notification.params case {"sessionId": final String sessionId, "update": final Map<dynamic, dynamic> update}) {
+      if (update case {
+        "sessionUpdate": "tool_call_update",
+        "status": "failed",
+        "rawOutput": {"code": "rejected"},
+      }) {
+        _refusedInTurn.add(sessionId);
+      } else if (update
+          case {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {"type": "text", "text": "Info: Operation cancelled by user"},
+          }
+          when !update.containsKey("messageId") && _refusedInTurn.contains(sessionId)) {
+        return const [];
+      }
+    }
+    return super.map(notification);
+  }
+
   /// Copilot's shell tool is its `execute` call with a `command`.
   @override
   String? shellCommandForToolUpdate({required Map<String, dynamic> update}) => switch (update) {
