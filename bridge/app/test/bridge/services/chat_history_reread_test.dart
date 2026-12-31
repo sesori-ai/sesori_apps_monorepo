@@ -205,6 +205,67 @@ void main() {
     expect(await storedIds(), ["u1", "a1", "u2", "a2", "u3"]);
   });
 
+  Future<void> capture({required MessageWithParts message, required int at}) async {
+    await history.repository.upsertMessage(sessionId: _sessionId, message: message.info, updatedAt: at);
+    await history.repository.upsertPart(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+      part: message.parts.single,
+      updatedAt: at,
+    );
+  }
+
+  group("a reply captured live, then a turn from outside Sesori", () {
+    Future<List<String>> after({required List<MessageWithParts> live, required List<MessageWithParts> replay}) async {
+      final earlier = [_prompt(id: "h0", text: "A"), _reply(id: "h1", text: "ra")];
+      await import(transcript: earlier, lastImportedAt: null, syncedAt: 100);
+      for (final message in live) {
+        await capture(message: message, at: 150);
+      }
+      await import(transcript: [...earlier, ...replay], lastImportedAt: 100, syncedAt: 200);
+      return await storedIds();
+    }
+
+    final live = [_prompt(id: "live-user", text: "B"), _reply(id: "live-reply", text: "rb")];
+    final outside = [_prompt(id: "h4", text: "C"), _reply(id: "h5", text: "rc")];
+
+    test("shows the reply once", () async {
+      final replay = [_prompt(id: "h2", text: "B"), _reply(id: "h3", text: "rb"), ...outside];
+      expect(await after(live: live, replay: replay), ["h0", "h1", "h2", "h3", "h4", "h5"]);
+    });
+
+    test("keeps a reply the replay words differently", () async {
+      final replay = [_prompt(id: "h2", text: "B"), _reply(id: "h3", text: "rb and more"), ...outside];
+      expect(await after(live: live, replay: replay), contains("live-reply"));
+    });
+
+    test("keeps the reply when two replayed ones could be it", () async {
+      final replay = [
+        _prompt(id: "h2", text: "B"),
+        _reply(id: "h3", text: "rb"),
+        ...outside,
+        _prompt(id: "h6", text: "B"),
+        _reply(id: "h7", text: "rb"),
+        _prompt(id: "h8", text: "D"),
+      ];
+      expect(await after(live: live, replay: replay), contains("live-reply"));
+    });
+
+    test("keeps a message the user sent last that the replay lacks", () async {
+      final replay = [_prompt(id: "h2", text: "B"), _reply(id: "h3", text: "rb"), ...outside];
+      expect(
+        await after(
+          live: [
+            ...live,
+            _prompt(id: "live-last", text: "E"),
+          ],
+          replay: replay,
+        ),
+        contains("live-last"),
+      );
+    });
+  });
+
   group("a harness that numbers its replayed messages", () {
     /// The replay of [texts], numbered by place; a prompt starts with a capital.
     List<MessageWithParts> numbered({required List<String> texts}) => [
@@ -248,6 +309,44 @@ void main() {
     test("keeps the turns a summary took the place of", () async {
       const compacted = ["A", "summary", "C", "rc"];
       expect(await after(replays: [whole, compacted, compacted]), ["A", "B", "rb", "summary", "C", "rc"]);
+    });
+
+    test("keeps the reply a compaction summary took the place of", () async {
+      await import(
+        transcript: numbered(texts: whole),
+        lastImportedAt: null,
+        syncedAt: 100,
+        replayRenamesMessages: true,
+      );
+      final compacted = [
+        _prompt(id: "h0", text: "A"),
+        _compaction(id: "compaction-0"),
+        _prompt(id: "h1", text: "C"),
+        _reply(id: "h2", text: "rc"),
+      ];
+      for (final (last, synced) in [(100, 200), (200, 300), (300, 400)]) {
+        await import(transcript: compacted, lastImportedAt: last, syncedAt: synced, replayRenamesMessages: true);
+        expect(await shown(), ["A", "ra", "B", "rb", "", "C", "rc"]);
+      }
+    });
+
+    test("keeps a reply captured live through later re-reads of a compacted session", () async {
+      for (final message in [
+        _prompt(id: "h0", text: "A"),
+        _reply(id: "live-reply", text: "ra"),
+        _prompt(id: "h1", text: "C"),
+      ]) {
+        await capture(message: message, at: 50);
+      }
+      final compacted = [
+        _prompt(id: "h0", text: "A"),
+        _compaction(id: "compaction-0"),
+        _prompt(id: "h1", text: "C"),
+      ];
+      for (final (last, synced) in [(null, 100), (100, 200), (200, 300)]) {
+        await import(transcript: compacted, lastImportedAt: last, syncedAt: synced, replayRenamesMessages: true);
+        expect(await shown(), ["A", "", "ra", "C"]);
+      }
     });
 
     test("keeps every turn when the replay holds only later ones", () async {
@@ -519,6 +618,17 @@ MessageWithParts _reply({required String id, required String text}) => MessageWi
     notice: null,
   ),
   parts: [MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text)],
+);
+
+MessageWithParts _compaction({required String id}) => _reply(id: id, text: "").copyWith(
+  parts: [
+    MessagePart.compaction(
+      id: "$id-p",
+      sessionID: _sessionId,
+      messageID: id,
+      state: const .completed(summary: "summary", freedTokens: null, trigger: null),
+    ),
+  ],
 );
 
 MessageWithParts _prompt({required String id, required String text}) => MessageWithParts(

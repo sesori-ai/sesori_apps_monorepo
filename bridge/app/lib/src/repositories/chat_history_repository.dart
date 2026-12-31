@@ -2390,7 +2390,8 @@ class ChatHistoryRepository({
   /// that sends no message ids has them numbered by place, so a later message
   /// can come under an earlier one's id. `newIds` moves each stored row to the
   /// id its message has in the replay, or off an id another message took.
-  /// `keptPlaces` holds the rows of the turns the replay lacks, each with the
+  /// `keptPlaces` holds the rows of the turns the replay lacks, and the replies
+  /// a compaction summary took the place of in a turn it holds, each with the
   /// index of the replayed row it goes before.
   Future<({Map<String, String> newIds, Map<String, int> keptPlaces})> _turnsTheReplayLacks({
     required List<MessageWithParts> messages,
@@ -2445,6 +2446,7 @@ class ChatHistoryRepository({
     final newIds = <String, String>{};
     final keptPlaces = <String, int>{};
     var isKeptTurn = false;
+    var isCompactedTurn = false;
     // The replayed row the next stored one is looked for at.
     var next = 0;
     for (final (index, row) in storedRows.indexed) {
@@ -2456,6 +2458,12 @@ class ChatHistoryRepository({
         final times = missing[text];
         isKeptTurn = replayed == null && (times == null || times > 0);
         if (isKeptTurn && times != null) count(text: text, by: -1);
+        isCompactedTurn =
+            replayed != null &&
+            messages
+                .skip(replayed + 1)
+                .takeWhile((message) => message.info is! MessageUser)
+                .any((message) => message.parts.any((part) => part is MessagePartCompaction));
       } else {
         // Also in a kept turn: Oh My Pi replays a skill run's reply alone.
         for (var at = next; at < messages.length && messages[at].info is! MessageUser; at++) {
@@ -2474,7 +2482,8 @@ class ChatHistoryRepository({
       }
       takenIds.add(id);
       if (id != row.messageId) newIds[row.messageId] = id;
-      if (isKeptTurn && !replayedIndexById.containsKey(id)) keptPlaces[id] = next;
+      final isKept = isKeptTurn || (isCompactedTurn && !isUser[index]);
+      if (isKept && !replayedIndexById.containsKey(id)) keptPlaces[id] = next;
     }
     return (newIds: newIds, keptPlaces: keptPlaces);
   }
@@ -2760,9 +2769,11 @@ class ChatHistoryRepository({
   /// The replayed row for the newest stored row when the replay goes on past
   /// it: a bridge stop cut its turn off right after it, or a read came while
   /// the reply to it streams, whose row the bridge stores without parts until
-  /// they finish. The stored row has no next neighbor the replay holds, so its
-  /// full context can't match. It pairs with the one unpaired replayed row of
-  /// the same previous neighbor whose content equals or completes its own.
+  /// they finish, or the session went on outside Sesori after a finished reply.
+  /// The stored row has no next neighbor the replay holds, so its full context
+  /// can't match. It pairs with the one unpaired replayed row of the same
+  /// previous neighbor whose content equals its own or, except for a finished
+  /// reply, completes it.
   ({int importedIndex, int storedIndex})? _interruptedTailPair({
     required String? interruptedAfterMessageId,
     required Set<String> staleContexts,
@@ -2783,14 +2794,18 @@ class ChatHistoryRepository({
       streamingIndex--;
     }
     final isStreamingTail = streamingIndex < storedRows.length - 1;
-    final storedIndex = isStreamingTail
+    final interruptedIndex = isStreamingTail
         ? streamingIndex
         : storedRows.indexWhere((row) => row.messageId == interruptedAfterMessageId);
+    final isFinishedTail = interruptedIndex == -1 && (storedFingerprints.lastOrNull?.isAssistant ?? false);
+    final storedIndex = isFinishedTail ? storedRows.length - 1 : interruptedIndex;
     if (storedIndex == -1 || pairedStoredIds.contains(storedRows[storedIndex].messageId)) return null;
     final storedContext = storedContexts[storedIndex];
     // A stale row of the same context, such as an earlier send of the same
     // prompt, may be the occurrence the replay holds.
-    if (storedContext == null || (isStreamingTail && staleContexts.contains(storedContext))) return null;
+    if (storedContext == null || ((isStreamingTail || isFinishedTail) && staleContexts.contains(storedContext))) {
+      return null;
+    }
     final storedFingerprint = storedFingerprints[storedIndex];
     if ((storedFingerprint, jsonDecode(storedContext)) case (
       final storedFingerprint?,
@@ -2811,7 +2826,8 @@ class ChatHistoryRepository({
           [final importedPrevious, final importedContent, _] =>
             importedPrevious == previous &&
                 (importedContent == content ||
-                    _isStrictImportedTextExtension(imported: importedFingerprint, stored: storedFingerprint)),
+                    (!isFinishedTail &&
+                        _isStrictImportedTextExtension(imported: importedFingerprint, stored: storedFingerprint))),
           _ => false,
         };
       }
