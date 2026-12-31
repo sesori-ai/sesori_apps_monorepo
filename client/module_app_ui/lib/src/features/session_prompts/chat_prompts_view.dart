@@ -162,7 +162,11 @@ class _ScreenState() extends State<_Screen> {
                       _buildHeader(context: context, canPickDate: pages is PromptPagesLoaded),
                       _buildScopeRow(context: context),
                       Expanded(
-                        child: _buildBody(context: context, pages: pages),
+                        // The page beneath leaves the keyboard to its composer.
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                          child: _buildBody(context: context, pages: pages),
+                        ),
                       ),
                     ],
                   ),
@@ -385,7 +389,8 @@ class const _LoadFailed({super.key, required final String message, required fina
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    // The keyboard may leave less room than this needs.
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(PregoSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,

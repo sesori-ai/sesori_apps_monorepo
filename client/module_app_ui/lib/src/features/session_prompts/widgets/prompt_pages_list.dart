@@ -141,6 +141,17 @@ class _PromptPagesListState() extends State<PromptPagesList> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _followScroll());
   }
 
+  /// Keeps a list resting on its end there as the keyboard changes its height,
+  /// so the newest prompts rise and sink with the keyboard.
+  void _keepEnd({required _Extents before, required _Extents extents, required double viewport}) {
+    final controller = _scrollController;
+    if (controller == null || !controller.hasClients) return;
+    final position = controller.position;
+    if (!position.hasContentDimensions || !position.hasViewportDimension || position.extentAfter > 0.5) return;
+    final shift = position.viewportDimension - viewport + extents.trailing - before.trailing;
+    if (shift != 0) position.correctPixels(math.max(0, position.pixels + shift));
+  }
+
   /// Asks for the pages the reader nears, and notes where the reader is.
   void _followScroll() {
     final extents = _extents;
@@ -180,6 +191,7 @@ class _PromptPagesListState() extends State<PromptPagesList> {
       final textScaler = MediaQuery.textScalerOf(context);
       final pages = widget.pages;
       final edgeExtent = math.max(kMinInteractiveDimension, textScaler.scale(20) + PregoSpacing.xl);
+      final before = _extents;
       final extents = _extents = (
         row: promptRowExtent(textScaler: textScaler),
         header: promptDayHeaderExtent(textScaler: textScaler),
@@ -189,6 +201,7 @@ class _PromptPagesListState() extends State<PromptPagesList> {
       final controller = _scrollController ??= ScrollController(
         initialScrollOffset: _initialOffset(extents: extents, viewport: constraints.maxHeight),
       )..addListener(_followScroll);
+      if (before != null) _keepEnd(before: before, extents: extents, viewport: constraints.maxHeight);
       final maxWidth = widget.maxWidth;
       final inset = maxWidth == null ? 0.0 : math.max(0.0, (constraints.maxWidth - maxWidth) / 2);
 
