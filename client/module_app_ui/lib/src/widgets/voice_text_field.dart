@@ -25,9 +25,6 @@ class const VoiceTextField({
   super.key,
   required final VoiceFieldId field,
   required final bool enabled,
-
-  /// The box's own background.
-  required final Color fill,
   required final PregoInputFieldBox box,
 }) extends StatefulWidget {
   @override
@@ -40,6 +37,9 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
 
   /// How tall [_SavedRecording] is, whose buttons can need a line of their own.
   double _savedHeight = _minRowHeight;
+
+  /// The last row under the text and the room it had, to fade out with.
+  ({Widget content, bool isSaved, double room})? _lastRow;
 
   @override
   void didChangeDependencies() {
@@ -89,77 +89,110 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
       _minRowHeight,
       MediaQuery.textScalerOf(context).lineHeightOf(style: context.prego.textTheme.textSm.regular),
     );
-    // A disabled field shows only its text; a recording under way finishes unseen.
-    double? rowHeight({required Widget? status}) {
-      if (!widget.enabled) return null;
-      if (phase == _Phase.recordingSaved) return _savedHeight;
-      return status == null ? null : statusHeight;
-    }
-
     return VoiceFieldInput(
       voice: voice,
       state: state,
       enabled: widget.enabled && phase == _Phase.takesSpeech,
       look: VoiceFieldLook.corner,
       onStart: () => fields.begin(context: context),
-      builder: ({required microphone, required status}) => Stack(
-        alignment: AlignmentDirectional.bottomStart,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(
-              end: switch (rowHeight(status: status)) {
-                final height? => height + _borderInset,
-                null => 0,
-              },
-            ),
-            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            builder: (context, room, _) => widget.box(bottomRoom: room),
-          ),
-          // Behind the row, so a long text never shows through it while the box grows.
-          if (rowHeight(status: status) case final height?)
-            Positioned(
-              left: _borderInset,
-              right: _borderInset,
-              bottom: _borderInset,
-              height: height,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: widget.fill,
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(PregoRadius.lg)),
-                ),
-              ),
-            ),
-          if (widget.enabled && phase == _Phase.recordingSaved)
-            PregoSizeObserver(
+      builder: ({required microphone, required status}) {
+        // A disabled field shows only its text; a recording under way finishes unseen.
+        final row = switch (status) {
+          _ when !widget.enabled => null,
+          _ when phase == _Phase.recordingSaved => (
+            content: PregoSizeObserver(
               onSizeChanged: (size) {
                 if (mounted) setState(() => _savedHeight = size.height);
               },
               child: _SavedRecording(field: widget.field, state: state),
-            )
-          else if (widget.enabled)
-            PositionedDirectional(
-              key: const ValueKey("voice-text-field-row"),
-              start: status == null ? null : _borderInset,
-              end: _borderInset,
-              bottom: _borderInset,
-              height: statusHeight,
-              child: Row(
-                mainAxisSize: status == null ? MainAxisSize.min : MainAxisSize.max,
-                children: [
-                  if (status != null) ...[
-                    Expanded(child: status),
-                    const SizedBox(width: PregoSpacing.md),
-                  ],
-                  // Keyed, because it holds the press while the row around it changes.
-                  KeyedSubtree(key: const ValueKey("microphone"), child: microphone),
-                ],
-              ),
             ),
-        ],
-      ),
+            isSaved: true,
+            room: _savedHeight + _borderInset,
+          ),
+          final status? => (content: status, isSaved: false, room: statusHeight + _borderInset),
+          null => null,
+        };
+        if (row != null) _lastRow = row;
+        return TweenAnimationBuilder<double>(
+          tween: Tween(end: row?.room ?? 0),
+          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          builder: (context, room, _) {
+            final shown = row ?? (widget.enabled && room > 0 ? _lastRow : null);
+            final opacity = shown == null ? 0.0 : (room / shown.room).clamp(0.0, 1.0);
+            // Shows only in the room there is, so it never covers the text.
+            Widget reveal({required Widget child}) => IgnorePointer(
+              ignoring: row == null,
+              child: ExcludeSemantics(
+                excluding: row == null,
+                child: Opacity(
+                  opacity: opacity,
+                  child: ClipRect(
+                    clipper: _BottomClipper(height: room - _borderInset),
+                    child: child,
+                  ),
+                ),
+              ),
+            );
+            return Stack(
+              alignment: AlignmentDirectional.bottomStart,
+              children: [
+                widget.box(bottomRoom: room),
+                // Positioned, so it never holds the box taller than its room.
+                if (shown case (:final content, isSaved: true, room: _))
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      heightFactor: 1,
+                      child: reveal(child: content),
+                    ),
+                  ),
+                if (widget.enabled && phase != _Phase.recordingSaved)
+                  PositionedDirectional(
+                    key: const ValueKey("voice-text-field-row"),
+                    start: shown == null ? null : _borderInset,
+                    end: _borderInset,
+                    bottom: _borderInset,
+                    height: statusHeight,
+                    child: Row(
+                      mainAxisSize: shown == null ? MainAxisSize.min : MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (shown case (:final content, isSaved: false, room: _)) ...[
+                          Expanded(child: reveal(child: content)),
+                          const SizedBox(width: PregoSpacing.md),
+                        ],
+                        // Keyed, because it holds the press while the row around it changes.
+                        KeyedSubtree(
+                          key: const ValueKey("microphone"),
+                          // Comes back as the saved recording's buttons leave its corner.
+                          child: Opacity(
+                            opacity: row == null && (shown?.isSaved ?? false) ? 1 - opacity : 1,
+                            child: microphone,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
+}
+
+/// Keeps the lowest [height] of its child.
+class const _BottomClipper({required final double height}) extends CustomClipper<Rect> {
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, size.height - math.max(0, height), size.width, size.height);
+
+  @override
+  bool shouldReclip(_BottomClipper oldClipper) => height != oldClipper.height;
 }
 
 /// The voice input of one [field] among those of the app.
@@ -209,7 +242,6 @@ PregoInputFieldOverlay? voiceInputFieldOverlay({
         builder: ({required box}) => VoiceTextField(
           field: field,
           enabled: enabled,
-          fill: context.prego.colors.bgSurface3,
           box: box,
         ),
       );

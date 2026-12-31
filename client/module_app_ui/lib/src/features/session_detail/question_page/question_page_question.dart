@@ -181,7 +181,6 @@ class const QuestionPageTextField({
           ? VoiceTextField(
               field: voiceField,
               enabled: enabled,
-              fill: prego.colors.bgSecondary,
               box: box,
             )
           : box(bottomRoom: 0),
