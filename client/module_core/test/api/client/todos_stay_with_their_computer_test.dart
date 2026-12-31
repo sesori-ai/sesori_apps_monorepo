@@ -93,7 +93,18 @@ void main() {
     for (final (name, act) in <(String, Future<Object?> Function())>[
       ("done", () => inbox.markDone(todoId: "dns", note: "done it")),
       ("a rejection", () => inbox.reject(todoId: "dns", note: "done it")),
-      ("an approval", () => inbox.answerApproval(todoId: "dns", decision: SesoriApprovalDecision.approve)),
+      (
+        "an approval",
+        () => inbox.answerApproval(todoId: "dns", decision: SesoriApprovalDecision.approve, allowFor: null),
+      ),
+      (
+        "an approval for a time",
+        () => inbox.answerApproval(
+          todoId: "dns",
+          decision: SesoriApprovalDecision.allowForTime,
+          allowFor: const Duration(hours: 1),
+        ),
+      ),
       ("a request to refine", () => inbox.refine(todoId: "dns", note: "done it")),
       ("read", () => inbox.markTodoRead(todoId: "dns")),
     ]) {
