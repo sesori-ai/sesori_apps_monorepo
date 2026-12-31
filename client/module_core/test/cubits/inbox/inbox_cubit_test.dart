@@ -1013,6 +1013,39 @@ void main() {
       expect(cubit.todoNote(todoId: "high"), isNull);
     });
 
+    test(
+      "words for a note go to its box, after it closed to the unsent note, and nowhere once the To-do closed",
+      () async {
+        final cubit = createCubit();
+        await pumpEventQueue();
+        bool speak(VoiceSurface surface, String words) =>
+            surface.take(field: (surface: surface, kind: VoiceFieldKind.note, id: "high"), words: words);
+        String insert({required VoiceFieldKind kind, required String id, required String words}) =>
+            "$words, in the box";
+
+        cubit.attachTodoNote(todoId: "high", insertAtCursor: insert);
+        final first = cubit.todoVoiceSurface(todoId: "high");
+        expect(speak(first, "Paid"), isTrue);
+        expect(cubit.todoNote(todoId: "high"), "Paid, in the box");
+
+        cubit.detachTodoNote(todoId: "high", insertAtCursor: insert);
+        expect(speak(first, "today"), isTrue);
+        expect(cubit.todoNote(todoId: "high"), "Paid, in the box today");
+
+        cubit.attachTodoNote(todoId: "high", insertAtCursor: insert);
+        expect(speak(first, "late"), isFalse, reason: "The detail was opened again since.");
+
+        final second = cubit.todoVoiceSurface(todoId: "high");
+        final open = inboxes["main"] ?? fail("No inbox on this computer");
+        inboxes["main"] = completeInbox(pages: const [], todos: [_whenever]);
+        await cubit.refresh();
+        inboxes["main"] = open;
+        await cubit.refresh();
+        expect(speak(second, "late"), isFalse, reason: "The To-do closed and came back.");
+        expect(cubit.todoNote(todoId: "high"), "Paid, in the box today");
+      },
+    );
+
     test("a late answer to Done leaves a To-do that came back open, with the note written since", () async {
       final answer = Completer<ApiResponse<TodoSettleResult>>();
       when(

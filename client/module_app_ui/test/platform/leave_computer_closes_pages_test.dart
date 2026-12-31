@@ -15,7 +15,11 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
 
-class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit {
+  @override
+  VoiceSurface todoVoiceSurface({required String todoId}) =>
+      VoiceSurface(item: todoId, take: ({required field, required words}) => false);
+}
 
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 

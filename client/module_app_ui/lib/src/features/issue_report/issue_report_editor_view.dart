@@ -7,6 +7,9 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../widgets/voice_field_input.dart";
+import "../../widgets/voice_fields.dart";
+import "../../widgets/voice_text_field.dart";
 import "../settings/widgets/settings_section.dart";
 import "../settings/widgets/settings_window_page.dart";
 import "issue_report_confirmation_sheet.dart";
@@ -63,8 +66,17 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
   late final _excerpt = TextEditingController(text: _initial.excerpt);
   late final _contactEmail = TextEditingController(text: _initial.contactEmail);
 
+  /// The description, the only text of the editor that can be spoken: a log
+  /// excerpt is not for words.
+  late final VoiceFieldId _voiceField = (
+    surface: VoiceSurface(item: "issue-report", take: _addWords),
+    kind: VoiceFieldKind.note,
+    id: "description",
+  );
+
   @override
   void dispose() {
+    _voiceField.surface.close();
     _title.dispose();
     _description.dispose();
     _excerpt.dispose();
@@ -72,8 +84,17 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
     super.dispose();
   }
 
+  /// Puts [words] spoken for the description in at its cursor.
+  bool _addWords({required VoiceFieldId field, required String words}) {
+    _description.value = insertSpokenWords(value: _description.value, words: words, maxLength: null);
+    // Text set from here never reaches the field's own onChanged.
+    context.read<IssueReportCubit>().updateDescription(description: _description.text);
+    return true;
+  }
+
   /// A Send with a field the server would refuse shows why under that field.
   void _send() {
+    if (VoiceFieldsScope.maybeRead(context)?.holdsBack(context: context, surface: _voiceField.surface) ?? false) return;
     if (_formKey.currentState?.validate() != true) return;
     unawaited(context.read<IssueReportCubit>().review());
   }
@@ -125,6 +146,7 @@ class _IssueReportEditorViewState() extends State<IssueReportEditorView> {
                           description: _description,
                           excerpt: _excerpt,
                           contactEmail: _contactEmail,
+                          voiceField: _voiceField,
                           onSend: _send,
                         ),
                       ),
@@ -142,6 +164,7 @@ class const _EditorFields({
   required final TextEditingController description,
   required final TextEditingController excerpt,
   required final TextEditingController contactEmail,
+  required final VoiceFieldId voiceField,
   required final VoidCallback onSend,
 }) extends StatelessWidget {
   @override
@@ -174,6 +197,11 @@ class const _EditorFields({
         PregoInputField(
           key: const Key("issue-report-description"),
           controller: description,
+          overlay: voiceInputFieldOverlay(
+            context: context,
+            field: voiceField,
+            enabled: editable,
+          ),
           label: loc.issueReportDescriptionLabel,
           hintText: loc.issueReportDescriptionHint,
           enabled: editable,

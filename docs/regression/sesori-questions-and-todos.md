@@ -291,6 +291,12 @@ provided" instead of the fields. The key field, on phone and desktop:
 - An unsent note is still there after the detail closes and opens again, until it is sent, the To-do closes while its
   detail is open, the detail opens on a closed To-do, the user signs out or the app quits. A list that loads never drops
   it. On another computer it shows nowhere, and it is there again after switching back.
+- The note can be spoken, as a question page's texts can: Done, Reject and Refine say "Finish recording first."
+  meanwhile. Words that arrive after its detail closed go into the unsent note while the To-do is open. Once it closed,
+  also when it came back since, "Copy text" offers them. The accepted limitation of a page left and opened again, saved
+  recordings included, holds for a To-do's detail too.
+- An issue report's description can be spoken too, never its title or its error excerpt. Words that arrive after the
+  editor closed are offered with "Copy text".
 - A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed
   first stays open on how it closed with "This To-do is already closed.", for Done, Reject and Refine alike.
 - An open detail follows the list: it turns read-only when the To-do settles, says "This To-do is no longer in this

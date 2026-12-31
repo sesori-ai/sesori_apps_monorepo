@@ -13,6 +13,9 @@ import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
 import "../../platform/go_router_route_source.dart";
 import "../../widgets/markdown_styles.dart";
+import "../../widgets/voice_field_input.dart";
+import "../../widgets/voice_fields.dart";
+import "../../widgets/voice_text_field.dart";
 import "../issue_report/issue_report_editor_view.dart";
 import "../mcp/mcp_sign_in_sheet.dart";
 import "../session_detail/question_page/question_page_question.dart";
@@ -1071,6 +1074,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   late final TextEditingController _note;
   late final AppLifecycleListener _lifecycle;
 
+  late final InboxCubit _inbox = context.read<InboxCubit>();
+  late final VoiceFields? _voiceFields;
+
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
   ({int? updatedAt})? _read;
@@ -1078,8 +1084,10 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void initState() {
     super.initState();
-    final inbox = context.read<InboxCubit>()..dropClosedTodoNote(todoId: widget.todo.id);
-    _note = TextEditingController(text: inbox.todoNote(todoId: widget.todo.id));
+    _inbox.dropClosedTodoNote(todoId: widget.todo.id);
+    _note = TextEditingController(text: _inbox.todoNote(todoId: widget.todo.id));
+    _inbox.attachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
+    _voiceFields = VoiceFieldsScope.maybeRead(context)?..open(surface: _voiceSurface);
     _lifecycle = AppLifecycleListener(onResume: _markRead);
   }
 
@@ -1109,6 +1117,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
 
   @override
   void dispose() {
+    _inbox.detachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
     _lifecycle.dispose();
     _note.dispose();
     super.dispose();
@@ -1122,9 +1131,16 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (_note.text != unsent) _note.text = unsent;
   }
 
+  VoiceSurface get _voiceSurface => _inbox.todoVoiceSurface(todoId: widget.todo.id);
+
+  String _insertAtCursor({required VoiceFieldKind kind, required String id, required String words}) {
+    _note.value = insertSpokenWords(value: _note.value, words: words, maxLength: null);
+    return _note.text;
+  }
+
   @override
   Widget build(BuildContext context) => BlocListener<InboxCubit, InboxState>(
-    listener: (context, _) => _syncNote(inbox: context.read<InboxCubit>()),
+    listener: (_, _) => _syncNote(inbox: _inbox),
     child: _buildDetail(context: context),
   );
 
@@ -1370,6 +1386,11 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   key: const Key("sesori-todo-note"),
                   controller: _note,
                   onChanged: (note) => context.read<InboxCubit>().setTodoNote(todoId: todo.id, note: note),
+                  overlay: voiceInputFieldOverlay(
+                    context: context,
+                    field: (surface: _voiceSurface, kind: VoiceFieldKind.note, id: todo.id),
+                    enabled: sending == null,
+                  ),
                   label: loc.sesoriTodoNoteLabel,
                   hintText: loc.sesoriTodoNoteHint,
                   enabled: sending == null,
@@ -1493,8 +1514,12 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (connected) _closeRoute(route: route);
   }
 
-  /// The note to send, or null when it is too long: the field says why.
-  String? _checkedNote() => (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
+  /// The note to send, or null while the user still speaks it or when it is
+  /// too long, which each say so.
+  String? _checkedNote() {
+    if (_voiceFields?.holdsBack(context: context, surface: _voiceSurface) ?? false) return null;
+    return (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
+  }
 
   /// Closes this To-do, then opens its sender's chat over what it showed in.
   void _openChat({required BuildContext context, required SesoriInboxAgentTag? agent}) {
