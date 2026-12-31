@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
@@ -268,6 +269,18 @@ void main() {
     await _openPermissionModal(tester);
 
     expect(find.byWidgetPredicate((widget) => widget is SelectableText && widget.data == command), findsOneWidget);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call case MethodCall(method: "Clipboard.setData", arguments: {"text": final String text})) copied = text;
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.tap(find.byType(PregoCopyIconButton));
+    await tester.pumpAndSettle();
+    expect(copied, command);
   });
 
   testWidgets("tints a diff block's removed and added lines, and their changed words more strongly", (tester) async {

@@ -10,6 +10,7 @@ import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
 import "../../../platform/go_router_route_source.dart";
 import "../../../utils/copy_text_to_clipboard.dart";
+import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/markdown_styles.dart";
 import "diff_theme.dart";
 import "pending_request_auto_dismiss.dart";
@@ -100,7 +101,7 @@ class const PermissionModal({
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
     final copy = PregoCopyIconButton(
       onCopy: () => copyTextToClipboard(
-        text: permission.description,
+        text: markdownPlainText(markdown: permission.description, nameImage: null),
         operation: "permission description",
       ),
       tooltip: context.loc.sessionDetailCopy,
