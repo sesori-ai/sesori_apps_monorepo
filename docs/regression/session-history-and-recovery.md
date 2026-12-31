@@ -44,6 +44,11 @@ reconnect or restart.
   an older page or load-through does not, so the refresh announcement never
   drops history the reader just paged back to. A read that arrives while that
   re-read runs is also served from the store.
+  A re-read writes only the rows that changed and hands over to other work every
+  few milliseconds while it compares, so opening the chat, and every other
+  request to the bridge, never waits for a long one. Failure signals: a chat of
+  many thousand messages opening only after seconds, or the bridge answering
+  nothing, while its harness is re-read.
   When the re-read lands, the bridge sends `session.history-refreshed`, and the
   open view runs its silent refresh, so the new turns are appended at the end
   of the transcript without a loading state. An agent or model the re-read
@@ -979,7 +984,9 @@ rules where supported.
   record) can cost one extra re-read on the next open of a Sesori-run session.
   The re-read moves the watermark to that time, so it converges. Measured live
   on 2026-11-12 with Pi `1.5.2` and Codex `0.167.2`: no extra re-read after a
-  Sesori-run turn; Claude Code and OpenCode are not measured for that case.
+  Sesori-run turn. Measured on 2026-12-31 with Claude Code: none after six turns
+  and four restarts, one after each bridge that was killed in a running turn.
+  OpenCode is not measured for that case.
 - A Codex revert made outside Sesori is picked up at the next catalog scan;
   until then the catalog reads the thread's previous rollout.
 - A session already open on screen picks up an outside turn on the next app

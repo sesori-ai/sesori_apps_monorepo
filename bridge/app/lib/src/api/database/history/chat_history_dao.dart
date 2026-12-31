@@ -225,6 +225,27 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         .get();
   }
 
+  /// The session's parts whose JSON holds one of [markers].
+  Future<List<HistoryPartsTableData>> getPartsContaining({
+    required String sessionId,
+    required List<String> markers,
+  }) {
+    return (select(historyPartsTable)
+          ..where(
+            (table) =>
+                table.sessionId.equals(sessionId) &
+                Expression.or([
+                  for (final marker in markers)
+                    FunctionCallExpression<int>("INSTR", [table.partJson, Variable(marker)]).isBiggerThanValue(0),
+                ]),
+          )
+          ..orderBy([
+            (table) => OrderingTerm(expression: table.messageId),
+            (table) => OrderingTerm(expression: table.orderIndex),
+          ]))
+        .get();
+  }
+
   Future<int?> getMaxSeq({required String sessionId}) async {
     final maxSeq = historyMessagesTable.seq.max();
     final row =
@@ -306,16 +327,24 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         .go();
   }
 
-  /// Replaces the session's transcript with [messages] and [parts], keeping
-  /// the rows in [retainedMessageIds] that the transcript does not contain,
-  /// and marks the session synced at [syncedAt] in the same transaction.
+  /// Applies what a re-read changed in the session's transcript and marks the
+  /// session synced at [syncedAt] in the same transaction.
+  ///
+  /// [removedMessages] and [removedParts] go, and [messages] and [parts] are
+  /// written whole. Every other row stays untouched, so the write is as long as
+  /// the change and not as the transcript. Reads wait behind it. Only the
+  /// messages' `updatedAt` moves to [syncedAt] on all rows but
+  /// [retainedMessageIds], in one statement: it tells the rows this transcript
+  /// holds from live ones it doesn't.
   ///
   /// One transaction so a crash can never leave a replaced transcript whose
   /// freshness marks describe the previous one. The freshness timestamps only
   /// ever move forward: capture that landed while the transcript was being
   /// fetched keeps its newer marks, so a backfill cannot rewind them.
-  Future<void> replaceSessionRows({
+  Future<void> applySessionRowChanges({
     required String sessionId,
+    required List<HistoryMessagesTableData> removedMessages,
+    required List<HistoryPartsTableData> removedParts,
     required List<HistoryMessagesTableData> messages,
     required List<HistoryPartsTableData> parts,
     required Set<String> retainedMessageIds,
@@ -324,26 +353,35 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     required int syncedAt,
   }) {
     return transaction(() async {
+      // Parts captured live whose message never followed, so no row the caller
+      // compared names them. The transcript may hold that message with others.
+      final storedMessageIds = selectOnly(historyMessagesTable)
+        ..addColumns([historyMessagesTable.messageId])
+        ..where(historyMessagesTable.sessionId.equals(sessionId));
       await (delete(historyPartsTable)..where(
-            (table) => table.sessionId.equals(sessionId) & table.messageId.isNotIn(retainedMessageIds),
+            (table) => table.sessionId.equals(sessionId) & table.messageId.isNotInQuery(storedMessageIds),
           ))
           .go();
-      await (delete(historyMessagesTable)..where(
-            (table) => table.sessionId.equals(sessionId) & table.messageId.isNotIn(retainedMessageIds),
-          ))
-          .go();
-      // Retained rows still hold their pre-backfill `seq`, which the imported
-      // numbering is about to reuse. Park them above every possible new value
-      // first so the unique (session_id, seq) index never sees a collision
-      // mid-transaction.
-      await (update(historyMessagesTable)..where((table) => table.sessionId.equals(sessionId))).write(
-        HistoryMessagesTableCompanion.custom(seq: historyMessagesTable.seq + const Constant(_seqParkingOffset)),
-      );
       await batch((batch) {
+        for (final row in removedParts) {
+          batch.delete(historyPartsTable, row);
+        }
+        for (final row in removedMessages) {
+          batch.delete(historyMessagesTable, row);
+        }
+        // Deleted before any is written, so a row that moves never meets the
+        // unique (session_id, seq) of another that moves too.
+        for (final row in messages) {
+          batch.delete(historyMessagesTable, row);
+        }
         batch
-          ..insertAllOnConflictUpdate(historyMessagesTable, messages)
+          ..insertAll(historyMessagesTable, messages)
           ..insertAllOnConflictUpdate(historyPartsTable, parts);
       });
+      await (update(historyMessagesTable)..where(
+            (table) => table.sessionId.equals(sessionId) & table.messageId.isNotIn(retainedMessageIds),
+          ))
+          .write(HistoryMessagesTableCompanion(updatedAt: Value(syncedAt)));
       await _writeSyncState(
         sessionId: sessionId,
         watermark: watermark,
@@ -352,10 +390,6 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       );
     });
   }
-
-  /// Larger than any transcript a single session can hold, so parked rows
-  /// cannot collide with the numbering being written beneath them.
-  static const _seqParkingOffset = 1 << 40;
 
   /// Creates the row if absent, then advances its timestamps.
   Future<void> advanceSyncState({

@@ -2,6 +2,7 @@ import "dart:convert";
 import "dart:math";
 import "dart:typed_data";
 
+import "package:collection/collection.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -77,6 +78,19 @@ final class const InlineMessageAttachmentProjection() extends MessageAttachmentP
 final class const StoredReferenceMessageAttachmentProjection({required final String bridgeId})
     extends MessageAttachmentProjection;
 
+/// Hands the event loop to other work every few milliseconds of a long
+/// comparison, which would otherwise hold every request of the bridge.
+final class _EventLoopPace() {
+  static const _slice = Duration(milliseconds: 8);
+  final Stopwatch _running = Stopwatch()..start();
+
+  Future<void> letOthersRun() async {
+    if (_running.elapsed < _slice) return;
+    await Future<void>.delayed(Duration.zero);
+    _running.reset();
+  }
+}
+
 /// Owns the stored representation of chat history: database rows, their JSON
 /// payloads, and the attachment spill files those payloads reference.
 class ChatHistoryRepository({
@@ -86,6 +100,10 @@ class ChatHistoryRepository({
 }) {
   static const _archiveSchemaVersion = 1;
   static const _semanticMatchBridgeId = "history-semantic-match";
+
+  /// Below SQLite's bound-variable limit, as each message is one variable of
+  /// the read of its parts.
+  static const _rowsPerStep = 500;
   static const _promptIndexMapper = PromptIndexMapper();
   static const _promptSearchMapper = PromptSearchMapper();
 
@@ -347,6 +365,7 @@ class ChatHistoryRepository({
     required Set<String> storedIds,
     required Set<String> importedIds,
     required Set<String> pairedStoredIds,
+    required Message Function({required HistoryMessagesTableData row}) infoOf,
   }) {
     final importedContents = {
       for (var index = 0; index < messages.length; index++)
@@ -362,7 +381,7 @@ class ChatHistoryRepository({
       }
       storedContents.add(fingerprint.content);
       if (importedContents.contains(fingerprint.content)) continue;
-      if (Message.fromJson(jsonDecodeMap(row.infoJson)) case MessageUser(
+      if (infoOf(row: row) case MessageUser(
         invocation: CommandInvocation(:final arguments?),
       )) {
         storedIndexesByArguments.putIfAbsent(arguments, () => []).add(index);
@@ -398,6 +417,7 @@ class ChatHistoryRepository({
     required Set<String> importedIds,
     required Set<String> pairedStoredIds,
     required Set<int> pairedStoredIndexes,
+    required Message Function({required HistoryMessagesTableData row}) infoOf,
   }) {
     final importedContents = {for (final fingerprint in importedFingerprints) ?fingerprint?.content};
     final leftovers = <int>{};
@@ -411,24 +431,17 @@ class ChatHistoryRepository({
           pairedStoredIndexes.contains(index)) {
         continue;
       }
-      if (_isInvocationRow(row: row)) leftovers.add(index);
+      if (_isInvocation(info: infoOf(row: row))) leftovers.add(index);
     }
     return leftovers;
   }
 
-  bool _isUserRow({required HistoryMessagesTableData row}) =>
-      Message.fromJson(jsonDecodeMap(row.infoJson)) is MessageUser;
-
-  bool _isStoppedRow({required HistoryMessagesTableData row}) => switch (Message.fromJson(
-    jsonDecodeMap(row.infoJson),
-  )) {
+  bool _isStopped({required Message info}) => switch (info) {
     MessageError(kind: MessageErrorKind.stopped) => true,
     MessageUser() || MessageAssistant() || MessageError() => false,
   };
 
-  bool _isInvocationRow({required HistoryMessagesTableData row}) => switch (Message.fromJson(
-    jsonDecodeMap(row.infoJson),
-  )) {
+  bool _isInvocation({required Message info}) => switch (info) {
     MessageUser(invocation: CommandInvocation()) => true,
     MessageUser() || MessageAssistant() || MessageError() => false,
   };
@@ -669,8 +682,8 @@ class ChatHistoryRepository({
   /// Replaces each stored part that [rewrite] returns a replacement for, in
   /// place, and returns the identity of each rewritten row.
   ///
-  /// Only rows whose JSON holds a `status` of one of [statuses] are decoded
-  /// and offered to [rewrite], so a sweep does not decode a whole transcript.
+  /// Only rows whose JSON holds a `status` of one of [statuses] are read and
+  /// offered to [rewrite], so a sweep does not load a whole transcript.
   /// Spilled attachments do not survive a decode, so a replacement keeps the
   /// row's stored attachments: a rewrite may change a part's state, never its
   /// attachments.
@@ -682,10 +695,9 @@ class ChatHistoryRepository({
   }) async {
     // Every ToolStatus wire value equals its enum name.
     final statusMarkers = [for (final status in statuses) '"status":"${status.name}"'];
-    final rows = await _chatHistoryDao.getParts(sessionId: sessionId, messageIds: null);
+    final rows = await _chatHistoryDao.getPartsContaining(sessionId: sessionId, markers: statusMarkers);
     final rewritten = <StoredPartRef>[];
     for (final row in rows) {
-      if (!statusMarkers.any(row.partJson.contains)) continue;
       final Map<String, dynamic> storedJson;
       final MessagePart part;
       try {
@@ -803,13 +815,22 @@ class ChatHistoryRepository({
     required String? interruptedAfterMessageId,
     required bool isTurnOver,
   }) async {
+    final pace = _EventLoopPace();
     final importedIds = {for (final message in messages) message.info.id};
-    final storedRows = await _chatHistoryDao.getMessages(sessionId: sessionId, limit: null, before: null);
+    final (messages: storedRows, parts: storedPartRows) = await _storedRowsInSteps(sessionId: sessionId);
     final storedIds = {for (final row in storedRows) row.messageId};
-    final storedPartRows = await _chatHistoryDao.getParts(sessionId: sessionId, messageIds: null);
     final storedPartJsonByMessage = <String, List<String>>{};
     for (final row in storedPartRows) {
       storedPartJsonByMessage.putIfAbsent(row.messageId, () => []).add(row.partJson);
+    }
+
+    // Decoded once: the matching below asks for a row's message many times.
+    final storedInfoById = <String, Message>{};
+    Message infoOf({required HistoryMessagesTableData row}) =>
+        storedInfoById[row.messageId] ??= Message.fromJson(jsonDecodeMap(row.infoJson));
+    for (final row in storedRows) {
+      await pace.letOthersRun();
+      infoOf(row: row);
     }
 
     final importedMessageRows = <HistoryMessagesTableData>[];
@@ -817,6 +838,7 @@ class ChatHistoryRepository({
     final partRows = <HistoryPartsTableData>[];
     var seq = 0;
     for (final message in messages) {
+      await pace.letOthersRun();
       seq++;
       final infoJson = jsonEncode(message.info.toJson());
       importedMessageRows.add(
@@ -845,8 +867,16 @@ class ChatHistoryRepository({
       }
     }
 
+    // A replay that holds every stored row under its own id leaves nothing to
+    // match by content, so no row needs a fingerprint.
+    final matchesByContent = storedRows.any((row) => !importedIds.contains(row.messageId));
     final importedSemanticFingerprints = <_SemanticMessageFingerprints?>[];
     for (var index = 0; index < messages.length; index++) {
+      if (!matchesByContent) {
+        importedSemanticFingerprints.add(null);
+        continue;
+      }
+      await pace.letOthersRun();
       final message = messages[index];
       importedSemanticFingerprints.add(
         await _semanticMessageFingerprints(
@@ -859,8 +889,22 @@ class ChatHistoryRepository({
       );
     }
 
+    final importedIndexById = {
+      for (var index = 0; index < messages.length; index++) messages[index].info.id: index,
+    };
     final storedFingerprintById = <String, _SemanticMessageFingerprints?>{};
     for (final row in storedRows) {
+      if (!matchesByContent) break;
+      await pace.letOthersRun();
+      if (importedIndexById[row.messageId] case final index?
+          when importedMessageRows[index].infoJson == row.infoJson &&
+              const ListEquality<String>().equals(
+                importedPartJsonByMessage[row.messageId],
+                storedPartJsonByMessage[row.messageId],
+              )) {
+        storedFingerprintById[row.messageId] = importedSemanticFingerprints[index];
+        continue;
+      }
       storedFingerprintById[row.messageId] = await _semanticMessageFingerprints(
         sessionId: sessionId,
         messageId: row.messageId,
@@ -893,6 +937,7 @@ class ChatHistoryRepository({
       storedIds: storedIds,
       importedIds: importedIds,
       pairedStoredIds: anchoredReplayExtensionStoredIds,
+      infoOf: infoOf,
     );
     final leftoverInvocationIndexes = _leftoverInvocationIndexes(
       importedFingerprints: importedSemanticFingerprints,
@@ -901,6 +946,7 @@ class ChatHistoryRepository({
       importedIds: importedIds,
       pairedStoredIds: anchoredReplayExtensionStoredIds,
       pairedStoredIndexes: argumentTurnPairsByText.values.toSet(),
+      infoOf: infoOf,
     );
     // Imported index -> the stored invocation row its replayed turn replaces,
     // by argument text or by place. Both sides anchor their neighbors as one
@@ -1056,7 +1102,7 @@ class ChatHistoryRepository({
       // A row the comparison couldn't read can't be decoded here either.
       final fingerprint = storedSemanticFingerprints[index];
       if (fingerprint == null) continue;
-      if (Message.fromJson(jsonDecodeMap(row.infoJson)) case MessageAssistant(sender: MessageSender.sesori)) {
+      if (infoOf(row: row) case MessageAssistant(sender: MessageSender.sesori)) {
         storedNoticesByContent.putIfAbsent(fingerprint.content, () => []).add((index, fingerprint));
       }
     }
@@ -1081,6 +1127,7 @@ class ChatHistoryRepository({
       storedFingerprintById: storedFingerprintById,
       storedContextIndexById: storedContextIndexById,
       semanticPairs: semanticPairs,
+      infoOf: infoOf,
     )) {
       semanticallyImportedStoredIds.add(storedContextRows[storedIndex].messageId);
       semanticPairs[importedIndex] = storedIndex;
@@ -1096,7 +1143,8 @@ class ChatHistoryRepository({
           storedFingerprints: storedSemanticFingerprints,
           storedContexts: storedSemanticContexts,
           storedIds: storedIds,
-          pairedStoredIds: semanticallyImportedStoredIds,
+          // A row the replay holds under its own id is that row already.
+          pairedStoredIds: {...importedIds, ...semanticallyImportedStoredIds},
           pairedImportedIndexes: semanticPairs.keys.toSet(),
         )
         case (:final importedIndex, :final storedIndex)) {
@@ -1112,8 +1160,9 @@ class ChatHistoryRepository({
       final exactStoredIndex = storedContextIndexById[imported.id];
       final storedIndex = exactStoredIndex ?? semanticPairs[index];
       if (storedIndex != null) importedIndexByStoredIndex[storedIndex] = index;
-      if (storedIndex == null || storedSemanticFingerprints[storedIndex] == null) continue;
-      final stored = Message.fromJson(jsonDecodeMap(storedContextRows[storedIndex].infoJson));
+      if (storedIndex == null || (matchesByContent && storedSemanticFingerprints[storedIndex] == null)) continue;
+      await pace.letOthersRun();
+      final stored = infoOf(row: storedContextRows[storedIndex]);
       if ((imported, stored) case (MessageUser(invocation: null), MessageUser(invocation: _?))) {
         storedNamedTurns[index] = storedIndex;
       }
@@ -1146,7 +1195,7 @@ class ChatHistoryRepository({
       for (final row in storedRows)
         if (!importedIds.contains(row.messageId) && !isCurrent(row)) row,
     ];
-    if (staleRows.any((row) => _isInvocationRow(row: row))) {
+    if (staleRows.any((row) => _isInvocation(info: infoOf(row: row)))) {
       final importedIndexesByContent = <String, List<int>>{};
       for (var index = 0; index < messages.length; index++) {
         if (importedSemanticFingerprints[index]?.content case final content?) {
@@ -1174,7 +1223,7 @@ class ChatHistoryRepository({
           unreplayedStaleIds.addAll([for (final row in liveRows) row.messageId]);
           keptStaleIds.addAll([
             for (final row in liveRows)
-              if (_isInvocationRow(row: row)) row.messageId,
+              if (_isInvocation(info: infoOf(row: row))) row.messageId,
           ]);
           continue;
         }
@@ -1185,7 +1234,7 @@ class ChatHistoryRepository({
           if (!pairedInImport && imported is MessageUser && imported.invocation == null) {
             final reconciled = _withStoredStamps(
               update: imported,
-              stored: Message.fromJson(jsonDecodeMap(row.infoJson)),
+              stored: infoOf(row: row),
             );
             if (!identical(reconciled, imported)) {
               importedMessageRows[index] = importedMessageRows[index].copyWith(
@@ -1202,7 +1251,7 @@ class ChatHistoryRepository({
       for (final row in storedRows) {
         if (keptStaleIds.contains(row.messageId)) {
           inUnreplayedRun = true;
-        } else if (inUnreplayedRun && unreplayedStaleIds.contains(row.messageId) && !_isUserRow(row: row)) {
+        } else if (inUnreplayedRun && unreplayedStaleIds.contains(row.messageId) && infoOf(row: row) is! MessageUser) {
           keptStaleIds.add(row.messageId);
         } else {
           inUnreplayedRun = false;
@@ -1220,10 +1269,10 @@ class ChatHistoryRepository({
     final emptyReplyAnchors = <String, String>{};
     var turnStart = 0;
     for (var index = 0; index <= storedRows.length; index++) {
-      if (index < storedRows.length && !_isUserRow(row: storedRows[index])) continue;
+      if (index < storedRows.length && infoOf(row: storedRows[index]) is! MessageUser) continue;
       final turn = storedRows.sublist(turnStart, index);
       turnStart = index;
-      if (turn.isEmpty || !_isUserRow(row: turn.first) || !replayHolds(turn.first)) continue;
+      if (turn.isEmpty || infoOf(row: turn.first) is! MessageUser || !replayHolds(turn.first)) continue;
       if (importedIndexByStoredId[turn.first.messageId] case final promptIndex? when isTurnOver) {
         var anchorId = messages[_importedTurnEnd(messages: messages, promptIndex: promptIndex)].info.id;
         for (final row in turn) {
@@ -1236,7 +1285,7 @@ class ChatHistoryRepository({
           }
         }
       }
-      final stoppedIndex = turn.lastIndexWhere((row) => _isStoppedRow(row: row));
+      final stoppedIndex = turn.lastIndexWhere((row) => _isStopped(info: infoOf(row: row)));
       if (stoppedIndex < 0) continue;
       keptStaleIds.addAll([
         for (final row in turn.sublist(1, stoppedIndex + 1))
@@ -1262,7 +1311,7 @@ class ChatHistoryRepository({
       below = importedIndexByStoredId[row.messageId] ?? below;
     }
     final retainedCreatedAt = [
-      for (final row in retained) Message.fromJson(jsonDecodeMap(row.infoJson)).time?.created,
+      for (final row in retained) infoOf(row: row).time?.created,
     ];
     int? nextRetainedCreatedAt;
     for (var index = retainedCreatedAt.length - 1; index >= 0; index--) {
@@ -1311,11 +1360,38 @@ class ChatHistoryRepository({
       messageRows.add(row.seq == orderedSeq ? row : row.copyWith(seq: orderedSeq));
     }
 
-    await _chatHistoryDao.replaceSessionRows(
+    final retainedIds = {for (final row in retained) row.messageId};
+    // By id, as the store keeps them: of two replayed rows under one id the
+    // last stays.
+    final finalMessages = {for (final row in messageRows) row.messageId: row};
+    final finalParts = {for (final row in partRows) (messageId: row.messageId, partId: row.partId): row};
+    final storedById = {for (final row in storedRows) row.messageId: row};
+    final storedPartsByRef = {
+      for (final row in storedPartRows) (messageId: row.messageId, partId: row.partId): row,
+    };
+    await _chatHistoryDao.applySessionRowChanges(
       sessionId: sessionId,
-      messages: messageRows,
-      parts: partRows,
-      retainedMessageIds: {for (final row in retained) row.messageId},
+      removedMessages: [
+        for (final row in storedRows)
+          if (!finalMessages.containsKey(row.messageId)) row,
+      ],
+      removedParts: [
+        for (final MapEntry(key: ref, value: row) in storedPartsByRef.entries)
+          if (!retainedIds.contains(ref.messageId) && !finalParts.containsKey(ref)) row,
+      ],
+      messages: [
+        for (final row in finalMessages.values)
+          if (storedById[row.messageId] case final stored
+              when stored == null || stored.seq != row.seq || stored.infoJson != row.infoJson)
+            row,
+      ],
+      parts: [
+        for (final MapEntry(key: ref, value: row) in finalParts.entries)
+          if (storedPartsByRef[ref] case final stored
+              when stored == null || stored.orderIndex != row.orderIndex || stored.partJson != row.partJson)
+            row,
+      ],
+      retainedMessageIds: retainedIds,
       watermark: watermark,
       backendActivityAt: backendActivityAt,
       syncedAt: syncedAt,
@@ -1325,6 +1401,29 @@ class ChatHistoryRepository({
       for (final MapEntry(key: storedId, value: importedIndex) in importedIndexByStoredId.entries)
         if (messages[importedIndex].info.id case final importedId when importedId != storedId) storedId: importedId,
     };
+  }
+
+  /// Every stored row of the session, read [_rowsPerStep] messages at a time so
+  /// that other reads get their turn in between. Its caller holds the session's
+  /// write queue, so nothing changes the rows meanwhile.
+  Future<({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts})> _storedRowsInSteps({
+    required String sessionId,
+  }) async {
+    final messageSteps = <List<HistoryMessagesTableData>>[];
+    final parts = <HistoryPartsTableData>[];
+    int? before;
+    do {
+      final messages = await _chatHistoryDao.getMessages(sessionId: sessionId, limit: _rowsPerStep, before: before);
+      messageSteps.add(messages);
+      parts.addAll(
+        await _chatHistoryDao.getParts(
+          sessionId: sessionId,
+          messageIds: [for (final row in messages) row.messageId],
+        ),
+      );
+      before = messages.length == _rowsPerStep ? messages.first.seq : null;
+    } while (before != null);
+    return (messages: [for (final step in messageSteps.reversed) ...step], parts: parts);
   }
 
   /// The id of the session's newest stored message, or null when it has none.
@@ -1987,6 +2086,7 @@ class ChatHistoryRepository({
     required Map<String, _SemanticMessageFingerprints?> storedFingerprintById,
     required Map<String, int> storedContextIndexById,
     required Map<int, int> semanticPairs,
+    required Message Function({required HistoryMessagesTableData row}) infoOf,
   }) {
     final storedIds = {for (final row in storedRows) row.messageId};
     final takenIndexes = {
@@ -2023,10 +2123,10 @@ class ChatHistoryRepository({
 
     HistoryMessagesTableData? prompt;
     for (final row in storedRows) {
-      if (_isUserRow(row: row)) {
+      if (infoOf(row: row) is MessageUser) {
         prompt = row;
       } else if ((prompt, importedIndexById[row.messageId]) case (final prompt?, final replyIndex?)
-          when _isAgentReply(row: row)) {
+          when _isAgentReply(info: infoOf(row: row))) {
         pairPrompt(row: prompt, importedIndex: messages.lastIndexWhere(isPrompt, replyIndex));
       }
     }
@@ -2040,15 +2140,15 @@ class ChatHistoryRepository({
     // A stopped row is no captured reply.
     final rows = [
       for (final row in contentRows)
-        if (!_isStoppedRow(row: row)) row,
+        if (!_isStopped(info: infoOf(row: row))) row,
     ];
     // The imported index of the row before, -1 before the first row and null
     // when the replay doesn't hold it.
     int? anchor = -1;
     for (var index = 0; index < rows.length; index++) {
       final row = rows[index];
-      final isUnanswered = index == rows.length - 1 || _isUserRow(row: rows[index + 1]);
-      if (anchor != null && isUnanswered && _isUserRow(row: row)) {
+      final isUnanswered = index == rows.length - 1 || infoOf(row: rows[index + 1]) is MessageUser;
+      if (anchor != null && isUnanswered && infoOf(row: row) is MessageUser) {
         pairPrompt(row: row, importedIndex: messages.indexWhere(isPrompt, anchor + 1));
       }
       anchor = importedIndexById[row.messageId];
@@ -2057,12 +2157,15 @@ class ChatHistoryRepository({
     int? promptIndex;
     for (var index = 0; index < contentRows.length; index++) {
       final row = contentRows[index];
-      if (_isUserRow(row: row)) {
+      if (infoOf(row: row) is MessageUser) {
         promptIndex = importedIndexById[row.messageId];
         continue;
       }
-      final endsTurn = index == contentRows.length - 1 || _isUserRow(row: contentRows[index + 1]);
-      if (promptIndex != null && endsTurn && _isStoppedRow(row: row) && !importedIndexById.containsKey(row.messageId)) {
+      final endsTurn = index == contentRows.length - 1 || infoOf(row: contentRows[index + 1]) is MessageUser;
+      if (promptIndex != null &&
+          endsTurn &&
+          _isStopped(info: infoOf(row: row)) &&
+          !importedIndexById.containsKey(row.messageId)) {
         final turnEnd = _importedTurnEnd(messages: messages, promptIndex: promptIndex);
         if (messages[turnEnd].info is MessageError) pair(row: row, importedIndex: turnEnd);
       }
@@ -2076,9 +2179,7 @@ class ChatHistoryRepository({
     return (next == -1 ? messages.length : next) - 1;
   }
 
-  bool _isAgentReply({required HistoryMessagesTableData row}) => switch (Message.fromJson(
-    jsonDecodeMap(row.infoJson),
-  )) {
+  bool _isAgentReply({required Message info}) => switch (info) {
     MessageAssistant(sender: MessageSender.agent) => true,
     MessageUser() || MessageAssistant() || MessageError() => false,
   };

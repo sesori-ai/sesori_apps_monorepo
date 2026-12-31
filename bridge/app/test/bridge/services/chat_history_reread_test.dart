@@ -1,0 +1,197 @@
+import "dart:async";
+
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../../helpers/test_chat_history.dart";
+
+void main() {
+  late TestChatHistory history;
+
+  setUp(() => history = createTestChatHistory());
+
+  Future<Map<String, String>> import({
+    required List<MessageWithParts> transcript,
+    required int? lastImportedAt,
+    required int syncedAt,
+  }) => history.repository.replaceSessionMessages(
+    sessionId: _sessionId,
+    storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+    messages: transcript,
+    lastImportedAt: lastImportedAt,
+    watermark: syncedAt,
+    backendActivityAt: syncedAt,
+    syncedAt: syncedAt,
+    interruptedAfterMessageId: null,
+    isTurnOver: true,
+  );
+
+  Future<List<String>> storedIds() async => [
+    for (final row in await history.database.chatHistoryDao.getMessages(
+      sessionId: _sessionId,
+      limit: null,
+      before: null,
+    ))
+      row.messageId,
+  ];
+
+  /// The part rows an import wrote at [syncedAt]; an untouched one keeps the
+  /// time of the import that wrote it.
+  Future<List<String>> partsWrittenAt({required int syncedAt}) async => [
+    for (final row in await history.database.chatHistoryDao.getParts(sessionId: _sessionId, messageIds: null))
+      if (row.updatedAt == syncedAt) row.partId,
+  ];
+
+  test("a re-read of an unchanged transcript writes no part and keeps every message", () async {
+    final transcript = [for (var index = 1; index <= 1200; index++) _reply(id: "m$index", text: "text $index")];
+    await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
+    await import(transcript: transcript, lastImportedAt: 100, syncedAt: 200);
+
+    expect(await storedIds(), [for (var index = 1; index <= 1200; index++) "m$index"]);
+    expect(await partsWrittenAt(syncedAt: 200), isEmpty);
+  });
+
+  test("a re-read writes the edited, moved and new rows and drops the removed ones", () async {
+    await import(
+      transcript: [
+        for (final id in ["a", "b", "c", "d", "e"]) _reply(id: id, text: "text $id"),
+      ],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    await import(
+      transcript: [
+        _reply(id: "a", text: "text a"),
+        _reply(id: "d", text: "text d"),
+        _reply(id: "c", text: "edited"),
+        _reply(id: "e", text: "text e"),
+        _reply(id: "f", text: "text f"),
+      ],
+      lastImportedAt: 100,
+      syncedAt: 200,
+    );
+
+    final page = await history.repository.getSessionMessages(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+    );
+    expect(
+      [for (final message in page.messages) (message.info.id, message.parts.map(_textOf).join())],
+      [("a", "text a"), ("d", "text d"), ("c", "edited"), ("e", "text e"), ("f", "text f")],
+    );
+    expect(await partsWrittenAt(syncedAt: 200), unorderedEquals(["c-p", "f-p"]));
+  });
+
+  test("a live row the replay lacks stays while a row an earlier import wrote goes", () async {
+    await import(
+      transcript: [
+        _reply(id: "a", text: "one"),
+        _reply(id: "b", text: "two"),
+      ],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    // Confirmed unchanged, so only its time moves along.
+    await import(
+      transcript: [
+        _reply(id: "a", text: "one"),
+        _reply(id: "b", text: "two"),
+      ],
+      lastImportedAt: 100,
+      syncedAt: 200,
+    );
+    await history.repository.upsertMessage(
+      sessionId: _sessionId,
+      message: _reply(id: "live", text: "").info,
+      updatedAt: 250,
+    );
+    await history.repository.upsertPart(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+      part: _reply(id: "live", text: "only live").parts.single,
+      updatedAt: 250,
+    );
+    await import(
+      transcript: [_reply(id: "a", text: "one")],
+      lastImportedAt: 200,
+      syncedAt: 300,
+    );
+
+    expect(await storedIds(), ["a", "live"]);
+  });
+
+  test("a part whose message never followed gives way to the replay's message", () async {
+    for (final id in ["a", "lost"]) {
+      await history.repository.upsertPart(
+        sessionId: _sessionId,
+        storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+        part: MessagePart.text(id: "$id-early", sessionID: _sessionId, messageID: id, text: "interim"),
+        updatedAt: 50,
+      );
+    }
+    await import(
+      transcript: [_reply(id: "a", text: "final")],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+
+    expect(await partsWrittenAt(syncedAt: 50), isEmpty);
+    expect(await partsWrittenAt(syncedAt: 100), ["a-p"]);
+  });
+
+  test("an interrupted message the replay holds under its own id takes nothing from its neighbor", () async {
+    final transcript = [_reply(id: "a", text: "first"), _reply(id: "b", text: "same")];
+    await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
+    final replaced = await history.repository.replaceSessionMessages(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+      messages: [
+        transcript.first,
+        _reply(id: "new", text: "same"),
+        transcript.last,
+      ],
+      lastImportedAt: 100,
+      watermark: 200,
+      backendActivityAt: 200,
+      syncedAt: 200,
+      interruptedAfterMessageId: "b",
+      isTurnOver: true,
+    );
+
+    expect(replaced, isEmpty);
+    expect(await storedIds(), ["a", "new", "b"]);
+  });
+
+  test("the bridge answers other work while a long transcript is compared", () async {
+    final transcript = [for (var index = 0; index < 3000; index++) _reply(id: "m$index", text: "text $index " * 20)];
+    await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
+    var turns = 0;
+    final timer = Timer.periodic(Duration.zero, (_) => turns++);
+    await import(
+      transcript: [for (final message in transcript) _reply(id: "again-${message.info.id}", text: "other")],
+      lastImportedAt: 100,
+      syncedAt: 200,
+    );
+    timer.cancel();
+
+    expect(turns, greaterThan(5));
+  });
+}
+
+const _sessionId = "ses_a";
+
+String _textOf(MessagePart part) => part is MessagePartText ? part.text : "";
+
+MessageWithParts _reply({required String id, required String text}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: _sessionId,
+    agent: "agent",
+    modelID: "model",
+    providerID: "provider",
+    sender: MessageSender.agent,
+    time: null,
+    notice: null,
+  ),
+  parts: [MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text)],
+);
