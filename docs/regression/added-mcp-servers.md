@@ -75,8 +75,8 @@ No released app offers this yet. `GET /sesori` says `supportsAddedMcpSignIn: tru
 - The bridge renews the access token shortly before it ends, or when the server answers 401; the refused use then runs
   once more. Uses at the same time share one renewal. The new tokens are stored before they are used, then the old ones
   are deleted.
-- When the sign-in server says `invalid_grant`, `invalid_client` or `unauthorized_client`, or nothing can be renewed, the
-  server is `signInNeeded` and the user gets one To-do, however many calls fail. Any other failure to renew keeps the
+- When the sign-in server says `invalid_grant`, `invalid_client` or `unauthorized_client`, or the server refuses the sign-in
+  and nothing newer can be had, the server is `signInNeeded` and the user gets one To-do, however many calls fail. Any other failure to renew keeps the
   tokens and reads as an unreachable server, and a later use tries again.
 - The To-do settles once the user signed in again or the server works, and is withdrawn when the server is removed.
 

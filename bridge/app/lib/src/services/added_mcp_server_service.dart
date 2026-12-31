@@ -158,8 +158,7 @@ class AddedMcpServerService({
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
     _tries[cancelled] = (attemptId: attemptId, todoId: null);
-    final AddedMcpServer current;
-    final AddedMcpServer changed;
+    final ({AddedMcpServer? before, AddedMcpServer after}) changed;
     try {
       final AddedMcpServer(:profileId, :name) = await _serverById(id: id);
       await _servers.checkStorable(id: id, profileId: profileId, name: name, signIn: signIn, access: null);
@@ -170,7 +169,6 @@ class AddedMcpServerService({
         ),
         cancelled.future,
       ]);
-      current = await _serverById(id: id);
       changed = await _servers.change(
         id: id,
         name: null,
@@ -191,11 +189,11 @@ class AddedMcpServerService({
     }
     await _connections.close(serverId: id);
     _todoNotNeeded(
-      server: current,
+      server: changed.before,
       change: (todoId) => AddedMcpSignInWorksAgain(todoId: todoId),
     );
     _notifyChanged();
-    return changed;
+    return changed.after;
   }
 
   /// Stops the add or change [attemptId], so nothing of it stays stored. Does
@@ -290,12 +288,12 @@ class AddedMcpServerService({
     if (signIn != null || uri != current.address) {
       await _connections.close(serverId: id);
       _todoNotNeeded(
-        server: current,
+        server: changed.before,
         change: (todoId) => AddedMcpSignInWorksAgain(todoId: todoId),
       );
     }
     _notifyChanged();
-    return changed;
+    return changed.after;
   }
 
   /// Gives the server [id] to the agents [giveTo] and takes it from
@@ -347,12 +345,10 @@ class AddedMcpServerService({
   /// it is gone already.
   Future<void> remove({required String id}) async {
     final removed = await _servers.remove(id: id);
-    if (removed != null) {
-      _todoNotNeeded(
-        server: removed,
-        change: (todoId) => AddedMcpSignInRemoved(todoId: todoId),
-      );
-    }
+    _todoNotNeeded(
+      server: removed,
+      change: (todoId) => AddedMcpSignInRemoved(todoId: todoId),
+    );
     _notifyChanged();
     await _connections.close(serverId: id);
   }
@@ -560,10 +556,10 @@ class AddedMcpServerService({
   }
 
   void _todoNotNeeded({
-    required AddedMcpServer server,
+    required AddedMcpServer? server,
     required AddedMcpSignInChange Function(String todoId) change,
   }) {
-    if (server.signIn case AddedMcpBrowserSignIn(:final todoId?)) _addSignInChange(change: change(todoId));
+    if (server?.signIn case AddedMcpBrowserSignIn(:final todoId?)) _addSignInChange(change: change(todoId));
   }
 
   void _addSignInChange({required AddedMcpSignInChange change}) {

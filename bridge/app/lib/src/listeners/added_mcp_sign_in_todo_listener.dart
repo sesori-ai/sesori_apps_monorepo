@@ -28,7 +28,7 @@ class AddedMcpSignInTodoListener({
             title: "Sign in to ${server.name} again",
             details:
                 "Your sign-in to ${server.name} has ended, so your agents can't use it. "
-                "Sign in again in Settings › Sesori › MCP servers.",
+                "Sign in again in Settings › MCP servers.",
           );
           final isKept = await _servers.setSignInTodo(server: server, todoId: todo.id);
           // The user signed in or removed the server while it was filed.

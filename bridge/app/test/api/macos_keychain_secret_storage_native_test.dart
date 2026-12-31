@@ -106,7 +106,7 @@ void main() {
     final removed = await add("removed");
     expect(await servers.signInHeaders(server: kept), {"Authorization": "Bearer kept"});
 
-    final changed = await servers.change(
+    final (before: _, after: changed) = await servers.change(
       id: kept.id,
       name: "kept",
       address: address,

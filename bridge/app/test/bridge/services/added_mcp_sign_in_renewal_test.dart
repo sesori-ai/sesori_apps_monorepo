@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
@@ -237,6 +238,31 @@ void main() {
       expect(await stateOf(server: server), AddedMcpServerState.ready);
     });
   }
+
+  test("a To-do filed while another sign-in is tried settles once that is stored", () async {
+    final server = await addServer();
+    final holdsList = Completer<void>();
+    mcp.holdsList = holdsList.future;
+    mcp.requests.clear();
+    final change = servers.change(
+      id: server.id,
+      name: null,
+      address: "${mcp.address}",
+      signIn: AddedMcpServerService.bearerSignIn(typed: signInServer.accessToken),
+      access: null,
+    );
+    while (mcp.count(rpcMethod: "tools/list") == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    mcp.key = "Bearer revoked";
+    signInServer.tokenAnswer = (status: 400, body: '{"error":"invalid_grant"}');
+    await expectLater(use(server: server), throwsA(isA<AddedMcpRefusedException>()));
+    expect(await openTodos(count: 1), hasLength(1));
+
+    holdsList.complete();
+    await change;
+    expect(await openTodos(count: 0), isEmpty);
+  });
 
   test("removing the server withdraws its To-do and deletes its tokens", () async {
     final server = await addServer();

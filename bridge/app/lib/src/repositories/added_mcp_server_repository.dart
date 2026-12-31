@@ -112,7 +112,7 @@ class AddedMcpServerRepository._({
     required int toolCount,
     required String? purpose,
     required AddedMcpSetupAllowed? allowed,
-  }) => _store(
+  }) async => (await _store(
     id: generateRandomHexId(secureRandom: _secureRandom, prefix: "mcp-", byteLength: 8),
     signIn: signIn,
     check: null,
@@ -139,16 +139,17 @@ class AddedMcpServerRepository._({
     },
     access: access,
     allowed: allowed,
-  );
+  )).after;
 
   /// Replaces what is stored of the server [id]. A null [name] or [access]
   /// keeps the present one, and [allowed] is as for [add]. Without a new
   /// [signIn] it keeps that too, which it can't when the server has one and
-  /// [address] changed. With a new address or sign-in it is ready again. A null
+  /// [address] changed. Returns the server as it was and as it is. With a new
+  /// address or sign-in it is ready again. A null
   /// [toolCount], for a server that wasn't asked anew, keeps the present one.
   /// Throws [AddedMcpRefusedException]. [check] sees the server as it was, last
   /// of all, and changes nothing when it throws.
-  Future<AddedMcpServer> change({
+  Future<({AddedMcpServer? before, AddedMcpServer after})> change({
     required String id,
     required String? name,
     required Uri address,
@@ -246,6 +247,10 @@ class AddedMcpServerRepository._({
         server: server,
         write: (current) async {
           if (current.state == state) return null;
+          // The use had tokens that were renewed since, so it says nothing
+          // about those.
+          final isRenewed = !current.signIn.secretIds.containsAll(server.signIn.secretIds);
+          if (state == AddedMcpServerState.signInNeeded && isRenewed) return null;
           await _dao.updateState(id: server.id, state: state);
           if (state == AddedMcpServerState.ready) await _dao.updateSignInTodo(serverId: server.id, todoId: null);
           return current;
@@ -258,7 +263,11 @@ class AddedMcpServerRepository._({
     final isNeeded = await _whileUnchanged(
       server: server,
       write: (current) async {
-        if (current.state != AddedMcpServerState.signInNeeded) return false;
+        final hasTodo = switch (current.signIn) {
+          AddedMcpBrowserSignIn(:final todoId) => todoId != null,
+          AddedMcpNoSignIn() || AddedMcpKeySignIn() => false,
+        };
+        if (hasTodo || current.state != AddedMcpServerState.signInNeeded) return false;
         await _dao.updateSignInTodo(serverId: server.id, todoId: todoId);
         return true;
       },
@@ -366,7 +375,7 @@ class AddedMcpServerRepository._({
   /// runs [write] and stores a non-null [access] in one transaction, then
   /// deletes what the server's sign-in kept before. When one of them throws, the
   /// new ones go and the old ones stay.
-  Future<AddedMcpServer> _store({
+  Future<({AddedMcpServer? before, AddedMcpServer after})> _store({
     required String id,
     required AddedMcpNewSignIn? signIn,
     required void Function({required AddedMcpServer before})? check,
@@ -375,7 +384,7 @@ class AddedMcpServerRepository._({
     required AddedMcpSetupAllowed? allowed,
   }) async {
     final stored = signIn == null ? null : await _keepSignIn(signIn: signIn);
-    final ({AddedMcpServer server, Set<String> replacedIds}) written;
+    final ({AddedMcpServer? before, AddedMcpServer after}) written;
     try {
       written = await _dao.transaction(() async {
         if (allowed != null) await _settleAllowed(allowed: allowed);
@@ -393,17 +402,17 @@ class AddedMcpServerRepository._({
             agentIds: _chosenAgentIds(access: access),
           );
         }
-        final server = await _fromRow(row: row);
+        final after = await _fromRow(row: row);
         if (before != null) check?.call(before: before);
-        final oldIds = before?.signIn.secretIds ?? const <String>{};
-        return (server: server, replacedIds: oldIds.difference(server.signIn.secretIds));
+        return (before: before, after: after);
       });
     } on Object {
       if (stored != null) await _deleteSecrets(ids: stored.secretIds);
       rethrow;
     }
-    await _deleteSecrets(ids: written.replacedIds);
-    return written.server;
+    final (:before, :after) = written;
+    if (before != null) await _deleteSecrets(ids: before.signIn.secretIds.difference(after.signIn.secretIds));
+    return written;
   }
 
   Future<void> _settleAllowed({required AddedMcpSetupAllowed allowed}) async {
