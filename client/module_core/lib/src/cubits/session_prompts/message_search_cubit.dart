@@ -69,7 +69,7 @@ class MessageSearchCubit({
   /// The full answer to the search whose own matches the user is holding.
   SessionSearchAvailable? _heldAnswer;
 
-  this : super(MessageSearchIdle(query: "", scope: _everyone));
+  this : super(const MessageSearchIdle(query: "", scope: _everyone));
 
   void search({required String query}) {
     final words = query.trim();
