@@ -23,7 +23,7 @@ sealed class const InterruptedTurnView._() with _$InterruptedTurnView {
     required Set<String> supersededStoppedIds,
 
     /// Why the line offers no Continue, or null while it does.
-    required InterruptedTurnContinueRefusal? continueRefusal,
+    required TurnContinueRefusal? continueRefusal,
   }) = InterruptedTurnShown;
 
   /// The messages after which a turn ended without a reply, for
@@ -34,14 +34,30 @@ sealed class const InterruptedTurnView._() with _$InterruptedTurnView {
   };
 }
 
-/// Why Continue cannot pick an interrupted turn back up.
-enum InterruptedTurnContinueRefusal({
+/// The failed turn the transcript ends with, as `TurnEndCalculator` resolves it.
+@Freezed()
+sealed class FailedTurnView with _$FailedTurnView {
+  /// The transcript ends with anything else.
+  const factory absent() = FailedTurnAbsent;
+
+  /// The transcript ends with the turn's error.
+  const factory shown({
+    /// The turn's error row, which Continue follows.
+    required String messageId,
+
+    /// Why the row offers no Continue, or null while it does.
+    required TurnContinueRefusal? continueRefusal,
+  }) = FailedTurnShown;
+}
+
+/// Why Continue cannot pick an interrupted or failed turn back up.
+enum TurnContinueRefusal({
   /// Whether Continue stays under the line, locked, rather than folding away:
   /// an edit holds it only until the edit ends.
   required final bool locksContinue,
 }) {
-  /// The transcript shows no interrupted turn.
-  noInterruptedTurn(locksContinue: false),
+  /// The transcript no longer ends with the tapped turn.
+  noTurnToContinue(locksContinue: false),
 
   /// A later turn follows the interrupted one.
   laterTurn(locksContinue: false),
@@ -57,4 +73,7 @@ enum InterruptedTurnContinueRefusal({
 
   /// A prompt is waiting to be sent or answered.
   promptPending(locksContinue: false),
+
+  /// Auto continuation picks the turn up when its quota resets.
+  autoContinuing(locksContinue: false),
 }

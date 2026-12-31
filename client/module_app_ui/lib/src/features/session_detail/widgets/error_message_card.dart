@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "transcript_motion.dart";
 import "turn_end_line.dart";
 
 /// Inline display for a [MessageError].
@@ -17,6 +18,10 @@ class const ErrorMessageCard({
 
   /// Whether the turn's streamed reply shows above it.
   required final bool followsReply,
+
+  /// Continues a failed turn from under its error; null hides Continue, which
+  /// then folds away under the text.
+  required final ContinueTurnAction? continueTurn,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -30,17 +35,24 @@ class const ErrorMessageCard({
             : null,
         followsReply: followsReply,
       ),
-      MessageErrorKind.failure => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            message.errorMessage,
-            style: context.prego.textTheme.textSm.regular.copyWith(
-              color: context.prego.colors.fgErrorPrimary,
+      MessageErrorKind.failure => TranscriptPresenceColumn(
+        children: [
+          Padding(
+            key: const ValueKey("error"),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                message.errorMessage,
+                style: context.prego.textTheme.textSm.regular.copyWith(
+                  color: context.prego.colors.fgErrorPrimary,
+                ),
+              ),
             ),
           ),
-        ),
+          if (continueTurn case final action?)
+            ContinueTurnButton(key: const ValueKey("continue"), action: action, start: 16),
+        ],
       ),
     };
   }

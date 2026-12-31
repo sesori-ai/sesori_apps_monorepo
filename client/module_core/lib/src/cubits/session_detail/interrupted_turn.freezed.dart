@@ -99,7 +99,7 @@ class InterruptedTurnShown extends InterruptedTurnView {
 }
 
 /// Why the line offers no Continue, or null while it does.
- final  InterruptedTurnContinueRefusal? continueRefusal;
+ final  TurnContinueRefusal? continueRefusal;
 
 /// Create a copy of InterruptedTurnView
 /// with the given fields replaced by the non-null parameter values.
@@ -133,7 +133,7 @@ abstract mixin class $InterruptedTurnShownCopyWith<$Res> implements $Interrupted
   factory $InterruptedTurnShownCopyWith(InterruptedTurnShown value, $Res Function(InterruptedTurnShown) _then) = _$InterruptedTurnShownCopyWithImpl;
 @useResult
 $Res call({
- String afterMessageId, String lineAfterMessageId, Set<String> supersededStoppedIds, InterruptedTurnContinueRefusal? continueRefusal
+ String afterMessageId, String lineAfterMessageId, Set<String> supersededStoppedIds, TurnContinueRefusal? continueRefusal
 });
 
 
@@ -156,7 +156,142 @@ afterMessageId: null == afterMessageId ? _self.afterMessageId : afterMessageId /
 as String,lineAfterMessageId: null == lineAfterMessageId ? _self.lineAfterMessageId : lineAfterMessageId // ignore: cast_nullable_to_non_nullable
 as String,supersededStoppedIds: null == supersededStoppedIds ? _self._supersededStoppedIds : supersededStoppedIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,continueRefusal: freezed == continueRefusal ? _self.continueRefusal : continueRefusal // ignore: cast_nullable_to_non_nullable
-as InterruptedTurnContinueRefusal?,
+as TurnContinueRefusal?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$FailedTurnView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FailedTurnView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FailedTurnView()';
+}
+
+
+}
+
+/// @nodoc
+class $FailedTurnViewCopyWith<$Res>  {
+$FailedTurnViewCopyWith(FailedTurnView _, $Res Function(FailedTurnView) __);
+}
+
+
+
+/// @nodoc
+
+
+class FailedTurnAbsent implements FailedTurnView {
+  const FailedTurnAbsent();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FailedTurnAbsent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FailedTurnView.absent()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class FailedTurnShown implements FailedTurnView {
+  const FailedTurnShown({required this.messageId, required this.continueRefusal});
+  
+
+/// The turn's error row, which Continue follows.
+ final  String messageId;
+/// Why the row offers no Continue, or null while it does.
+ final  TurnContinueRefusal? continueRefusal;
+
+/// Create a copy of FailedTurnView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FailedTurnShownCopyWith<FailedTurnShown> get copyWith => _$FailedTurnShownCopyWithImpl<FailedTurnShown>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FailedTurnShown&&(identical(other.messageId, messageId) || other.messageId == messageId)&&(identical(other.continueRefusal, continueRefusal) || other.continueRefusal == continueRefusal));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,messageId,continueRefusal);
+}
+
+@override
+String toString() {
+    return 'FailedTurnView.shown(messageId: $messageId, continueRefusal: $continueRefusal)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FailedTurnShownCopyWith<$Res> implements $FailedTurnViewCopyWith<$Res> {
+  factory $FailedTurnShownCopyWith(FailedTurnShown value, $Res Function(FailedTurnShown) _then) = _$FailedTurnShownCopyWithImpl;
+@useResult
+$Res call({
+ String messageId, TurnContinueRefusal? continueRefusal
+});
+
+
+
+
+}
+/// @nodoc
+class _$FailedTurnShownCopyWithImpl<$Res>
+    implements $FailedTurnShownCopyWith<$Res> {
+  _$FailedTurnShownCopyWithImpl(this._self, this._then);
+
+  final FailedTurnShown _self;
+  final $Res Function(FailedTurnShown) _then;
+
+/// Create a copy of FailedTurnView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? messageId = null,Object? continueRefusal = freezed,}) {
+  return _then(FailedTurnShown(
+messageId: null == messageId ? _self.messageId : messageId // ignore: cast_nullable_to_non_nullable
+as String,continueRefusal: freezed == continueRefusal ? _self.continueRefusal : continueRefusal // ignore: cast_nullable_to_non_nullable
+as TurnContinueRefusal?,
   ));
 }
 

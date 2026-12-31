@@ -170,7 +170,7 @@ defaults and queued client sends coherent.
   prompt opens a new turn even with no reply between, in the transcript and in the bridge's prompt index alike.
   The line replaces every Stopped line in that turn, so Claude Code and Codex, which record a bridge
   shutdown like a user Stop, show only the Interrupted line, never both. While
-  the turn is the latest, the session is idle and no prompt is on its way, a "Continue" link button sits under the
+  the turn is the latest, the session is idle and no prompt is on its way, a small "Continue" button sits under the
   line and sends "Your previous turn was interrupted because Sesori's bridge stopped. Any sub-agents, background
   tasks or processes you had running were stopped too, so restart any you still need. Then continue where you left
   off."; it folds away under the line once a later turn appears, so nothing
@@ -178,9 +178,16 @@ defaults and queued client sends coherent.
   composer, and a tap sends nothing and says why in a popup alert (while an edit is stopping or sending, in the composer's words);
   while the session works, as during an edit's
   Stop and resend, Continue folds away as it does for any working session. Every refused tap answers with an alert
-  saying why, including one on a Continue folding away; a tap on a detached reader's frozen view also returns to the
-  newest rows. An open session view that receives a new unacknowledged interruption declares its view again, so the
+  saying why, including one on a Continue folding away; a tap on a detached reader's frozen view only ever continues the
+  turn it sits under, never a newer one, and when refused also returns to the newest rows. An open session view that receives a new unacknowledged interruption declares its view again, so the
   list's label clears while the user is looking. An older bridge sends no interruption and an older app ignores it.
+- A turn that failed offers the same small "Continue" button under its red error text while that error is the
+  transcript's last message. It sends "Continue where you stopped." like a typed prompt. It shows, dims and answers
+  every refused tap by the rules above, and also folds away while auto continuation is on and will continue the turn.
+  A turn the user stopped or refused a step of, a composer replaced by the Check setup notice and a read-only chat offer none; a turn a
+  bridge stop cut off keeps only the Interrupted line's button. After a reload it follows the error: a harness whose
+  history still ends with the failure shows it again. An older bridge sends no kind, so its stopped turns, which show
+  as red errors, offer it too.
 - A Hermes turn that outlived a bridge crash or kill (see [the shared gateway](../HARNESS_CAPABILITIES.md#the-shared-hermes-gateway))
   is a running turn after the restart: the session is busy with Stop and shows no Interrupted line or Continue, a new
   message waits and goes out once when it ends, and its answer then appears, in an open chat and in one opened later.
@@ -1418,7 +1425,8 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
 - A turn a bridge stop cut off shows no Interrupted line, shows it beside a Stopped line, or offers Continue while
   the session works, a prompt is queued or a later turn follows; Continue sends during an open edit, or a refused tap
   shows no alert; Continue sends nothing or sends twice; the prompt
-  after a turn cut off before any output joins that turn; or the list keeps "Interrupted" after the session is opened.
+  after a turn cut off before any output joins that turn; a failed turn that ends the transcript offers no Continue, or
+  offers it beside a counting auto continuation, under a stopped turn or above a later message; or the list keeps "Interrupted" after the session is opened.
 - A Claude compaction shows two rows, a row that stays running after its
   turn, a failure with no note or with the error repeated as a reply, or
   successful-compaction details missing after a reload.

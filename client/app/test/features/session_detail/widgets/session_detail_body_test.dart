@@ -2914,6 +2914,45 @@ void main() {
       expect(settingsOpened, 1);
     });
 
+    testWidgets("a failed turn offers no Continue beside the notice, and one once the harness is ready", (
+      tester,
+    ) async {
+      final states = StreamController<SessionDetailState>();
+      addTearDown(states.close);
+      const error = MessageWithParts(
+        info: Message.error(
+          id: "error",
+          sessionID: "session-1",
+          agent: null,
+          modelID: null,
+          providerID: null,
+          errorName: "api_error",
+          errorMessage: "Not signed in.",
+          time: null,
+        ),
+        parts: [],
+      );
+      final blocked = loaded(interaction: authRequired).copyWith(
+        messages: [testMessageWithParts(), error],
+        failedTurn: const FailedTurnView.shown(messageId: "error", continueRefusal: null),
+      );
+      whenListen(cubit, states.stream, initialState: blocked);
+      await tester.pumpWidget(_buildApp(cubit: cubit));
+      await tester.pumpAndSettle();
+      expect(find.text("Not signed in."), findsOneWidget);
+      expect(notice, findsOneWidget);
+      expect(find.text("Continue"), findsNothing);
+
+      states.add(
+        blocked.copyWith(
+          interaction: const SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text("Continue"), findsOneWidget);
+    });
+
     testWidgets("cross-fades the notice into the composer when the check finds the harness ready", (tester) async {
       final states = StreamController<SessionDetailState>();
       addTearDown(states.close);

@@ -5836,7 +5836,7 @@ abstract class AppLocalizations {
   /// **'Sesori\'s bridge stopped during this turn'**
   String get sessionDetailTurnInterruptedReason;
 
-  /// Button under the 'Interrupted' line of a turn the Sesori bridge cut off. Sends the agent a prompt asking it to continue where it left off.
+  /// Button under the 'Interrupted' line of a turn the Sesori bridge cut off, and under the error of a turn that failed. Sends the agent a prompt asking it to continue where it left off.
   ///
   /// In en, this message translates to:
   /// **'Continue'**
@@ -5863,7 +5863,7 @@ abstract class AppLocalizations {
   /// Alert shown when the user taps Continue under an interrupted turn that a later turn has already followed.
   ///
   /// In en, this message translates to:
-  /// **'This turn already continued.'**
+  /// **'This answer was already continued.'**
   String get sessionDetailContinueAlreadyContinued;
 
   /// Reason after 'Compaction failed' when the agent's turn ended, or the agent exited, before the compaction finished, e.g. 'Compaction failed · the turn ended first'. Lowercase because it follows a separator.

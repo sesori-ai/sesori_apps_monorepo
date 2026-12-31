@@ -5,7 +5,7 @@ import "session_composer_mode.dart";
 
 /// Decides how the transcript ends the turn a bridge stop cut off: where the
 /// Interrupted line goes, which Stopped lines it replaces, and whether it
-/// offers Continue.
+/// offers Continue. Decides the same Continue for a turn that failed.
 ///
 /// Pure and stateless like `PromptTurnShapeCalculator`; the cubit keeps its
 /// result on the loaded state, so widgets only render it.
@@ -39,16 +39,65 @@ class const TurnEndCalculator() {
           ))
             id,
       },
-      continueRefusal: switch ((index == turns.length - 1, sessionStatus, editPhase, hasPendingPrompts)) {
-        (false, _, _, _) => InterruptedTurnContinueRefusal.laterTurn,
-        (true, SessionStatusBusy() || SessionStatusRetry(), _, _) => InterruptedTurnContinueRefusal.sessionWorking,
-        (true, SessionStatusIdle(), SessionEditPhase.restoring || SessionEditPhase.composing, _) =>
-          InterruptedTurnContinueRefusal.editOpen,
-        (true, SessionStatusIdle(), SessionEditPhase.stopping || SessionEditPhase.sending, _) =>
-          InterruptedTurnContinueRefusal.editSending,
-        (true, SessionStatusIdle(), null, true) => InterruptedTurnContinueRefusal.promptPending,
-        (true, SessionStatusIdle(), null, false) => null,
-      },
+      continueRefusal: index == turns.length - 1
+          ? _pendingRefusal(sessionStatus: sessionStatus, editPhase: editPhase, hasPendingPrompts: hasPendingPrompts)
+          : TurnContinueRefusal.laterTurn,
     );
   }
+
+  /// The failed turn [messages] end with, absent when they end with anything
+  /// else. A turn the user stopped or refused a step of did not fail, and one a bridge stop cut off
+  /// ends with [interruptedTurn], which offers its own Continue.
+  FailedTurnView failedTurn({
+    required List<MessageWithParts> messages,
+    required InterruptedTurnView interruptedTurn,
+    required SessionAutoContinuationView? autoContinuation,
+    required SessionStatus sessionStatus,
+    required SessionEditPhase? editPhase,
+    required bool hasPendingPrompts,
+  }) {
+    final messageId = switch (messages.lastOrNull?.info) {
+      MessageError(kind: MessageErrorKind.failure, :final id) => id,
+      MessageError(kind: MessageErrorKind.stopped || MessageErrorKind.permissionRefused) ||
+      MessageUser() ||
+      MessageAssistant() ||
+      null => null,
+    };
+    if (messageId == null) return const FailedTurnView.absent();
+    if (interruptedTurn case InterruptedTurnShown(:final lineAfterMessageId) when lineAfterMessageId == messageId) {
+      return const FailedTurnView.absent();
+    }
+    return FailedTurnView.shown(
+      messageId: messageId,
+      continueRefusal:
+          _pendingRefusal(sessionStatus: sessionStatus, editPhase: editPhase, hasPendingPrompts: hasPendingPrompts) ??
+          (_autoContinues(view: autoContinuation) ? TurnContinueRefusal.autoContinuing : null),
+    );
+  }
+
+  /// Whether the bridge still means to continue the turn by itself.
+  static bool _autoContinues({required SessionAutoContinuationView? view}) => switch (view?.status) {
+    SessionAutoContinuationResetKnown() ||
+    SessionAutoContinuationPaused() ||
+    SessionAutoContinuationAttemptUnconfirmed() => view?.enabled ?? false,
+    SessionAutoContinuationIdle() ||
+    SessionAutoContinuationResetUnknown() ||
+    SessionAutoContinuationSubmitted() ||
+    SessionAutoContinuationSubmissionFailed() ||
+    SessionAutoContinuationUnknown() ||
+    null => false,
+  };
+
+  /// Why the latest turn cannot be continued right now, or null when it can.
+  static TurnContinueRefusal? _pendingRefusal({
+    required SessionStatus sessionStatus,
+    required SessionEditPhase? editPhase,
+    required bool hasPendingPrompts,
+  }) => switch ((sessionStatus, editPhase, hasPendingPrompts)) {
+    (SessionStatusBusy() || SessionStatusRetry(), _, _) => TurnContinueRefusal.sessionWorking,
+    (SessionStatusIdle(), SessionEditPhase.restoring || SessionEditPhase.composing, _) => TurnContinueRefusal.editOpen,
+    (SessionStatusIdle(), SessionEditPhase.stopping || SessionEditPhase.sending, _) => TurnContinueRefusal.editSending,
+    (SessionStatusIdle(), null, true) => TurnContinueRefusal.promptPending,
+    (SessionStatusIdle(), null, false) => null,
+  };
 }

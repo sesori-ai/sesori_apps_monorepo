@@ -25,7 +25,7 @@ MessageWithParts _reply({required String id}) => MessageWithParts(
 
 /// The row Claude Code and Codex record when a bridge stop ends their run,
 /// the same as a user's Stop.
-MessageWithParts _stopped({required String id}) => MessageWithParts(
+MessageWithParts _stopped({required String id, MessageErrorKind kind = MessageErrorKind.stopped}) => MessageWithParts(
   info: Message.error(
     id: id,
     sessionID: "s",
@@ -34,11 +34,48 @@ MessageWithParts _stopped({required String id}) => MessageWithParts(
     providerID: null,
     errorName: "aborted",
     errorMessage: "Step interrupted",
-    kind: MessageErrorKind.stopped,
+    kind: kind,
     time: null,
   ),
   parts: const [],
 );
+
+MessageWithParts _failed({required String id}) => MessageWithParts(
+  info: Message.error(
+    id: id,
+    sessionID: "s",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    errorName: "api_error",
+    errorMessage: "API Error: Connection closed mid-response.",
+    time: null,
+  ),
+  parts: const [],
+);
+
+FailedTurnView _failedView({
+  required List<MessageWithParts> messages,
+  InterruptedTurnView interruptedTurn = const InterruptedTurnView.absent(),
+  SessionAutoContinuationView? autoContinuation,
+  SessionStatus sessionStatus = const SessionStatus.idle(),
+  bool hasPendingPrompts = false,
+  SessionEditPhase? editPhase,
+}) => const TurnEndCalculator().failedTurn(
+  messages: messages,
+  interruptedTurn: interruptedTurn,
+  autoContinuation: autoContinuation,
+  sessionStatus: sessionStatus,
+  hasPendingPrompts: hasPendingPrompts,
+  editPhase: editPhase,
+);
+
+SessionAutoContinuationView _continuation({required bool enabled, required SessionAutoContinuationStatus status}) =>
+    SessionAutoContinuationView(
+      enabled: enabled,
+      availability: AutoContinuationAvailability.conditional,
+      status: status,
+    );
 
 InterruptedTurnView _view({
   required List<MessageWithParts> messages,
@@ -60,7 +97,7 @@ InterruptedTurnView _shown({
   required String afterMessageId,
   required String lineAfterMessageId,
   Set<String> supersededStoppedIds = const {},
-  required InterruptedTurnContinueRefusal? continueRefusal,
+  required TurnContinueRefusal? continueRefusal,
 }) => InterruptedTurnView.shown(
   afterMessageId: afterMessageId,
   lineAfterMessageId: lineAfterMessageId,
@@ -132,7 +169,7 @@ void main() {
         _shown(
           afterMessageId: "u1",
           lineAfterMessageId: "u1",
-          continueRefusal: InterruptedTurnContinueRefusal.laterTurn,
+          continueRefusal: TurnContinueRefusal.laterTurn,
         ),
       );
     });
@@ -180,7 +217,7 @@ void main() {
         _shown(
           afterMessageId: "a1",
           lineAfterMessageId: "a1",
-          continueRefusal: InterruptedTurnContinueRefusal.sessionWorking,
+          continueRefusal: TurnContinueRefusal.sessionWorking,
         ),
       );
       expect(
@@ -192,7 +229,7 @@ void main() {
         _shown(
           afterMessageId: "a1",
           lineAfterMessageId: "a1",
-          continueRefusal: InterruptedTurnContinueRefusal.sessionWorking,
+          continueRefusal: TurnContinueRefusal.sessionWorking,
         ),
       );
       expect(
@@ -200,14 +237,14 @@ void main() {
         _shown(
           afterMessageId: "a1",
           lineAfterMessageId: "a1",
-          continueRefusal: InterruptedTurnContinueRefusal.promptPending,
+          continueRefusal: TurnContinueRefusal.promptPending,
         ),
       );
     });
 
     test("an open or sending edit locks Continue, and a working session still wins", () {
       final messages = [_prompt(id: "u1"), _reply(id: "a1")];
-      InterruptedTurnContinueRefusal? refusal({
+      TurnContinueRefusal? refusal({
         required SessionEditPhase editPhase,
         SessionStatus sessionStatus = const SessionStatus.idle(),
       }) => switch (_view(
@@ -221,14 +258,94 @@ void main() {
         InterruptedTurnAbsent() => fail("the line should show"),
       };
 
-      expect(refusal(editPhase: SessionEditPhase.restoring), InterruptedTurnContinueRefusal.editOpen);
-      expect(refusal(editPhase: SessionEditPhase.composing), InterruptedTurnContinueRefusal.editOpen);
-      expect(refusal(editPhase: SessionEditPhase.stopping), InterruptedTurnContinueRefusal.editSending);
-      expect(refusal(editPhase: SessionEditPhase.sending), InterruptedTurnContinueRefusal.editSending);
+      expect(refusal(editPhase: SessionEditPhase.restoring), TurnContinueRefusal.editOpen);
+      expect(refusal(editPhase: SessionEditPhase.composing), TurnContinueRefusal.editOpen);
+      expect(refusal(editPhase: SessionEditPhase.stopping), TurnContinueRefusal.editSending);
+      expect(refusal(editPhase: SessionEditPhase.sending), TurnContinueRefusal.editSending);
       expect(
         refusal(editPhase: SessionEditPhase.composing, sessionStatus: const SessionStatus.busy(since: null)),
-        InterruptedTurnContinueRefusal.sessionWorking,
+        TurnContinueRefusal.sessionWorking,
       );
+    });
+  });
+
+  group("failedTurn", () {
+    final messages = [_prompt(id: "p1"), _failed(id: "e1")];
+
+    test("offers Continue under the failure the transcript ends with", () {
+      expect(_failedView(messages: messages), const FailedTurnView.shown(messageId: "e1", continueRefusal: null));
+    });
+
+    test("is absent when anything follows, for a stopped or refused turn, and under the Interrupted line", () {
+      expect(_failedView(messages: const []), const FailedTurnView.absent());
+      expect(
+        _failedView(
+          messages: [
+            ...messages,
+            _prompt(id: "p2"),
+          ],
+        ),
+        const FailedTurnView.absent(),
+      );
+      expect(
+        _failedView(
+          messages: [
+            ...messages,
+            _reply(id: "r2"),
+          ],
+        ),
+        const FailedTurnView.absent(),
+      );
+      for (final kind in const [MessageErrorKind.stopped, MessageErrorKind.permissionRefused]) {
+        expect(
+          _failedView(
+            messages: [
+              _prompt(id: "p1"),
+              _stopped(id: "s1", kind: kind),
+            ],
+          ),
+          const FailedTurnView.absent(),
+        );
+      }
+      expect(
+        _failedView(
+          messages: messages,
+          interruptedTurn: _shown(afterMessageId: "e1", lineAfterMessageId: "e1", continueRefusal: null),
+        ),
+        const FailedTurnView.absent(),
+      );
+    });
+
+    test("holds Continue while something runs, waits or is edited", () {
+      expect(
+        _failedView(messages: messages, sessionStatus: const SessionStatus.busy(since: null)),
+        const FailedTurnView.shown(messageId: "e1", continueRefusal: TurnContinueRefusal.sessionWorking),
+      );
+      expect(
+        _failedView(messages: messages, hasPendingPrompts: true),
+        const FailedTurnView.shown(messageId: "e1", continueRefusal: TurnContinueRefusal.promptPending),
+      );
+      expect(
+        _failedView(messages: messages, editPhase: SessionEditPhase.composing),
+        const FailedTurnView.shown(messageId: "e1", continueRefusal: TurnContinueRefusal.editOpen),
+      );
+    });
+
+    test("hides Continue only while auto continuation will pick the turn up", () {
+      const offered = FailedTurnView.shown(messageId: "e1", continueRefusal: null);
+      const reset = SessionAutoContinuationStatus.resetKnown(resetAt: 1, continueAt: 2);
+      FailedTurnView view({required bool enabled, required SessionAutoContinuationStatus status}) => _failedView(
+        messages: messages,
+        autoContinuation: _continuation(enabled: enabled, status: status),
+      );
+
+      expect(
+        view(enabled: true, status: reset),
+        const FailedTurnView.shown(messageId: "e1", continueRefusal: TurnContinueRefusal.autoContinuing),
+      );
+      expect(view(enabled: false, status: reset), offered);
+      expect(view(enabled: true, status: const SessionAutoContinuationStatus.idle()), offered);
+      expect(view(enabled: true, status: const SessionAutoContinuationStatus.resetUnknown()), offered);
     });
   });
 }

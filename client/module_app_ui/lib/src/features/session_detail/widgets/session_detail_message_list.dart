@@ -123,9 +123,13 @@ class const SessionDetailMessageList({
   /// How the transcript ends the turn a bridge stop cut off.
   required final InterruptedTurnView interruptedTurn,
 
-  /// Sends the prompt that continues the interrupted turn, answering why it
-  /// sent nothing; null on a surface that cannot send.
-  required final Future<InterruptedTurnContinueRefusal?> Function()? onContinueInterruptedTurn,
+  /// The failed turn the transcript ends with.
+  required final FailedTurnView failedTurn,
+
+  /// Sends the prompt that continues the interrupted or failed turn that ended
+  /// at [afterMessageId], answering why it sent nothing; null on a surface that
+  /// cannot send.
+  required final Future<TurnContinueRefusal?> Function({required String afterMessageId})? onContinueTurn,
 
   /// Requests the page of messages before the ones shown, or null when the
   /// start of the transcript is already loaded.
@@ -223,6 +227,9 @@ typedef _DetachedSnapshot = ({
   /// The Interrupted line as it stood, so it neither arrives nor loses its
   /// Continue under the rows being read.
   InterruptedTurnView interruptedTurn,
+
+  /// The failed turn as it stood, so its Continue holds still too.
+  FailedTurnView failedTurn,
 });
 
 enum _TransientStage() {
@@ -510,6 +517,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// read.
   InterruptedTurnView _interruptedTurn = const InterruptedTurnView.absent();
 
+  /// The failed turn the last build rendered, which the rows it builds read.
+  FailedTurnView _failedTurn = const FailedTurnView.absent();
+
   /// The unloaded prompt a tap on its pin is loading, until that load ends.
   /// Its spinner keeps to this entry's side even once the pin itself clears.
   SessionPromptBeforePage? _pinLoad;
@@ -630,6 +640,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
             info.id: ?widget.promptTurnShapes.messages[info.id],
         },
         interruptedTurn: frozen.interruptedTurn,
+        failedTurn: frozen.failedTurn,
       );
     });
     // The prepended rows render against the frozen `streamingText` and
@@ -704,7 +715,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           !listEquals(frozen.backgroundCommands, widget.backgroundCommands) ||
           frozen.retryErrorMessage != widget.retryErrorMessage ||
           frozen.isBusy != widget.isBusy ||
-          frozen.interruptedTurn != widget.interruptedTurn,
+          frozen.interruptedTurn != widget.interruptedTurn ||
+          frozen.failedTurn != widget.failedTurn,
     null => false,
   };
 
@@ -728,6 +740,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     promptIndex: widget.promptIndex ?? _promptIndex,
     messageShapes: widget.promptTurnShapes.messages,
     interruptedTurn: widget.interruptedTurn,
+    failedTurn: widget.failedTurn,
   );
 
   PromptTurnShape _messageShape({required String messageId}) => switch (_snapshot) {
@@ -1313,6 +1326,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     final mainAgentRunning = snap?.mainAgentRunning ?? widget.mainAgentRunning;
     final backgroundCommands = snap?.backgroundCommands ?? widget.backgroundCommands;
     final interruptedTurn = _interruptedTurn = snap?.interruptedTurn ?? widget.interruptedTurn;
+    _failedTurn = snap?.failedTurn ?? widget.failedTurn;
 
     final indexById = _indexByIdFor(messages: messages);
     final transcript = const TranscriptBuilder().build(
@@ -2119,7 +2133,17 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           SizedBox(
             key: const ValueKey("end"),
             width: double.infinity,
-            child: ErrorMessageCard(message: end, followsReply: showsReply),
+            child: ErrorMessageCard(
+              message: end,
+              followsReply: showsReply,
+              continueTurn: switch (_failedTurn) {
+                FailedTurnShown(:final messageId, :final continueRefusal) when messageId == end.id => _continueAction(
+                  afterMessageId: messageId,
+                  refusal: continueRefusal,
+                ),
+                FailedTurnShown() || FailedTurnAbsent() => null,
+              },
+            ),
           ),
         ?_interruptedLine(messageId: messageId, followsReply: showsReply && end == null),
       ],
@@ -2141,41 +2165,50 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// message [messageId]. It offers Continue only while the turn can be picked
   /// up and this surface can send.
   Widget? _interruptedLine({required String? messageId, required bool followsReply}) {
-    if (_interruptedTurn case InterruptedTurnShown(:final lineAfterMessageId, :final continueRefusal)
+    if (_interruptedTurn
+        case InterruptedTurnShown(:final afterMessageId, :final lineAfterMessageId, :final continueRefusal)
         when lineAfterMessageId == messageId) {
-      final onContinue = widget.onContinueInterruptedTurn;
-      final locked = continueRefusal?.locksContinue ?? false;
       return SizedBox(
         key: const ValueKey("interrupted"),
         width: double.infinity,
         child: InterruptedTurnLine(
           followsReply: followsReply,
-          onContinue: onContinue == null || (continueRefusal != null && !locked)
-              ? null
-              : () => _continue(onContinue: onContinue),
-          continueLocked: locked,
+          continueTurn: _continueAction(afterMessageId: afterMessageId, refusal: continueRefusal),
         ),
       );
     }
     return null;
   }
 
-  /// Continues the interrupted turn, or says why it can't: an edit holds a
+  /// Continue for the turn that ended at [afterMessageId] and that [refusal]
+  /// holds, or null while it is not offered: the turn cannot be picked up, or
+  /// this surface cannot send.
+  ContinueTurnAction? _continueAction({required String afterMessageId, required TurnContinueRefusal? refusal}) {
+    final onContinue = widget.onContinueTurn;
+    if (onContinue == null || (refusal != null && !refusal.locksContinue)) return null;
+    return (
+      onPressed: () => _continue(onContinue: () => onContinue(afterMessageId: afterMessageId)),
+      locked: refusal != null,
+    );
+  }
+
+  /// Continues the interrupted or failed turn, or says why it can't: an edit holds a
   /// locked Continue, and a tap on one folding away, or on a line frozen
   /// while the reader is detached, finds the turn already moved on. A reader
   /// who is detached is taken to the newest rows, which show where it went.
-  Future<void> _continue({required Future<InterruptedTurnContinueRefusal?> Function() onContinue}) async {
+  Future<void> _continue({required Future<TurnContinueRefusal?> Function() onContinue}) async {
     final refusal = await onContinue();
     if (refusal == null || !mounted) return;
     final loc = context.loc;
     PregoPopupAlertPresenter.of(context).show(
       title: switch (refusal) {
-        InterruptedTurnContinueRefusal.editOpen => loc.sessionDetailContinueEditOpen,
-        InterruptedTurnContinueRefusal.editSending => loc.sessionDetailEditSendingLock,
-        InterruptedTurnContinueRefusal.sessionWorking => loc.sessionDetailContinueSessionWorking,
-        InterruptedTurnContinueRefusal.promptPending => loc.sessionDetailContinuePromptPending,
-        InterruptedTurnContinueRefusal.laterTurn ||
-        InterruptedTurnContinueRefusal.noInterruptedTurn => loc.sessionDetailContinueAlreadyContinued,
+        TurnContinueRefusal.editOpen => loc.sessionDetailContinueEditOpen,
+        TurnContinueRefusal.editSending => loc.sessionDetailEditSendingLock,
+        TurnContinueRefusal.sessionWorking => loc.sessionDetailContinueSessionWorking,
+        TurnContinueRefusal.promptPending => loc.sessionDetailContinuePromptPending,
+        TurnContinueRefusal.autoContinuing => loc.sessionAutoContinuationOn,
+        TurnContinueRefusal.laterTurn ||
+        TurnContinueRefusal.noTurnToContinue => loc.sessionDetailContinueAlreadyContinued,
       },
       variant: PregoPopupAlertsNotificationsVariant.warning,
       duration: PregoPopupAlertPresenter.defaultDuration,

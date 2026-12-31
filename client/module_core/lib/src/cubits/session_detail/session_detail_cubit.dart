@@ -527,7 +527,7 @@ class SessionDetailCubit(
       SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => next,
     };
     super.emit(
-      _withInterruptedTurn(
+      _withTurnEnd(
         state: _withPromptTurnShapes(
           state: shown.copyWith(lockedPromptIds: _promptQueue.lockedPromptIds),
           namesCommandInvocations: _namesCommandInvocations,
@@ -536,40 +536,43 @@ class SessionDetailCubit(
     );
   }
 
-  static SessionDetailState _withInterruptedTurn({required SessionDetailState state}) => switch (state) {
-    SessionDetailLoaded(
-      :final messages,
-      :final session,
-      :final shownSessionStatus,
-      :final launchHandoff,
-      :final localSend,
-      :final queuedMessages,
-      :final bridgeQueuedPrompts,
-      :final awaitingBridgeSubmissions,
-      :final launchFollowUps,
-      :final composerMode,
-    ) =>
-      state.copyWith(
-        interruptedTurn: _turnEnds.interruptedTurn(
+  static SessionDetailState _withTurnEnd({required SessionDetailState state}) {
+    switch (state) {
+      case SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed():
+        return state;
+      case SessionDetailLoaded(:final messages, :final session, :final shownSessionStatus):
+        final editPhase = switch (state.composerMode) {
+          SessionComposerEditing(:final phase) => phase,
+          SessionComposerNormal() => null,
+          SessionComposerSideQuestion() => null,
+        };
+        final hasPendingPrompts =
+            state.launchHandoff != null ||
+            state.localSend is! LocalSendIdle ||
+            state.queuedMessages.isNotEmpty ||
+            state.bridgeQueuedPrompts.isNotEmpty ||
+            state.awaitingBridgeSubmissions.isNotEmpty ||
+            state.launchFollowUps.isNotEmpty;
+        final interruptedTurn = _turnEnds.interruptedTurn(
           messages: messages,
           interruption: session.interruption,
           sessionStatus: shownSessionStatus,
-          editPhase: switch (composerMode) {
-            SessionComposerEditing(:final phase) => phase,
-            SessionComposerNormal() => null,
-            SessionComposerSideQuestion() => null,
-          },
-          hasPendingPrompts:
-              launchHandoff != null ||
-              localSend is! LocalSendIdle ||
-              queuedMessages.isNotEmpty ||
-              bridgeQueuedPrompts.isNotEmpty ||
-              awaitingBridgeSubmissions.isNotEmpty ||
-              launchFollowUps.isNotEmpty,
-        ),
-      ),
-    SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => state,
-  };
+          editPhase: editPhase,
+          hasPendingPrompts: hasPendingPrompts,
+        );
+        return state.copyWith(
+          interruptedTurn: interruptedTurn,
+          failedTurn: _turnEnds.failedTurn(
+            messages: messages,
+            interruptedTurn: interruptedTurn,
+            autoContinuation: session.autoContinuation,
+            sessionStatus: shownSessionStatus,
+            editPhase: editPhase,
+            hasPendingPrompts: hasPendingPrompts,
+          ),
+        );
+    }
+  }
 
   static SessionDetailState _withPromptTurnShapes({
     required SessionDetailState state,
@@ -4442,29 +4445,47 @@ class SessionDetailCubit(
       "Your previous turn was interrupted because Sesori's bridge stopped. Any sub-agents, background tasks or "
       "processes you had running were stopped too, so restart any you still need. Then continue where you left off.";
 
-  /// Picks up the turn a bridge stop cut off: sends
-  /// [continueInterruptedTurnPrompt] like a typed prompt, with the composer's
-  /// current agent and model. Returns why it sent nothing, or null once the
-  /// prompt is on its way.
-  Future<InterruptedTurnContinueRefusal?> continueInterruptedTurn() async {
-    final refusal = switch (state) {
-      SessionDetailLoaded(interruptedTurn: InterruptedTurnShown(:final continueRefusal)) => continueRefusal,
+  /// What Continue sends to pick up a turn that failed.
+  static const String continueFailedTurnPrompt = "Continue where you stopped.";
+
+  /// Picks up the turn that ended at [afterMessageId], the shown
+  /// [InterruptedTurnShown.afterMessageId] or [FailedTurnShown.messageId]. A
+  /// frozen transcript may still show a turn that a newer one followed, so any
+  /// turn but the live one is refused. Sends its prompt like a typed one, with the
+  /// composer's current agent and model. The prompt is pending before this
+  /// first waits, so a second tap is refused. Returns why it sent nothing, or
+  /// null once the prompt is on its way.
+  Future<TurnContinueRefusal?> continueTurn({required String afterMessageId}) async {
+    final turn = switch (state) {
+      SessionDetailLoaded(failedTurn: FailedTurnShown(:final messageId, :final continueRefusal))
+          when messageId == afterMessageId =>
+        (
+          prompt: continueFailedTurnPrompt,
+          refusal: continueRefusal,
+        ),
+      SessionDetailLoaded(interruptedTurn: InterruptedTurnShown(afterMessageId: final id, :final continueRefusal))
+          when id == afterMessageId =>
+        (
+          prompt: continueInterruptedTurnPrompt,
+          refusal: continueRefusal,
+        ),
       SessionDetailLoading() ||
       SessionDetailLoaded() ||
       SessionDetailHarnessUnavailable() ||
-      SessionDetailFailed() => InterruptedTurnContinueRefusal.noInterruptedTurn,
+      SessionDetailFailed() => null,
     };
-    if (refusal != null) {
-      logw("Refused to continue the interrupted turn: ${refusal.name}");
-      return refusal;
+    if (turn case (:final prompt, refusal: null)) {
+      await sendMessage(
+        text: prompt,
+        command: null,
+        inputMode: ComposerInputMode.typed,
+        attachments: const [],
+      );
+      return null;
     }
-    await sendMessage(
-      text: continueInterruptedTurnPrompt,
-      command: null,
-      inputMode: ComposerInputMode.typed,
-      attachments: const [],
-    );
-    return null;
+    final refusal = turn?.refusal ?? TurnContinueRefusal.noTurnToContinue;
+    logw("Refused to continue the turn: ${refusal.name}");
+    return refusal;
   }
 
   /// Starts editing [message], an earlier user message: the composer takes up
