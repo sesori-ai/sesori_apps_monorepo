@@ -207,6 +207,11 @@ final class const ClaudePluginDescriptor({
   @override
   PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.numbered;
 
+  /// An account is added only with a `claude setup-token` sign-in, which
+  /// outlives its removal.
+  @override
+  PluginAccountRemovalNotice get accountRemovalNotice => PluginAccountRemovalNotice.claudeAiSignInStaysActive;
+
   @override
   Future<void> forgetAccount({
     required String accountId,

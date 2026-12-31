@@ -27,6 +27,7 @@ void main() {
     failureReason: null,
     accountsSupport: null,
     accountDefaultName: null,
+    accountRemovalNotice: null,
     computerAccountEmail: null,
   );
 
@@ -146,6 +147,18 @@ void main() {
     );
     expect(future.accountsSupport, HarnessAccountsSupport.unknown);
     expect(future.accountDefaultName, HarnessAccountDefaultName.unknown);
+  });
+
+  test("the account removal notice round-trips, reads as null when omitted, and as unknown when new", () {
+    final declared = plugin.copyWith(accountRemovalNotice: HarnessAccountRemovalNotice.claudeAiSignInStaysActive);
+    expect(declared.toJson()["accountRemovalNotice"], "claudeAiSignInStaysActive");
+    expect(PluginManagementMetadata.fromJson(declared.toJson()), declared);
+
+    final older = PluginManagementMetadata.fromJson(declared.toJson()..remove("accountRemovalNotice"));
+    expect(older, plugin);
+
+    final future = PluginManagementMetadata.fromJson(declared.toJson()..["accountRemovalNotice"] = "futureNotice");
+    expect(future, plugin.copyWith(accountRemovalNotice: HarnessAccountRemovalNotice.unknown));
   });
 
   test("sign-in-again support round-trips, and older payloads lack it", () {

@@ -49,6 +49,7 @@ const _ready = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  accountRemovalNotice: null,
   computerAccountEmail: null,
 );
 
@@ -2467,6 +2468,33 @@ void main() {
             computer: any(named: "computer"),
           ),
         ).called(1);
+      });
+    }
+
+    for (final (notice, shown) in [
+      (HarnessAccountRemovalNotice.claudeAiSignInStaysActive, findsOneWidget),
+      (HarnessAccountRemovalNotice.unknown, findsNothing),
+      (null, findsNothing),
+    ]) {
+      testWidgets("the remove dialog says Claude keeps the sign-in only when the bridge does: $notice", (tester) async {
+        phone(tester: tester);
+        when(
+          () => service.countAccountSessions(pluginId: Harness.codex.name, accountId: "work"),
+        ).thenAnswer((_) async => 0);
+        publish(plugins: [codex.copyWith(accountRemovalNotice: notice)]);
+        await tester.pumpWidget(app(detailId: Harness.codex.name));
+        await tester.pumpAndSettle();
+
+        await openRemove(tester: tester);
+        expect(find.text("No sessions use this account."), findsOneWidget);
+        expect(
+          find.text(
+            "Claude keeps this sign-in active. "
+            "To end it, open claude.ai › Settings › Account › Where you're logged in.",
+          ),
+          shown,
+        );
+        expect(find.byKey(const Key("harness_account_remove_notice")), shown);
       });
     }
 

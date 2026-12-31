@@ -48,6 +48,7 @@ typedef RegisteredPluginMetadata = ({
 
   /// Set when the plugin offers added accounts, on this platform or another.
   PluginAccountDefaultName? accountDefaultName,
+  PluginAccountRemovalNotice? accountRemovalNotice,
 });
 
 typedef PluginStartupPolicy = ({
@@ -1671,6 +1672,10 @@ class PluginLifecycleService({
       accountDefaultName: switch (plugin.accountDefaultName) {
         PluginAccountDefaultName.accountEmail => HarnessAccountDefaultName.accountEmail,
         PluginAccountDefaultName.numbered => HarnessAccountDefaultName.numbered,
+        null => null,
+      },
+      accountRemovalNotice: switch (plugin.accountRemovalNotice) {
+        PluginAccountRemovalNotice.claudeAiSignInStaysActive => HarnessAccountRemovalNotice.claudeAiSignInStaysActive,
         null => null,
       },
     );

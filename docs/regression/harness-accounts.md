@@ -81,6 +81,9 @@ that is Claude Code and Codex, on macOS and Linux only. Every other harness show
   - "No sessions use this account."
   - "Couldn't check how many sessions use this account." (the count failed, or an older bridge answered 404). Remove is
     still offered.
+  - Below it, for a harness whose bridge sends `accountRemovalNotice: claudeAiSignInStaysActive` (Claude Code): "Claude
+    keeps this sign-in active. To end it, open claude.ai › Settings › Account › Where you're logged in." Any other
+    harness, an older bridge and an unknown value show no such line.
 - Removing an account:
   - The plugin forgets the login first, then the row is deleted.
   - Sessions and the remembered default on that account fall back to the computer's login (`ON DELETE SET NULL`).

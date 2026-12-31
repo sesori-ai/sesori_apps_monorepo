@@ -59,6 +59,7 @@ Future<PluginLifecycleService> createPluginLifecycleService({
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
     ],
     disabledPluginIds: const {},

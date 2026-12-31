@@ -35,12 +35,22 @@ enum PluginAccountDefaultName() {
   numbered,
 }
 
+/// What the user has to know before removing an added account.
+enum PluginAccountRemovalNotice() {
+  /// Claude keeps the account's sign-in active until the user ends it on
+  /// claude.ai.
+  claudeAiSignInStaysActive,
+}
+
 /// Descriptor capability of a plugin that offers added accounts. It declares
 /// `PluginControlCapability.accounts` on the platforms where they work; on the
 /// others, Sesori reports accounts as unavailable on this platform.
 abstract interface class PluginAccountsDescriptor() {
   /// What the bridge names an account the user added without a name.
   PluginAccountDefaultName get accountDefaultName;
+
+  /// What the user has to know before removing an added account, or null.
+  PluginAccountRemovalNotice? get accountRemovalNotice;
 
   /// Deletes the stored sign-in of [accountId], kept in [store] or under
   /// [stateDirectory]. Runs whether or not the harness is running; a no-op

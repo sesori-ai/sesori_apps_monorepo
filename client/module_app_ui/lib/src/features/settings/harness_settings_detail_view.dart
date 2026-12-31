@@ -639,6 +639,7 @@ class const _HarnessAccounts({
                               cubit: cubit,
                               pluginId: pluginId,
                               account: account,
+                              notice: plugin.accountRemovalNotice,
                             ),
                           ),
                   ),

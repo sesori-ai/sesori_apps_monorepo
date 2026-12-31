@@ -86,6 +86,14 @@ enum HarnessAccountDefaultName() {
   unknown,
 }
 
+/// What the user has to know before removing an added account of a harness.
+enum HarnessAccountRemovalNotice() {
+  /// Removing the account doesn't end its sign-in: Claude keeps it active
+  /// until the user ends it on claude.ai.
+  claudeAiSignInStaysActive,
+  unknown,
+}
+
 enum PluginAuthenticationState() {
   idle,
   inProgress,
@@ -240,6 +248,13 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     /// accounts; older bridges omit it, which reads the same.
     @JsonKey(unknownEnumValue: HarnessAccountDefaultName.unknown)
     required HarnessAccountDefaultName? accountDefaultName,
+
+    /// What to tell the user before removing an added account. Null when the
+    /// harness has nothing to tell.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): Older bridges omit it, which reads as
+    // null: no notice. Nothing to remove later, since null keeps its meaning.
+    @JsonKey(unknownEnumValue: HarnessAccountRemovalNotice.unknown)
+    required HarnessAccountRemovalNotice? accountRemovalNotice,
 
     /// The email of the computer's own login, when the harness keeps one on
     /// this computer. Null when it keeps none, or the harness has no accounts.

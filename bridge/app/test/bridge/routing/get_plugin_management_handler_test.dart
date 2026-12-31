@@ -58,6 +58,7 @@ const _response = PluginManagementResponse(
       failureReason: null,
       accountsSupport: null,
       accountDefaultName: null,
+      accountRemovalNotice: null,
       computerAccountEmail: null,
     ),
   ],

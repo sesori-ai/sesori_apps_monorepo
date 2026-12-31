@@ -7790,6 +7790,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get harnessAccountsRemoveClaudeSignIn =>
+      'Claude keeps this sign-in active. To end it, open claude.ai › Settings › Account › Where you\'re logged in.';
+
+  @override
   String get harnessAccountsRemoveCountFailed => 'Couldn\'t check how many sessions use this account.';
 
   @override

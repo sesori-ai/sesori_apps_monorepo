@@ -855,6 +855,7 @@ void main() {
       mcpScopes: noMcpScopes,
       sessionBranching: noSessionBranching,
       accountDefaultName: null,
+      accountRemovalNotice: null,
     );
 
     expect(
@@ -890,6 +891,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "beta",
@@ -907,6 +909,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "alpha",
@@ -924,6 +927,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"beta", "future-plugin"},
@@ -978,6 +982,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "yeti",
@@ -995,6 +1000,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "xenon",
@@ -1012,6 +1018,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "wombat",
@@ -1029,6 +1036,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"yeti"},
@@ -1070,6 +1078,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "opencode",
@@ -1087,6 +1096,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1128,6 +1138,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "alpha",
@@ -1145,6 +1156,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1180,6 +1192,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "cursor",
@@ -1197,6 +1210,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"cursor"},
@@ -1268,6 +1282,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "alpha",
@@ -1285,6 +1300,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "beta",
@@ -1302,6 +1318,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"beta"},
@@ -1441,6 +1458,33 @@ void main() {
     });
   }
 
+  for (final (notice, wireNotice) in [
+    (PluginAccountRemovalNotice.claudeAiSignInStaysActive, HarnessAccountRemovalNotice.claudeAiSignInStaysActive),
+    (null, null),
+  ]) {
+    test("management snapshot passes on the account removal notice $notice", () {
+      final repository = _CommandLifecycleRepository(
+        inspectionResult: const PluginSetupReady(),
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+      final service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        accountDefaultName: PluginAccountDefaultName.numbered,
+        accountRemovalNotice: notice,
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupReady()},
+      );
+      addTearDown(() async {
+        await service.dispose();
+        await repository.dispose();
+      });
+
+      expect(service.managementSnapshot.plugins.single.accountRemovalNotice, wireNotice);
+    });
+  }
+
   test("management snapshot reports no MCP scopes for a harness without MCP", () {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupReady(),
@@ -1510,6 +1554,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "managed",
@@ -1527,6 +1572,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"external", "managed", "future-plugin"},
@@ -1556,6 +1602,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1626,6 +1673,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "beta",
@@ -1643,6 +1691,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1767,6 +1816,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "external",
@@ -1784,6 +1834,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -1850,6 +1901,7 @@ void main() {
               mcpScopes: noMcpScopes,
               sessionBranching: noSessionBranching,
               accountDefaultName: null,
+              accountRemovalNotice: null,
             ),
         ],
         disabledPluginIds: const {},
@@ -1971,6 +2023,7 @@ void main() {
             mcpScopes: noMcpScopes,
             sessionBranching: noSessionBranching,
             accountDefaultName: null,
+            accountRemovalNotice: null,
           ),
       ],
       disabledPluginIds: const {},
@@ -2101,6 +2154,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2358,6 +2412,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2417,6 +2472,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2478,6 +2534,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -2526,6 +2583,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3601,6 +3659,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
         (
           id: "alpha",
@@ -3618,6 +3677,7 @@ void main() {
           mcpScopes: {PluginMcpScopeKind.project, PluginMcpScopeKind.session},
           sessionBranching: {PluginSessionBranching.rewind},
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3714,6 +3774,7 @@ void main() {
             mcpScopes: noMcpScopes,
             sessionBranching: noSessionBranching,
             accountDefaultName: null,
+            accountRemovalNotice: null,
           ),
         ],
         disabledPluginIds: const {},
@@ -3749,6 +3810,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3786,6 +3848,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3889,6 +3952,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3940,6 +4004,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -3997,6 +4062,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -4059,6 +4125,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -4110,6 +4177,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -4169,6 +4237,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -4219,6 +4288,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {},
@@ -4300,6 +4370,7 @@ PluginLifecycleService _singleIdleService({
         mcpScopes: noMcpScopes,
         sessionBranching: noSessionBranching,
         accountDefaultName: null,
+        accountRemovalNotice: null,
       ),
     ],
     disabledPluginIds: const {},
@@ -4315,6 +4386,7 @@ PluginLifecycleService _commandService({
   Set<PluginControlCapability> managementCapabilities = defaultManagementCapabilities,
   Set<PluginMcpScopeKind> mcpScopes = noMcpScopes,
   PluginAccountDefaultName? accountDefaultName,
+  PluginAccountRemovalNotice? accountRemovalNotice,
 }) {
   return PluginLifecycleService(
     lifecycleRepository: repository,
@@ -4339,6 +4411,7 @@ PluginLifecycleService _commandService({
         mcpScopes: mcpScopes,
         sessionBranching: noSessionBranching,
         accountDefaultName: accountDefaultName,
+        accountRemovalNotice: accountRemovalNotice,
       ),
     ],
     disabledPluginIds: disabledPluginIds,

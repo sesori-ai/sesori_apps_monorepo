@@ -852,6 +852,10 @@ class const BridgeRuntimeRunner._() {
               PluginAccountsDescriptor(:final accountDefaultName) => accountDefaultName,
               _ => null,
             },
+            accountRemovalNotice: switch (descriptor) {
+              PluginAccountsDescriptor(:final accountRemovalNotice) => accountRemovalNotice,
+              _ => null,
+            },
           ),
       ];
       final uncontrollableDisabledPluginIds = PluginLifecycleService.uncontrollableDisabledPluginIds(
