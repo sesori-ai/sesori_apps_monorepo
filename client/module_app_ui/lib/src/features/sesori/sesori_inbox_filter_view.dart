@@ -247,11 +247,21 @@ class _FilterChoicesState() extends State<_FilterChoices> {
           chosen: _chosen.priority,
           choose: (priority) => _chosen.copyWith(priority: priority),
         ),
-        PregoSheetActions(
-          // Room for "Show 120 items" at each size.
-          minWidthForRow: widget.dense ? 254 : 313,
-          secondary: clear,
-          primary: show,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Room for "Show 120 items" at each size, grown as the labels are.
+            const labelSize = 16.0;
+            final growth = MediaQuery.textScalerOf(context).scale(labelSize) / labelSize;
+            if (constraints.maxWidth >= (widget.dense ? 254 : 313) * growth) {
+              return PregoSheetActions(secondary: clear, primary: show);
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: PregoSpacing.md,
+              children: [show, clear],
+            );
+          },
         ),
       ],
     );
