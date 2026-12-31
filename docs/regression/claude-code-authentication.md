@@ -64,8 +64,8 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   - The sign-in runs `claude setup-token` in a pseudo-terminal (`/usr/bin/script`), because it prints nothing on plain
     pipes. The URL and code follow the rules above, and the code is written first, with Enter sent as a separate CR
     200 ms later.
-  - The token is read by its `sk-ant-oat01-` prefix after the URL. A token the terminal wraps is joined across
-    following lines of token characters. The sign-in completes on the next other line, or when output closes,
+  - The token is read by its `sk-ant-oat01-` or `sk-ant-oat02-` prefix after the URL; an unknown
+    form fails the sign-in. A token the terminal wraps is joined across following lines of token characters. The sign-in completes on the next other line, or when output closes,
     without waiting for the CLI to exit.
   - Before storing the token, the bridge runs `claude auth status` with it. Unless the reported auth method is
     `oauth_token`, an API key, gateway token, `apiKeyHelper` or cloud provider would win. Nothing is stored, and the
