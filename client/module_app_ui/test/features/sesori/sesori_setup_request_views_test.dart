@@ -628,7 +628,7 @@ void main() {
     expect(keyField, findsNothing);
     expect(find.text("Allow and sign in"), findsOneWidget);
     await tap(tester, allowButton);
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
     expect(
       find.text("You sign in at auth.example.org. mcp.typefully.com then gets access to your account there."),
       findsOneWidget,

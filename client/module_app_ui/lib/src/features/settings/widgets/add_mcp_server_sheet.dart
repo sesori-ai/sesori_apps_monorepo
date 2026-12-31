@@ -167,8 +167,6 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final prego = context.prego;
-    final note = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     final withKey = _signIn == AddedMcpServerSignIn.key;
     final state = context.watch<AddMcpServerCubit>().state;
     final isTrying = switch (state) {
