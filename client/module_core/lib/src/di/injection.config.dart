@@ -177,6 +177,8 @@ import 'package:sesori_dart_core/src/repositories/attribution_repository.dart'
     as _i993;
 import 'package:sesori_dart_core/src/repositories/bridge_repository.dart'
     as _i205;
+import 'package:sesori_dart_core/src/repositories/bridge_restart_store.dart'
+    as _i494;
 import 'package:sesori_dart_core/src/repositories/bridge_settings_repository.dart'
     as _i101;
 import 'package:sesori_dart_core/src/repositories/calendar_repository.dart'
@@ -599,6 +601,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i209.AppearanceStore>(
       () => _i209.AppearanceStore(persister: gh<_i903.PersisterRepository>()),
     );
+    gh.lazySingleton<_i494.BridgeRestartStore>(
+      () =>
+          _i494.BridgeRestartStore(persister: gh<_i903.PersisterRepository>()),
+    );
     gh.lazySingleton<_i901.ChatInputModeStore>(
       () =>
           _i901.ChatInputModeStore(persister: gh<_i903.PersisterRepository>()),
@@ -708,6 +714,13 @@ extension GetItInjectableX on _i174.GetIt {
         claimStorage: gh<_i275.AttributionClaimStorage>(),
       ),
     );
+    gh.lazySingleton<_i572.BridgeRestartTracker>(
+      () => _i572.BridgeRestartTracker(
+        gh<_i369.ConnectionService>(),
+        store: gh<_i494.BridgeRestartStore>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i137.IssueReportRepository>(
       () => _i137.IssueReportRepository(
         api: gh<_i226.IssueReportApi>(),
@@ -777,10 +790,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i857.RelayHttpApiClient>(
       () => _i857.RelayHttpApiClient(gh<_i369.ConnectionService>()),
-    );
-    gh.lazySingleton<_i572.BridgeRestartTracker>(
-      () => _i572.BridgeRestartTracker(gh<_i369.ConnectionService>()),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i679.VoiceTranscriptionService>(
       () => _i679.VoiceTranscriptionService(

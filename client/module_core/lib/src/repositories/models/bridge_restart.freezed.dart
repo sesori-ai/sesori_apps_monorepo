@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BridgeRestart {
 
- String get bridgeId; RestartingApp get app; bool get slow;
+ String get bridgeId; RestartingApp get app; DateTime get startedAt; BridgeRestartStep get step;
 /// Create a copy of BridgeRestart
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $BridgeRestartCopyWith<BridgeRestart> get copyWith => _$BridgeRestartCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as BridgeRestart;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeRestart&&(identical(other.bridgeId, _this.bridgeId) || other.bridgeId == _this.bridgeId)&&(identical(other.app, _this.app) || other.app == _this.app)&&(identical(other.slow, _this.slow) || other.slow == _this.slow));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeRestart&&(identical(other.bridgeId, _this.bridgeId) || other.bridgeId == _this.bridgeId)&&(identical(other.app, _this.app) || other.app == _this.app)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.step, _this.step) || other.step == _this.step));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BridgeRestart;
-  return Object.hash(runtimeType,_this.bridgeId,_this.app,_this.slow);
+  return Object.hash(runtimeType,_this.bridgeId,_this.app,_this.startedAt,_this.step);
 }
 
 @override
 String toString() {
   final _this = this as BridgeRestart;
-  return 'BridgeRestart(bridgeId: ${_this.bridgeId}, app: ${_this.app}, slow: ${_this.slow})';
+  return 'BridgeRestart(bridgeId: ${_this.bridgeId}, app: ${_this.app}, startedAt: ${_this.startedAt}, step: ${_this.step})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $BridgeRestartCopyWith<$Res>  {
   factory $BridgeRestartCopyWith(BridgeRestart value, $Res Function(BridgeRestart) _then) = _$BridgeRestartCopyWithImpl;
 @useResult
 $Res call({
- String bridgeId, RestartingApp app, bool slow
+ String bridgeId, RestartingApp app, DateTime startedAt, BridgeRestartStep step
 });
 
 
@@ -68,12 +68,13 @@ class _$BridgeRestartCopyWithImpl<$Res>
 
 /// Create a copy of BridgeRestart
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? bridgeId = null,Object? app = null,Object? slow = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? bridgeId = null,Object? app = null,Object? startedAt = null,Object? step = null,}) {
   return _then(BridgeRestart(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
 as String,app: null == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
-as RestartingApp,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
-as bool,
+as RestartingApp,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as BridgeRestartStep,
   ));
 }
 
@@ -85,12 +86,13 @@ as bool,
 
 
 class _BridgeRestart implements BridgeRestart {
-  const _BridgeRestart({required this.bridgeId, required this.app, required this.slow});
+  const _BridgeRestart({required this.bridgeId, required this.app, required this.startedAt, required this.step});
   
 
 @override final  String bridgeId;
 @override final  RestartingApp app;
-@override final  bool slow;
+@override final  DateTime startedAt;
+@override final  BridgeRestartStep step;
 
 /// Create a copy of BridgeRestart
 /// with the given fields replaced by the non-null parameter values.
@@ -102,18 +104,18 @@ _$BridgeRestartCopyWith<_BridgeRestart> get copyWith => __$BridgeRestartCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BridgeRestart&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.app, app) || other.app == app)&&(identical(other.slow, slow) || other.slow == slow));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BridgeRestart&&(identical(other.bridgeId, bridgeId) || other.bridgeId == bridgeId)&&(identical(other.app, app) || other.app == app)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.step, step) || other.step == step));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bridgeId,app,slow);
+    return Object.hash(runtimeType,bridgeId,app,startedAt,step);
 }
 
 @override
 String toString() {
-    return 'BridgeRestart(bridgeId: $bridgeId, app: $app, slow: $slow)';
+    return 'BridgeRestart(bridgeId: $bridgeId, app: $app, startedAt: $startedAt, step: $step)';
 }
 
 
@@ -124,7 +126,7 @@ abstract mixin class _$BridgeRestartCopyWith<$Res> implements $BridgeRestartCopy
   factory _$BridgeRestartCopyWith(_BridgeRestart value, $Res Function(_BridgeRestart) _then) = __$BridgeRestartCopyWithImpl;
 @override @useResult
 $Res call({
- String bridgeId, RestartingApp app, bool slow
+ String bridgeId, RestartingApp app, DateTime startedAt, BridgeRestartStep step
 });
 
 
@@ -141,12 +143,13 @@ class __$BridgeRestartCopyWithImpl<$Res>
 
 /// Create a copy of BridgeRestart
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? app = null,Object? slow = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? bridgeId = null,Object? app = null,Object? startedAt = null,Object? step = null,}) {
   return _then(_BridgeRestart(
 bridgeId: null == bridgeId ? _self.bridgeId : bridgeId // ignore: cast_nullable_to_non_nullable
 as String,app: null == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
-as RestartingApp,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
-as bool,
+as RestartingApp,startedAt: null == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as BridgeRestartStep,
   ));
 }
 

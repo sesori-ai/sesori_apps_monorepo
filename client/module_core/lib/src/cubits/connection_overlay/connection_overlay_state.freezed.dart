@@ -247,12 +247,12 @@ String toString() {
 
 
 class ConnectionOverlayBridgeRestarting implements ConnectionOverlayState {
-  const ConnectionOverlayBridgeRestarting({required this.computerName, required this.app, required this.slow});
+  const ConnectionOverlayBridgeRestarting({required this.computerName, required this.app, required this.step});
   
 
  final  String computerName;
  final  RestartingApp app;
- final  bool slow;
+ final  BridgeRestartStep step;
 
 /// Create a copy of ConnectionOverlayState
 /// with the given fields replaced by the non-null parameter values.
@@ -264,18 +264,18 @@ $ConnectionOverlayBridgeRestartingCopyWith<ConnectionOverlayBridgeRestarting> ge
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionOverlayBridgeRestarting&&(identical(other.computerName, computerName) || other.computerName == computerName)&&(identical(other.app, app) || other.app == app)&&(identical(other.slow, slow) || other.slow == slow));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionOverlayBridgeRestarting&&(identical(other.computerName, computerName) || other.computerName == computerName)&&(identical(other.app, app) || other.app == app)&&(identical(other.step, step) || other.step == step));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,computerName,app,slow);
+    return Object.hash(runtimeType,computerName,app,step);
 }
 
 @override
 String toString() {
-    return 'ConnectionOverlayState.bridgeRestarting(computerName: $computerName, app: $app, slow: $slow)';
+    return 'ConnectionOverlayState.bridgeRestarting(computerName: $computerName, app: $app, step: $step)';
 }
 
 
@@ -286,7 +286,7 @@ abstract mixin class $ConnectionOverlayBridgeRestartingCopyWith<$Res> implements
   factory $ConnectionOverlayBridgeRestartingCopyWith(ConnectionOverlayBridgeRestarting value, $Res Function(ConnectionOverlayBridgeRestarting) _then) = _$ConnectionOverlayBridgeRestartingCopyWithImpl;
 @useResult
 $Res call({
- String computerName, RestartingApp app, bool slow
+ String computerName, RestartingApp app, BridgeRestartStep step
 });
 
 
@@ -303,12 +303,12 @@ class _$ConnectionOverlayBridgeRestartingCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionOverlayState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? computerName = null,Object? app = null,Object? slow = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? computerName = null,Object? app = null,Object? step = null,}) {
   return _then(ConnectionOverlayBridgeRestarting(
 computerName: null == computerName ? _self.computerName : computerName // ignore: cast_nullable_to_non_nullable
 as String,app: null == app ? _self.app : app // ignore: cast_nullable_to_non_nullable
-as RestartingApp,slow: null == slow ? _self.slow : slow // ignore: cast_nullable_to_non_nullable
-as bool,
+as RestartingApp,step: null == step ? _self.step : step // ignore: cast_nullable_to_non_nullable
+as BridgeRestartStep,
   ));
 }
 

@@ -1,7 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../../capabilities/server_connection/models/connection_status.dart";
-import "../../services/models/bridge_restart.dart";
+import "../../repositories/models/bridge_restart.dart";
 
 part "connection_overlay_state.freezed.dart";
 
@@ -39,11 +39,11 @@ sealed class ConnectionOverlayState with _$ConnectionOverlayState {
   const factory bridgeOffline() = ConnectionOverlayBridgeOffline;
 
   /// The bridge is offline because [computerName] restarts [app] into an
-  /// update this app asked for: a wait, not a disconnect. [slow] once it has
-  /// taken longer than a restart usually does.
+  /// update this app asked for: a wait, not a disconnect. [step] says how
+  /// long that has taken.
   const factory bridgeRestarting({
     required String computerName,
     required RestartingApp app,
-    required bool slow,
+    required BridgeRestartStep step,
   }) = ConnectionOverlayBridgeRestarting;
 }

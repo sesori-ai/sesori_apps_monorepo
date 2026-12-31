@@ -761,6 +761,31 @@
     "description": "Under This is taking longer than usual, for a command-line bridge restart that its service manager brings back.",
     "placeholders": {"computerName": {"type": "String"}}
   },
+  "connectionRestartNotBackTitle": "{computerName} hasn't come back since the restart",
+  "@connectionRestartNotBackTitle": {
+    "description": "Connection banner and waiting page when a restart into an update has not come back within five minutes.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
+  "connectionRestartNotBackDesktop": "The app can't see why from here. Open Sesori Desktop on {computerName} to check.",
+  "@connectionRestartNotBackDesktop": {
+    "description": "Under hasn't come back since the restart, for a Sesori Desktop restart.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
+  "connectionRestartNotBackBridge": "The app can't see why from here. Check the bridge on {computerName}.",
+  "@connectionRestartNotBackBridge": {
+    "description": "Under hasn't come back since the restart, for a command-line bridge restart.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
+  "connectionRestartNotBackDesktopShort": "{computerName} hasn't come back since the restart. Open Sesori Desktop there to check.",
+  "@connectionRestartNotBackDesktopShort": {
+    "description": "The desktop's one-line connection pill when a Sesori Desktop restart has not come back within five minutes.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
+  "connectionRestartNotBackBridgeShort": "{computerName} hasn't come back since the restart. Check the bridge there.",
+  "@connectionRestartNotBackBridgeShort": {
+    "description": "The desktop's one-line connection pill when a command-line bridge restart has not come back within five minutes.",
+    "placeholders": {"computerName": {"type": "String"}}
+  },
   "settingsTitle": "Settings",
   "settingsAccountSignedInWith": "Signed in with {provider}",
   "@settingsAccountSignedInWith": {

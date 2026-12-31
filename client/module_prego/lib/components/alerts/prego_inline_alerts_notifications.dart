@@ -172,7 +172,7 @@ class const PregoInlineAlertsNotifications({
         Expanded(
           child: Text(
             title,
-            maxLines: 1,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: prego.textTheme.textSm.medium.copyWith(color: colors.textPrimary),
           ),

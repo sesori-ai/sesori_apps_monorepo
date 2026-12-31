@@ -532,7 +532,7 @@ class const _PendingChatShell({
 }
 
 /// The paired computer is offline: which one and since when, a retry, and
-/// how to start it.
+/// how to start it. While it restarts into an update, this follows the restart.
 class const _OfflineStatus({super.key}) extends StatefulWidget {
   @override
   State<_OfflineStatus> createState() => _OfflineStatusState();
@@ -571,35 +571,54 @@ class _OfflineStatusState() extends State<_OfflineStatus> {
       BridgeIdentityNamed(:final bridge) => bridge,
       BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
     };
-    return _ChatStatus(
+    final restart = switch (context.watch<ConnectionOverlayCubit>().state) {
+      final ConnectionOverlayBridgeRestarting restart => restart,
+      ConnectionOverlayHidden() ||
+      ConnectionOverlayReconnecting() ||
+      ConnectionOverlayConnectionLost() ||
+      ConnectionOverlayBridgeOffline() => null,
+    };
+    final status = _ChatStatus(
+      key: ValueKey(restart?.step),
       children: [
-        ComputerOfflineHeading(bridge: bridge),
-        const SizedBox(height: PregoSpacing.sm),
-        Text(
-          loc.sesoriComputerOfflineBody,
-          textAlign: TextAlign.center,
-          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-        ),
-        const SizedBox(height: PregoSpacing.lg),
-        PregoButtonsSolid(
-          key: const Key("sesori-offline-retry"),
-          label: loc.sesoriRetry,
-          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-          size: PregoButtonsSolidSize.md,
-          fullWidth: false,
-          isLoading: _retrying,
-          onPressed: _retrying ? null : () => unawaited(_retry()),
-        ),
-        const SizedBox(height: PregoSpacing.xs),
-        PregoButtonsSolid(
-          key: const Key("sesori-offline-how-to-start"),
-          label: loc.sesoriComputerOfflineHowToStart,
-          hierarchy: PregoButtonsSolidHierarchy.tertiary,
-          size: PregoButtonsSolidSize.sm,
-          fullWidth: false,
-          onPressed: () => unawaited(showComputerOfflineHelp(context: context)),
-        ),
+        if (restart != null)
+          ComputerRestartStatus(computerName: restart.computerName, app: restart.app, step: restart.step)
+        else ...[
+          ComputerOfflineHeading(bridge: bridge),
+          const SizedBox(height: PregoSpacing.sm),
+          Text(
+            loc.sesoriComputerOfflineBody,
+            textAlign: TextAlign.center,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+        ],
+        // Nothing to press while a restart takes its usual time.
+        if (restart?.step != BridgeRestartStep.restarting) ...[
+          const SizedBox(height: PregoSpacing.lg),
+          PregoButtonsSolid(
+            key: const Key("sesori-offline-retry"),
+            label: loc.sesoriRetry,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.md,
+            fullWidth: false,
+            isLoading: _retrying,
+            onPressed: _retrying ? null : () => unawaited(_retry()),
+          ),
+          const SizedBox(height: PregoSpacing.xs),
+          PregoButtonsSolid(
+            key: const Key("sesori-offline-how-to-start"),
+            label: loc.sesoriComputerOfflineHowToStart,
+            hierarchy: PregoButtonsSolidHierarchy.tertiary,
+            size: PregoButtonsSolidSize.sm,
+            fullWidth: false,
+            onPressed: () => unawaited(showComputerOfflineHelp(context: context)),
+          ),
+        ],
       ],
+    );
+    return AnimatedSwitcher(
+      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+      child: status,
     );
   }
 }
@@ -634,7 +653,7 @@ class const _LoadFailedStatus({super.key}) extends StatelessWidget {
 }
 
 /// A short status centred in the chat, scrolling once it outgrows its room.
-class const _ChatStatus({required final List<Widget> children}) extends StatelessWidget {
+class const _ChatStatus({super.key, required final List<Widget> children}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
