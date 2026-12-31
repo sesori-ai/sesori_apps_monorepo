@@ -53,8 +53,7 @@ class ToolApprovalFilingListener({
       return;
     }
     _toolApprovals.todoStored(request: request, todoId: todo.id);
-    // The title names no secret, so the push can say it too.
-    await _inbox.announceApproval(todo: todo, pushTitle: request.title);
+    await _inbox.announceApproval(todo: todo);
   }
 
   Future<void> dispose() async {

@@ -1805,32 +1805,94 @@ void main() {
     expect(seen.toSet(), hasLength(5));
   });
 
-  test("an approval To-do keeps its title and pushes only its push title", () async {
-    final todo = await service.fileApproval(
-      asker: seo,
-      title: "Run a command with “API key”",
-      details: "Approve or deny it in an updated Sesori app.",
-      approval: const SesoriInboxApproval.secretRun(
-        command: "echo",
+  /// Snoozes [todo] until its time came; answers what its return pushes.
+  Future<List<InboxItemPush>> snoozedBack({required Todo todo}) async {
+    final reminders = <InboxItemPush>[];
+    final subscription = service.remindedItems.listen(reminders.add);
+    addTearDown(subscription.cancel);
+    await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: DateTime.utc(2026, 12, 8, 8));
+    await service.resolveDueSnoozes();
+    await pumpEventQueue();
+    return reminders;
+  }
+
+  for (final (kind, approval, wants) in [
+    (
+      "a secret run",
+      const SesoriInboxApproval.secretRun(
+        command: "deploy shop",
         folder: "/work",
         secretId: "sec-1",
-        secretTitle: "API key",
+        secretTitle: "Shop key",
         form: PageSecretForm.key,
         retention: PageSecretRetention.ephemeral,
         sessionId: "ses-1",
         sessionTitle: null,
-        reason: null,
+        reason: "The shop is down",
         timeOffer: null,
       ),
+      "wants to use a saved secret",
+    ),
+    (
+      "a secret save",
+      const SesoriInboxApproval.secretSave(
+        command: "print shop",
+        folder: "/work",
+        secretTitle: "Shop key",
+        retention: PageSecretRetention.ephemeral,
+        sessionId: "ses-1",
+        sessionTitle: null,
+      ),
+      "wants to save a command's output as a secret",
+    ),
+    (
+      "a tool group's request",
+      const SesoriInboxApproval.replyTokenCommand(command: "mint shop", sessionId: "ses-1", sessionTitle: null),
+      "wants to change how it replies on pull requests",
+    ),
+    ("an unknown request", const SesoriInboxApproval.unknown(), "needs your approval"),
+  ]) {
+    test("$kind pushes who asks and for what kind of thing, new and back from a snooze", () async {
+      final todo = await service.fileApproval(
+        asker: seo,
+        title: "Shop key for the shop",
+        details: "All about the shop",
+        approval: approval,
+      );
+      await pumpEventQueue();
+      expect(pushes, isEmpty, reason: "filing announces nothing");
+
+      await service.announceApproval(todo: todo);
+      final reminders = await snoozedBack(todo: todo);
+
+      expect(pushes.single.title, "${seo.name} $wants");
+      expect(reminders.single.title, "${seo.name} $wants");
+      expect((await todos.find(id: todo.id))?.title, "Shop key for the shop", reason: "the To-do keeps its title");
+    });
+  }
+
+  test("a request to set up an MCP server pushes Sesori and no server name, new and back from a snooze", () async {
+    final orchestrator = await agents.orchestratorOf(profileId: seo.profileId) ?? fail("the profile has one");
+    final (:todo, replacedIds: _) = await service.fileSetup(
+      orchestrator: orchestrator,
+      title: "Set up Shop",
+      details: "",
+      setup: const SesoriApprovalMcpServerSetup(
+        serverName: "Shop",
+        connection: McpServerSetupConnection.unknown(),
+        replaces: null,
+        access: McpServerSetupAccess.unknown(),
+        purpose: "The shop's orders",
+        why: "The shop needs it",
+      ),
+      replacedReason: "replaced",
     );
-    await pumpEventQueue();
-    expect(pushes, isEmpty, reason: "filing announces nothing");
 
-    await service.announceApproval(todo: todo, pushTitle: "An agent wants to run a command with a secret");
-    await pumpEventQueue();
+    await service.announceApproval(todo: todo);
+    final reminders = await snoozedBack(todo: todo);
 
-    expect(todo.title, "Run a command with “API key”");
-    expect(pushes.single.title, "An agent wants to run a command with a secret");
+    expect(pushes.single.title, "${orchestrator.name} wants to set up an MCP server");
+    expect(reminders.single.title, "${orchestrator.name} wants to set up an MCP server");
   });
 
   test("a Deny during the announcement is published, and a failed count still pushes", () async {
@@ -1850,13 +1912,13 @@ void main() {
       throw StateError("count failed");
     };
 
-    await service.announceApproval(todo: todo, pushTitle: "Use a new reply token command");
+    await service.announceApproval(todo: todo);
     await pumpEventQueue();
 
     expect(heard.single.todoId, todo.id);
     expect(heard.single.approval, approval);
     expect(heard.single.answer, const ApprovalDenied());
-    expect(pushes.single.title, "Use a new reply token command");
+    expect(pushes.single.title, "${seo.name} wants to change how it replies on pull requests");
     expect(await service.openApprovals(), isEmpty);
   });
 
@@ -1895,7 +1957,7 @@ void main() {
     );
     await db.close();
 
-    await service.announceApproval(todo: todo, pushTitle: "Use a new reply token command");
+    await service.announceApproval(todo: todo);
     expect(pushes, isEmpty);
   });
 

@@ -878,10 +878,8 @@ class InboxService({
   }
 
   /// Tells the user's devices of the approval To-do [todo] that was just
-  /// filed, the push saying [pushTitle] instead of its title, since it passes
-  /// the auth server unencrypted. Never throws: the user still finds the
-  /// To-do in the inbox.
-  Future<void> announceApproval({required Todo todo, required String pushTitle}) async {
+  /// filed. Never throws: the user still finds the To-do in the inbox.
+  Future<void> announceApproval({required Todo todo}) async {
     try {
       await _announce(
         profileId: todo.profileId,
@@ -889,7 +887,7 @@ class InboxService({
         kind: SesoriInboxItemKind.todo,
         itemId: todo.id,
         announcedAt: todo.announcedAt,
-        title: pushTitle,
+        title: await _pushTitleOf(todo: todo),
       );
     } on Object catch (error, stackTrace) {
       Log.w("Announcing approval To-do ${todo.id} failed", error, stackTrace);
@@ -1345,7 +1343,7 @@ class InboxService({
           kind: SesoriInboxItemKind.todo,
           itemId: todo.id,
           announcedAt: todo.announcedAt,
-          title: _reminderTitle(todo: todo),
+          title: await _pushTitleOf(todo: todo),
           priority: todo.priority,
         ),
     ];
@@ -1371,13 +1369,35 @@ class InboxService({
     }
   }
 
-  /// What [todo]'s reminder push shows: its title, or for an issue report
-  /// the generic [issueReportPushTitle], since the push passes the auth server
-  /// before the user approved the report.
-  static String _reminderTitle({required Todo todo}) => switch (todo.kind) {
+  /// What a push of [todo] shows, which passes the auth server unencrypted:
+  /// its title, but for an approval only who asks and for what kind of thing,
+  /// and for an issue report the generic [issueReportPushTitle].
+  Future<String> _pushTitleOf({required Todo todo}) async => switch (todo.kind) {
+    TodoApproval(:final approval) => _approvalPushTitle(
+      approval: approval,
+      askerName: await _askerName(todo: todo),
+    ),
     TodoIssueReport() => issueReportPushTitle,
-    TodoOrdinary() || TodoMcpSignIn() || TodoNotification() || TodoApproval() => todo.title,
+    TodoOrdinary() || TodoMcpSignIn() || TodoNotification() => todo.title,
   };
+
+  static String _approvalPushTitle({required SesoriInboxApproval approval, required String askerName}) =>
+      switch (approval) {
+        SesoriApprovalSecretRun() => "$askerName wants to use a saved secret",
+        SesoriApprovalSecretSave() => "$askerName wants to save a command's output as a secret",
+        SesoriApprovalMcpServerSetup() => "$askerName wants to set up an MCP server",
+        SesoriApprovalReplyTokenCommand() => "$askerName wants to change how it replies on pull requests",
+        SesoriApprovalUnknown() => "$askerName needs your approval",
+      };
+
+  /// The agent [todo] is for, or its profile's orchestrator.
+  Future<String> _askerName({required Todo todo}) async {
+    final asker = switch (todo.forAgentId) {
+      final agentId? => await _agents.agentById(agentId: agentId),
+      null => await _agents.orchestratorOf(profileId: todo.profileId),
+    };
+    return asker?.name ?? "An agent";
+  }
 
   /// The user submitted page [pageId] as they saw it at [revision]. Unlike an
   /// agent's page, required questions may be left unanswered. A page Sesori

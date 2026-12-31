@@ -541,7 +541,7 @@ class _FakeInbox() implements InboxService {
   }
 
   @override
-  Future<void> announceApproval({required Todo todo, required String pushTitle}) async {}
+  Future<void> announceApproval({required Todo todo}) async {}
 
   @override
   Future<bool> withdrawApproval({required String todoId, required String reason}) async {
