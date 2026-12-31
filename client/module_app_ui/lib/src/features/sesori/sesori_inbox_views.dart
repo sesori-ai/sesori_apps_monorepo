@@ -530,9 +530,9 @@ typedef _RowContent = ({
   List<String> labels,
 });
 
-/// A waiting item says when it was filed.
+/// A waiting item says when it was filed, or came back from its last snooze.
 _RowContent _openContent({required InboxOpenItem item, required AppLocalizations loc}) => (
-  time: item.createdAt,
+  time: item.arrivedAt,
   state: null,
   summary: _itemSummary(item: item, loc: loc),
   priority: _shownPriority(item: item),
@@ -625,7 +625,7 @@ SesoriInboxPriority? _shownPriority({required InboxOpenItem item}) {
 /// An item in the list: a glyph for its kind, its title, a one-line summary
 /// and its tags. An unread item has a red dot on its glyph and a bold title;
 /// one that changed since the user read it has an orange dot and an orange
-/// Updated tag instead. A waiting urgent or high item has a bar in its
+/// Updated tag instead, and one back from a snooze a tag that says so. A waiting urgent or high item has a bar in its
 /// priority's colour at its leading edge. Its time stands beside the title, or
 /// before the tags at large text sizes. The row opens the item.
 class const _InboxRow({
@@ -671,14 +671,15 @@ class const _InboxRow({
         issueReport ||
         approval ||
         labels.isNotEmpty ||
-        mark == InboxItemMark.changed;
+        mark == InboxItemMark.changed ||
+        mark == InboxItemMark.returned;
     final row = PregoGroupedRow(
       key: key,
       selectableText: true,
       icon: icon,
       iconDot: switch (mark) {
         InboxItemMark.none => null,
-        InboxItemMark.unread => prego.colors.fgErrorPrimary,
+        InboxItemMark.unread || InboxItemMark.returned => prego.colors.fgErrorPrimary,
         InboxItemMark.changed => _warningColors(context: context).shape,
       },
       title: Row(
@@ -697,7 +698,7 @@ class const _InboxRow({
               ),
               semanticsLabel: switch (mark) {
                 InboxItemMark.none => null,
-                InboxItemMark.unread => loc.sesoriInboxUnreadTitle(title),
+                InboxItemMark.unread || InboxItemMark.returned => loc.sesoriInboxUnreadTitle(title),
                 InboxItemMark.changed => loc.sesoriInboxUpdatedTitle(title),
               },
             ),
@@ -719,7 +720,7 @@ class const _InboxRow({
                 issueReport: issueReport,
                 approval: approval,
                 labels: labels,
-                changedSinceRead: mark == InboxItemMark.changed,
+                mark: mark,
               ),
             ),
         ],
@@ -750,8 +751,8 @@ class const _InboxRow({
 
 /// The [time] when it has no room beside the title, the item's [state] and
 /// [priority], when there is one, the bug report chip for an [issueReport] or
-/// the Approval tag for an [approval], the other [labels], then Updated in
-/// orange for one that changed since the user read it.
+/// the Approval tag for an [approval], that it is back from a snooze, the other
+/// [labels], then Updated in orange for one that changed since the user read it.
 class const _Tags({
   required final Widget? time,
   required final ({IconData? icon, String label})? state,
@@ -759,7 +760,7 @@ class const _Tags({
   required final bool issueReport,
   required final bool approval,
   required final List<String> labels,
-  required final bool changedSinceRead,
+  required final InboxItemMark mark,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
@@ -778,8 +779,15 @@ class const _Tags({
           accent: context.prego.colors.textDonePrimary,
         ),
       if (approval) PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
+      if (mark == InboxItemMark.returned)
+        PregoTag(
+          key: const Key("sesori-inbox-returned-tag"),
+          icon: TablerRegular.clock,
+          label: context.loc.sesoriInboxReturnedTag,
+          accent: null,
+        ),
       for (final label in labels) PregoTag(label: label, accent: null),
-      if (changedSinceRead)
+      if (mark == InboxItemMark.changed)
         PregoTag(
           label: context.loc.sesoriTodoUpdatedTag,
           accent: _warningColors(context: context).text,
@@ -1203,7 +1211,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   issueReport: issueReport != null,
                   approval: false,
                   labels: _todoTags(todo: todo, loc: loc),
-                  changedSinceRead: false,
+                  mark: InboxItemMark.none,
                 ),
               ),
               const SizedBox(height: PregoSpacing.md),

@@ -5955,6 +5955,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriInboxReturnedTag => 'Back from snooze';
+
+  @override
   String get sesoriTodoUpdatedTag => 'Updated';
 
   @override

@@ -91,6 +91,9 @@ enum InboxItemMark() {
 
   /// The user read it, and Sesori changed it since.
   changed,
+
+  /// Unread since it came back from a snooze, with no change after that.
+  returned,
 }
 
 extension InboxLoadedTodos on InboxLoaded {
@@ -102,8 +105,11 @@ extension InboxLoadedTodos on InboxLoaded {
   /// How [item] is marked in the list.
   InboxItemMark markOf({required InboxOpenItem item}) {
     if (!isUnread(item: item)) return InboxItemMark.none;
-    return switch ((item.lastReadAt, item.updatedAt)) {
-      (final lastReadAt?, final updatedAt?) when updatedAt >= lastReadAt => InboxItemMark.changed,
+    return switch ((item.lastReadAt, item.updatedAt, item.returnedAt)) {
+      (final lastReadAt, final updatedAt, final returnedAt?)
+          when returnedAt > (lastReadAt ?? 0) && returnedAt >= (updatedAt ?? 0) =>
+        InboxItemMark.returned,
+      (final lastReadAt?, final updatedAt?, _) when updatedAt >= lastReadAt => InboxItemMark.changed,
       _ => InboxItemMark.unread,
     };
   }
@@ -185,7 +191,7 @@ extension InboxLoadedTodos on InboxLoaded {
   }
 
   /// The waiting pages, the open To-dos and the agents' issue reports in one
-  /// list, newest filed first; a change keeps an item's place. Approvals are
+  /// list, the newest arrived first; a change keeps an item's place. Approvals are
   /// left out: the Inbox pins them on top. Snoozed items wait in [snoozedItems].
   List<InboxOpenItem> get openItems => [
     for (final item in _waitingItems)
@@ -294,15 +300,24 @@ sealed class const InboxOpenItem() {
     InboxOpenPage(:final page) => page.createdAt,
     InboxOpenTodo(:final todo) => todo.createdAt,
   };
+
+  /// When it last came back from a snooze, or null when it never did.
+  int? get returnedAt => switch (this) {
+    InboxOpenPage(:final page) => page.returnedAt,
+    InboxOpenTodo(:final todo) => todo.returnedAt,
+  };
+
+  /// When it arrived in the list: filed, or back from its last snooze.
+  int get arrivedAt => returnedAt ?? createdAt;
 }
 
 final class const InboxOpenPage({required final SesoriInboxPage page}) extends InboxOpenItem;
 
 final class const InboxOpenTodo({required final SesoriInboxTodo todo}) extends InboxOpenItem;
 
-/// The newest filed first; items filed together keep a fixed order by id.
+/// The newest arrived first; items that arrived together keep a fixed order by id.
 int _byNewest({required InboxOpenItem a, required InboxOpenItem b}) {
-  final byTime = b.createdAt.compareTo(a.createdAt);
+  final byTime = b.arrivedAt.compareTo(a.arrivedAt);
   return byTime != 0 ? byTime : a.id.compareTo(b.id);
 }
 
