@@ -632,16 +632,18 @@ class ApprovalRegistry({
     if (entry.method == _fileChangeMethod) {
       return [
         _changedFiles(params: entry.params),
-        if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
+        if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
       ].join("\n\n");
     }
     if (entry.method == _permissionsRequestMethod) {
       final access = _requestedAccess(requested: entry.params["permissions"]);
       return [
         access ?? "Codex didn't say which access it wants",
-        if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
-        // Matches the scopes that _permissionResponse answers with.
-        if (access != null) "This lasts until Codex finishes its answer. Always approve keeps it for this chat.",
+        if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
+        // Matches the scopes that _permissionResponse answers with. Codex keeps
+        // the longer one in memory, so it also ends when an idle thread is released.
+        if (access != null)
+          "This lasts until Codex finishes its answer. Always approve keeps it for this chat until Codex restarts.",
       ].join("\n\n");
     }
     final command = entry.params["command"];
@@ -654,7 +656,7 @@ class ApprovalRegistry({
     return [
       markdownCodeBlock(text: command),
       if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: _oneLine(text: cwd))}",
-      if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
+      if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
     ].join("\n\n");
   }
 
