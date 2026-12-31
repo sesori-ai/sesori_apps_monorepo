@@ -11,6 +11,7 @@ extension LoginFailedReasonLocalization on LoginFailedReason {
     LoginFailedReason.appleIdTokenMissing => loc.appleIdTokenMissing,
     LoginFailedReason.emailRequired => loc.emailRequired,
     LoginFailedReason.passwordRequired => loc.passwordRequired,
+    LoginFailedReason.serverUnreachable => loc.loginServerUnreachable,
     LoginFailedReason.unknown => loc.loginError,
   };
 }

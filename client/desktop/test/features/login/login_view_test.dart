@@ -249,8 +249,13 @@ void main() {
         "Authentication failed",
         "Sign in failed. Please try again.",
       ),
+      (
+        const LoginState.failed(reason: LoginFailedReason.serverUnreachable),
+        "Authentication failed",
+        "Couldn't reach Sesori. Check your connection and try again.",
+      ),
     ]) {
-      testWidgets("“$title” shows above the re-enabled buttons without moving them", (tester) async {
+      testWidgets("“$title: $message” shows above the re-enabled buttons without moving them", (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpLogin(tester, state: const LoginState.idle());
         final github = find.widgetWithText(PregoButtonsSolid, "Continue with GitHub");

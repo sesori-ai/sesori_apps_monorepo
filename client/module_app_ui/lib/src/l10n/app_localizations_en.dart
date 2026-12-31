@@ -2894,6 +2894,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginError => 'Sign in failed. Please try again.';
 
   @override
+  String get loginServerUnreachable => 'Couldn\'t reach Sesori. Check your connection and try again.';
+
+  @override
   String get loginAuthenticating => 'Signing in...';
 
   @override

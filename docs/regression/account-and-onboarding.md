@@ -24,6 +24,8 @@ participates.
   skip the ring and field and hear the capitalised lines in plain case.
 - Every sign-in option the build offers reaches an authenticated session; failure
   gives a typed recoverable reason, and leaving the app mid sign-in is not terminal.
+- A sign-in whose request never got an answer (no connection) says "Couldn't reach Sesori. Check your connection and
+  try again." on phone and desktop. An error answer from the server keeps "Sign in failed. Please try again."
 - While a browser sign-in waits, a failed request to the login server is tried
   again until the sign-in's time is up. An app or desktop restarted in the
   meantime shows the same waiting sign-in again, without opening the browser,
