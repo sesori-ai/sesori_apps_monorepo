@@ -327,7 +327,9 @@ void main() {
       await fill(tester);
       await tester.ensureVisible(find.byKey(_cancel));
       await tester.pumpAndSettle();
-      List<Rect> places() => [for (final key in [_address, _key, _add, _cancel]) tester.getRect(find.byKey(key))];
+      List<Rect> places() => [
+        for (final key in [_address, _key, _add, _cancel]) tester.getRect(find.byKey(key)),
+      ];
       final sentence = find.byKey(const Key("add-mcp-server-problem-key"));
       double opacityOf(Finder finder) => tester
           .widget<AnimatedOpacity>(find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)).first)
