@@ -126,6 +126,7 @@ void main() {
 
   void searchFails() => when(
     () => repository.searchSession(
+      computer: any(named: "computer"),
       sessionId: "s1",
       query: any(named: "query"),
       author: null,
@@ -498,6 +499,7 @@ void main() {
       testWidgets("moves no row of $count prompts", (tester) async {
         when(
           () => repository.getPromptPage(
+            computer: any(named: "computer"),
             sessionId: "s1",
             position: any(named: "position"),
             limit: PromptPagesCubit.pageSize,
@@ -527,6 +529,7 @@ void main() {
       final newer = Completer<SessionPromptPageResult>();
       when(
         () => repository.getPromptPage(
+          computer: any(named: "computer"),
           sessionId: "s1",
           position: any(named: "position"),
           limit: PromptPagesCubit.pageSize,
