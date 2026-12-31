@@ -33,6 +33,10 @@ final class VoiceSurface({
   /// What it shows now, or null once it takes no words.
   VoiceRound? get round => _isOpen ? _round() : null;
 
+  /// What [item] shows now, also once this opening takes no words, or null when
+  /// it is no longer open.
+  VoiceRound? get itemRound => _round();
+
   /// From here on it takes no words.
   void close() => _isOpen = false;
 

@@ -233,6 +233,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
 - When the user leaves a page and opens it again before the words arrive, the field they were spoken for shows
   "Transcribing..." and takes them, and one recording saved there waits in it with Retry and Discard. If the page
   changed or began a new round since the user started to speak, "Copy text" offers the words instead.
+- The offer says "This page has changed. What you said wasn't added.", or "This To-do has changed. …", while the item is
+  still open, and "This is already closed. What you said wasn't added." only once it isn't.
 - After a switch to another computer the offer says "This is on another computer now. What you said wasn't added."
 - Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
   gone, as in a closed Refine sheet, "Recording saved" shows the same two above the app, which moves down for it, so it

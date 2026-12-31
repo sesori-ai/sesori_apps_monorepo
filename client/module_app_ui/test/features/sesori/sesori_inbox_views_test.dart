@@ -2057,6 +2057,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(notes["dns"], "Added it");
       expect(find.text("Copy text"), findsOneWidget);
+      expect(find.text("This To-do has changed. What you said wasn't added."), findsOneWidget);
     });
 
     Future<void> openAgain(WidgetTester tester, {required NavigatorState navigator}) async {
@@ -2100,6 +2101,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(notes["dns"], "Added it");
       expect(find.text("Copy text"), findsOneWidget);
+      expect(find.text("This To-do has changed. What you said wasn't added."), findsOneWidget);
     });
   });
 
