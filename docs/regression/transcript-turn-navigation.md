@@ -219,6 +219,11 @@ stored or sent to the bridge.
   searched the line gives way to the filter and the full matches cross-fade in
   by themselves, but only once the user has let go of the list and it rests.
   Matches that turn out the same stay where they are.
+- A found message shows its words from its own start when the match ends within
+  its first 60 characters, else from a whole word up to 34 characters before the
+  match, behind a "…" without a space. Text without spaces is cut anywhere. The
+  match itself always shows, at the largest text size too. The bridge and the app
+  cut alike (`promptExcerpt`).
 - The search opens from "Search", the first row of the three-dot menu in the
   phone's header, on any tab and always over the chat, and from the search
   button beside the panel's in the computer's toolbar. Both are there only

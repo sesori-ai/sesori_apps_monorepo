@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart" show SessionSearchAuthor, Sess
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "fitted_excerpt_lead.dart";
 import "prompt_day_header.dart";
 import "prompt_pages_list.dart";
 
@@ -177,6 +178,9 @@ class _MessageSearchReaderState() extends State<MessageSearchReader> {
   );
 }
 
+/// The most lines a found message's words take.
+const _kExcerptLines = 2;
+
 /// One found message: who wrote it and when, over the words around the match.
 class const _ResultRow({
   super.key,
@@ -199,6 +203,12 @@ class const _ResultRow({
       null => null,
     };
     final excerpt = match.excerpt;
+    final excerptStyle = prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary);
+    final matchStyle = TextStyle(
+      color: colors.textPrimary,
+      fontWeight: FontWeight.w600,
+      backgroundColor: colors.bgBrandSecondary,
+    );
     // The row is a control: a page drag selects around it, never its text.
     return SelectionContainer.disabled(
       child: Semantics(
@@ -236,24 +246,29 @@ class const _ResultRow({
                       Text(time, style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary)),
                   ],
                 ),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: excerpt.before),
-                      TextSpan(
-                        text: excerpt.match,
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                          backgroundColor: colors.bgBrandSecondary,
+                LayoutBuilder(
+                  builder: (context, constraints) => Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: excerptLeadWithin(
+                            context: context,
+                            before: excerpt.before,
+                            match: excerpt.match,
+                            style: excerptStyle,
+                            matchStyle: matchStyle,
+                            maxWidth: constraints.maxWidth,
+                            maxLines: _kExcerptLines,
+                          ),
                         ),
-                      ),
-                      TextSpan(text: excerpt.after),
-                    ],
+                        TextSpan(text: excerpt.match, style: matchStyle),
+                        TextSpan(text: excerpt.after),
+                      ],
+                    ),
+                    maxLines: _kExcerptLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: excerptStyle,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
                 ),
               ],
             ),
