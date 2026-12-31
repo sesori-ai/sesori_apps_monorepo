@@ -117,7 +117,7 @@ void main() {
               {"type": "diff", "path": "/w/b"},
             ],
           },
-          ["Edit", "/w/a"],
+          ["Edit", "/w/a", "/w/b"],
         ),
         (
           {
@@ -127,6 +127,15 @@ void main() {
           },
           ["npm test"],
         ),
+        (
+          {
+            "title": "Edit /w/a\n/w/b",
+            "kind": "edit",
+            "locations": at(["/w/a\n/w/b"]),
+          },
+          ["Edit /w/a", "  /w/b"],
+        ),
+        ({"title": "cd /w\nls", "kind": "execute"}, ["cd /w", "ls"]),
         (
           {
             "title": "Think",

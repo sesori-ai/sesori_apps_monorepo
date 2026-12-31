@@ -326,23 +326,26 @@ class AcpApprovalRegistry({
       description: subject == null
           ? "permission requested"
           : markdownCodeBlock(
-              text: [subject, ..._unnamedPaths(toolCall: toolCall, title: subject)].join("\n"),
+              text: [
+                toolCall["kind"] == "execute" ? subject : subject.replaceAll("\n", "\n  "),
+                ..._unnamedPaths(toolCall: toolCall, title: subject),
+              ].join("\n"),
             ),
     );
   }
 
   /// The files and folders of [toolCall] that [title] doesn't name in full.
   /// None for a command, where a line below would read as part of it. Later
-  /// lines of a path are indented, so they can't pass for another path.
+  /// lines of a path, here and in the title, are indented, so they can't pass
+  /// for another path.
   Iterable<String> _unnamedPaths({required Map<String, dynamic> toolCall, required String title}) {
     if (toolCall["kind"] == "execute") return const [];
     Set<String> pathsOf(Object? entries) => {
       if (entries is List)
         for (final entry in entries) ?_str(_asMap(entry)?["path"]),
     };
-    final located = pathsOf(toolCall["locations"]);
     // Only an ACP diff has a path in its content.
-    return (located.isEmpty ? pathsOf(toolCall["content"]) : located)
+    return {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}
         .where((path) => !RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])").hasMatch(title))
         .map((path) => path.replaceAll("\n", "\n  "));
   }
