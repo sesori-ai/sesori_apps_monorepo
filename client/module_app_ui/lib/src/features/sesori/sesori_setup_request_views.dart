@@ -411,6 +411,7 @@ class _SetupFormState() extends State<_SetupForm> {
                       size: PregoButtonsSolidSize.lg,
                       fullWidth: true,
                       labelWraps: true,
+                      labelColor: prego.colors.textPrimary,
                       onPressed: context.read<McpServerSetupCubit>().cancel,
                     )
                   : PregoButtonsSolid(
@@ -420,6 +421,7 @@ class _SetupFormState() extends State<_SetupForm> {
                       size: PregoButtonsSolidSize.lg,
                       fullWidth: true,
                       labelWraps: true,
+                      labelColor: prego.colors.textPrimary,
                       isLoading: state is McpServerSetupDeclining,
                       onPressed: isEditing && blocked == null ? _decline : null,
                     ),
