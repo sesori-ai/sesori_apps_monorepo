@@ -641,7 +641,8 @@ output; it adds no gap beyond the command sources listed here.
 | Hermes | Implemented: the command Hermes puts after `$ ` in a call titled `terminal: …`, live and replay. The output is taken out of Hermes's `terminal result` frame; one it doesn't know is shown as it came. Hermes itself cuts long output to about 500 characters. Verified live on 2026-12-31 on `1.0.8` and `1.1.2` with a scripted model. |
 | OMP | Implemented: `rawInput.command` of a call titled `$ …`, live and replay. The output comes from `rawOutput`, because OMP's content repeats the command and the output. Verified live on 2026-12-31 on `19.8.6` and `17.2.13` with a scripted model. |
 | Cursor | Implemented: `rawInput.command`, which only its shell tool sends, live and replay. The output comes from `rawOutput`. Cursor reports every call as completed, so a nonzero exit code, or no `rawOutput` at all (a refused command), is mapped to failed. Verified live on 2026-12-31 on `2026.12.15`. |
-| DeepSeek, Copilot | Not implemented / command source not yet verified. Existing execute permission/kind or launch-command fixtures do not establish session shell-command provenance. This does **not** mean not supported by the harness. |
+| DeepSeek | Implemented: the title of an `execute` call, which is the whole command, live and replay. A refusal's reason is shown without the Markdown fence DeepSeek puts around it. The adapter doesn't pass on a command's exit code, so one that ran and failed shows as finished, with its output. Verified live on 2026-12-31 on adapter `0.3.1` with a scripted model. |
+| Copilot | Not implemented / command source not yet verified. Existing execute permission/kind or launch-command fixtures do not establish session shell-command provenance. This does **not** mean not supported by the harness. |
 
 Generic ACP does not infer commands from titles, execute kinds, arbitrary content,
 or command-shaped inputs. Adapter command evidence merges through the same live

@@ -374,6 +374,8 @@ sub-agent parts.
   A Cursor shell step shows its command and output, live and after a bridge
   restart. One that exits with an error shows as failed with its output or exit
   code, a refused one as failed without a reason, which Cursor doesn't send.
+  A DeepSeek shell step shows its command and output, and a refused one
+  DeepSeek's reason as plain text, live and after a bridge restart.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.

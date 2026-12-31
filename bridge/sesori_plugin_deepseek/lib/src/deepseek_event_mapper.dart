@@ -33,6 +33,20 @@ class DeepSeekEventMapper({
     _ => null,
   };
 
+  /// DeepSeek Harness titles a shell call with its whole command. The other
+  /// `execute` call, a code program, has its description there and its code in
+  /// `rawInput`; a background command repeats the command in `rawInput`.
+  @override
+  String? shellCommandForToolUpdate({required Map<String, dynamic> update}) => switch (update) {
+    {"kind": "execute", "title": final String title} when (update["rawInput"] ?? title) == title =>
+      title.trim().isEmpty ? null : title,
+    _ => null,
+  };
+
+  /// The Markdown fence DeepSeek Harness puts around the text of a refused,
+  /// unstartable or background shell command.
+  static final RegExp _consoleFence = RegExp(r"^```console\n(.*)\n```$", dotAll: true);
+
   /// Message-id prefix the adapter (0.2.4+) gives a turn's content-refusal
   /// explanation, live and on history replay.
   static const String _refusalMessageIdPrefix = "deepseek-refusal-";
@@ -42,19 +56,47 @@ class DeepSeekEventMapper({
   /// followed by the provider's explanation.
   static const String _contentRefusalText = "DeepSeek refused to answer under its content safety review";
 
+  @override
+  Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) => switch (params["update"]) {
+    {"sessionUpdate": "agent_message_chunk", "messageId": final String messageId}
+        when messageId.startsWith(_refusalMessageIdPrefix) =>
+      _withoutMessageId(params: params),
+    {
+      "sessionUpdate": "tool_call_update",
+      "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
+    } =>
+      _withoutConsoleFence(params: params, text: text),
+    _ => params,
+  };
+
   /// Drops the message id from the adapter's content-refusal explanation.
   ///
   /// The shared mapper and the history loader read only id-less assistant text
   /// as a halt notice, because an identified message may still grow. The
   /// adapter sends this explanation as one complete chunk under its own id and
   /// then ends the prompt with `refusal`, so nothing can join it.
-  @override
-  Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) {
+  Map<String, dynamic> _withoutMessageId({required Map<String, dynamic> params}) {
     final update = params["update"];
-    if (update is! Map || update["sessionUpdate"] != "agent_message_chunk") return params;
-    final messageId = update["messageId"];
-    if (messageId is! String || !messageId.startsWith(_refusalMessageIdPrefix)) return params;
+    if (update is! Map) return params;
     return {...params, "update": Map<String, dynamic>.of(update.cast<String, dynamic>())..remove("messageId")};
+  }
+
+  Map<String, dynamic> _withoutConsoleFence({required Map<String, dynamic> params, required String text}) {
+    final update = params["update"];
+    final plain = _consoleFence.firstMatch(text)?.group(1);
+    if (update is! Map || plain == null) return params;
+    return {
+      ...params,
+      "update": {
+        ...update.cast<String, dynamic>(),
+        "content": [
+          {
+            "type": "content",
+            "content": {"type": "text", "text": plain},
+          },
+        ],
+      },
+    };
   }
 
   /// Shows a content refusal as a failed-turn notice, live and after reload.
