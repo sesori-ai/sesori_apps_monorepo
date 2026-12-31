@@ -420,9 +420,10 @@ provided" instead of the fields. The key field, on phone and desktop:
   that may use it do so without asking until the time is up. All three succeed when the secret is already gone.
 - A secret allowed for a time asks again once the time is up; a command already running goes on. The time is cut to the
   life of a secret deleted after a day, runs on while the computer sleeps, survives a bridge restart for a persistent
-  secret, follows its agent to a new conversation, and covers script duties. Clearing always allow ends it early. Once
-  over it stays over, whatever the computer's clock says later, and it ends when the clock is more than a minute before
-  its start or the secret's last use. A permission that can't be read or saved asks.
+  secret, follows its agent to a new conversation, and covers script duties. Clearing always allow ends it early. A
+  time the bridge saw as over, at a command or in the list, stays over when the computer's clock is set back; a time
+  also ends when the clock is more than a minute before its start or the secret's last use. A permission that can't be
+  read asks. A change that can't be saved fails and changes nothing.
 - A persistent secret (Windows, and macOS signed releases) keeps its value in the OS secret store and the rest in the
   bridge database. On macOS that is the login keychain (generic password, service `sesori-secrets:<scope>`, label
   "Sesori secret"); on Windows, Credential Manager (generic credential `sesori-secret:<scope>:<id>`, comment "Sesori

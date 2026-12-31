@@ -455,21 +455,57 @@ void main() {
         expect(await runs(agentId: "a", time: start.add(const Duration(hours: 1))), isFalse);
       });
 
-      test("asks when the permission can't be saved or read", () async {
+      test("asks when the permission can't be read", () async {
         await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
         await database.customStatement("UPDATE persistent_secrets SET time_permissions_json = '{\"byAgentId\": 1}'");
         seeded = await loadTestSecrets(database: database, storage: storage);
         addTearDown(seeded.service.dispose);
         expect(await runs(agentId: "a", time: start), isFalse);
+      });
 
-        await database.customStatement(
+      group("while the database refuses writes", () {
+        Future<void> refuseWrites() => database.customStatement(
           "CREATE TRIGGER fail BEFORE UPDATE ON persistent_secrets BEGIN SELECT RAISE(ABORT, 'disk full'); END",
         );
-        await expectLater(
-          allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1)),
-          throwsA(anything),
-        );
-        expect(await runs(agentId: "a", time: start), isFalse);
+
+        test("a revoke fails and changes nothing, before and after a restart", () async {
+          for (final alwaysAllowed in [true, false]) {
+            await database.customStatement("DROP TRIGGER IF EXISTS fail");
+            if (alwaysAllowed) {
+              await seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: true);
+            } else {
+              await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+            }
+            await refuseWrites();
+
+            await expectLater(
+              seeded.service.setAlwaysAllowed(id: "key", alwaysAllowed: false),
+              throwsA(anything),
+            );
+            expect(await runs(agentId: "a", time: start), isTrue);
+            final restarted = await loadTestSecrets(database: database, storage: storage);
+            addTearDown(restarted.service.dispose);
+            for (final service in [seeded.service, restarted.service]) {
+              expect(
+                service
+                    .summaries(
+                      users: {
+                        "key": [_agent(id: "a", name: "Orders")],
+                      },
+                    )
+                    .single
+                    .permission,
+                alwaysAllowed ? isA<SesoriSecretAlwaysAllowed>() : isA<SesoriSecretAllowedForTime>(),
+              );
+            }
+          }
+        });
+
+        test("a time that is over still runs nothing", () async {
+          await allow(id: "key", agentIds: {"a"}, duration: const Duration(hours: 1));
+          await refuseWrites();
+          expect(await runs(agentId: "a", time: start.add(const Duration(hours: 2))), isFalse);
+        });
       });
     });
   });

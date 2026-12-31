@@ -223,20 +223,21 @@ class SecretService({
   /// [id], may run with it now without asking the user.
   Future<bool> runsWithoutAsking({required String id, required String agentId}) async {
     await endOverTimes(id: id);
-    return switch (find(id: id)?.permission) {
+    final secret = find(id: id);
+    return switch (secret?.permission) {
       null => false,
       SecretAlwaysAllowed() => true,
       SecretAsks(:final times) => switch (times[agentId]) {
         null => false,
-        SecretTimePermission(:final endedAt) => endedAt == null,
+        // Asked again here, as the end may not have been saved.
+        final time => time.endedAt == null && !_isOver(time: time, lastUsedAt: secret?.lastUsedAt),
       },
     };
   }
 
-  /// Ends the time permissions of the secret [id] that the computer's clock
-  /// says are over, for good: a clock moved back later starts none again. One
-  /// whose start or whose secret's last use lies ahead of the clock ends too,
-  /// as the clock moved back and its time can't be told any more.
+  /// Marks the time permissions of the secret [id] that are over as ended, so
+  /// a clock moved back later starts none again. A failed write is logged, as
+  /// an over time runs nothing either way.
   Future<void> endOverTimes({required String id}) async {
     final secret = find(id: id);
     if (secret == null) return;
@@ -244,23 +245,35 @@ class SecretService({
       SecretAlwaysAllowed() => const <String, SecretTimePermission>{},
       SecretAsks(:final times) => times,
     };
+    bool endsNow({required SecretTimePermission time}) =>
+        time.endedAt == null && _isOver(time: time, lastUsedAt: secret.lastUsedAt);
+    if (!times.values.any((time) => endsNow(time: time))) return;
+    final now = clock.now().millisecondsSinceEpoch;
+    try {
+      await _setPermission(
+        id: id,
+        permission: SecretAsks(
+          times: {
+            for (final MapEntry(key: agentId, value: time) in times.entries)
+              agentId: endsNow(time: time) ? time.copyWith(endedAt: min(now, time.until)) : time,
+          },
+        ),
+      );
+      Log.i("A time permission for secret $id ended");
+    } on Object catch (error, stackTrace) {
+      Log.w("Marking a time permission for secret $id as ended failed", error, stackTrace);
+    }
+  }
+
+  /// Whether the computer's clock says [time] is over: past its end, or so far
+  /// before its start or the secret's last use, [lastUsedAt], that the clock
+  /// moved back and the time left can't be told.
+  static bool _isOver({required SecretTimePermission time, required DateTime? lastUsedAt}) {
     final now = clock.now().millisecondsSinceEpoch;
     final latest = now + _clockTolerance.inMilliseconds;
-    final lastUsedAt = secret.lastUsedAt?.millisecondsSinceEpoch;
-    final clockMovedBack = lastUsedAt != null && lastUsedAt > latest;
-    bool isOver({required SecretTimePermission time}) =>
-        time.endedAt == null && (now >= time.until || time.from > latest || clockMovedBack);
-    if (!times.values.any((time) => isOver(time: time))) return;
-    Log.i("A time permission for secret $id ended");
-    await _setPermission(
-      id: id,
-      permission: SecretAsks(
-        times: {
-          for (final MapEntry(key: agentId, value: time) in times.entries)
-            agentId: isOver(time: time) ? time.copyWith(endedAt: min(now, time.until)) : time,
-        },
-      ),
-    );
+    return now >= time.until ||
+        time.from > latest ||
+        (lastUsedAt != null && lastUsedAt.millisecondsSinceEpoch > latest);
   }
 
   /// Lets the agents [agentIds] use the secret [id] without asking for

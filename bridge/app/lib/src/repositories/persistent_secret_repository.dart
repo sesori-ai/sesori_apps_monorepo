@@ -136,23 +136,13 @@ class PersistentSecretRepository._({
   }
 
   /// Sets which runs with the secret [id] go ahead without asking, changing
-  /// nothing else. Does nothing once that secret is gone.
-  ///
-  /// Memory changes before the row, so of two changes the later one also ends
-  /// up stored. When the write fails, the secret asks until a restart.
+  /// nothing else. Does nothing once that secret is gone. When the write
+  /// fails, nothing changes.
   Future<void> setPermission({required String id, required SecretPermission permission}) async {
-    final secret = _secrets[id];
-    if (secret == null) return;
-    _secrets[id] = secret.withPermission(permission: permission);
+    if (!_secrets.containsKey(id)) return;
     final (:alwaysAllowed, :timePermissionsJson) = _permissionRow(permission: permission);
-    try {
-      await _dao.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
-    } on Object {
-      if (_secrets[id] case final secret?) {
-        _secrets[id] = secret.withPermission(permission: const SecretAsks(times: {}));
-      }
-      rethrow;
-    }
+    await _dao.setPermission(id: id, alwaysAllowed: alwaysAllowed, timePermissionsJson: timePermissionsJson);
+    if (_secrets[id] case final secret?) _secrets[id] = secret.withPermission(permission: permission);
   }
 
   /// Names the secret [id] [title] and sets its [note], changing nothing
