@@ -154,6 +154,37 @@ void main() {
   // The selection keeps a row alive when it scrolls away. The row still
   // rebuilds there, and a streamed paragraph with an inline link sorts its
   // pieces by where they are laid out, so the list lays that row out too.
+  testWidgets("rows joining below an old part leave its rows still above tall bottom controls", (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Future<void> pumpList({required int joined}) => tester.pumpWidget(
+      MaterialApp(
+        home: TranscriptBottomInset(
+          inset: 400,
+          child: TranscriptLaidOutListView(
+            reverse: true,
+            controller: controller,
+            itemCount: 60 + joined,
+            findChildIndexCallback: (key) => key is ValueKey<int> ? key.value + joined : null,
+            onLaidOut: () {},
+            detached: () => true,
+            rowsLeaving: () => false,
+            onCarriedToNewestEnd: () {},
+            continuesBelow: true,
+            itemBuilder: (context, index) => SizedBox(key: ValueKey(index - joined), height: 30),
+          ),
+        ),
+      ),
+    );
+
+    await pumpList(joined: 0);
+    final top = tester.getTopLeft(find.byKey(const ValueKey(0))).dy;
+    await pumpList(joined: 50);
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.byKey(const ValueKey(0))).dy, moreOrLessEquals(top));
+    expect(find.byKey(const ValueKey(-1)), findsOneWidget);
+  });
+
   testWidgets("a row the selection keeps alive off screen lays out a streamed paragraph with a link", (tester) async {
     final streamed = ValueNotifier(false);
     addTearDown(streamed.dispose);
