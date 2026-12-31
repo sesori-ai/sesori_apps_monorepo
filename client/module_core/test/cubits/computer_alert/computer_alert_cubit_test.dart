@@ -48,6 +48,8 @@ void main() {
           alerts.add(linked);
         case RemovedComputerAlert():
           fail("no computer was left");
+        case DroppedCheckInsAlert():
+          fail("no check-in change was dropped");
       }
     });
     for (final bridges in lists) {

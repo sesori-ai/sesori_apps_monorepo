@@ -19,5 +19,6 @@ final class const LinkedComputerAlert({
 final class const RemovedComputerAlert({required final String? name}) extends ComputerAlert;
 
 /// A change to the check-in settings that was not saved, for example because
-/// the app moved to another computer right after it.
-final class DroppedCheckInsAlert() extends ComputerAlert;
+/// the app moved to another computer right after it. [number] counts them, so each
+/// is announced.
+final class const DroppedCheckInsAlert({required final int number}) extends ComputerAlert;

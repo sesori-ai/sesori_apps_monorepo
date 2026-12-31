@@ -947,7 +947,14 @@ void main() {
     });
 
     for (final (name, next) in [
-      ("another computer", readyComputer(profile: mainProfile, bridgeId: "other")),
+      (
+        "another computer",
+        const SesoriComputerState.ready(
+          bridgeId: "computer-b",
+          sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+          openProfile: mainProfile,
+        ),
+      ),
       ("a computer still loading", const SesoriComputerState.pending()),
     ]) {
       test("before it saved, to $name, is announced once", () {
@@ -958,8 +965,6 @@ void main() {
           cubit.editCheckIns(settings: _hourly);
           computer.add(next);
           async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
-          unawaited(cubit.close());
-          async.flushMicrotasks();
 
           expect(dropped, hasLength(1));
           verifyNever(

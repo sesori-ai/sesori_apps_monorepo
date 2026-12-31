@@ -31,13 +31,16 @@ class ComputerAlertCubit({
   late final StreamSubscription<String?> _leftSubscription;
   late final StreamSubscription<void> _droppedCheckInsSubscription;
   Set<String> _knownIds = const {};
+  int _droppedCheckIns = 0;
 
   this : super(null) {
     _knownIds = _idsOf(bridges: _registeredBridgesService.bridges.value);
     // skip(1): the replayed current list is already known.
     _bridgesSubscription = _registeredBridgesService.bridges.skip(1).listen(_onBridges);
     _leftSubscription = selectedComputerService.leftGone.listen((name) => emit(RemovedComputerAlert(name: name)));
-    _droppedCheckInsSubscription = bridgeSettingsService.droppedCheckIns.listen((_) => emit(DroppedCheckInsAlert()));
+    _droppedCheckInsSubscription = bridgeSettingsService.droppedCheckIns.listen(
+      (_) => emit(DroppedCheckInsAlert(number: ++_droppedCheckIns)),
+    );
   }
 
   void _onBridges(List<BridgeSummary> bridges) {
