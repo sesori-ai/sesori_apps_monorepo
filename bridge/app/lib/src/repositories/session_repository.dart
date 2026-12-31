@@ -1130,9 +1130,9 @@ class SessionRepository({
     final described = await _runtime.useIfActive(
       pluginId: pluginId,
       operation: SessionOperation.getSessionStatuses,
-      body: (plugin, _) async => switch (plugin) {
-        final SubAgentResumePluginApi api => describe(api: api),
-        _ => describe(api: null),
+      body: (plugin, _) async {
+        if (plugin case final SubAgentResumePluginApi api) return describe(api: api);
+        return null;
       },
     );
     return described ?? describe(api: null);
