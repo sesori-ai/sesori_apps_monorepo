@@ -55,6 +55,7 @@ SesoriInboxTodo _setup({
   readAt: null,
   snoozedUntil: null,
   handedOverAt: null,
+  returnedAt: null,
   result: null,
 );
 
