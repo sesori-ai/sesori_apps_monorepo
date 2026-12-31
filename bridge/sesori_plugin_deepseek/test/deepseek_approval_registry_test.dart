@@ -186,7 +186,7 @@ void main() {
       return (asked.tool, asked.description);
     }
 
-    const unsure = ("tool", "DeepSeek didn't say what it wants to run");
+    const unsure = ("tool", "    DeepSeek didn't say what it wants to run");
 
     test("the whole command, as a code block", () {
       shell(id: "call-1", command: "echo *a* &&\n  rm __b__");

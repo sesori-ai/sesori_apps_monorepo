@@ -63,8 +63,7 @@ class DeepSeekApprovalRegistry({
     _ => null,
   };
 
-  /// Adds what the step does to the request, in a Markdown code block so that
-  /// it shows exactly as it is.
+  /// Adds what the step does to the request.
   @override
   void handleRequest(AcpServerRequest request) {
     if (request.method == AcpMethods.sessionRequestPermission) {
@@ -83,9 +82,7 @@ class DeepSeekApprovalRegistry({
               "toolCall": {
                 ...toolCall,
                 "kind": ?step?.kind,
-                "title": step == null
-                    ? "DeepSeek didn't say what it wants to run"
-                    : step.subject.split("\n").map((line) => "    $line").join("\n"),
+                "title": step?.subject ?? "DeepSeek didn't say what it wants to run",
               },
             },
           ),
