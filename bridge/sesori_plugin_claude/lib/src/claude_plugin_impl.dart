@@ -1335,6 +1335,7 @@ final class ClaudePlugin({
 
   void _handleProcessEvent(ClaudeSessionProcessEvent event) {
     if (event is ClaudeSessionProcessExited) {
+      if (!event.interrupted) _addMapped(_eventDispatcher.takeCutOffReply(sessionId: event.sessionId));
       // Sub-agents live only inside the resident process.
       _addMapped(_eventDispatcher.cancelTasks(sessionId: event.sessionId));
       return;

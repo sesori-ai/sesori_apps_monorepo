@@ -18,8 +18,8 @@ import "session_notice_service.dart";
 /// orchestrator or agent left running; a shared harness server (OpenCode 2)
 /// may keep them running. Each member that is not paused and has open work,
 /// or a turn of its own or of one of its sub-agents that the restart cut off,
-/// gets one notice, after its turn, to relaunch the work that stopped and
-/// continue. An idle member without either gets none: opening the desktop app
+/// gets one notice, after its turn, to resume or relaunch the work that
+/// stopped and continue. An idle member without either gets none: opening the desktop app
 /// would otherwise start a turn nobody asked for. A shell command it left
 /// running in the background is not recorded, so that alone sends nothing.
 /// A cut-off turn's notice is its continuation: once sent, it drops the
@@ -35,7 +35,15 @@ class RestartNoticeService({
 }) {
   static const String guidance =
       "Sesori restarted. Sub-agents or background tasks you had running may have been stopped; check which are "
-      "still running, relaunch only the ones that stopped from their worktrees, and continue. Don't ask Sesori first.";
+      "still running. $_resumeGuidance Then continue. Don't ask Sesori first.";
+
+  /// Resuming comes first: a relaunched sub-agent starts over. The command a
+  /// sub-agent was running is not run again by itself, and may be half done.
+  static const String _resumeGuidance =
+      "Resume a sub-agent the restart stopped, if you can, by sending it a message to go on (SendMessage with its id "
+      "in Claude Code): it still knows what it did. Tell it that the restart may have cut off its last command, so "
+      "it checks what that did before running it again. Relaunch, from their worktrees, only the sub-agents you "
+      "can't resume and the background tasks that stopped.";
 
   /// For a member whose own turn the restart cut off: the harness records the
   /// cut-off as the user rejecting or interrupting the running tool, which
@@ -44,8 +52,8 @@ class RestartNoticeService({
       "Sesori restarted and cut off one of your turns mid-task. Only the interrupted or rejected result of the last "
       "tool call in the turn the restart cut off came from the restart, not the user. Earlier denials in that turn "
       "and any user instructions since still stand, and the restart grants no permission. Check which sub-agents or "
-      "background tasks stopped, relaunch them from their worktrees, and continue the interrupted task where you left "
-      "off. Don't ask Sesori first.";
+      "background tasks stopped. $_resumeGuidance Then continue the interrupted task where you left off. Don't ask "
+      "Sesori first.";
 
   /// Tells the members whose sessions run on [pluginId]; [cutOffSessionIds]
   /// are the sessions whose turn the restart cut off. Starts the deliveries

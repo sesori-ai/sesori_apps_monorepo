@@ -854,6 +854,41 @@ void main() {
       expect(harness.service.currentWorkState, PluginWorkState.idle);
     });
 
+    test("interruptActiveWork ends a process with a running sub-agent without interrupting it", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_taskStartedFrame());
+      await pump();
+
+      expect(await harness.service.interruptActiveWork(budget: const Duration(seconds: 1)), {testSessionId});
+
+      expect(
+        process.written.where((frame) => frame["type"] == "control_request").map((frame) => frame["request"]),
+        everyElement(isNot(containsPair("subtype", "interrupt"))),
+      );
+      expect(process.killed, isTrue);
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+      expect(harness.service.currentWorkState, PluginWorkState.idle);
+      expect(harness.events.whereType<BridgeSseSessionError>(), isEmpty);
+    });
+
+    test("a Stop still interrupts a running sub-agent", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_taskStartedFrame());
+      await pump();
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      process.emit(_result());
+
+      expect(await abort, isA<PluginAbortAccepted>());
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+    });
+
     test("routes control asks and clears them when the process exits", () async {
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;

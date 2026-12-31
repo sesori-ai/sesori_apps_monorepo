@@ -221,9 +221,13 @@ class BridgeHostProcessService({
     return _signalWithDescendants(pid: pid, requestedSignal: .force, send: _processRepository.sendForceSignal);
   }
 
-  /// Signals the descendants [pid] has right now, then [pid] itself, so a
+  /// Signals the descendants [pid] has right now and [pid] itself, so a
   /// harness tree cannot outlive its root. Callers wait only for the root to
-  /// exit, so it goes last: by then the rest is already signalled.
+  /// exit, so on Windows and by force it goes last: by then the rest is
+  /// already signalled. A graceful POSIX stop tells the root first, and the
+  /// rest before its exit can be seen: a harness whose command ends before it
+  /// knows about the stop takes that for the command's own end, and the shell
+  /// around the command goes on with its next one (seen with Claude Code).
   Future<SignalResult> _signalWithDescendants({
     required int pid,
     required ShutdownSignal requestedSignal,
@@ -236,13 +240,24 @@ class BridgeHostProcessService({
     // process on its own.
     Future<SignalResult> signalOne({required int pid}) =>
         _isWindows ? _processRepository.killWindowsProcess(pid: pid, requestedSignal: requestedSignal) : send(pid: pid);
-    for (final descendant in descendants) {
-      try {
-        await signalOne(pid: descendant);
-      } on Object catch (error, stackTrace) {
-        Log.w("Could not signal pid $descendant, a descendant of pid $pid", error, stackTrace);
+    Future<void> signalDescendants() async {
+      for (final descendant in descendants) {
+        try {
+          await signalOne(pid: descendant);
+        } on Object catch (error, stackTrace) {
+          Log.w("Could not signal pid $descendant, a descendant of pid $pid", error, stackTrace);
+        }
       }
     }
+
+    if (requestedSignal == ShutdownSignal.graceful && !_isWindows) {
+      try {
+        return await signalOne(pid: pid);
+      } finally {
+        await signalDescendants();
+      }
+    }
+    await signalDescendants();
     return await signalOne(pid: pid);
   }
 

@@ -2637,6 +2637,25 @@ void main() {
         expect(fullTexts(), ["first partial", "second partial"]);
       });
 
+      test("keeps the text streamed so far when the process ends without a Stop, once", () async {
+        final process = harness.processes.single;
+        _startReply(id: "msg-1", text: "first par").forEach(process.emit);
+        process.emit(
+          _blockEvent({
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {"type": "text_delta", "text": "tial"},
+          }),
+        );
+        await pump();
+        process.exit(143);
+        await pump();
+
+        expect(fullTexts(), ["first partial"]);
+        // Announced at its start, and once more with the kept text.
+        expect(events.whereType<BridgeSseMessageUpdated>().where((event) => event.info.id == "msg-1"), hasLength(2));
+      });
+
       test("does not go on, start another reply or look busy from late output", () async {
         _startReply(id: "msg-1", text: "first par").forEach(harness.processes.single.emit);
         await pump();

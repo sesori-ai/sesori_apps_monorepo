@@ -458,7 +458,7 @@ void main() {
       expect(graceful.pid, 7001);
       expect(
         processRepository.signalRequests,
-        equals(<String>['graceful:7002', 'graceful:7003', 'graceful:7001', 'force:7002', 'force:7003', 'force:7001']),
+        equals(<String>['graceful:7001', 'graceful:7002', 'graceful:7003', 'force:7002', 'force:7003', 'force:7001']),
       );
       // The listing leaves out the shared helpers the spawn declared.
       expect(
