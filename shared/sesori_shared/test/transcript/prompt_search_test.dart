@@ -19,8 +19,21 @@ void main() {
 
     expect(
       promptExcerpt(text: text, match: match),
-      const SessionPromptExcerpt(before: "…rd word word find the ", match: "needle", after: " here"),
+      const SessionPromptExcerpt(before: "…word word find the ", match: "needle", after: " here"),
     );
+  });
+
+  test("a cut start moves to the next word, and stays without a space to move to", () {
+    String beforeOf({required String text}) {
+      final match = RegExp("needle").firstMatch(text);
+      return match == null ? fail("no match") : promptExcerpt(text: text, match: match).before;
+    }
+
+    // The 24 characters before the match start inside "opening", at "hours" and inside one long word.
+    expect(beforeOf(text: "The opening hours of the first needle"), "…hours of the first ");
+    expect(beforeOf(text: "The new hours of the very first needle"), "…hours of the very first ");
+    expect(beforeOf(text: "${"食" * 30}needle"), "…${"食" * 24}");
+    expect(beforeOf(text: "${"x" * 30} needle"), "…${"x" * 23} ");
   });
 
   test("an excerpt never cuts an emoji in half", () {

@@ -18,12 +18,18 @@ RegExp? promptSearchPattern({required String query}) {
 }
 
 /// The window of [text] around [match], clipped at the text's ends; an
-/// ellipsis marks text cut before it.
+/// ellipsis marks text cut before it. The cut moves on to the next word, unless
+/// the match comes first, as in a language without spaces.
 SessionPromptExcerpt promptExcerpt({required String text, required Match match}) {
   // Never between the two halves of a surrogate pair, such as an emoji's.
   bool splitsPair(int index) => index > 0 && index < text.length && (text.codeUnitAt(index) & 0xFC00) == 0xDC00;
   final lead = math.max(0, match.start - _kExcerptLead);
-  final start = splitsPair(lead) ? lead + 1 : lead;
+  // From the character before, so a cut that already falls on a word stays.
+  final gap = lead == 0 ? -1 : text.substring(lead - 1, match.start).trimRight().indexOf(_whitespace);
+  final start = switch (gap) {
+    >= 0 => lead + gap,
+    _ => splitsPair(lead) ? lead + 1 : lead,
+  };
   final trail = math.min(text.length, match.end + _kExcerptTrail);
   final end = splitsPair(trail) ? trail + 1 : trail;
   String oneLine(String part) => part.replaceAll(_whitespace, " ");
