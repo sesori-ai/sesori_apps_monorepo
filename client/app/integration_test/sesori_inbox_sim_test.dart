@@ -22,7 +22,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "answers page 2 of 3 in part and reopens it from Done",
+    "answers page 2 of 3 in part and reopens it from With Sesori",
     (tester) async {
       final testErrorHandler = FlutterError.onError;
       _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;
@@ -65,8 +65,8 @@ void main() {
       await tester.tap(submitAnyway);
 
       await _pumpUntil(tester, () => !_shows(card), "the answered page to leave Open");
-      await _showFilter(tester, name: "done");
-      await _pumpUntil(tester, () => _shows(card), "the page under Done");
+      await _showFilter(tester, name: "withSesori");
+      await _pumpUntil(tester, () => _shows(card), "the page under With Sesori");
       await _step("answered");
 
       // Centre the row, clear of the floating tab bar, before tapping it.

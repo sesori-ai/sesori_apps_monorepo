@@ -15,7 +15,8 @@ import "package:sesori_mobile/main.dart" as app;
 /// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`.
 ///
 /// The wrapping script reacts to `SESORI_ACTION:` lines: `file-page` has
-/// Sesori file a page titled `SESORI_TEST_LIVE_PAGE`, `stop-bridge` stops
+/// Sesori file a page titled `SESORI_TEST_LIVE_PAGE`, `complete-rejected` has
+/// it complete the work item of the page rejected here, `stop-bridge` stops
 /// the bridge and `start-bridge` starts it again.
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
@@ -114,6 +115,11 @@ void main() {
       await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
       final rejected = find.byKey(const Key("sesori-question-$_reject"));
       await _pumpUntil(tester, () => !_shows(waiting), "the rejected page to leave Open");
+      await _showFilter(tester, name: "withSesori");
+      await _pumpUntil(tester, () => _shows(rejected), "the rejected page under With Sesori");
+      await _step("rejected-with-sesori");
+      _action("complete-rejected");
+      await _pumpUntil(tester, () => !_shows(rejected), "the rejected page to leave With Sesori", seconds: 300);
       await _showFilter(tester, name: "done");
       await _pumpUntil(tester, () => _shows(rejected), "the rejected page under Done");
       await tester.scrollUntilVisible(rejected, 200, scrollable: _list);
