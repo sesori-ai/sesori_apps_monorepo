@@ -164,6 +164,13 @@ void main() {
     });
   }
 
+  testWidgets("a sheet's note keeps its space above and below the text on a computer", (tester) async {
+    await pumpField(tester, inSheet: true, text: long, onDesktop: true);
+    final text = tester.getRect(find.byType(EditableText));
+    expect(text.top - tester.getRect(box).top, moreOrLessEquals(10, epsilon: 1));
+    expect(tester.getRect(box).bottom - text.bottom, moreOrLessEquals(10, epsilon: 1));
+  });
+
   testWidgets("an answer with room for the row keeps its height", (tester) async {
     await pumpField(tester, inSheet: false, text: "Bread");
     final before = tester.getSize(box).height;

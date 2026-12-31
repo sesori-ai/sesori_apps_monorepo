@@ -129,14 +129,17 @@ class const PregoInputField({
       filled: true,
       fillColor: enabled ? colors.bgSurface3 : colors.bgDisabledSubtle,
       isDense: true,
+      // The desktop theme's compact density would take most of the padding
+      // above and below the text.
+      visualDensity: VisualDensity.standard,
       contentPadding: EdgeInsetsDirectional.fromSTEB(
         _inputHorizontalPadding,
         _inputVerticalPadding,
         _inputHorizontalPadding + (overlay?.endRoom ?? 0),
         _inputVerticalPadding,
       ),
-      // Without it, the desktop theme's compact density and smaller type
-      // would shrink a one-line field below 44pt.
+      // Without it, the desktop theme's smaller type would shrink a one-line
+      // field below 44pt.
       suffixIcon:
           trailing ?? (multiline ? null : const SizedBox(width: _inputHorizontalPadding, height: _trailingSlotSize)),
       // Reserve the full touch target rather than Material's 48pt suffix
@@ -267,19 +270,17 @@ class const PregoInputField({
     required double endRoom,
     required double bottomRoom,
   }) {
-    // The desktop theme's density takes this off the paddings, half at each end.
-    final density = Theme.of(context).visualDensity.baseSizeAdjustment.dy;
     final lineHeight = MediaQuery.textScalerOf(context).lineHeightOf(style: textStyle);
     return decoration.copyWith(
       contentPadding: EdgeInsetsDirectional.fromSTEB(
         _inputHorizontalPadding,
         _inputVerticalPadding,
         _inputHorizontalPadding + endRoom,
-        math.max(_inputVerticalPadding, bottomRoom - density / 2),
+        math.max(_inputVerticalPadding, bottomRoom),
       ),
       suffixIcon: PregoInputFieldMinHeight(
         endRoom: _inputHorizontalPadding + endRoom,
-        height: minLines * lineHeight + 2 * _inputVerticalPadding + density,
+        height: minLines * lineHeight + 2 * _inputVerticalPadding,
       ),
       suffixIconConstraints: const BoxConstraints(),
     );
