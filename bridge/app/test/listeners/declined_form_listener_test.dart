@@ -32,7 +32,7 @@ void main() {
     await events.controller.close();
   });
 
-  void add(NormalizedBridgeEvent event) => events.controller.add((
+  void add({required NormalizedBridgeEvent event}) => events.controller.add((
     pluginId: "fixture",
     generation: 1,
     event: event,
@@ -41,20 +41,24 @@ void main() {
   ));
 
   void turnRuns() => add(
-    const NormalizedStatusEvent(sessionId: "chat", status: SessionStatus.busy(since: null)),
+    event: const NormalizedStatusEvent(sessionId: "chat", status: SessionStatus.busy(since: null)),
   );
 
   // A harness can report one end twice.
   void turnEnds() {
-    add(const NormalizedStatusEvent(sessionId: "chat", status: SessionStatus.idle()));
-    add(const NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: "chat")));
+    add(
+      event: const NormalizedStatusEvent(sessionId: "chat", status: SessionStatus.idle()),
+    );
+    add(
+      event: const NormalizedOtherEvent(event: BridgeSseSessionIdle(sessionID: "chat")),
+    );
   }
 
   void declines({
     String? server = "Team Notes",
     PluginFormDeclineReason reason = PluginFormDeclineReason.secret,
   }) => add(
-    NormalizedOtherEvent(
+    event: NormalizedOtherEvent(
       event: BridgeSseFormDeclined(sessionID: "chat", serverName: server, reason: reason),
     ),
   );

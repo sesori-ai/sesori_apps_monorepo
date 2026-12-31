@@ -9,11 +9,13 @@ enum PluginFormDeclineReason() {
   /// Why a form whose JSON [schema] was refused can't be shown: secret when
   /// one of its fields is declared write-only or a password.
   static PluginFormDeclineReason ofSchema({required Object? schema}) => switch (schema) {
-    {"properties": final Map<Object?, Object?> properties} when properties.values.any(_isSecret) => secret,
+    {"properties": final Map<Object?, Object?> properties}
+        when properties.values.any((property) => _isSecret(property: property)) =>
+      secret,
     _ => unsupported,
   };
 
-  static bool _isSecret(Object? property) => switch (property) {
+  static bool _isSecret({required Object? property}) => switch (property) {
     {"writeOnly": true} || {"format": "password"} => true,
     _ => false,
   };
