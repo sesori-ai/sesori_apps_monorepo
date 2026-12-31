@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/permission_api.dart";
 import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
+import "models/permission_reply_result.dart";
 
 @lazySingleton
 class PermissionRepository({required final PermissionApi _api}) {
@@ -13,8 +14,9 @@ class PermissionRepository({required final PermissionApi _api}) {
   /// whose task changed since; the bridge reports that outcome in the session.
   /// A 404 means the harness no longer has it, for example because another
   /// surface answered it first. A retry would fail the same way, so neither
-  /// is a failure.
-  Future<ApiResponse<void>> replyToPermission({
+  /// is a failure. The bridge names the reason when the harness ended the
+  /// request itself.
+  Future<ApiResponse<PermissionReplyResult>> replyToPermission({
     required OnlyComputer computer,
     required String requestId,
     required String sessionId,
@@ -26,12 +28,33 @@ class PermissionRepository({required final PermissionApi _api}) {
       sessionId: sessionId,
       reply: reply,
     );
-    if (response case ErrorResponse(
-      error: NonSuccessCodeError(errorCode: final errorCode && (404 || 409), :final rawErrorString),
-    )) {
-      logi("Permission $requestId is no longer pending ($errorCode): $rawErrorString");
-      return ApiResponse.success(null);
+    switch (response) {
+      case SuccessResponse():
+        return ApiResponse.success(PermissionReplyResult.settled);
+      case ErrorResponse(
+        error: NonSuccessCodeError(errorCode: final errorCode && (404 || 409), :final rawErrorString),
+      ):
+        logi("Permission $requestId is no longer pending ($errorCode): $rawErrorString");
+        return ApiResponse.success(_endedResult(rawError: rawErrorString));
+      case ErrorResponse(:final error):
+        return ApiResponse.error(error);
     }
-    return response;
+  }
+
+  static PermissionReplyResult _endedResult({required String? rawError}) {
+    if (rawError == null) return PermissionReplyResult.settled;
+    final PermissionReplyErrorCode code;
+    try {
+      code = PermissionReplyErrorResponse.fromJson(jsonDecodeMap(rawError)).code;
+    } on Object {
+      // Other refusals and older bridges answer in plain text.
+      return PermissionReplyResult.settled;
+    }
+    return switch (code) {
+      PermissionReplyErrorCode.unanswered => PermissionReplyResult.unanswered,
+      PermissionReplyErrorCode.refusedOrUnanswered => PermissionReplyResult.refusedOrUnanswered,
+      PermissionReplyErrorCode.alreadyAnswered => PermissionReplyResult.alreadyAnswered,
+      PermissionReplyErrorCode.unknown => PermissionReplyResult.settled,
+    };
   }
 }

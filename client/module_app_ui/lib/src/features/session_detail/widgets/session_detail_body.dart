@@ -1730,13 +1730,20 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
               required PermissionReply reply,
             }) async {
               answered = true;
-              final success = await context.read<SessionDetailCubit>().replyToPermission(
+              final result = await context.read<SessionDetailCubit>().replyToPermission(
                 requestId: requestId,
                 sessionId: sessionId,
                 reply: reply,
               );
               if (!mounted) return;
-              if (!success) return _showRequestFailure(context.loc.permissionReplyFailed);
+              if (result == null) return _showRequestFailure(context.loc.permissionReplyFailed);
+              final tooLate = switch (result) {
+                PermissionReplyResult.settled => null,
+                PermissionReplyResult.unanswered => context.loc.permissionReplyTooLate,
+                PermissionReplyResult.refusedOrUnanswered => context.loc.permissionReplyTooLateOrRefused,
+                PermissionReplyResult.alreadyAnswered => context.loc.sesoriApprovalAlreadyAnswered,
+              };
+              if (tooLate != null) _showFailureAlert(tooLate);
               _scheduleNextPermissionModal();
             },
       ),

@@ -396,6 +396,7 @@ export "src/repositories/models/installed_app_build.dart";
 export "src/repositories/models/mcp_action_response.dart";
 export "src/repositories/models/mcp_authentication_response.dart";
 export "src/repositories/models/mcp_server_setup_outcome.dart";
+export "src/repositories/models/permission_reply_result.dart";
 export "src/repositories/models/plugin_management_result.dart";
 export "src/repositories/models/pull_request_watch_auto_merge_result.dart";
 export "src/repositories/models/session_abort_not_accepted_exception.dart";
