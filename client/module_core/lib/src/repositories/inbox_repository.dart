@@ -99,8 +99,8 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   /// inbox's newest slice and no longer handed over is found in the older
   /// slices, as "Show older" lists them.
   Future<ApiResponse<InboxPageFound?>> findPage({required String profileId, required String pageId}) async {
-    List<SesoriInboxPage> pages;
-    String? older;
+    final List<SesoriInboxPage> pages;
+    final String? older;
     final bool tracksRead;
     switch (await loadInbox(profileId: profileId)) {
       case SuccessResponse(:final data):
@@ -110,20 +110,63 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
       case ErrorResponse(:final error):
         return ApiResponse.error(error);
     }
-    var current = pages;
-    while (true) {
-      final entry = current.where((page) => page.page.id == pageId).firstOrNull;
-      if (entry != null) return ApiResponse.success((page: entry, tracksRead: tracksRead));
-      final before = older;
-      if (before == null) return ApiResponse.success(null);
-      switch (await loadOlderPages(profileId: profileId, before: before)) {
+    final entry = pages.where((page) => page.page.id == pageId).firstOrNull;
+    if (entry != null) return ApiResponse.success((page: entry, tracksRead: tracksRead));
+    if (older == null) return ApiResponse.success(null);
+    return switch (await findOlderPage(profileId: profileId, pageId: pageId, before: older)) {
+      SuccessResponse(data: final page?) => ApiResponse.success((page: page, tracksRead: tracksRead)),
+      SuccessResponse() => ApiResponse.success(null),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    };
+  }
+
+  /// The settled page [pageId] in the slices of [profileId]'s pages older than
+  /// [before], or null when none has it.
+  Future<ApiResponse<SesoriInboxPage?>> findOlderPage({
+    required String profileId,
+    required String pageId,
+    required String before,
+  }) => _findOlder(
+    before: before,
+    isIt: (page) => page.page.id == pageId,
+    load: ({required before}) async => switch (await loadOlderPages(profileId: profileId, before: before)) {
+      SuccessResponse(:final data) => ApiResponse.success((items: data.pages, older: data.older)),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    },
+  );
+
+  /// The settled To-do [todoId] in the slices of [profileId]'s To-dos older
+  /// than [before], or null when none has it.
+  Future<ApiResponse<SesoriInboxTodo?>> findOlderTodo({
+    required String profileId,
+    required String todoId,
+    required String before,
+  }) => _findOlder(
+    before: before,
+    isIt: (todo) => todo.id == todoId,
+    load: ({required before}) async => switch (await loadOlderTodos(profileId: profileId, before: before)) {
+      SuccessResponse(:final data) => ApiResponse.success((items: data.todos, older: data.older)),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    },
+  );
+
+  Future<ApiResponse<T?>> _findOlder<T>({
+    required String before,
+    required bool Function(T item) isIt,
+    required Future<ApiResponse<({List<T> items, String? older})>> Function({required String before}) load,
+  }) async {
+    String? older = before;
+    while (older != null) {
+      switch (await load(before: older)) {
         case SuccessResponse(:final data):
-          current = data.pages;
+          final found = data.items.where(isIt).firstOrNull;
+          if (found != null) return ApiResponse.success(found);
           older = data.older;
         case ErrorResponse(:final error):
           return ApiResponse.error(error);
       }
     }
+    return ApiResponse.success(null);
   }
 
   /// Stops Sesori adding questions to page [pageId], which the user opened.

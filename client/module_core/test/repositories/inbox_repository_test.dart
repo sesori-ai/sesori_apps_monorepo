@@ -206,6 +206,27 @@ void main() {
     expect(await repository.findPage(profileId: "main", pageId: "gone"), ApiResponse<InboxPageFound?>.success(null));
   });
 
+  test("finds an older settled To-do slice by slice", () async {
+    final old = _todo(id: "old", state: const SesoriInboxTodoState.done(note: null, settledAt: 3));
+    for (final (before, todos, older) in [
+      ("cursor-1", <SesoriInboxTodo>[], "cursor-2"),
+      ("cursor-2", [old], null),
+    ]) {
+      when(
+        () => api.getSettledTodos(profileId: "main", before: before, limit: 20),
+      ).thenAnswer((_) async => ApiResponse.success(SesoriInboxSettledTodos(todos: todos, older: older)));
+    }
+
+    expect(
+      await repository.findOlderTodo(profileId: "main", todoId: "old", before: "cursor-1"),
+      ApiResponse<SesoriInboxTodo?>.success(old),
+    );
+    expect(
+      await repository.findOlderTodo(profileId: "main", todoId: "gone", before: "cursor-1"),
+      ApiResponse<SesoriInboxTodo?>.success(null),
+    );
+  });
+
   test("finds a page still handed over without the older slices", () async {
     final sent = _page(
       id: "old",

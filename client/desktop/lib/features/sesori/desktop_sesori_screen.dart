@@ -67,6 +67,7 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
           setupStore: getIt<SesoriSetupStore>(),
           chatService: getIt<SesoriChatService>(),
+          inboxItemOpenService: getIt<InboxItemOpenService>(),
         ),
       ),
       // Installs a tool in the first run, and lives with the page so its setup
@@ -625,6 +626,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         context: context,
         createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
         createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
+        pageId: page.page.id,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openDesktopExternalLink,

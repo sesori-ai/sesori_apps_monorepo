@@ -199,6 +199,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
 
@@ -221,6 +222,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -247,6 +249,7 @@ void main() {
           accountId: any(named: "accountId"),
           bridgeId: any(named: "bridgeId"),
           agentId: any(named: "agentId"),
+          inboxItem: any(named: "inboxItem"),
         ),
       ).thenAnswer((_) async {});
 
@@ -275,6 +278,7 @@ void main() {
           accountId: "user-1",
           bridgeId: null,
           agentId: null,
+          inboxItem: null,
         ),
       ).called(1);
     });
@@ -395,6 +399,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
 
@@ -414,6 +419,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -437,6 +443,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     );
   });
@@ -469,6 +476,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -491,6 +499,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -518,6 +527,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -538,6 +548,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -559,6 +570,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -579,6 +591,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -598,6 +611,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -616,6 +630,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -635,6 +650,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -653,6 +669,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });
@@ -677,6 +694,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     );
   });
@@ -702,6 +720,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     );
   });
@@ -728,6 +747,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     );
   });
@@ -748,6 +768,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) => nativeWrite.future);
     await service.start();
@@ -779,6 +800,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     when(
@@ -805,6 +827,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).called(1);
 
@@ -821,6 +844,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).called(1);
   });
@@ -842,6 +866,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) {
       showCalls++;
@@ -871,6 +896,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).captured;
     expect(
@@ -897,6 +923,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -1005,6 +1032,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) {
       showCalls++;
@@ -1054,6 +1082,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) => nativeWrite.future);
     await service.start();
@@ -1082,6 +1111,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).called(1);
     verify(localNotificationClient.cancelAll).called(1);
@@ -1103,6 +1133,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     ).thenAnswer((_) async {});
     await service.start();
@@ -1123,6 +1154,7 @@ void main() {
         accountId: any(named: "accountId"),
         bridgeId: any(named: "bridgeId"),
         agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
       ),
     );
 
@@ -1139,6 +1171,7 @@ void main() {
         accountId: "user-1",
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       ),
     ).called(1);
   });

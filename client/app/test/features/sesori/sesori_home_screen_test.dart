@@ -9,12 +9,14 @@ import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         AppLocalizations,
         BridgeInstall,
         ConnectionBanner,
         HomeComputerButton,
+        InboxItemRouteSettings,
         SesoriChatActions,
         SesoriChatPlaceholder,
         SesoriFirstRunView,
@@ -110,7 +112,27 @@ const _profile = SesoriProfileSummary(
   ),
 );
 
-const _withSettledMx = InboxState.loaded(
+const _settledMx = SesoriInboxTodo(
+  id: "mx",
+  title: "Add an MX record",
+  details: "Open Cloudflare",
+  summary: null,
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  updatedAt: null,
+  question: null,
+  state: SesoriInboxTodoState.done(note: null, settledAt: 3),
+  kind: SesoriInboxTodoOrdinary(),
+  lastReadAt: null,
+  readAt: null,
+  snoozedUntil: null,
+  returnedAt: null,
+  handedOverAt: null,
+  result: null,
+);
+
+const _withSettledMx = InboxLoaded(
   olderPages: InboxOlder.none(),
   olderTodos: InboxOlder.none(),
   filter: InboxFilter.open,
@@ -118,25 +140,7 @@ const _withSettledMx = InboxState.loaded(
   answeredPages: [],
   openTodos: [],
   settledTodos: [
-    SesoriInboxTodo(
-      id: "mx",
-      title: "Add an MX record",
-      details: "Open Cloudflare",
-      summary: null,
-      priority: SesoriInboxPriority.normal,
-      forAgent: null,
-      createdAt: 1,
-      updatedAt: null,
-      question: null,
-      state: SesoriInboxTodoState.done(note: null, settledAt: 3),
-      kind: SesoriInboxTodoOrdinary(),
-      lastReadAt: null,
-      readAt: null,
-      snoozedUntil: null,
-      returnedAt: null,
-      handedOverAt: null,
-      result: null,
-    ),
+    _settledMx,
   ],
   todoOutcomes: {},
   tracksRead: false,
@@ -195,6 +199,7 @@ void main() {
   late _MockInboxCubit inbox;
   late _MockSesoriHomeCubit home;
   late StreamController<void> chatRequests;
+  late BehaviorSubject<InboxItemOpenRequest?> inboxItemRequests;
   late SettingsCubit settings;
   late _MockOmnioVoiceSwitchCubit voiceSwitch;
 
@@ -214,6 +219,9 @@ void main() {
     home = _MockSesoriHomeCubit();
     chatRequests = StreamController<void>.broadcast();
     addTearDown(chatRequests.close);
+    inboxItemRequests = BehaviorSubject.seeded(null);
+    addTearDown(inboxItemRequests.close);
+    when(() => home.inboxItemRequests).thenAnswer((_) => inboxItemRequests.stream);
     when(() => home.chatRequests).thenAnswer((_) => chatRequests.stream);
     // Broadcast, so a test can start the home from another state.
     homeStates = StreamController<SesoriHomeState>.broadcast();
@@ -1280,6 +1288,107 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
+  });
+
+  group("a tapped Inbox notification", () {
+    final waiting = _settledMx.copyWith(state: const SesoriInboxTodoState.open());
+    late InboxItemOpenRequest request;
+    late Completer<InboxItemLookup?> lookup;
+
+    setUp(() {
+      request = InboxItemOpenRequest(
+        item: const NotificationOpenInboxItem(kind: SesoriInboxItemKind.todo, itemId: "mx", profileId: "main"),
+      );
+      registerFallbackValue(request);
+      when(() => home.takeInboxItem(request: request)).thenReturn(true);
+      when(() => inbox.findItem(kind: SesoriInboxItemKind.todo, id: "mx")).thenAnswer((_) {
+        // Made in the test, whose clock then runs what follows it.
+        lookup = Completer();
+        return lookup.future;
+      });
+      whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withSettledMx);
+    });
+
+    SesoriTab tabOf(WidgetTester tester) => tester.widget<SesoriTabBar>(find.byType(SesoriTabBar)).selected;
+
+    testWidgets("after a cold start the home opens on the Inbox, then the item over it", (tester) async {
+      inboxItemRequests.add(request);
+      await tester.pumpWidget(app);
+      await tester.pump();
+      expect(tabOf(tester), SesoriTab.inbox);
+      expect(find.byType(SesoriTodoDetail), findsNothing);
+
+      lookup.complete(InboxItemFound(item: InboxOpenTodo(todo: waiting)));
+      await tester.pumpAndSettle();
+      expect(find.byType(SesoriTodoDetail), findsOneWidget);
+      expect(find.text("This To-do is already closed."), findsNothing);
+      expect(
+        ModalRoute.settingsOf(tester.element(find.byType(SesoriTodoDetail))),
+        isA<InboxItemRouteSettings>().having((route) => route.itemId, "itemId", "mx"),
+      );
+    });
+
+    for (final (name, found, note, opens) in [
+      (
+        "a settled To-do",
+        const InboxItemFound(item: InboxOpenTodo(todo: _settledMx)),
+        "This To-do is already closed.",
+        true,
+      ),
+      (
+        "a To-do Sesori has",
+        InboxItemFound(item: InboxOpenTodo(todo: _settledMx.copyWith(handedOverAt: 4))),
+        "Sesori is already working on this.",
+        true,
+      ),
+      ("an item that is gone", const InboxItemGone(), "This is no longer waiting in your Inbox.", false),
+    ]) {
+      testWidgets("on $name says so", (tester) async {
+        await tester.pumpWidget(app);
+        await tester.pumpAndSettle();
+        inboxItemRequests.add(request);
+        await tester.pump();
+        lookup.complete(found);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(tabOf(tester), SesoriTab.inbox);
+        expect(find.byType(SesoriTodoDetail), opens ? findsOneWidget : findsNothing);
+        expect(find.text(note), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+      });
+    }
+
+    testWidgets("opening another item while it loads drops the item", (tester) async {
+      whenListen(
+        inbox,
+        const Stream<InboxState>.empty(),
+        initialState: _withSettledMx.copyWith(filter: InboxFilter.done),
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      inboxItemRequests.add(request);
+      await tester.pumpAndSettle();
+      verifyNever(() => home.dropInboxItem());
+      await tester.tap(find.byKey(const Key("sesori-todo-mx")).hitTestable().first);
+      await tester.pumpAndSettle();
+      verify(() => home.dropInboxItem()).called(1);
+    });
+
+    testWidgets("leaving the Inbox while it loads drops the item", (tester) async {
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      inboxItemRequests.add(request);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("sesori-tab-chat")).hitTestable().first);
+      await tester.pumpAndSettle();
+      verify(() => home.dropInboxItem()).called(1);
+
+      when(() => home.takeInboxItem(request: request)).thenReturn(false);
+      lookup.complete(InboxItemFound(item: InboxOpenTodo(todo: waiting)));
+      await tester.pumpAndSettle();
+      expect(find.byType(SesoriTodoDetail), findsNothing);
+    });
   });
 
   testWidgets("a To-do's row opens it in a sheet", (tester) async {

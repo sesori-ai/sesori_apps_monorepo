@@ -538,11 +538,21 @@ void main() {
     test("keeps the loaded Sesori when a reload fails", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
+      var loads = 0;
+      service.loads.listen((_) => loads++);
 
       when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       await service.refresh();
+      await pumpEventQueue();
 
       expect(service.computer.value, isA<SesoriComputerReady>());
+      expect(loads, 0);
+
+      // An answer that changes nothing is a load too.
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.success(_sesoriA));
+      await service.refresh();
+      await pumpEventQueue();
+      expect(loads, 1);
     });
   });
 

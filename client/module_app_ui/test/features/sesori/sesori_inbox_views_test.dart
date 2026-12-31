@@ -168,6 +168,42 @@ void _noSender({required SesoriInboxAgentTag? agent}) {}
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
 
 void main() {
+  test("an item opened from its notification says why it no longer waits", () {
+    final loc = lookupAppLocalizations(const Locale("en"));
+    String? noteOn({required InboxOpenItem item}) => inboxItemLookupNote(
+      lookup: InboxItemFound(item: item),
+      loc: loc,
+    );
+    InboxOpenPage page({required SesoriInboxPageState state}) => InboxOpenPage(page: _refund.copyWith(state: state));
+    const done = SesoriInboxTodoState.done(note: null, settledAt: 1);
+
+    expect(noteOn(item: InboxOpenPage(page: _refund)), isNull);
+    expect(noteOn(item: InboxOpenPage(page: _logo)), "This page is already answered.");
+    for (final state in const [
+      SesoriInboxPageState.rejected(note: null, settledAt: 1),
+      SesoriInboxPageState.withdrawn(reason: "", settledAt: 1),
+    ]) {
+      expect(noteOn(item: page(state: state)), "This page is already closed.");
+    }
+    expect(
+      noteOn(item: InboxOpenPage(page: _logo.copyWith(handedOverAt: 1))),
+      "Sesori is already working on this.",
+    );
+    expect(noteOn(item: const InboxOpenTodo(todo: _dns)), isNull);
+    expect(
+      noteOn(
+        item: InboxOpenTodo(todo: _dns.copyWith(state: done)),
+      ),
+      "This To-do is already closed.",
+    );
+    expect(
+      noteOn(
+        item: InboxOpenTodo(todo: _approval.copyWith(state: done)),
+      ),
+      "This approval is already answered.",
+    );
+  });
+
   setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
 
   late _MockInboxCubit cubit;

@@ -126,7 +126,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   name and a short reason under the AI-interaction category with event type `scheduled_task_run_failed` and the task
   id, collapsed per task.
   These pushes exist only while 1.x tasks still run, before Sesori is set up. See [Scheduled tasks](scheduled-tasks.md).
-- A push that names no session, such as a scheduled task's can't-start push or an `inbox_item` one, opens Sesori's
+- A push that names no session, agent or Inbox item, such as a scheduled task's can't-start push, opens Sesori's
   home when tapped, from the foreground banner or the system tray. A push naming a 1.x session opens that session's
   page over Sesori's home.
 - An agent notification push (`agent_requested` / `agent_urgent`, event type `agent_notification`) carries the sending
@@ -142,9 +142,23 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   Sesori gave it back, gets a new numeric key made from its id and that time. The item's priority travels as the send
   body's top-level `priority`; the bridge never filters, and the auth server sends it only to devices whose inbox
   threshold (`off`, `urgent`, `high` by default, `normal`, `all`) lets that priority through. The send is fire and
-  forget: the bridge ignores the server's `outcome`. A tap opens Sesori's home; apps that predate the category or type
+  forget: the bridge ignores the server's `outcome`. Apps that predate the category or type
   decode them as `unknown`. The app shows an inbox push in the foreground without its own preference check, since the
   server already filtered it. See [Sesori MCP](sesori-mcp.md).
+- A tap on an `inbox_item` push, from the system tray or the foreground banner, switches to its computer and profile
+  when needed, closes the menus and sheets over the home, shows the Inbox tab and opens the item over it once the Inbox
+  has loaded anew. Until then, also after a cold start or offline, the home and then the Inbox show their own spinner or
+  Retry. A newer tap, another tab, profile or computer, or opening something else drops the item. One already in front
+  stays as it is, with the note being written; one under another sheet or page, such as the report editor, opens again.
+  A question page of another item stays open under the new one. While the profiles can't load, an item of a profile the
+  app doesn't know yet waits for the next load instead of being called gone.
+  - One that no longer waits opens read-only under a line: "This page is already answered.", "This page is already
+    closed." (rejected or withdrawn), "This To-do is already closed.", "This approval is already answered." or "Sesori is
+    already working on this.". It is also found among the older settled items not loaded yet.
+  - A failed load with the Inbox already showing says "Couldn't load them from your computer." and opens nothing.
+  - One that is gone, or whose profile is gone, leaves the Inbox under "This is no longer waiting in your Inbox.".
+  - A push without `inboxItemId`, `inboxItemKind` or `profileId` (an older bridge or auth server), or with a kind the
+    app doesn't know, opens Sesori's home.
 - Once the user dealt with an item, the bridge takes its last announcement back with `POST /notifications/dismiss` and
   that announcement's key, also after a restart. Dealt with means answered, done, rejected, withdrawn, sent back or
   snoozed; reading it is not enough. A silent change by Sesori keeps the key. The auth server turns it into a silent push,
@@ -199,7 +213,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 | L1 Smoke | Not included because external notification delivery is not a product heartbeat. |
 | L2 Routine | Bridge-push and desktop attention coverage detailed below. |
 | L3 Release | Mobile client end to end on the release-target platform with a fake messaging source: FID registration including the device ID, a changed FID, logout, preference-gated foreground rendering, per-account persistence, notification-open routing including deferral and a switch to another computer, cancellation on open. Desktop automated coverage: hidden/unfocused local alert, click-to-focus/session navigation, resolve cancellation, toggle silence, logout isolation, and no push registration. |
-| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session. |
+| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session, a tap on an Inbox push opening its item from the closed, background and open app. |
 | L5 Full | Both mobile platforms end to end: OS permission denied then granted, collapse and replace across repeated notifications for one session, system-update notifications, and long-run maintenance pruning under many sessions. |
 
 L2 bridge-push coverage uses automated and headless bridge tests, a representative plugin, and a fake push client:
@@ -262,6 +276,8 @@ provider because current payload content leaves the encrypted channel.
   or Pull requests tab in front.
 - A tap on a notification closes the question or permission sheet it is about, or does nothing visible at all while
   another page is in front.
+- A tap on an Inbox notification leaves the chat in front, opens another profile's Inbox, says an item is gone that
+  waits, closes that item's own page or To-do, or opens an item after the user moved on.
 - A disabled category renders in the foreground, an unknown category is dropped, or a send failure surfaces as a
   failed session action.
 - Payload content or routing metadata differs from the current mapping.
@@ -288,7 +304,7 @@ provider because current payload content leaves the encrypted channel.
   title, an update version, an agent notification's title, body and sender name, and a project identity that may be a
   local path. This
   is a known privacy limitation, not the desired target.
-- Sesori's own notification and an inbox push carry no profile id, so a tap opens Sesori's home in the profile open on
+- Sesori's own notification carries no profile id, so a tap opens Sesori's home in the profile open on
   that computer, which may not be the one that sent it.
 - Desktop attention alerts carry no computer id. One clicked after the desktop switched to another computer opens on
   the computer now viewed.

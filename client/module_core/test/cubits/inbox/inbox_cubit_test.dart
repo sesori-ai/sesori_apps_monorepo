@@ -1953,6 +1953,104 @@ void main() {
     });
   });
 
+  group("findItem", () {
+    Future<InboxItemLookup?> find({required InboxCubit cubit, required SesoriInboxItemKind kind, required String id}) =>
+        cubit.findItem(kind: kind, id: id);
+
+    test("finds waiting, settled and handed-over items in lists loaded for it", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      // Filed after the lists shown were loaded.
+      final fresh = _todo(id: "fresh", priority: SesoriInboxPriority.normal, createdAt: 9);
+      final sent = _page(id: "sent", priority: SesoriInboxPriority.normal, createdAt: 1).copyWith(handedOverAt: 4);
+      inboxes["main"] = completeInbox(
+        pages: [_answered, sent],
+        todos: [fresh],
+      ).copyWith(handedOverPages: [sent], handedOverTodos: []);
+
+      final results = [
+        await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "fresh"),
+        await find(cubit: cubit, kind: SesoriInboxItemKind.page, id: "answered"),
+        await find(cubit: cubit, kind: SesoriInboxItemKind.page, id: "sent"),
+      ];
+      expect(
+        [
+          for (final result in results)
+            if (result case InboxItemFound(:final item)) (item.id, item.handedOverAt),
+        ],
+        [("fresh", null), ("answered", null), ("sent", 4)],
+      );
+      expect(await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "nowhere"), isA<InboxItemGone>());
+    });
+
+    test("waits out a failed load until a retry brings the lists", () async {
+      var online = false;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer(
+        (_) async => online
+            ? ApiResponse.success(completeInbox(pages: [_urgentNew], todos: []))
+            : ApiResponse.error(ApiError.generic()),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      InboxItemLookup? found;
+      unawaited(
+        find(cubit: cubit, kind: SesoriInboxItemKind.page, id: "urgent-new").then((lookup) => found = lookup),
+      );
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loadFailed());
+      expect(found, isNull);
+
+      online = true;
+      await cubit.refresh();
+      await pumpEventQueue();
+      expect(found, isA<InboxItemFound>());
+    });
+
+    test("with lists shown, says a failed load at once, and offline waits for the connect", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final lists = inboxes["main"] ?? fail("No main inbox");
+      var online = false;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer(
+        (_) async => online ? ApiResponse.success(lists) : ApiResponse.error(ApiError.generic()),
+      );
+      expect(await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "high"), isA<InboxItemLookupFailed>());
+
+      status.add(const ConnectionStatus.disconnected());
+      await pumpEventQueue();
+      InboxItemLookup? found;
+      unawaited(find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "high").then((lookup) => found = lookup));
+      await pumpEventQueue();
+      expect(found, isNull);
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(found, isA<InboxItemFound>());
+    });
+
+    test("looks for a To-do past the loaded ones in the older slices, and says when it can't", () async {
+      inboxes["main"] = completeInbox(pages: [], todos: [_settled]).copyWith(olderTodos: "cursor-1");
+      final responses = [
+        ApiResponse<SesoriInboxTodo?>.success(_withdrawn),
+        ApiResponse<SesoriInboxTodo?>.error(ApiError.generic()),
+      ];
+      when(
+        () => inboxRepository.findOlderTodo(profileId: "main", todoId: "withdrawn", before: "cursor-1"),
+      ).thenAnswer((_) async => responses.removeAt(0));
+      final cubit = createCubit();
+
+      expect(await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "withdrawn"), isA<InboxItemFound>());
+      expect(await find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "withdrawn"), isA<InboxItemLookupFailed>());
+    });
+
+    test("ends without an answer once the home is gone", () async {
+      final cubit = createCubit();
+      final found = find(cubit: cubit, kind: SesoriInboxItemKind.todo, id: "high");
+      await cubit.close();
+      expect(await found, isNull);
+    });
+  });
+
   group("openFileReference", () {
     test("opens an absolute path and ignores a relative one", () async {
       const reference = FileReference(absolutePath: "/Users/me/proto/calm.mp4", line: null);

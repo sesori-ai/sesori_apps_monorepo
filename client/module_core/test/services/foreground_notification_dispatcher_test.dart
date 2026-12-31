@@ -111,6 +111,7 @@ void main() {
             sessionTitle: "Weekly planning",
             bridgeId: "br_workstation",
             agentId: null,
+            inboxItem: null,
           ),
         ),
       );
@@ -143,6 +144,7 @@ void main() {
           sessionTitle: null,
           bridgeId: "br_workstation",
           agentId: null,
+          inboxItem: null,
         ),
       ]);
     });
@@ -175,8 +177,34 @@ void main() {
           sessionTitle: null,
           bridgeId: "br_workstation",
           agentId: "agt_reviewer",
+          inboxItem: null,
         ),
       ]);
+    });
+
+    test("an Inbox notification keeps its item, so its tap opens it", () async {
+      await dispatcher.start();
+
+      pushMessagingSource.emitForegroundMessage(
+        const PushNotificationMessage(
+          data: {
+            "category": "sesori_inbox",
+            "eventType": "inbox_item",
+            "bridgeId": "br_workstation",
+            "inboxItemId": "page-1",
+            "inboxItemKind": "page",
+            "profileId": "main",
+          },
+          title: "Sesori",
+          body: "Which photo?",
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        localNotificationClient.shownNotifications.single.inboxItem,
+        const NotificationOpenInboxItem(kind: SesoriInboxItemKind.page, itemId: "page-1", profileId: "main"),
+      );
     });
 
     group("a push for the page on screen", () {
@@ -340,6 +368,7 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
     required String? accountId,
     required String? bridgeId,
     required String? agentId,
+    required NotificationOpenInboxItem? inboxItem,
   }) async {
     shownNotifications.add(
       ShownNotification(
@@ -351,6 +380,7 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
         sessionTitle: sessionTitle,
         bridgeId: bridgeId,
         agentId: agentId,
+        inboxItem: inboxItem,
       ),
     );
   }
@@ -413,6 +443,7 @@ class const ShownNotification({
   required final String? sessionTitle,
   required final String? bridgeId,
   required final String? agentId,
+  required final NotificationOpenInboxItem? inboxItem,
 }) {
   @override
   bool operator ==(Object other) {
@@ -424,9 +455,11 @@ class const ShownNotification({
         other.projectId == projectId &&
         other.sessionTitle == sessionTitle &&
         other.bridgeId == bridgeId &&
-        other.agentId == agentId;
+        other.agentId == agentId &&
+        other.inboxItem == inboxItem;
   }
 
   @override
-  int get hashCode => Object.hash(title, body, category, sessionId, projectId, sessionTitle, bridgeId, agentId);
+  int get hashCode =>
+      Object.hash(title, body, category, sessionId, projectId, sessionTitle, bridgeId, agentId, inboxItem);
 }

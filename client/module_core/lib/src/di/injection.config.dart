@@ -300,6 +300,8 @@ import 'package:sesori_dart_core/src/services/founder_call_service.dart'
     as _i1013;
 import 'package:sesori_dart_core/src/services/host_restart_service.dart'
     as _i737;
+import 'package:sesori_dart_core/src/services/inbox_item_open_service.dart'
+    as _i886;
 import 'package:sesori_dart_core/src/services/inbox_question_page_source.dart'
     as _i954;
 import 'package:sesori_dart_core/src/services/installation_analytics_service.dart'
@@ -1219,6 +1221,12 @@ extension GetItInjectableX on _i174.GetIt {
         pageId: pageId,
       ),
     );
+    gh.lazySingleton<_i886.InboxItemOpenService>(
+      () => _i886.InboxItemOpenService(
+        profileService: gh<_i831.SesoriProfileService>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i8.SessionLaunchService>(
       () => _i8.SessionLaunchService(
         sessionRepository: gh<_i7.SessionRepository>(),
@@ -1241,20 +1249,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
-      () => _i516.NotificationOpenDispatcher(
-        authSession: gh<_i442.AuthSession>(),
-        pushMessagingSource: gh<_i330.PushMessagingSource>(),
-        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
-        routeDispatcher: gh<_i951.RouteDispatcher>(),
-        routeSource: gh<_i366.RouteSource>(),
-        selectedComputerService: gh<_i370.SelectedComputerService>(),
-        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
-        profileService: gh<_i831.SesoriProfileService>(),
-        agentsService: gh<_i588.SesoriAgentsService>(),
-        chatService: gh<_i66.SesoriChatService>(),
-      ),
     );
     gh.lazySingleton<_i211.McpSignInService>(
       () => _i211.McpSignInService(
@@ -1318,6 +1312,21 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i516.NotificationOpenDispatcher>(
+      () => _i516.NotificationOpenDispatcher(
+        authSession: gh<_i442.AuthSession>(),
+        pushMessagingSource: gh<_i330.PushMessagingSource>(),
+        localNotificationClient: gh<_i1037.LocalNotificationClient>(),
+        routeDispatcher: gh<_i951.RouteDispatcher>(),
+        routeSource: gh<_i366.RouteSource>(),
+        selectedComputerService: gh<_i370.SelectedComputerService>(),
+        computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        agentsService: gh<_i588.SesoriAgentsService>(),
+        chatService: gh<_i66.SesoriChatService>(),
+        inboxItemOpenService: gh<_i886.InboxItemOpenService>(),
+      ),
     );
     return this;
   }

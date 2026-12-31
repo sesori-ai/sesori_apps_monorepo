@@ -96,6 +96,11 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
+        inboxItem: NotificationOpenTarget.inboxItemOf(
+          itemId: tapEvent.inboxItemId,
+          kind: tapEvent.inboxItemKind,
+          profileId: tapEvent.profileId,
+        ),
         agentId: tapEvent.agentId,
       );
       final accountId = tapEvent.accountId;
@@ -127,6 +132,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? accountId,
     required String? bridgeId,
     required String? agentId,
+    required NotificationOpenInboxItem? inboxItem,
   }) async {
     final id = sessionId == null
         ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)
@@ -139,6 +145,9 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         accountId: accountId,
         bridgeId: bridgeId,
         agentId: agentId,
+        inboxItemId: inboxItem?.itemId,
+        inboxItemKind: inboxItem?.kind,
+        profileId: inboxItem?.profileId,
       ).toJson(),
     );
     await _plugin.show(

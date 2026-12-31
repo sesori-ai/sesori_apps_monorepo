@@ -185,6 +185,11 @@ class FirebasePushMessagingSource implements PushMessagingSource {
       projectId: notificationData.projectId,
       sessionId: notificationData.sessionId,
       sessionTitle: message.notification?.title,
+      inboxItem: NotificationOpenTarget.inboxItemOf(
+        itemId: notificationData.inboxItemId,
+        kind: notificationData.inboxItemKind,
+        profileId: notificationData.profileId,
+      ),
       agentId: notificationData.agentId,
     );
 

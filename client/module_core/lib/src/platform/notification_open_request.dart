@@ -1,4 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 part "notification_open_request.freezed.dart";
 
@@ -29,23 +30,46 @@ sealed class NotificationOpenTarget with _$NotificationOpenTarget {
   /// The page of the agent that sent the notification.
   const factory agent({required String agentId}) = NotificationOpenAgent;
 
-  /// Sesori's home, for a notification that names no session or agent, so its
-  /// tap still answers.
+  /// The question page or To-do an Inbox notification is about, in profile
+  /// [profileId].
+  const factory inboxItem({
+    required SesoriInboxItemKind kind,
+    required String itemId,
+    required String profileId,
+  }) = NotificationOpenInboxItem;
+
+  /// Sesori's home, for a notification that names no session, Inbox item or
+  /// agent, so its tap still answers.
   const factory home() = NotificationOpenHome;
 
-  /// The session a notification's ids name, else the agent it names, else home.
+  /// The Inbox item a notification's fields name, or null when they name none,
+  /// or one of a kind this app doesn't know.
+  static NotificationOpenInboxItem? inboxItemOf({
+    required String? itemId,
+    required SesoriInboxItemKind? kind,
+    required String? profileId,
+  }) => switch ((itemId, kind, profileId)) {
+    (final itemId?, final kind? && (SesoriInboxItemKind.page || SesoriInboxItemKind.todo), final profileId?) =>
+      NotificationOpenInboxItem(kind: kind, itemId: itemId, profileId: profileId),
+    (null, _, _) || (_, SesoriInboxItemKind.unknown || null, _) || (_, _, null) => null,
+  };
+
+  /// The session a notification's ids name, else its Inbox item, else the
+  /// agent it names, else home.
   static NotificationOpenTarget of({
     required String? projectId,
     required String? sessionId,
     required String? sessionTitle,
+    required NotificationOpenInboxItem? inboxItem,
     required String? agentId,
-  }) => switch ((projectId, sessionId, agentId)) {
-    (final projectId?, final sessionId?, _) => NotificationOpenTarget.session(
+  }) => switch ((projectId, sessionId, inboxItem, agentId)) {
+    (final projectId?, final sessionId?, _, _) => NotificationOpenTarget.session(
       projectId: projectId,
       sessionId: sessionId,
       sessionTitle: sessionTitle,
     ),
-    (_, _, final agentId?) => NotificationOpenTarget.agent(agentId: agentId),
+    (_, _, final inboxItem?, _) => inboxItem,
+    (_, _, _, final agentId?) => NotificationOpenTarget.agent(agentId: agentId),
     _ => const NotificationOpenTarget.home(),
   };
 }

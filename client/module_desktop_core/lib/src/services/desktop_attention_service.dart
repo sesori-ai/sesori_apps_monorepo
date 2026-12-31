@@ -422,6 +422,7 @@ class DesktopAttentionService({
         // The desktop opens attention notifications on the computer it views.
         bridgeId: null,
         agentId: null,
+        inboxItem: null,
       );
     } on Object catch (error, stackTrace) {
       logw("Failed to show a desktop attention notification", error, stackTrace);
@@ -597,7 +598,7 @@ class DesktopAttentionService({
         sessionId: sessionId,
         bridgeId: request.bridgeId,
       ),
-      NotificationOpenAgent() || NotificationOpenHome() => null,
+      NotificationOpenInboxItem() || NotificationOpenAgent() || NotificationOpenHome() => null,
     };
     // A newer tap during the wait owns the window now.
     if (open != _opens || !_isNotificationOpenAllowed(request: request)) {

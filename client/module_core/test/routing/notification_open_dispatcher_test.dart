@@ -16,6 +16,7 @@ import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/routing/app_routes.dart";
 import "package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart";
 import "package:sesori_dart_core/src/routing/notification_open_dispatcher.dart";
+import "package:sesori_dart_core/src/services/inbox_item_open_service.dart";
 import "package:sesori_dart_core/src/services/models/sesori_computer_state.dart";
 import "package:sesori_dart_core/src/services/sesori_agents_service.dart";
 import "package:sesori_dart_core/src/services/sesori_chat_service.dart";
@@ -35,6 +36,12 @@ const SesoriComputerState _currentComputerReady = SesoriComputerState.ready(
   openProfile: mainProfile,
 );
 
+const SesoriComputerState _currentComputerWithoutWork = SesoriComputerState.ready(
+  bridgeId: "br_current",
+  sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+  openProfile: mainProfile,
+);
+
 const SesoriComputerState _otherComputerReady = SesoriComputerState.ready(
   bridgeId: "br_other",
   sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
@@ -51,8 +58,10 @@ void main() {
     late RecordingSelectedComputerService selectedComputerService;
     late MockSesoriProfileService profileService;
     late BehaviorSubject<SesoriComputerState> computer;
+    late StreamController<void> loads;
     late MockAgentsRepository agentsRepository;
     late SesoriChatService chatService;
+    late InboxItemOpenService inboxItems;
     late int chatShown;
     late NotificationOpenDispatcher dispatcher;
 
@@ -67,9 +76,12 @@ void main() {
       computer = BehaviorSubject.seeded(_currentComputerReady);
       profileService = MockSesoriProfileService();
       when(() => profileService.computer).thenAnswer((_) => computer.stream);
+      loads = StreamController.broadcast();
+      when(() => profileService.loads).thenAnswer((_) => loads.stream);
       when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
       agentsRepository = MockAgentsRepository();
       chatService = SesoriChatService(profileService: profileService, routeSource: routeSource);
+      inboxItems = InboxItemOpenService(profileService: profileService);
       chatShown = 0;
       chatService.showRequests.listen((_) => chatShown++);
       dispatcher = NotificationOpenDispatcher(
@@ -94,16 +106,19 @@ void main() {
           connectionService: MockConnectionService(),
         ),
         chatService: chatService,
+        inboxItemOpenService: inboxItems,
       );
     });
 
     tearDown(() async {
       await dispatcher.dispose();
       await chatService.dispose();
+      await inboxItems.dispose();
       await authSession.dispose();
       await pushMessagingSource.dispose();
       await localNotificationClient.dispose();
       await computer.close();
+      await loads.close();
     });
 
     group("an agent's notification", () {
@@ -306,6 +321,127 @@ void main() {
         expect(chatShown, 1);
         expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [home, home]);
       });
+    });
+
+    group("an Inbox item's notification", () {
+      const work = NotificationOpenInboxItem(kind: SesoriInboxItemKind.todo, itemId: "todo-1", profileId: "work");
+      final home = [const AppRoute.sesori().buildPath()];
+
+      NotificationOpenRequest request({required String bridgeId, NotificationOpenInboxItem item = work}) =>
+          NotificationOpenRequest(target: item, accountId: null, bridgeId: bridgeId);
+
+      SesoriComputerState ready({required String bridgeId, required SesoriProfileSummary open}) =>
+          SesoriComputerState.ready(
+            bridgeId: bridgeId,
+            sesori: const SesoriState(profiles: [mainProfile, workProfile], eligibleHarnesses: []),
+            openProfile: open,
+          );
+
+      /// Opens the picked profile, as the real service does.
+      void selectOpens() => when(() => profileService.select(profileId: "work")).thenAnswer((_) async {
+        computer.add(ready(bridgeId: "br_current", open: workProfile));
+      });
+
+      test("after a cold start waits for Sesori, opens the item's profile and hands the item to the home", () async {
+        selectOpens();
+        computer.add(const SesoriComputerState.pending());
+        pushMessagingSource.initialOpenRequest = request(bridgeId: "br_current");
+        await dispatcher.start();
+        await pumpEventQueue();
+        expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [home]);
+        expect(inboxItems.ready.value, isNull);
+
+        computer.add(_currentComputerReady);
+        await pumpEventQueue();
+        verify(() => profileService.select(profileId: "work")).called(1);
+        // Kept for a home that mounts only now.
+        expect(inboxItems.ready.value?.item, work);
+      });
+
+      test("on another computer switches there first", () async {
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_other"));
+        await pumpEventQueue();
+        expect(selectedComputerService.selections, [
+          (bridgeId: "br_other", source: ComputerSwitchSource.notification),
+        ]);
+        expect(inboxItems.ready.value, isNull);
+
+        computer.add(ready(bridgeId: "br_other", open: workProfile));
+        await pumpEventQueue();
+        expect(inboxItems.ready.value?.item, work);
+      });
+
+      test("of a profile added while the app was away opens once the profiles are loaded again", () async {
+        computer.add(_currentComputerWithoutWork);
+        when(() => profileService.refresh()).thenAnswer((_) async {
+          computer.add(_currentComputerReady);
+          loads.add(null);
+        });
+        selectOpens();
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await pumpEventQueue();
+
+        verify(() => profileService.select(profileId: "work")).called(1);
+        expect(inboxItems.ready.value?.item, work);
+      });
+
+      test("of a profile that is gone is left to the open one once the profiles loaded", () async {
+        when(() => profileService.refresh()).thenAnswer((_) async {});
+        const gone = NotificationOpenInboxItem(kind: SesoriInboxItemKind.page, itemId: "p", profileId: "gone");
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current", item: gone));
+        await pumpEventQueue();
+
+        // The profiles couldn't be loaded, so it isn't known to be gone yet.
+        verify(() => profileService.refresh()).called(1);
+        expect(inboxItems.ready.value, isNull);
+
+        loads.add(null);
+        await pumpEventQueue();
+        verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+        expect(inboxItems.ready.value?.item, gone);
+      });
+
+      test("already in front stays as it is, and one covered opens again", () async {
+        routeSource.inboxItemInFront = "todo-1";
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await pumpEventQueue();
+        expect(routeDispatcher.popupDismissals, 0);
+        expect(routeDispatcher.replacedStacks, isEmpty);
+
+        routeSource.inboxItemInFront = null;
+        pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+        await pumpEventQueue();
+        expect(routeDispatcher.replacedStacks, hasLength(1));
+      });
+
+      for (final (name, moveOn) in [
+        (
+          "a newer tap",
+          () => pushMessagingSource.emitOpen(
+            const NotificationOpenRequest(target: NotificationOpenTarget.home(), accountId: null, bridgeId: null),
+          ),
+        ),
+        ("moving to another profile", () => computer.add(ready(bridgeId: "br_current", open: mainProfile))),
+        ("moving to another computer", () => computer.add(_otherComputerReady)),
+      ]) {
+        test("is dropped by $name", () async {
+          selectOpens();
+          await dispatcher.start();
+          pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
+          await pumpEventQueue();
+          final asked = inboxItems.ready.value;
+          expect(asked, isNotNull);
+
+          moveOn();
+          await pumpEventQueue();
+          expect(inboxItems.ready.value, isNull);
+          if (asked != null) expect(inboxItems.take(request: asked), isFalse);
+        });
+      }
     });
 
     test("rebuilds the home -> detail stack through route dispatcher", () async {
@@ -627,6 +763,7 @@ class FakeLocalNotificationClient() implements LocalNotificationClient {
     required String? accountId,
     required String? bridgeId,
     required String? agentId,
+    required NotificationOpenInboxItem? inboxItem,
   }) async {}
 
   @override
@@ -678,6 +815,9 @@ class FakeRouteSource() implements RouteSource {
 
   @override
   bool get isRouteCovered => false;
+
+  @override
+  String? inboxItemInFront;
 
   final BehaviorSubject<AppRouteDef?> _currentRoute = BehaviorSubject.seeded(null);
 

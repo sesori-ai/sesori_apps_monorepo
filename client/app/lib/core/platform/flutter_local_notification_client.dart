@@ -121,6 +121,11 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
+        inboxItem: NotificationOpenTarget.inboxItemOf(
+          itemId: tapEvent.inboxItemId,
+          kind: tapEvent.inboxItemKind,
+          profileId: tapEvent.profileId,
+        ),
         agentId: tapEvent.agentId,
       );
 
@@ -149,6 +154,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? accountId,
     required String? bridgeId,
     required String? agentId,
+    required NotificationOpenInboxItem? inboxItem,
   }) async {
     final id = sessionId == null
         ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)
@@ -171,6 +177,9 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         accountId: accountId,
         bridgeId: bridgeId,
         agentId: agentId,
+        inboxItemId: inboxItem?.itemId,
+        inboxItemKind: inboxItem?.kind,
+        profileId: inboxItem?.profileId,
       ).toJson(),
     );
 

@@ -430,6 +430,7 @@ export "src/services/file_reference_open_service.dart";
 export "src/services/foreground_notification_dispatcher.dart";
 export "src/services/founder_call_service.dart";
 export "src/services/host_restart_service.dart";
+export "src/services/inbox_item_open_service.dart";
 export "src/services/inbox_question_page_source.dart";
 export "src/services/installation_analytics_service.dart";
 export "src/services/issue_report_service.dart";

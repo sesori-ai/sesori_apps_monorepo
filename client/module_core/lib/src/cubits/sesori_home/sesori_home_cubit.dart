@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
@@ -10,6 +11,7 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../repositories/models/skill_share_undo.dart";
 import "../../repositories/sesori_setup_store.dart";
+import "../../services/inbox_item_open_service.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/sesori_chat_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -24,6 +26,7 @@ class SesoriHomeCubit({
   required final ConnectionService _connectionService,
   required final SesoriSetupStore _setupStore,
   required final SesoriChatService _chatService,
+  required final InboxItemOpenService _inboxItemOpenService,
 }) extends Cubit<SesoriHomeState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -59,6 +62,16 @@ class SesoriHomeCubit({
 
   /// Forgets what [home] showed once it is gone.
   void removeHome({required SesoriChatHome home}) => _chatService.removeHome(home: home);
+
+  /// The Inbox item of the open profile to open, such as when the person taps
+  /// its notification, or null while there is none.
+  ValueStream<InboxItemOpenRequest?> get inboxItemRequests => _inboxItemOpenService.ready;
+
+  /// Ends [request], which the home opens now; false when it ended before.
+  bool takeInboxItem({required InboxItemOpenRequest request}) => _inboxItemOpenService.take(request: request);
+
+  /// Forgets the item still to open: the person moved on.
+  void dropInboxItem() => _inboxItemOpenService.drop();
 
   /// Loads Sesori's state on the computer again, such as after a failed load
   /// or once harness settings close.

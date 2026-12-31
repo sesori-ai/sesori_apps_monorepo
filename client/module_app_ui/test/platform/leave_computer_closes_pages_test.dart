@@ -158,6 +158,7 @@ void main() {
           context: home,
           createCubit: () => page,
           createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+          pageId: "p1",
           title: "Release plan",
           source: null,
           openExternalLink: ({required url, required mode}) async => true,

@@ -186,6 +186,78 @@ as String,
 /// @nodoc
 
 
+class NotificationOpenInboxItem implements NotificationOpenTarget {
+  const NotificationOpenInboxItem({required this.kind, required this.itemId, required this.profileId});
+  
+
+ final  SesoriInboxItemKind kind;
+ final  String itemId;
+ final  String profileId;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationOpenInboxItemCopyWith<NotificationOpenInboxItem> get copyWith => _$NotificationOpenInboxItemCopyWithImpl<NotificationOpenInboxItem>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenInboxItem&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.itemId, itemId) || other.itemId == itemId)&&(identical(other.profileId, profileId) || other.profileId == profileId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,kind,itemId,profileId);
+}
+
+@override
+String toString() {
+    return 'NotificationOpenTarget.inboxItem(kind: $kind, itemId: $itemId, profileId: $profileId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NotificationOpenInboxItemCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
+  factory $NotificationOpenInboxItemCopyWith(NotificationOpenInboxItem value, $Res Function(NotificationOpenInboxItem) _then) = _$NotificationOpenInboxItemCopyWithImpl;
+@useResult
+$Res call({
+ SesoriInboxItemKind kind, String itemId, String profileId
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationOpenInboxItemCopyWithImpl<$Res>
+    implements $NotificationOpenInboxItemCopyWith<$Res> {
+  _$NotificationOpenInboxItemCopyWithImpl(this._self, this._then);
+
+  final NotificationOpenInboxItem _self;
+  final $Res Function(NotificationOpenInboxItem) _then;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? itemId = null,Object? profileId = null,}) {
+  return _then(NotificationOpenInboxItem(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as SesoriInboxItemKind,itemId: null == itemId ? _self.itemId : itemId // ignore: cast_nullable_to_non_nullable
+as String,profileId: null == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class NotificationOpenHome implements NotificationOpenTarget {
   const NotificationOpenHome();
   

@@ -25,6 +25,10 @@ abstract interface class RouteSource() {
   /// over the topmost route, which [currentLocation] keeps naming meanwhile.
   /// The sheet of that session's own question or permission does not count.
   bool get isRouteCovered;
+
+  /// The id of the question page or To-do on screen with nothing over it, or
+  /// null while there is none.
+  String? get inboxItemInFront;
 }
 
 extension RouteSourceX on RouteSource {

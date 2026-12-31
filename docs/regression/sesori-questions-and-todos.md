@@ -23,7 +23,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - Waiting pages, open To-dos and bug reports are one list, newest first by when they were filed or came back from a snooze, whatever their priority. An update
   keeps an item's place. Items with Sesori, snoozed and done are under filters of their own (see Inbox tab).
 - Every new page and To-do pushes to the phone with its priority; the auth server delivers it only to devices whose
-  threshold lets that priority through (high and urgent by default). See [Notifications](notifications.md).
+  threshold lets that priority through (high and urgent by default). A tap on it opens the item, also a settled one.
+  See [Notifications](notifications.md).
 - The Inbox badge (the phone's tab bar, the desktop panel's tab strip) is the sum of the bridge's question and To-do
   counts (`SesoriHomeCubit`). Issue reports (agents' bug reports for Sesori) are no To-do of the user's: the bridge's
   To-do count and `unread` leave them out. The Open filter counts them, because it counts what its list shows.

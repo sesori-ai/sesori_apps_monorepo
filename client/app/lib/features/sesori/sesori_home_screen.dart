@@ -49,6 +49,7 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
             setupStore: getIt<SesoriSetupStore>(),
             chatService: getIt<SesoriChatService>(),
+            inboxItemOpenService: getIt<InboxItemOpenService>(),
           ),
         ),
         // Installs a tool in the first run, and lives with the home so its page
@@ -713,7 +714,7 @@ class const _SesoriChatShell({
 }
 
 class _SesoriChatShellState() extends State<_SesoriChatShell> {
-  SesoriTab _tab = SesoriTab.chat;
+  late SesoriTab _tab;
 
   /// Whether the open profile has shown pull requests since it opened. The
   /// PRs tab stays selected through the last one ending only then; one
@@ -725,6 +726,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   late final SesoriHomeCubit _home;
   final _chatHome = SesoriChatHome();
   late final StreamSubscription<void> _chatRequests;
+  late final StreamSubscription<InboxItemOpenRequest?> _inboxItemRequests;
   bool _homeInFront = true;
 
   @override
@@ -733,6 +735,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     _feedbackPrompt = context.read();
     _notificationAsk = context.read();
     _home = context.read();
+    // A tapped Inbox notification waits for the Inbox rather than the chat.
+    _tab = _home.inboxItemRequests.value == null ? SesoriTab.chat : SesoriTab.inbox;
+    _inboxItemRequests = _home.inboxItemRequests.listen((request) {
+      if (request != null) unawaited(_openRequestedItem(request: request));
+    });
     _chatRequests = _home.chatRequests.listen((_) => _select(tab: SesoriTab.chat));
     // A list still loading or failed has shown nothing in this profile yet.
     _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
@@ -745,7 +752,10 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Runs again whenever a sheet or page opens over home or closes.
+    final wasInFront = _homeInFront;
     _homeInFront = ModalRoute.isCurrentOf(context) ?? true;
+    // The user opened something else while a notification's item still loads.
+    if (wasInFront && !_homeInFront) _home.dropInboxItem();
     _reportFront();
   }
 
@@ -778,6 +788,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     _notificationAsk.setChatInFront(sessionId: null);
     _home.removeHome(home: _chatHome);
     unawaited(_chatRequests.cancel());
+    unawaited(_inboxItemRequests.cancel());
     super.dispose();
   }
 
@@ -805,9 +816,36 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   void _select({required SesoriTab tab}) {
     if (tab == _tab) return;
+    if (tab != SesoriTab.inbox) _home.dropInboxItem();
     FocusScope.of(context).unfocus();
     setState(() => _tab = tab);
     _reportFront();
+  }
+
+  /// Opens the item of a tapped notification over the Inbox, which shows its
+  /// spinner or Retry until it has loaded. Leaving the Inbox or opening
+  /// something else meanwhile, or a newer tap, drops it.
+  Future<void> _openRequestedItem({required InboxItemOpenRequest request}) async {
+    _select(tab: SesoriTab.inbox);
+    final item = request.item;
+    final lookup = await context.read<InboxCubit>().findItem(kind: item.kind, id: item.itemId);
+    // A home that goes away leaves the item for the next one.
+    if (!mounted || lookup == null || !_home.takeInboxItem(request: request)) return;
+    switch (lookup) {
+      case InboxItemFound(item: InboxOpenPage(:final page)):
+        _openPage(page: page);
+      case InboxItemFound(item: InboxOpenTodo(:final todo)):
+        _openTodo(todo: todo);
+      case InboxItemGone() || InboxItemLookupFailed():
+        break;
+    }
+    final note = inboxItemLookupNote(lookup: lookup, loc: context.loc);
+    if (note == null) return;
+    PregoPopupAlertPresenter.of(context).show(
+      title: note,
+      content: const PregoPopupAlertContent(),
+      variant: PregoPopupAlertsNotificationsVariant.info,
+    );
   }
 
   /// Opens one of the profile's question pages, and loads the lists again
@@ -819,6 +857,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         context: context,
         createCubit: () => _createPageCubit(pageId: page.page.id),
         createFilePreviewCubit: _createFilePreviewCubit,
+        pageId: page.page.id,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openExternalLink,
@@ -846,18 +885,20 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   void _openTodo({required SesoriInboxTodo todo}) => _showTodo(todo: todo, knownClosed: false);
 
   /// Shows [todo] in a sheet; [knownClosed] as [SesoriTodoDetail.knownClosed].
-  void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) => unawaited(
-    showSesoriTodo(
-      context: context,
-      todo: todo,
-      openExternalLink: openExternalLink,
-      createFilePreviewCubit: _createFilePreviewCubit,
-      knownClosed: knownClosed,
-      createMcpSignInCubit: _createMcpSignInCubit,
-      openIssueReportEditor: _openIssueReportEditor,
-      openSender: _openSender,
-    ),
-  );
+  void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
+    unawaited(
+      showSesoriTodo(
+        context: context,
+        todo: todo,
+        openExternalLink: openExternalLink,
+        createFilePreviewCubit: _createFilePreviewCubit,
+        knownClosed: knownClosed,
+        createMcpSignInCubit: _createMcpSignInCubit,
+        openIssueReportEditor: _openIssueReportEditor,
+        openSender: _openSender,
+      ),
+    );
+  }
 
   /// Opens a notification's sender: [agent]'s page, or Sesori's chat.
   void _openSender({required SesoriInboxAgentTag? agent}) {
