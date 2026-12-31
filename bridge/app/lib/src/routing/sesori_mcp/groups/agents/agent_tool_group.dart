@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show SessionVariant;
+import "package:sesori_shared/sesori_shared.dart" show ProviderListResponse, SessionVariant;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
@@ -105,6 +105,22 @@ class AgentToolGroup({
     return "That harness has no such account. Its accounts: ${accounts.join(", ")}.";
   }
 
+  /// Each model [providers] can run now as `provider/model`, with its efforts.
+  String _modelsText({required ProviderListResponse? providers}) {
+    if (providers == null) return "  Its models could not be read now.";
+    final models = [
+      for (final provider in providers.items)
+        for (final model in provider.models.values)
+          if (model.isAvailable)
+            [
+              "  - ${provider.id}/${model.id}",
+              if (model.variants.isNotEmpty) "; efforts: ${model.variants.join(", ")}",
+              if (model.defaultVariant case final variant?) " (default: $variant)",
+            ].join(),
+    ];
+    return models.isEmpty ? "  It lists no models now." : ["  Models:", ...models].join("\n");
+  }
+
   String _moveRefusal({required SesoriAgentMoveRefusal reason}) {
     return switch (reason) {
       SesoriAgentMoveRefusal.agentGone => "Your profile has no such agent. Find ids with list_agents.",
@@ -125,25 +141,36 @@ class AgentToolGroup({
       case AgentTool.getBrief:
         return _brief(brief: await _agents.brief(caller: caller));
       case AgentTool.listHarnesses:
+        final args = _arguments.parse(json: arguments, fromJson: ListHarnessesArguments.fromJson);
+        final pluginId = optionalToolText(value: args.harness);
+        final providers = pluginId == null ? null : await _agents.listModels(caller: caller, pluginId: pluginId);
         final harnesses = await _agents.listHarnesses(caller: caller);
         if (harnesses.isEmpty) return "No harness on this computer can run an agent.";
         return [
           for (final (:harness, :blocker, :accounts) in harnesses)
-            [
-              "- ${harness.name} (harness: ${harness.pluginId})",
-              if (blocker != null) ", cannot start now: ${_blockerText(blocker: blocker)}",
-              if (accounts.isNotEmpty)
-                "; accounts: ${[for (final account in accounts) "${account.label} (account: ${account.id})"].join(", ")}",
-            ].join(),
+            if (pluginId == null || harness.pluginId == pluginId)
+              [
+                "- ${harness.name} (harness: ${harness.pluginId})",
+                if (blocker != null) ", cannot start now: ${_blockerText(blocker: blocker)}",
+                if (accounts.isNotEmpty)
+                  "; accounts: ${[for (final account in accounts) "${account.label} (account: ${account.id})"].join(", ")}",
+              ].join(),
+          if (pluginId != null) _modelsText(providers: providers),
         ].join("\n");
       case AgentTool.createAgent:
         final args = _arguments.parse(json: arguments, fromJson: CreateAgentArguments.fromJson);
+        final model = promptModelArgument(text: optionalToolText(value: args.model));
+        final effort = optionalToolText(value: args.effort);
+        if (model == null && effort != null) {
+          throw const InvalidToolArguments(reason: "effort needs a model. Give model too, or leave effort out.");
+        }
         final agent = await _agents.createAgent(
           caller: caller,
           name: requiredToolText(value: args.name, field: "name"),
           role: requiredToolText(value: args.role, field: "role"),
           pluginId: requiredToolText(value: args.harness, field: "harness"),
-          model: promptModelArgument(text: optionalToolText(value: args.model)),
+          model: model,
+          variant: effort == null ? null : SessionVariant(id: effort),
           folder: optionalToolText(value: args.folder),
           label: optionalToolText(value: args.label),
           accountId: optionalToolText(value: args.account),
@@ -503,7 +530,8 @@ class AgentToolGroup({
       SesoriAgentRefusal.blankRole => "role is empty.",
       SesoriAgentRefusal.roleTooLong => "role is longer than ${LearningRepository.maxInstructionsBytes} bytes.",
       SesoriAgentRefusal.harnessNotEligible => "That harness cannot run an agent. Pick one from list_harnesses.",
-      SesoriAgentRefusal.modelNotOffered => "That harness does not offer that model.",
+      SesoriAgentRefusal.modelNotOffered =>
+        "That harness does not offer that model. list_harnesses with harness lists its models.",
       SesoriAgentRefusal.effortNotOffered =>
         "That model does not offer that effort. Leave effort out for the model's default.",
       SesoriAgentRefusal.folderNotAbsolute => "folder must be an absolute path.",

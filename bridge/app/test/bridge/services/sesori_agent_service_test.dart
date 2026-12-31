@@ -1440,7 +1440,7 @@ void main() {
         (
           "orchestrator-a",
           {"agent_id": agent.id, "model": "provider/model/small"},
-          "That harness does not offer that model.",
+          "That harness does not offer that model. list_harnesses with harness lists its models.",
         ),
         (
           "orchestrator-a",
@@ -2364,8 +2364,12 @@ void main() {
       (agent(role: "a" * 4097), "role is longer than 4096 bytes."),
       ({...agent(), "label": "y" * 41}, "label is longer than 40 characters."),
       (
+        {...agent(), "model": "provider/model/large", "effort": "max"},
+        "That model does not offer that effort. Leave effort out for the model's default.",
+      ),
+      (
         {...agent(), "model": "provider/model/small"},
-        "That harness does not offer that model.",
+        "That harness does not offer that model. list_harnesses with harness lists its models.",
       ),
     ]) {
       final result = await call(tool: "create_agent", sessionId: "orchestrator-a", arguments: arguments);
@@ -2375,6 +2379,10 @@ void main() {
     expect(
       call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "model": "large"}),
       throwsA(isA<InvalidToolArguments>()),
+    );
+    expect(
+      call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "effort": "high"}),
+      throwsA(isA<InvalidToolArguments>().having((error) => error.reason, "reason", contains("effort needs a model"))),
     );
     expect(
       call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "harnes": "fake"}),
@@ -2389,6 +2397,58 @@ void main() {
       tool: "create_agent",
       sessionId: "orchestrator-b",
       arguments: {"name": "SEO", "role": "Rank.", "harness": "fake"},
+    );
+  });
+
+  test("create_agent starts an agent at the effort asked for, or at the model's default", () async {
+    for (final (name, effort, stored) in [("SEO", "high", "high"), ("Billing", "", "low")]) {
+      await succeeded(
+        tool: "create_agent",
+        sessionId: "orchestrator-a",
+        arguments: {
+          "name": name,
+          "role": "Work.",
+          "harness": "fake",
+          "model": "provider/model/large",
+          "effort": effort,
+        },
+      );
+      final agent = (await agents.membersOfProfile(profileId: profileA)).singleWhere((member) => member.name == name);
+      final session = await db.sessionDao.getSession(sessionId: agent.sessionId);
+      expect(
+        session?.lastAgentModel,
+        AgentModel(providerID: "provider", modelID: "model/large", variant: stored),
+      );
+    }
+  });
+
+  test("list_harnesses with a harness lists its models and efforts", () async {
+    Future<String> models({required String harness}) =>
+        succeeded(tool: "list_harnesses", sessionId: "orchestrator-a", arguments: {"harness": harness});
+
+    expect(
+      await models(harness: "fake"),
+      "- fake (harness: fake)\n  Models:\n  - provider/model/large; efforts: low, high (default: low)",
+    );
+
+    // An old list is read anew, and still serves when that fails.
+    optionsService
+      ..dynamicOutcome = SessionOptionsAvailable(response: _offering.response.copyWith(stale: true))
+      ..refreshOutcome = SessionOptionsAvailable(
+        response: _offering.response.copyWith(
+          providers: const ProviderListResponse(items: [], connectedOnly: true),
+        ),
+      );
+    expect(await models(harness: "fake"), "- fake (harness: fake)\n  It lists no models now.");
+    optionsService.refreshOutcome = const SessionOptionsCacheUnavailable();
+    expect(await models(harness: "fake"), contains("provider/model/large"));
+
+    optionsService.dynamicOutcome = const SessionOptionsCacheUnavailable();
+    expect(await models(harness: "fake"), "- fake (harness: fake)\n  Its models could not be read now.");
+
+    expect(
+      await refused(tool: "list_harnesses", sessionId: "orchestrator-a", arguments: {"harness": "codex"}),
+      "That harness cannot run an agent. Pick one from list_harnesses.",
     );
   });
 

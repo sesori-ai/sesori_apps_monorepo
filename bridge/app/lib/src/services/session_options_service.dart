@@ -865,10 +865,20 @@ final class const _CommitConflict() extends _CommitAttempt;
 
 final class const _CommitFailed({required final SessionOptionsOutcome outcome}) extends _CommitAttempt;
 
-/// The model check `update_task`, scheduled runs and `create_agent` share,
+/// The model reads and checks `update_task`, scheduled runs and Sesori's agent tools share,
 /// built on [SessionOptionsService.loadDynamic] and
 /// [SessionOptionsService.refreshExplicit].
 extension SessionOptionsModelOffer on SessionOptionsService {
+  /// What the harness offers now, asked anew when the stored list is old, or
+  /// null when it cannot be read.
+  Future<ProviderListResponse?> currentProviders({required String pluginId, required String projectId}) async {
+    final stored = await loadDynamic(pluginId: pluginId, projectId: projectId);
+    if (stored is! SessionOptionsAvailable) return null;
+    if (!stored.response.stale) return stored.response.providers;
+    final refreshed = await refreshExplicit(pluginId: pluginId, projectId: projectId);
+    return (refreshed is SessionOptionsAvailable ? refreshed : stored).response.providers;
+  }
+
   /// Whether the harness's current option list still offers [model]. A list
   /// that cannot be read lets the caller go ahead; the harness then reports
   /// any problem in the session. [context] prefixes the log line for that case.

@@ -298,8 +298,17 @@ class SesoriAgentService({
     ];
   }
 
+  /// The models [pluginId] offers a session without a project, read anew when
+  /// the stored list is old, or null when they cannot be read. Can start the
+  /// harness.
+  Future<ProviderListResponse?> listModels({required SesoriToolCaller caller, required String pluginId}) async {
+    await _orchestrator(caller: caller);
+    await _requireHarness(pluginId: pluginId);
+    return await _options.currentProviders(pluginId: pluginId, projectId: _projectIdentity.scratchRoot);
+  }
+
   /// Starts a new agent in the caller's profile: its session on [pluginId] in
-  /// YOLO, in the catalog project of [folder] or project-less, on the added
+  /// YOLO, on [model] at [variant] or their defaults, in the catalog project of [folder] or project-less, on the added
   /// account [accountId] or the computer's own login, with [role] as its
   /// first instructions, then sends it its opening notice.
   Future<SesoriAgent> createAgent({
@@ -309,6 +318,7 @@ class SesoriAgentService({
     required String pluginId,
     required String? accountId,
     required PromptModel? model,
+    required SessionVariant? variant,
     required String? folder,
     required String? label,
   }) async {
@@ -317,15 +327,15 @@ class SesoriAgentService({
     await _requireHarness(pluginId: pluginId);
     final projectId = folder == null ? null : await _projectOf(folder: folder);
     // A model the harness does not offer would fail only at the first prompt.
-    if (model != null &&
-        !await _options.offersModel(
-          pluginId: pluginId,
-          projectId: projectId ?? _projectIdentity.scratchRoot,
-          model: model,
-          context: "create_agent",
-        )) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelNotOffered);
-    }
+    final selection = model == null
+        ? null
+        : await _offeredModel(
+            pluginId: pluginId,
+            projectId: projectId,
+            model: model,
+            variant: variant,
+            context: "create_agent",
+          );
 
     final session = await _sessionCreation.createSesoriSession(
       inFolderOf: null,
@@ -351,6 +361,8 @@ class SesoriAgentService({
         await _agents.agentForSession(sessionId: session.id) ??
         (throw StateError("Session ${session.id} was stored without its agent"));
     await _learning.seedInstructions(member: agent, text: member.instructions);
+    // Before the opening notice, whose turn already runs at the effort.
+    if (selection != null) await _prompts.selectModel(sessionId: session.id, model: selection);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
     await _deliverOpeningNotice(agent: agent, harnessMove: null);
@@ -1266,6 +1278,7 @@ class SesoriAgentService({
         projectId: session?.projectID,
         model: model,
         variant: variant,
+        context: "set_agent_model",
       ),
     );
     _outages.noteModelPicked();
@@ -1279,13 +1292,14 @@ class SesoriAgentService({
     required String? projectId,
     required PromptModel model,
     required SessionVariant? variant,
+    required String context,
   }) async => _offeredSelection(
     check: await _options.checkModelOffer(
       pluginId: pluginId,
       projectId: projectId ?? _projectIdentity.scratchRoot,
       model: model,
       variant: variant,
-      context: "set_agent_model",
+      context: context,
     ),
     model: model,
     variant: variant,
