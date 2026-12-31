@@ -183,6 +183,22 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getTopLeft(find.byKey(const ValueKey(0))).dy, moreOrLessEquals(top));
     expect(find.byKey(const ValueKey(-1)), findsOneWidget);
+
+    // Another page joins while a finger moves the list down to its end.
+    final finger = await tester.startGesture(const Offset(200, 550));
+    await finger.moveBy(const Offset(0, -20));
+    await finger.moveBy(const Offset(0, -370));
+    await tester.pump();
+    final row = find.byKey(const ValueKey(-8));
+    final held = tester.getTopLeft(row).dy;
+    await finger.moveBy(const Offset(0, -15));
+    await pumpList(joined: 100);
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(row).dy, moreOrLessEquals(held - 15));
+    await finger.moveBy(const Offset(0, -15));
+    await tester.pump();
+    expect(tester.getTopLeft(row).dy, moreOrLessEquals(held - 30));
+    await finger.up();
   });
 
   testWidgets("a row the selection keeps alive off screen lays out a streamed paragraph with a link", (tester) async {
