@@ -1,5 +1,6 @@
 import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
+import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -80,11 +81,17 @@ class _FakePushDispatcher() implements PushDispatcher {
 
   @override
   void dispatchInboxItem({
-    required String itemId,
+    required InboxPushTarget item,
+    required DateTime? announcedAt,
     required SesoriInboxPriority priority,
     required String title,
     required String body,
   }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  void dispatchInboxItemHandled({required String itemId, required DateTime? announcedAt}) {
     throw UnimplementedError();
   }
 

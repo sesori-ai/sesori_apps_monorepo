@@ -64,6 +64,7 @@ void main() {
         bridgeId: "br_this_computer",
         taskId: null,
         agentId: null,
+        inboxItem: null,
         priority: null,
       );
 
@@ -92,6 +93,7 @@ void main() {
         bridgeId: "br_this_computer",
         taskId: null,
         agentId: null,
+        inboxItem: null,
         priority: null,
       );
 
@@ -117,6 +119,7 @@ void main() {
             bridgeId: null,
             taskId: null,
             agentId: null,
+            inboxItem: null,
             priority: null,
           );
 

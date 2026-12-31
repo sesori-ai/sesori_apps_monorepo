@@ -137,12 +137,19 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   notification has no `agentId` and opens Sesori's home.
 - When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
   (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no
-  session and no task, collapsed per item so two items both stay on screen. The item's priority travels as the send
+  session and no task. It names the item (`inboxItemId`, `inboxItemKind`: `page` or `todo`) and its `profileId`. It is
+  collapsed per announcement: two items both stay on screen, and an item announced again, because its snooze ended or
+  Sesori gave it back, gets a new numeric key made from its id and that time. The item's priority travels as the send
   body's top-level `priority`; the bridge never filters, and the auth server sends it only to devices whose inbox
   threshold (`off`, `urgent`, `high` by default, `normal`, `all`) lets that priority through. The send is fire and
   forget: the bridge ignores the server's `outcome`. A tap opens Sesori's home; apps that predate the category or type
   decode them as `unknown`. The app shows an inbox push in the foreground without its own preference check, since the
   server already filtered it. See [Sesori MCP](sesori-mcp.md).
+- Once the user dealt with an item, the bridge takes its last announcement back with `POST /notifications/dismiss` and
+  that announcement's key, also after a restart. Dealt with means answered, done, rejected, withdrawn, sent back or
+  snoozed; reading it is not enough. A silent change by Sesori keeps the key. The auth server turns it into a silent push,
+  which apps up to v2.0.3 ignore: there the notification stays, and an item announced twice can show two. A failure is only logged, for an auth server without the route once.
+  A notification sent before the bridge had these keys is not taken back.
 - A `notify_user` notification pushes `<sender>: <title>` (the agent's name, or `Sesori`) and its body under the
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
   Sesori) and no session, collapsed per To-do. Unlike other pushes, the bridge waits for the send and reads the

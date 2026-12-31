@@ -1,5 +1,8 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+/// The question page or To-do an inbox push is about, and its profile.
+typedef InboxPushTarget = ({SesoriInboxItemKind kind, String itemId, String profileId});
+
 class const PushNotificationContentBuilder() {
   String truncateTitle({required String title, int maxChars = 50}) {
     final normalized = title.trim();
@@ -117,6 +120,7 @@ class const PushNotificationContentBuilder() {
     required String? bridgeId,
     required String? taskId,
     required String? agentId,
+    required InboxPushTarget? inboxItem,
     required SesoriInboxPriority? priority,
   }) {
     final data = NotificationData(
@@ -127,6 +131,9 @@ class const PushNotificationContentBuilder() {
       bridgeId: bridgeId,
       taskId: taskId,
       agentId: agentId,
+      inboxItemId: inboxItem?.itemId,
+      inboxItemKind: inboxItem?.kind,
+      profileId: inboxItem?.profileId,
     );
 
     // The auth server rejects a title over 200 or a body over 500 characters,

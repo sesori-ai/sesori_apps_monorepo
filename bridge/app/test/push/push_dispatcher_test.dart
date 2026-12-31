@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
+import "package:sesori_bridge/src/push/inbox_handled_push_listener.dart";
 import "package:sesori_bridge/src/push/inbox_push_listener.dart";
 import "package:sesori_bridge/src/push/interaction_push_listener.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
@@ -229,20 +230,21 @@ void main() {
       )..start();
       addTearDown(listener.dispose);
 
-      // As long as a stored page's id, so the key is checked against APNs's 64 bytes.
-      final pageId = "question-page-${"a" * 32}";
+      const pageId = "question-page-a";
       items
         ..add((
           kind: InboxPushKind.filed,
           profileName: "Work",
-          itemId: pageId,
+          item: (kind: SesoriInboxItemKind.page, itemId: pageId, profileId: "profile-work"),
+          announcedAt: null,
           title: "Pick the launch date",
           priority: SesoriInboxPriority.urgent,
         ))
         ..add((
           kind: InboxPushKind.filed,
           profileName: "Home",
-          itemId: "todo-b",
+          item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-home"),
+          announcedAt: null,
           title: "Renew the domain",
           priority: SesoriInboxPriority.whenever,
         ));
@@ -259,8 +261,8 @@ void main() {
       expect(
         [for (final payload in payloads) payload.collapseKey],
         [
-          "${NotificationCategory.sesoriInbox.id}-$pageId",
-          "${NotificationCategory.sesoriInbox.id}-todo-b",
+          "${inboxNotificationId(itemId: pageId, announcedAt: null)}",
+          "${inboxNotificationId(itemId: "todo-b", announcedAt: null)}",
         ],
       );
       expect(
@@ -270,7 +272,16 @@ void main() {
           (NotificationCategory.sesoriInbox, SesoriInboxPriority.whenever),
         ],
       );
-      expect(payloads.first.collapseKey?.length, lessThanOrEqualTo(64));
+      expect(
+        [
+          for (final payload in payloads)
+            (payload.data?.inboxItemKind, payload.data?.inboxItemId, payload.data?.profileId),
+        ],
+        [
+          (SesoriInboxItemKind.page, pageId, "profile-work"),
+          (SesoriInboxItemKind.todo, "todo-b", "profile-home"),
+        ],
+      );
       expect(payloads.first.data?.eventType, NotificationEventType.inboxItem);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.taskId, isNull);
@@ -289,7 +300,8 @@ void main() {
       items.add((
         kind: InboxPushKind.reminder,
         profileName: "Home",
-        itemId: "todo-b",
+        item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-home"),
+        announcedAt: DateTime.utc(2026, 12, 8, 9),
         title: "Renew the domain",
         priority: SesoriInboxPriority.whenever,
       ));
@@ -303,10 +315,79 @@ void main() {
           "Reminder: Renew the domain",
           NotificationCategory.sesoriInbox,
           SesoriInboxPriority.urgent,
-          "${NotificationCategory.sesoriInbox.id}-todo-b",
+          "${inboxNotificationId(itemId: "todo-b", announcedAt: DateTime.utc(2026, 12, 8, 9))}",
         ),
       );
       expect(payload.data?.eventType, NotificationEventType.inboxItem);
+    });
+
+    test("an item announced twice has two keys, and dealing with it takes back exactly the last one", () async {
+      final harness = _newHarness();
+      final items = StreamController<InboxPushItem>();
+      final handled = StreamController<InboxHandledItem>();
+      final listener = InboxPushListener(
+        source: items.stream,
+        contentBuilder: const PushNotificationContentBuilder(),
+        dispatcher: harness.dispatcher,
+      )..start();
+      addTearDown(listener.dispose);
+      final handledListener = InboxHandledPushListener(source: handled.stream, dispatcher: harness.dispatcher)..start();
+      addTearDown(handledListener.dispose);
+      final again = DateTime.utc(2026, 12, 8, 9);
+
+      for (final announcedAt in [null, again]) {
+        items.add((
+          kind: InboxPushKind.filed,
+          profileName: "Work",
+          item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-work"),
+          announcedAt: announcedAt,
+          title: "Renew the domain",
+          priority: SesoriInboxPriority.high,
+        ));
+      }
+      handled.add((itemId: "todo-b", announcedAt: again));
+      await pumpEventQueue();
+
+      final keys = [for (final payload in harness.client.sentPayloads) payload.collapseKey];
+      expect(keys.toSet(), hasLength(2));
+      expect(harness.client.dismissedKeys, [keys.last]);
+    });
+
+    test("dealing with a notify_user notification takes its push back", () async {
+      final harness = _newHarness();
+      await harness.dispatcher.sendAgentNotification(
+        todoId: "todo-1",
+        kind: SesoriNotificationKind.requested,
+        agentId: null,
+        senderName: "Sesori",
+        title: "Flight under €500",
+        body: "Lisbon, 12 March, €420.",
+      );
+      harness.dispatcher.dispatchInboxItemHandled(itemId: "todo-1", announcedAt: null);
+      await pumpEventQueue();
+      expect(harness.client.dismissedKeys, [harness.client.sentPayloads.single.collapseKey]);
+    });
+
+    test("an auth server that can't take pushes back is logged once", () async {
+      final harness = _newHarness(
+        client: FakePushNotificationClient()..dismissError = const PushSendException(statusCode: 404),
+      );
+      final buffer = _BufferingStdout();
+      final previousLevel = Log.level;
+      Log.level = LogLevel.debug;
+      addTearDown(() => Log.level = previousLevel);
+      await IOOverrides.runZoned(
+        () async {
+          harness.dispatcher.dispatchInboxItemHandled(itemId: "todo-1", announcedAt: null);
+          harness.dispatcher.dispatchInboxItemHandled(itemId: "todo-2", announcedAt: null);
+          await pumpEventQueue();
+        },
+        stdout: () => buffer,
+        stderr: () => buffer,
+      );
+      expect(harness.client.dismissedKeys, hasLength(2));
+      expect("take notifications back".allMatches(buffer.text), hasLength(1));
+      expect(buffer.text, isNot(contains("send error")));
     });
 
     group("agent notification", () {
@@ -332,8 +413,7 @@ void main() {
         expect((payload.title, payload.body), ("SEO: Production is down", "The API answers 502 since 09:00."));
         expect(payload.category, NotificationCategory.agentUrgent);
         expect(payload.priority, isNull);
-        expect(payload.collapseKey, "${NotificationCategory.agentUrgent.id}-todo-${"c" * 32}");
-        expect(payload.collapseKey?.length, lessThanOrEqualTo(64));
+        expect(payload.collapseKey, "${inboxNotificationId(itemId: "todo-${"c" * 32}", announcedAt: null)}");
         expect(payload.data?.eventType, NotificationEventType.agentNotification);
         expect(payload.data?.agentId, "agent-1");
         expect(payload.data?.sessionId, isNull);
@@ -517,6 +597,11 @@ class FakePushNotificationClient() extends PushNotificationClient {
   /// What the next sends answer, or throw when it is an error.
   Object reply = const SendNotificationResponse(devicesNotified: 1, outcome: NotificationSendOutcome.sent);
 
+  final List<String> dismissedKeys = [];
+
+  /// What dismissals throw, or null when they succeed.
+  PushSendException? dismissError;
+
   /// Whether sends never answer.
   bool hang = false;
 
@@ -535,6 +620,12 @@ class FakePushNotificationClient() extends PushNotificationClient {
       final SendNotificationResponse response => response,
       final error => throw error,
     };
+  }
+
+  @override
+  Future<void> dismissNotification({required DismissNotificationRequest request}) async {
+    dismissedKeys.add(request.collapseKey);
+    if (dismissError case final error?) throw error;
   }
 }
 

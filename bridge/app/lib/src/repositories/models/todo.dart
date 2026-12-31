@@ -42,6 +42,10 @@ final class const Todo({
   /// When it last came back from a snooze; null when it never did.
   required final DateTime? returnedAt,
 
+  /// When it was last announced to the user again; null while its filing is
+  /// the only announcement.
+  required final DateTime? announcedAt,
+
   /// When the user's answer went to its owner, who has not settled it yet; null
   /// before that and once settled.
   required final DateTime? handedOverAt,

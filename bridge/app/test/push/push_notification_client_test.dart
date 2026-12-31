@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:http/http.dart" as http;
+import "package:http/testing.dart";
 import "package:sesori_bridge/src/auth/token_refresh_exception.dart";
 import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/push/push_notification_client.dart";
@@ -70,6 +71,9 @@ void main() {
             bridgeId: "br_this_computer",
             taskId: null,
             agentId: null,
+            inboxItemId: null,
+            inboxItemKind: null,
+            profileId: null,
           ),
           priority: null,
         ),
@@ -91,6 +95,30 @@ void main() {
           // projectId omitted: null keys are dropped from wire payloads.
         },
       });
+    });
+
+    test("a dismissal posts only the collapse key, and an auth server without the route throws a 404", () async {
+      final requests = <http.Request>[];
+      var status = HttpStatus.ok;
+      final client = PushNotificationClient(
+        authBackendURL: "https://auth.example",
+        tokenRefreshManager: _FakeTokenRefreshManager("token-123"),
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response('{"ok":true}', status);
+        }),
+      );
+
+      await client.dismissNotification(request: const DismissNotificationRequest(collapseKey: "123"));
+      expect(requests.single.url.path, "/notifications/dismiss");
+      expect(requests.single.headers["Authorization"], "Bearer token-123");
+      expect(jsonDecode(requests.single.body), {"collapseKey": "123"});
+
+      status = HttpStatus.notFound;
+      await expectLater(
+        client.dismissNotification(request: const DismissNotificationRequest(collapseKey: "123")),
+        throwsA(isA<PushSendException>().having((error) => error.statusCode, "statusCode", 404)),
+      );
     });
 
     test("network error → throws", () async {
@@ -115,6 +143,9 @@ void main() {
               bridgeId: null,
               taskId: null,
               agentId: null,
+              inboxItemId: null,
+              inboxItemKind: null,
+              profileId: null,
             ),
             priority: null,
           ),
@@ -160,6 +191,9 @@ void main() {
             bridgeId: null,
             taskId: null,
             agentId: null,
+            inboxItemId: null,
+            inboxItemKind: null,
+            profileId: null,
           ),
           priority: null,
         ),
@@ -214,6 +248,9 @@ void main() {
             bridgeId: null,
             taskId: null,
             agentId: null,
+            inboxItemId: null,
+            inboxItemKind: null,
+            profileId: null,
           ),
           priority: null,
         ),
@@ -265,6 +302,9 @@ void main() {
               bridgeId: null,
               taskId: null,
               agentId: null,
+              inboxItemId: null,
+              inboxItemKind: null,
+              profileId: null,
             ),
             priority: null,
           ),
@@ -310,6 +350,9 @@ void main() {
               bridgeId: null,
               taskId: null,
               agentId: null,
+              inboxItemId: null,
+              inboxItemKind: null,
+              profileId: null,
             ),
             priority: null,
           ),
@@ -356,6 +399,9 @@ void main() {
               bridgeId: null,
               taskId: null,
               agentId: null,
+              inboxItemId: null,
+              inboxItemKind: null,
+              profileId: null,
             ),
             priority: null,
           ),

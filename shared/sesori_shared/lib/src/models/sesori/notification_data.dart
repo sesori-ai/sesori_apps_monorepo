@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "sesori_inbox.dart";
+
 part "notification_data.freezed.dart";
 
 part "notification_data.g.dart";
@@ -22,6 +24,13 @@ sealed class NotificationData with _$NotificationData {
     // The agent that sent an agent notification, so tapping it opens that
     // agent's page. Null on every other push, and when Sesori itself sent it.
     required String? agentId,
+    // The question page or To-do an inbox push is about, so tapping it can open
+    // that item in its Sesori profile. Null on every other push.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges, and an auth server that predates them, omit all three,
+    // which reads as null; the app then opens the home. Remove this note once no supported bridge predates them.
+    required String? inboxItemId,
+    @JsonKey(unknownEnumValue: SesoriInboxItemKind.unknown) required SesoriInboxItemKind? inboxItemKind,
+    required String? profileId,
   }) = _NotificationData;
 
   factory fromJson(Map<String, dynamic> json) => _$NotificationDataFromJson(json);

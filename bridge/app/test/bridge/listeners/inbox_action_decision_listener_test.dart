@@ -49,6 +49,7 @@ InboxActionDecision _decision() => InboxActionDecision(
     readAt: null,
     snoozedUntil: null,
     returnedAt: null,
+    announcedAt: null,
     handedOverAt: null,
     result: null,
     opening: null,

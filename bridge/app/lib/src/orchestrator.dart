@@ -99,6 +99,7 @@ import "listeners/unreachable_agent_listener.dart";
 import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "listeners/work_link_pull_request_listener.dart";
 import "models/bridge_config.dart";
+import "push/inbox_handled_push_listener.dart";
 import "push/inbox_push_listener.dart";
 import "push/interaction_push_listener.dart";
 import "push/maintenance_push_listener.dart";
@@ -1538,6 +1539,10 @@ class Orchestrator({
         notifications: userNotificationService,
       ),
     );
+    final inboxHandledPushListener = InboxHandledPushListener(
+      source: inboxService.handledItems.map((item) => (itemId: item.itemId, announcedAt: item.announcedAt)),
+      dispatcher: pushDispatcher,
+    );
     final inboxPushListener = InboxPushListener(
       source: Rx.merge([
         for (final (kind, items) in [
@@ -1548,7 +1553,8 @@ class Orchestrator({
             (item) => (
               kind: kind,
               profileName: item.profileName,
-              itemId: item.itemId,
+              item: (kind: item.kind, itemId: item.itemId, profileId: item.profileId),
+              announcedAt: item.announcedAt,
               title: item.title,
               priority: item.priority,
             ),
@@ -2030,6 +2036,7 @@ class Orchestrator({
       inboxService: inboxService,
       secretService: secretService,
       inboxPushListener: inboxPushListener,
+      inboxHandledPushListener: inboxHandledPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
       failureReporter: _failureReporter,
@@ -2226,6 +2233,7 @@ class OrchestratorSession._({
   required final InboxService _inboxService,
   required final SecretService _secretService,
   required final InboxPushListener _inboxPushListener,
+  required final InboxHandledPushListener _inboxHandledPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
   required Stream<String> pluginManagementSnapshotTokens,
@@ -2437,6 +2445,7 @@ class OrchestratorSession._({
     _legacyTaskAdoptionService.adoptOnChanges().addTo(_subscriptions);
     _scheduledTaskFailurePushListener.start();
     _inboxPushListener.start();
+    _inboxHandledPushListener.start();
     _normalizedEventSubscription = _pluginEvents.listen(
       (source) {
         unawaited(_processPluginEventInOrder(source));
@@ -2899,6 +2908,7 @@ class OrchestratorSession._({
     await attempt(_turnUsageAnalytics.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
+    await attempt(_inboxHandledPushListener.dispose);
     await attempt(_inboxActionDecisionListener.dispose);
     await attempt(_mcpSignInTodoListener.dispose);
     await attempt(_secretExpiryListener.dispose);

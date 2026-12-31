@@ -18,7 +18,8 @@ enum InboxPushKind() {
 typedef InboxPushItem = ({
   InboxPushKind kind,
   String profileName,
-  String itemId,
+  InboxPushTarget item,
+  DateTime? announcedAt,
   String title,
   SesoriInboxPriority priority,
 });
@@ -49,7 +50,13 @@ class InboxPushListener({
         InboxPushKind.filed => item.priority,
         InboxPushKind.reminder => SesoriInboxPriority.urgent,
       };
-      _dispatcher.dispatchInboxItem(itemId: item.itemId, priority: priority, title: title, body: body);
+      _dispatcher.dispatchInboxItem(
+        item: item.item,
+        announcedAt: item.announcedAt,
+        priority: priority,
+        title: title,
+        body: body,
+      );
     });
   }
 

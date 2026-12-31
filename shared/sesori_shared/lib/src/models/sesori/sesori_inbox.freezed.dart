@@ -766,7 +766,7 @@ mixin _$SesoriInboxPage {
  int? get lastReadAt;/// When a snoozed page comes back unread, in UTC milliseconds; null when
 /// it is not snoozed.
  int? get snoozedUntil;/// When the page last came back from a snooze, in UTC milliseconds; null when
-/// it never did, and from older bridges.
+/// it never did.
  int? get returnedAt;/// Which of Sesori's first-run questions this page is, shown as a one-tap
 /// card in the chat's opening. Null for every other page; older bridges
 /// never send it.
@@ -918,7 +918,7 @@ class _SesoriInboxPage implements SesoriInboxPage {
 /// it is not snoozed.
 @override final  int? snoozedUntil;
 /// When the page last came back from a snooze, in UTC milliseconds; null when
-/// it never did, and from older bridges.
+/// it never did.
 @override final  int? returnedAt;
 /// Which of Sesori's first-run questions this page is, shown as a one-tap
 /// card in the chat's opening. Null for every other page; older bridges
@@ -1451,7 +1451,7 @@ mixin _$SesoriInboxTodo {
  int? get lastReadAt;/// When a snoozed To-do comes back unread, in UTC milliseconds; null when
 /// it is not snoozed.
  int? get snoozedUntil;/// When the To-do last came back from a snooze, in UTC milliseconds; null when
-/// it never did, and from older bridges.
+/// it never did.
  int? get returnedAt;/// When the user's answer went to Sesori or the agent the To-do is for, in UTC
 /// milliseconds, while they have not settled it yet; null otherwise.
  int? get handedOverAt;/// The line on what they did about the answer; null until they settled it.
@@ -1609,7 +1609,7 @@ class _SesoriInboxTodo extends SesoriInboxTodo {
 /// it is not snoozed.
 @override final  int? snoozedUntil;
 /// When the To-do last came back from a snooze, in UTC milliseconds; null when
-/// it never did, and from older bridges.
+/// it never did.
 @override final  int? returnedAt;
 /// When the user's answer went to Sesori or the agent the To-do is for, in UTC
 /// milliseconds, while they have not settled it yet; null otherwise.
