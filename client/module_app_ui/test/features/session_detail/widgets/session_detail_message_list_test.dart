@@ -8333,6 +8333,7 @@ void main() {
           promptBefore: const SessionPromptBefore.prompt(
             messageId: "u0",
             seq: 0,
+            number: 1,
             createdAt: null,
             preview: "Plan the bakery menu",
             invocation: null,

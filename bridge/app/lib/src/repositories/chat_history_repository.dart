@@ -225,18 +225,22 @@ class ChatHistoryRepository({
         storageScope: storageScope,
         nextCursor: nextCursor,
         userMessagesBefore: rows.userMessagesBefore,
-        promptBefore: switch (rows.promptBefore) {
-          null => const SessionPromptBefore.none(),
-          (:final message, :final parts) => _promptIndexMapper.promptBefore(
-            message: (
-              seq: message.seq,
-              message: MessageWithParts(
-                info: Message.fromJson(jsonDecodeMap(message.infoJson)),
-                parts: [for (final part in parts) _indexPart(json: jsonDecodeMap(part.partJson))],
+        promptBefore: _promptIndexMapper.promptBefore(
+          userMessages: [
+            for (final row in rows.userRowsBefore.messages)
+              (
+                seq: row.seq,
+                message: MessageWithParts(
+                  info: Message.fromJson(jsonDecodeMap(row.infoJson)),
+                  parts: [
+                    for (final part in rows.userRowsBefore.parts)
+                      if (part.messageId == row.messageId) _indexPart(json: jsonDecodeMap(part.partJson)),
+                  ],
+                ),
               ),
-            ),
-          ),
-        },
+          ],
+          userMessagesBefore: rows.userMessagesBefore,
+        ),
         attachmentProjection: attachmentProjection,
         toolOutputDelivery: toolOutputDelivery,
       ),
@@ -1634,26 +1638,21 @@ class ChatHistoryRepository({
       ],
       nextCursor: nextCursor,
       userMessagesBefore: userMessagesBefore,
-      promptBefore: _archivedPromptBefore(ordered: ordered, first: page.firstOrNull),
+      promptBefore: _promptIndexMapper.promptBefore(
+        userMessages: ordered.reversed
+            .where((entry) => page.isNotEmpty && entry.seq < page.first.seq && entry.info is MessageUser)
+            .map(
+              (entry) => (
+                seq: entry.seq,
+                message: MessageWithParts(
+                  info: entry.info,
+                  parts: [for (final part in entry.parts) _indexPart(json: part)],
+                ),
+              ),
+            ),
+        userMessagesBefore: userMessagesBefore,
+      ),
     );
-  }
-
-  /// The newest prompt older than [first] in an audit file's messages.
-  SessionPromptBefore _archivedPromptBefore({
-    required List<ArchivedMessageDto> ordered,
-    required ArchivedMessageDto? first,
-  }) {
-    if (first == null) return const SessionPromptBefore.none();
-    for (final entry in ordered.reversed.where((entry) => entry.seq < first.seq && entry.info is MessageUser)) {
-      final message = MessageWithParts(
-        info: entry.info,
-        parts: [for (final part in entry.parts) _indexPart(json: part)],
-      );
-      if (message.hasRenderableUserContent) {
-        return _promptIndexMapper.promptBefore(message: (seq: entry.seq, message: message));
-      }
-    }
-    return const SessionPromptBefore.none();
   }
 
   /// Every prompt in the session's stored transcript, oldest first.

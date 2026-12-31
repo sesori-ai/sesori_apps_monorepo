@@ -32,6 +32,7 @@ Map<String, dynamic> _$SessionPromptBeforeNoneToJson(
 SessionPromptBeforePage _$SessionPromptBeforePageFromJson(Map json) => SessionPromptBeforePage(
   messageId: json['messageId'] as String,
   seq: (json['seq'] as num).toInt(),
+  number: (json['number'] as num).toInt(),
   createdAt: (json['createdAt'] as num?)?.toInt(),
   preview: json['preview'] as String?,
   invocation: json['invocation'] == null
@@ -47,6 +48,7 @@ Map<String, dynamic> _$SessionPromptBeforePageToJson(
 ) => <String, dynamic>{
   'messageId': instance.messageId,
   'seq': instance.seq,
+  'number': instance.number,
   'createdAt': ?instance.createdAt,
   'preview': ?instance.preview,
   'invocation': ?instance.invocation?.toJson(),

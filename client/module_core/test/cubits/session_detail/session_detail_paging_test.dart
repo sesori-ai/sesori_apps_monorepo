@@ -457,6 +457,7 @@ void main() {
     const before = SessionPromptBefore.prompt(
       messageId: "m4",
       seq: 4,
+      number: 1,
       createdAt: null,
       preview: "Fourth",
       invocation: null,

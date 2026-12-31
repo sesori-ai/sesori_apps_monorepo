@@ -256,11 +256,12 @@ String toString() {
 @JsonSerializable()
 
 class SessionPromptBeforePage implements SessionPromptBefore {
-  const SessionPromptBeforePage({required this.messageId, required this.seq, required this.createdAt, required this.preview, required this.invocation,  String? $type}): $type = $type ?? 'prompt';
+  const SessionPromptBeforePage({required this.messageId, required this.seq, required this.number, required this.createdAt, required this.preview, required this.invocation,  String? $type}): $type = $type ?? 'prompt';
   factory SessionPromptBeforePage.fromJson(Map<String, dynamic> json) => _$SessionPromptBeforePageFromJson(json);
 
  final  String messageId;
  final  int seq;
+ final  int number;
  final  int? createdAt;
  final  String? preview;
  final  CommandInvocation? invocation;
@@ -277,18 +278,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPromptBeforePage&&(identical(other.messageId, messageId) || other.messageId == messageId)&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.invocation, invocation) || other.invocation == invocation));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPromptBeforePage&&(identical(other.messageId, messageId) || other.messageId == messageId)&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.number, number) || other.number == number)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.invocation, invocation) || other.invocation == invocation));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,messageId,seq,createdAt,preview,invocation);
+    return Object.hash(runtimeType,messageId,seq,number,createdAt,preview,invocation);
 }
 
 @override
 String toString() {
-    return 'SessionPromptBefore.prompt(messageId: $messageId, seq: $seq, createdAt: $createdAt, preview: $preview, invocation: $invocation)';
+    return 'SessionPromptBefore.prompt(messageId: $messageId, seq: $seq, number: $number, createdAt: $createdAt, preview: $preview, invocation: $invocation)';
 }
 
 

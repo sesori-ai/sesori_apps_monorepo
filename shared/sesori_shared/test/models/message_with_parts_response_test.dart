@@ -45,6 +45,7 @@ void main() {
         SessionPromptBefore.prompt(
           messageId: "m1",
           seq: 4,
+          number: 1,
           createdAt: 1000,
           preview: "Plan the bakery menu",
           invocation: null,

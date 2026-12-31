@@ -31,6 +31,7 @@ sealed class SessionPromptBefore with _$SessionPromptBefore {
   const factory prompt({
     required String messageId,
     required int seq,
+    required int number,
     required int? createdAt,
     required String? preview,
     required CommandInvocation? invocation,

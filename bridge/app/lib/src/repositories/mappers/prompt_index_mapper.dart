@@ -62,16 +62,25 @@ class const PromptIndexMapper() {
     return entries;
   }
 
-  /// [message], the user prompt right before a page.
-  SessionPromptBefore promptBefore({required SequencedMessage message}) {
-    final (:seq, message: MessageWithParts(:info) && prompt) = message;
-    return SessionPromptBefore.prompt(
-      messageId: info.id,
-      seq: seq,
-      createdAt: info.time?.created,
-      preview: _previewOf(text: prompt.promptText),
-      invocation: _invocationOf(info: info),
-    );
+  /// The first of [userMessages] the transcript shows. They are the user
+  /// messages right before a page, newest first, of [userMessagesBefore] in all.
+  SessionPromptBefore promptBefore({
+    required Iterable<SequencedMessage> userMessages,
+    required int userMessagesBefore,
+  }) {
+    for (final (index, (:seq, :message)) in userMessages.indexed) {
+      if (!message.hasRenderableUserContent) continue;
+      final info = message.info;
+      return SessionPromptBefore.prompt(
+        messageId: info.id,
+        seq: seq,
+        number: userMessagesBefore - index,
+        createdAt: info.time?.created,
+        preview: _previewOf(text: message.promptText),
+        invocation: _invocationOf(info: info),
+      );
+    }
+    return const SessionPromptBefore.none();
   }
 
   CommandInvocation? _invocationOf({required Message info}) => switch (info) {

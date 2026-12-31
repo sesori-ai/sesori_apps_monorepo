@@ -224,6 +224,7 @@ void main() {
             SessionPromptBefore.prompt(
               messageId: "m1",
               seq: seqs[0],
+              number: 1,
               createdAt: 1,
               preview: "text of m1",
               invocation: null,
@@ -278,6 +279,17 @@ void main() {
           info: _message(id: "empty"),
           parts: const [MessagePart.text(id: "empty-p1", sessionID: "ses_a", messageID: "empty", text: "")],
         ),
+        MessageWithParts(
+          info: _message(id: "unknown"),
+          parts: const [
+            MessagePart.file(
+              id: "unknown-p1",
+              sessionID: "ses_a",
+              messageID: "unknown",
+              attachment: MessageAttachment.unknown(),
+            ),
+          ],
+        ),
         _nonUserWithParts(
           message: _assistant(id: "reply", sender: MessageSender.agent),
         ),
@@ -287,7 +299,14 @@ void main() {
       final page = await hidden.service.getSessionMessages(sessionId: "ses_a", limit: 1);
 
       expect(page.messages.single.info.id, "reply");
-      expect(_previewOf(page.promptBefore), "text of shown");
+      expect(page.userMessagesBefore, 4);
+      expect(
+        page.promptBefore,
+        isA<SessionPromptBeforePage>()
+            .having((prompt) => prompt.messageId, "messageId", "shown")
+            .having((prompt) => prompt.number, "number", 1),
+        reason: "hidden prompts take a number, as in the prompt index",
+      );
     });
 
     test("a session with only assistant messages counts no users", () async {

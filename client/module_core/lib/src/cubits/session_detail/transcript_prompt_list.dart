@@ -135,7 +135,14 @@ class const TranscriptPromptListBuilder() {
     final loaded = _loadedEntries(messages: messages, turns: turns, userMessagesBefore: userMessagesBefore);
     if (index == null) {
       final before = switch (promptBefore) {
-        SessionPromptBeforePage(:final messageId, :final seq, :final createdAt, :final preview, :final invocation) =>
+        SessionPromptBeforePage(
+          :final messageId,
+          :final seq,
+          :final number,
+          :final createdAt,
+          :final preview,
+          :final invocation,
+        ) =>
           TranscriptPromptOpener(
             messageId: messageId,
             text: _rowText(invocation: invocation, text: preview),
@@ -143,7 +150,7 @@ class const TranscriptPromptListBuilder() {
             source: TranscriptPromptUnloaded(seq: seq, preview: preview),
             createdAt: createdAt,
             dayKey: createdAt == null ? null : _dayOf(createdAt: createdAt),
-            number: userMessagesBefore,
+            number: number,
           ),
         SessionPromptBeforeNone() || null => null,
       };
@@ -235,6 +242,7 @@ class const TranscriptPromptListBuilder() {
         return SessionPromptBeforePage(
           messageId: entry.messageId,
           seq: entry.seq,
+          number: entry.number,
           createdAt: entry.createdAt,
           preview: entry.preview,
           invocation: entry.invocation,

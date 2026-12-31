@@ -16,18 +16,22 @@ typedef PagedHistoryRows = ({
   /// How many of the session's user messages are older than [messages].
   int userMessagesBefore,
 
-  /// The newest user message older than [messages] that has something to show.
-  UserMessageRows? promptBefore,
+  /// The newest user messages older than [messages], newest first.
+  UserMessageRows userRowsBefore,
 });
 
-/// A user message's stored row and its parts, in order.
-typedef UserMessageRows = ({HistoryMessagesTableData message, List<HistoryPartsTableData> parts});
+/// User messages' stored rows and their parts.
+typedef UserMessageRows = ({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts});
 
 @DriftAccessor(tables: [HistoryMessagesTable, HistoryPartsTable, HistorySyncStateTable])
 class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistoryDatabase> with _$ChatHistoryDaoMixin {
   /// Keeps a row whose message has role `user`. The role lives only inside
   /// `info_json`, so typed Drift cannot express it.
   static const _isUserMessageSql = r"json_extract(info_json, '$.role') = 'user'";
+
+  /// How many user messages before a page are read to find the prompt before
+  /// it. The transcript hides only the rare one without text or a known file.
+  static const _precedingUserMessages = 10;
 
   Future<HistorySyncStateTableData?> getSyncState({required String sessionId}) {
     return (select(historySyncStateTable)..where((table) => table.sessionId.equals(sessionId))).getSingleOrNull();
@@ -95,9 +99,9 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         messages: messages,
         parts: parts,
         userMessagesBefore: userMessagesBefore,
-        promptBefore: userMessagesBefore == 0
-            ? null
-            : await _getPromptBefore(sessionId: sessionId, seq: messages.first.seq),
+        userRowsBefore: userMessagesBefore == 0
+            ? (messages: const <HistoryMessagesTableData>[], parts: const <HistoryPartsTableData>[])
+            : await _getUserMessagesBefore(sessionId: sessionId, seq: messages.first.seq),
       );
     });
   }
@@ -153,7 +157,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
           messages: messages,
           parts: parts,
           userMessagesBefore: await countUserMessagesBefore(sessionId: sessionId, seq: throughSeq),
-          promptBefore: await _getPromptBefore(sessionId: sessionId, seq: throughSeq),
+          userRowsBefore: await _getUserMessagesBefore(sessionId: sessionId, seq: throughSeq),
         ),
         hasOlder: older != null,
       );
@@ -165,7 +169,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
   ///
   /// Parts are selected through a subquery on the same rows, which keeps a
   /// long session clear of SQLite's bound-variable limit.
-  Future<({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts})> getUserMessageRows({
+  Future<UserMessageRows> getUserMessageRows({
     required String sessionId,
   }) {
     const isUser = CustomExpression<bool>(_isUserMessageSql);
@@ -203,27 +207,24 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     return row.read<int>("c");
   }
 
-  /// The newest user message below [seq] with some text or a file, which the
-  /// transcript shows; it hides the others.
-  Future<UserMessageRows?> _getPromptBefore({required String sessionId, required int seq}) async {
-    final message =
+  /// The [_precedingUserMessages] newest user messages below [seq], newest
+  /// first, with their parts.
+  Future<UserMessageRows> _getUserMessagesBefore({required String sessionId, required int seq}) async {
+    final messages =
         await (select(historyMessagesTable)
               ..where(
                 (table) =>
                     table.sessionId.equals(sessionId) &
                     table.seq.isSmallerThanValue(seq) &
-                    const CustomExpression<bool>(_isUserMessageSql) &
-                    const CustomExpression<bool>(
-                      "EXISTS (SELECT 1 FROM history_parts p WHERE p.session_id = history_messages.session_id "
-                      r"AND p.message_id = history_messages.message_id AND (json_extract(p.part_json, '$.type') = 'file' "
-                      r"OR (json_extract(p.part_json, '$.type') = 'text' AND json_extract(p.part_json, '$.text') <> '')))",
-                    ),
+                    const CustomExpression<bool>(_isUserMessageSql),
               )
               ..orderBy([(table) => OrderingTerm(expression: table.seq, mode: OrderingMode.desc)])
-              ..limit(1))
-            .getSingleOrNull();
-    if (message == null) return null;
-    return (message: message, parts: await getParts(sessionId: sessionId, messageIds: [message.messageId]));
+              ..limit(_precedingUserMessages))
+            .get();
+    return (
+      messages: messages,
+      parts: await getParts(sessionId: sessionId, messageIds: [for (final row in messages) row.messageId]),
+    );
   }
 
   Future<bool> hasUserPrompt({required String sessionId, required String promptId}) async {
