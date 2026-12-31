@@ -5671,13 +5671,13 @@ abstract class AppLocalizations {
   /// Under a desktop permission request's actions. Scope varies by harness, so it must not name one.
   ///
   /// In en, this message translates to:
-  /// **'What counts as matching depends on the harness, and Sesori can\'t show its exact rule. You can change it in the harness\'s own settings.'**
+  /// **'What counts as matching depends on the harness. You can change it in the harness\'s own settings.'**
   String get diffPermissionAlwaysHint;
 
   /// Under a desktop permission request's actions, when the harness asking is known. {harness} is its display name.
   ///
   /// In en, this message translates to:
-  /// **'What counts as matching depends on {harness}, and Sesori can\'t show its exact rule. You can change it in {harness}\'s settings.'**
+  /// **'What counts as matching depends on {harness}. You can change it in {harness}\'s settings.'**
   String diffPermissionAlwaysHintNamed(String harness);
 
   /// No description provided for @diffPermissionReject.

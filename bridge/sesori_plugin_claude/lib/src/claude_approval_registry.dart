@@ -43,12 +43,39 @@ final class const _PendingPermission({
 /// `updatedPermissions`.
 sealed class const _AlwaysGrant() {
   List<Map<String, Object?>> get updatedPermissions;
+
+  /// The Markdown that says what the grant lets through, for the approval.
+  String get covers;
 }
 
 /// Allow rules Claude suggested, already scoped to the session.
 final class const _SessionRulesGrant({required final List<Map<String, Object?>> rules}) extends _AlwaysGrant {
   @override
   List<Map<String, Object?>> get updatedPermissions => rules;
+
+  /// Every rule by its own text. Later lines of a rule are indented, so they
+  /// can't pass for another one.
+  @override
+  String get covers {
+    final named = <String>[];
+    final whole = <String>[];
+    for (final (:toolName, :content) in rules.expand(_toolRules)) {
+      switch ((toolName, content)) {
+        case ("Bash", null):
+          whole.add("Always approve covers every Bash command.");
+        case (_, null):
+          whole.add("Always approve covers every use of ${markdownWords(text: toolName)}.");
+        case ("Bash", final content?):
+          named.add(content.replaceAll("\n", "\n  "));
+        case (_, final content?):
+          named.add("$toolName ${content.replaceAll("\n", "\n  ")}");
+      }
+    }
+    return [
+      ...whole,
+      if (named.isNotEmpty) ...["Always approve covers:", markdownCodeBlock(text: named.join("\n"))],
+    ].join("\n\n");
+  }
 }
 
 /// Switching the session to accept-edits, Claude's only suggestion for a file
@@ -58,6 +85,12 @@ final class const _AcceptEditsGrant() extends _AlwaysGrant {
   List<Map<String, Object?>> get updatedPermissions => [
     {"type": "setMode", "mode": ClaudePermissionMode.acceptEdits.controlValue, "destination": "session"},
   ];
+
+  /// Seen live with Claude Code 2.1.358: accept-edits also runs `rm` and
+  /// `mkdir` in the chat's folder without a request.
+  @override
+  String get covers =>
+      "Always approve covers every file change in this chat's folder, and some commands there, such as rm.";
 }
 
 final class const _PendingExternalAction({
@@ -228,21 +261,25 @@ final class ClaudeApprovalRegistry({
       return;
     }
 
+    final alwaysGrant = request["suppress_always_allow_rule"] == true
+        ? null
+        : _alwaysGrant(suggestions: request["permission_suggestions"]);
     final pending = _PendingPermission(
       id: id,
       requestId: requestId,
       sessionId: attributedSessionId,
       ownerSessionId: ownerSessionId,
       tool: tool,
-      description: ClaudePermissionDescriptionMapper.map(
-        tool: tool,
-        input: request["input"],
-        mcpServer: _mcpServer(request: request),
-      ),
+      description: [
+        ClaudePermissionDescriptionMapper.map(
+          tool: tool,
+          input: request["input"],
+          mcpServer: _mcpServer(request: request),
+        ),
+        if (alwaysGrant != null && alwaysGrant.covers.isNotEmpty) alwaysGrant.covers,
+      ].join("\n\n"),
       input: input,
-      alwaysGrant: request["suppress_always_allow_rule"] == true
-          ? null
-          : _alwaysGrant(suggestions: request["permission_suggestions"]),
+      alwaysGrant: alwaysGrant,
     );
     _pending[id] = pending;
     _emitActivity(
@@ -713,12 +750,14 @@ List<Map<String, Object?>> _sessionRules({required Object? suggestions}) => [
       {...suggestion, "destination": "session"},
 ];
 
-Iterable<String> _allowedToolRules(Map<String, Object?> suggestion) sync* {
+Iterable<String> _allowedToolRules(Map<String, Object?> suggestion) => _toolRules(
+  suggestion,
+).map((rule) => rule.content == null ? rule.toolName : "${rule.toolName}(${rule.content})");
+
+Iterable<({String toolName, String? content})> _toolRules(Map<String, Object?> suggestion) sync* {
   for (final rule in _maps(suggestion["rules"])) {
     final toolName = _nonEmptyString(rule["toolName"]);
-    if (toolName == null) continue;
-    final content = _nonEmptyString(rule["ruleContent"]);
-    yield content == null ? toolName : "$toolName($content)";
+    if (toolName != null) yield (toolName: toolName, content: _nonEmptyString(rule["ruleContent"]));
   }
 }
 

@@ -418,6 +418,54 @@ void main() {
       expect(replied.displaySessionId, "session-1");
     });
 
+    test("an approval names everything Always approve covers", () {
+      Map<String, Object?> rules(List<Map<String, Object?>> rules) => {
+        "type": "addRules",
+        "behavior": "allow",
+        "destination": "localSettings",
+        "rules": rules,
+      };
+      const acceptEdits = {"type": "setMode", "mode": "acceptEdits", "destination": "session"};
+      for (final (suggestions, covers) in [
+        (
+          [
+            rules([
+              {"toolName": "Bash", "ruleContent": "echo *start* *"},
+              {"toolName": "Read", "ruleContent": "//work/out/**"},
+            ]),
+            rules([
+              {"toolName": "Bash", "ruleContent": "a\nb"},
+            ]),
+            acceptEdits,
+          ],
+          "\n\nAlways approve covers:\n\n    echo *start* *\n    Read //work/out/**\n    a\n      b",
+        ),
+        (
+          [
+            rules([
+              {"toolName": "Bash"},
+              {"toolName": "mcp__shop"},
+            ]),
+          ],
+          "\n\nAlways approve covers every Bash command.\n\nAlways approve covers every use of mcp\\_\\_shop.",
+        ),
+        (
+          [acceptEdits],
+          "\n\nAlways approve covers every file change in this chat's folder, and some commands there, such as rm.",
+        ),
+        (const <Map<String, Object?>>[], ""),
+      ]) {
+        events.clear();
+        registry.handle(
+          sessionId: "session-1",
+          message: _permission(suggestions: suggestions),
+        );
+        final asked = events.whereType<BridgeSsePermissionAsked>().single;
+        expect(asked.description, "    a.dart$covers");
+        expect(asked.allowAlways, covers.isNotEmpty);
+      }
+    });
+
     test("once allows only the current input", () {
       registry.handle(sessionId: "session-1", message: _permission());
 
