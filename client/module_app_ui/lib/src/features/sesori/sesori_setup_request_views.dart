@@ -400,7 +400,10 @@ class _SetupFormState() extends State<_SetupForm> {
                     isShown: !isTrying,
                     child: Text(loc.sesoriSetupKeyPrivacy, style: secondaryStyle),
                   ),
-                  AddedMcpServerTryingLine(text: isTrying ? loc.settingsMcpServersTrying : null, textAlign: TextAlign.start),
+                  AddedMcpServerTryingLine(
+                    text: isTrying ? loc.settingsMcpServersTrying : null,
+                    textAlign: TextAlign.start,
+                  ),
                 ],
               ),
               const SizedBox(height: PregoSpacing.xl),
@@ -467,7 +470,10 @@ class _SetupFormState() extends State<_SetupForm> {
             // Without a sign-in there is no line to take the place of.
             if (!needsKey && request.signIn != AddedMcpServerSignIn.browser) ...[
               const SizedBox(height: PregoSpacing.lg),
-              AddedMcpServerTryingLine(text: isTrying ? loc.settingsMcpServersTrying : null, textAlign: TextAlign.center),
+              AddedMcpServerTryingLine(
+                text: isTrying ? loc.settingsMcpServersTrying : null,
+                textAlign: TextAlign.center,
+              ),
             ],
             _TodoSendFeedback(send: null, blocked: blocked),
           ],
