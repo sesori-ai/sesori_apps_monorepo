@@ -547,7 +547,8 @@ own, because there a session given one breaks the profile's own servers
   - Each agent is judged and told by itself, so five agents on one used-up account give five notices.
   - One on a used-up allowance also offers `set_agent_model` to go on sooner, naming only what is there: another model
     when just one is used up, another login of the harness, another harness that can start. With none of them it offers
-    nothing. Any number of failed turns in a row is one outage, until a turn ends well.
+    nothing. Any number of failed turns in a row is one outage, until a turn ends well; a reset that a
+    later one names is stored without a new notice.
   - Moving the agent to another account or harness ends its outage without a word: `list_agents` and `message_agent`
     no longer show it, and no "works again" follows for the old login, also when the agent comes back to it.
     Removing an account ends the outage of every session on it the same way, for good; other sessions keep theirs.
@@ -575,6 +576,8 @@ own, because there a session given one breaks the profile's own servers
     start is the only one. After a switch to another account, or to a model the limit doesn't cover, they go out within
     a minute. After a move to another harness, the new conversation gets what is stored; nothing starts a turn in the
     old one.
+  - Messages to one agent go out together, in the place of the first: before a duty or notice that came between them.
+    Work-list changes and answers are bundled the same way.
   - With no known reset, one waiting notice goes out every 30 minutes as a try, and the rest within about two minutes of
     a turn that ended well. A bridge restart begins a new 30 minutes.
   - A notice that waited in the very turn that ran out, and that the harness surely never gave to its agent, waits the

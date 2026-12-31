@@ -168,7 +168,11 @@ class AgentOutageService({
       (AgentOutageUsedUp(limitedModel: final before), AgentOutageUsedUp(limitedModel: final now)) => before == now,
       (AgentOutageFailed() || AgentOutageUsedUp(), AgentOutageFailed()) => true,
     };
-    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) return;
+    if (known != null && saysNoMore && await _isCurrent(agent: agent, outage: known)) {
+      // A reset the harness names only now still counts after a restart.
+      if (outage case AgentOutageUsedUp(resetAt: _?)) await _outages.write(sessionId: agent.sessionId, outage: outage);
+      return;
+    }
     // The allowance may have come back while this waited.
     if (!await _isCurrent(agent: agent, outage: outage)) return;
     switch (agent.role) {

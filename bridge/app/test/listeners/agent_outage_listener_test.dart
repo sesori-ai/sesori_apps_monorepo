@@ -799,6 +799,24 @@ void main() {
     });
   });
 
+  test("a reset that is known only later is stored without telling the outage again", () {
+    run((async, bridge) {
+      for (final resetAt in [null, _today]) {
+        bridge.turn(usedUpUntil: () => resetAt);
+        async.elapse(AgentOutageService.settleAfter);
+      }
+      expect(told(), ["SEO is out of usage, reset time unknown"]);
+      unawaited(bridge.listener.dispose());
+      expect(
+        resultOf(
+          async: async,
+          future: startBridge().service.statusOf(agent: seo),
+        ).outage,
+        "out of usage until 20:20",
+      );
+    });
+  });
+
   test("a plain error, a stopped turn and a move hold nothing", () {
     run((async, bridge) {
       AgentOutageUsedUp? usedUp() => resultOf(
