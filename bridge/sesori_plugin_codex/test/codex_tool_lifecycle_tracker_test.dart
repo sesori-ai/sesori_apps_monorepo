@@ -1207,7 +1207,31 @@ void main() {
       isA<CodexRolloutToolErrorResult>().having(
         (error) => error.output,
         "output",
-        r'exec_command failed: CreateProcess { message: "Rejected(\"rejected by user\")" }',
+        "rejected by user",
+      ),
+    );
+  });
+
+  test("a script whose command the approvals reviewer refused replays as an error with the reason", () {
+    // Rollout blocks Codex 0.179.0 wrote, the instructions to the model cut.
+    final result = mapper.mapResult(
+      payload: (_toolContentOutput(
+        callId: "call-exec",
+        outputs: const [
+          "Script failed\nWall time 0.2 seconds\nOutput:\n",
+          r"""
+Script error:
+exec_command failed: CreateProcess { message: "Rejected(\"This action was rejected due to unacceptable risk.\\nReason: Nobody asked for \\\"that\\\".\")" }""",
+        ],
+      ) as CodexRolloutResponseItemLineDto).payload,
+    );
+
+    expect(
+      result,
+      isA<CodexRolloutToolErrorResult>().having(
+        (error) => error.output,
+        "output",
+        'This action was rejected due to unacceptable risk.\nReason: Nobody asked for "that".',
       ),
     );
   });

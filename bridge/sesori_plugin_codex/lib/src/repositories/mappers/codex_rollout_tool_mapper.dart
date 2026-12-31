@@ -487,7 +487,8 @@ class const CodexRolloutToolMapper({
     if (output == null) return null;
     final callId = _usefulText(value: output.callId);
     if (callId == null) return null;
-    final rawOutput = toolOutputText(output: output.content);
+    final contentText = toolOutputText(output: output.content);
+    final rawOutput = contentText == null ? null : _refusalText(output: contentText) ?? contentText;
     final attachments = mapContentAttachments(
       content: output.content,
     );
@@ -519,6 +520,31 @@ class const CodexRolloutToolMapper({
             output: rawOutput,
             attachments: attachments,
           );
+  }
+
+  static final _refusedCommandPattern = RegExp(
+    r"^(?:Script failed\n(?:Wall time [^\n]*\n)?Output:\nScript error:\n)?"
+    r'exec_command failed: CreateProcess \{ message: ("Rejected\(.*\)") \}$',
+    dotAll: true,
+  );
+
+  /// The sentence Codex refused a command with, such as its approvals
+  /// reviewer's reason. Codex stores it as a debug-printed string inside
+  /// another one, on a single line. Null for any other output, and for text
+  /// with an escape JSON does not know, which then shows as stored.
+  String? _refusalText({required String output}) {
+    final quoted = _refusedCommandPattern.firstMatch(output)?.group(1);
+    if (quoted == null) return null;
+    try {
+      if (jsonDecode(quoted) case final String rejected) {
+        if (jsonDecode(rejected.substring("Rejected(".length, rejected.length - 1)) case final String text) {
+          return _usefulText(value: text);
+        }
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   String normalizeToolName({required String name}) {
@@ -639,6 +665,9 @@ class const CodexRolloutToolMapper({
     // and no executor envelope. Its `success: false` stays internal and is not
     // written to the rollout, so this leading prefix is the only signal.
     if (output.startsWith("exec_command failed: ")) return true;
+    // Codex heads the result of a code-mode script that threw with this line,
+    // also when the script threw because its command was refused.
+    if (output.startsWith("Script failed\n")) return true;
     final lines = output.split(RegExp(r"\r?\n"));
     final outputBoundary = lines.indexWhere(
       (line) => RegExp(r"^(?:Final )?Output:\s*$", caseSensitive: false).hasMatch(line),

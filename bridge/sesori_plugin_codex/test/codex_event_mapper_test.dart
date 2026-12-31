@@ -2459,6 +2459,29 @@ void main() {
       expect(() => parseAsSesori(agent[0]), returnsNormally);
     });
 
+    test("a user Stop after the reviewer's last refusal stays a Stop", () {
+      const completed = {
+        "threadId": "t-both",
+        "turn": {"id": "u-both", "status": "interrupted"},
+      };
+      mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "guardianWarning",
+          params: {"threadId": "t-both", "message": "Too many refusals; interrupting the turn."},
+        ),
+      );
+
+      final events = [
+        ...mapper.mapStoppedTurn(threadId: "t-both", params: completed),
+        ...mapper.mapParsed(
+          notification: const CodexServerNotification(method: "turn/completed", params: completed),
+        ),
+      ];
+
+      final row = events.whereType<BridgeSseMessageUpdated>().map((event) => event.info).single;
+      expect(row, isA<PluginMessageError>().having((error) => error.kind, "kind", PluginErrorKind.stopped));
+    });
+
     test("a stopped turn snapshots the reply it was streaming before its stopped row", () {
       const threadId = "t-stopped-reply";
       void delta({required String thread, required String itemId, required String text}) => mapper.mapParsed(

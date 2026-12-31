@@ -103,6 +103,10 @@ class CodexEventMapper({
   /// `turn/completed` arrives.
   final Map<String, String> _turnsWithFailedRow = {};
 
+  /// Per thread, the sentence with which Codex's own approvals reviewer is
+  /// ending the running turn. The turn itself then ends without a reason.
+  final Map<String, String> _reviewerEndings = {};
+
   /// The last rate-limit update of each login's app-server, until that server's
   /// next turn ends. A turn refused for a used-up window sends its own right
   /// before it fails; one refused for used-up credits sends none, and must not
@@ -200,6 +204,7 @@ class CodexEventMapper({
     _threadProvider.remove(threadId);
     _threadDirectory.remove(threadId);
     _threadParent.remove(threadId);
+    _reviewerEndings.remove(threadId);
     _forgetItemTimes(threadId: threadId);
   }
 
@@ -265,6 +270,7 @@ class CodexEventMapper({
       case "turn/started":
         final threadId = _optionalString(map: params, key: "threadId");
         if (threadId == null) return const [];
+        _reviewerEndings.remove(threadId);
         return [
           _sessionActivityUpdated(
             threadId: threadId,
@@ -275,6 +281,16 @@ class CodexEventMapper({
             status: const PluginSessionStatus.busy(),
           ),
         ];
+
+      // Sent for each refusal too; only the last sentence of a turn says that
+      // Codex ends it.
+      case "guardianWarning":
+        final threadId = _optionalString(map: params, key: "threadId");
+        final message = _optionalString(map: params, key: "message");
+        if (threadId != null && message != null && message.endsWith("; interrupting the turn.")) {
+          _reviewerEndings[threadId] = message;
+        }
+        return const [];
 
       case "turn/completed":
         final rateLimits = _pendingRateLimits.remove(accountServer);
@@ -425,7 +441,10 @@ class CodexEventMapper({
   }) {
     final turnId = _optionalString(map: turn, key: "id");
     final error = _asMap(value: turn?["error"]);
-    final message = _optionalString(map: error, key: "message");
+    final reviewerEnding = _reviewerEndings.remove(threadId);
+    final message =
+        _optionalString(map: error, key: "message") ??
+        (_optionalString(map: turn, key: "status") == "interrupted" ? reviewerEnding : null);
     if (turnId == null || turnId.trim().isEmpty || message == null || message.trim().isEmpty) {
       return null;
     }
@@ -450,6 +469,7 @@ class CodexEventMapper({
   /// interrupts never reach it. The row takes the turn id, which the rollout's
   /// `turn_aborted` record carries too, so a reload folds it with its replay.
   List<BridgeSseEvent> mapStoppedTurn({required String threadId, required Map<String, dynamic> params}) {
+    _reviewerEndings.remove(threadId);
     final turn = _asMap(value: params["turn"]);
     final turnId = _optionalString(map: turn, key: "id");
     if (turnId == null || _optionalString(map: turn, key: "status") != "interrupted") return const [];

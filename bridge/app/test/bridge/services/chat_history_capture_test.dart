@@ -3418,6 +3418,38 @@ void main() {
       });
     });
 
+    // Codex names the reason only live; its file records a turn its own
+    // reviewer ended like a user Stop, under the same turn id.
+    test("a failure seen live keeps its reason when the harness saved it as a stop", () async {
+      final prompt = _messageWithText(id: "prompt", text: "Clean up", createdAt: 100, promptId: null);
+      final history = createTestChatHistory(
+        sessionRepository: _FakeSessionRepository(
+          transcript: [
+            prompt,
+            _stoppedMessage(id: "turn-1", createdAt: 200),
+          ],
+        ),
+      );
+      await history.service.captureMessage(sessionId: "ses_a", message: prompt.info);
+      await history.service.captureMessage(
+        sessionId: "ses_a",
+        message: _errorMessage(id: "turn-1", errorName: "CodexError", text: "Too many refusals", createdAt: 200).info,
+      );
+
+      for (var reload = 0; reload < 2; reload++) {
+        await history.service.backfillSession(sessionId: "ses_a");
+
+        final errors = (await _storedMessages(
+          history: history,
+          sessionId: "ses_a",
+        )).map((message) => message.info).whereType<MessageError>();
+        expect(
+          errors.map((error) => (error.id, error.kind, error.errorMessage)),
+          [("turn-1", MessageErrorKind.failure, "Too many refusals")],
+        );
+      }
+    });
+
     // OMP sends nothing live for a stop, so the shared ACP plugin adds the
     // stopped row; OMP replays the stop as its "Interrupted by user" reason.
     test("an OMP stop seen live stays one stopped row after a reload", () async {

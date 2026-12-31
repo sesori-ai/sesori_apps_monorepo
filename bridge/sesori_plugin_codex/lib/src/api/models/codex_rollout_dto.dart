@@ -141,6 +141,9 @@ sealed class CodexRolloutEventDto with _$CodexRolloutEventDto {
   const factory turnAborted({
     @JsonKey(name: "turn_id") required String? turnId,
     @JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) required CodexRolloutTurnAbortReason? reason,
+
+    /// Why Codex itself interrupted the turn; null when it was asked to.
+    required CodexRolloutErrorDto? error,
   }) = CodexRolloutTurnAbortedEventDto;
 
   @FreezedUnionValue("thread_rolled_back")

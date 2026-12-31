@@ -1294,11 +1294,13 @@ $CodexRolloutErrorDtoCopyWith<$Res>? get error {
 @JsonSerializable(createToJson: false)
 
 class CodexRolloutTurnAbortedEventDto implements CodexRolloutEventDto {
-  const CodexRolloutTurnAbortedEventDto({@JsonKey(name: "turn_id") required this.turnId, @JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) required this.reason,  String? $type}): $type = $type ?? 'turn_aborted';
+  const CodexRolloutTurnAbortedEventDto({@JsonKey(name: "turn_id") required this.turnId, @JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) required this.reason, required this.error,  String? $type}): $type = $type ?? 'turn_aborted';
   factory CodexRolloutTurnAbortedEventDto.fromJson(Map<String, dynamic> json) => _$CodexRolloutTurnAbortedEventDtoFromJson(json);
 
 @JsonKey(name: "turn_id") final  String? turnId;
 @JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) final  CodexRolloutTurnAbortReason? reason;
+/// Why Codex itself interrupted the turn; null when it was asked to.
+ final  CodexRolloutErrorDto? error;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -1314,18 +1316,18 @@ $CodexRolloutTurnAbortedEventDtoCopyWith<CodexRolloutTurnAbortedEventDto> get co
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutTurnAbortedEventDto&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.reason, reason) || other.reason == reason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutTurnAbortedEventDto&&(identical(other.turnId, turnId) || other.turnId == turnId)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.error, error) || other.error == error));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,turnId,reason);
+    return Object.hash(runtimeType,turnId,reason,error);
 }
 
 @override
 String toString() {
-    return 'CodexRolloutEventDto.turnAborted(turnId: $turnId, reason: $reason)';
+    return 'CodexRolloutEventDto.turnAborted(turnId: $turnId, reason: $reason, error: $error)';
 }
 
 
@@ -1336,11 +1338,11 @@ abstract mixin class $CodexRolloutTurnAbortedEventDtoCopyWith<$Res> implements $
   factory $CodexRolloutTurnAbortedEventDtoCopyWith(CodexRolloutTurnAbortedEventDto value, $Res Function(CodexRolloutTurnAbortedEventDto) _then) = _$CodexRolloutTurnAbortedEventDtoCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: "turn_id") String? turnId,@JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) CodexRolloutTurnAbortReason? reason
+@JsonKey(name: "turn_id") String? turnId,@JsonKey(unknownEnumValue: CodexRolloutTurnAbortReason.unknown) CodexRolloutTurnAbortReason? reason, CodexRolloutErrorDto? error
 });
 
 
-
+$CodexRolloutErrorDtoCopyWith<$Res>? get error;
 
 }
 /// @nodoc
@@ -1353,15 +1355,28 @@ class _$CodexRolloutTurnAbortedEventDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexRolloutEventDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? turnId = freezed,Object? reason = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? turnId = freezed,Object? reason = freezed,Object? error = freezed,}) {
   return _then(CodexRolloutTurnAbortedEventDto(
 turnId: freezed == turnId ? _self.turnId : turnId // ignore: cast_nullable_to_non_nullable
 as String?,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
-as CodexRolloutTurnAbortReason?,
+as CodexRolloutTurnAbortReason?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as CodexRolloutErrorDto?,
   ));
 }
 
+/// Create a copy of CodexRolloutEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CodexRolloutErrorDtoCopyWith<$Res>? get error {
+    if (_self.error == null) {
+    return null;
+  }
 
+  return $CodexRolloutErrorDtoCopyWith<$Res>(_self.error!, (value) {
+    return _then(_self.copyWith(error: value));
+  });
+}
 }
 
 /// @nodoc

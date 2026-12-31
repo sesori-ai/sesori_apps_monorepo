@@ -3237,6 +3237,109 @@ void main() {
       await eventSubscription.cancel();
     });
 
+    test("a turn Codex's approvals reviewer ended shows Codex's reason and leaves the next turn alone", () async {
+      const sessionId = "019a0000-1111-2222-3333-dddddddddddd";
+      const reason =
+          "Automatic approval review rejected too many approval requests for this turn "
+          "(3 consecutive, 3 in the last 50 reviews); interrupting the turn.";
+      final rollout = File(
+        p.join(codexHome.path, "sessions/2026/11/15/rollout-2026-11-15T08-00-00-$sessionId.jsonl"),
+      )..createSync(recursive: true);
+      void append(Map<String, Object?> line) =>
+          rollout.writeAsStringSync("${jsonEncode(line)}\n", mode: FileMode.append);
+      append({
+        "timestamp": "2026-11-15T08:00:00Z",
+        "type": "session_meta",
+        "payload": {
+          "id": sessionId,
+          "timestamp": "2026-11-15T08:00:00Z",
+          "cwd": "/work/sample",
+          "model_provider": "openai",
+          "cli_version": "0.179.0",
+        },
+      });
+      fake.respondInOrder([
+        const _Response(result: _initOk),
+        const _Response(
+          result: {
+            "thread": {"id": sessionId, "cwd": "/work/sample"},
+          },
+        ),
+        const _Response(
+          result: {
+            "turn": {"id": "u-refused"},
+          },
+        ),
+        const _Response(
+          result: {
+            "turn": {"id": "u-next"},
+          },
+        ),
+      ]);
+      Future<void> prompt({required String promptId}) => plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: promptId,
+        sessionId: sessionId,
+        parts: const [PluginPromptPart.text(text: "clean up")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      await prompt(promptId: "prompt-1");
+      final errorRows = <PluginMessageError>[];
+      final eventSubscription = plugin.events.listen((event) {
+        if (event case BridgeSseMessageUpdated(:final PluginMessageError info)) errorRows.add(info);
+      });
+      var idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+
+      for (final message in ["Automatic approval review denied (risk: high, authorization: low): No.", reason]) {
+        fake.pushNotification("guardianWarning", {"threadId": sessionId, "message": message});
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(errorRows, isEmpty);
+      append({
+        "timestamp": "2026-11-15T08:00:09Z",
+        "type": "event_msg",
+        "payload": {
+          "type": "turn_aborted",
+          "turn_id": "u-refused",
+          "reason": "interrupted",
+        },
+      });
+      fake.pushNotification("turn/completed", {
+        "threadId": sessionId,
+        "turn": {
+          "id": "u-refused",
+          "status": "interrupted",
+          "error": null,
+        },
+      });
+      await idle;
+
+      idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+      await prompt(promptId: "prompt-2");
+      fake.pushNotification("turn/completed", {
+        "threadId": sessionId,
+        "turn": {"id": "u-next", "status": "interrupted", "error": null},
+      });
+      await idle;
+
+      expect(errorRows.single.id, "u-refused");
+      expect(errorRows.single.kind, PluginErrorKind.failure);
+      expect(errorRows.single.errorName, "CodexError");
+      expect(errorRows.single.errorMessage, reason);
+      // The history keeps the live row over this one, which has the same id.
+      final replayed = (await plugin.getSessionMessages(sessionId))
+          .map((message) => message.info)
+          .whereType<PluginMessageError>()
+          .single;
+      expect(replayed.id, "u-refused");
+      expect(replayed.kind, PluginErrorKind.stopped);
+      await eventSubscription.cancel();
+    });
+
     test("forced interruption includes an accepted turn before turn/started arrives", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),
