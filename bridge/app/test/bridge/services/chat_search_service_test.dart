@@ -55,6 +55,7 @@ void main() {
         syncedAt: syncedAt,
         interruptedAfterMessageId: null,
         isTurnOver: true,
+        replayRenamesMessages: false,
       );
 
   Future<ChatSearchPage> find({required String query, MessageAuthor? author, int? before, int limit = 50}) async {

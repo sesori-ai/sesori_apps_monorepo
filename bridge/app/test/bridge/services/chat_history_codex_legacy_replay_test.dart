@@ -59,6 +59,7 @@ void main() {
       syncedAt: 1794817425616,
       interruptedAfterMessageId: null,
       isTurnOver: false,
+      replayRenamesMessages: false,
     );
 
     final stored = (await history.repository.getSessionMessages(

@@ -873,6 +873,9 @@ class ChatHistoryRepository({
   /// Unless [isTurnOver], a reply row without content may still fill, so it
   /// stays; afterwards it goes once the replay holds its prompt.
   ///
+  /// With [replayRenamesMessages] a stored user message never goes only because
+  /// the replay lacks it (see [_turnsTheReplayLacks]).
+  ///
   /// Returns, for each stored row an imported row replaced under a different
   /// id, that imported row's id, and for a removed one the row now in its place.
   ///
@@ -894,10 +897,29 @@ class ChatHistoryRepository({
     required int syncedAt,
     required String? interruptedAfterMessageId,
     required bool isTurnOver,
+    required bool replayRenamesMessages,
   }) async {
     final pace = _EventLoopPace();
     final importedIds = {for (final message in messages) message.info.id};
-    final (messages: storedRows, parts: storedPartRows) = await _storedRowsInSteps(sessionId: sessionId);
+    final (messages: writtenRows, parts: writtenPartRows) = await _storedRowsInSteps(sessionId: sessionId);
+    final (:newIds, :keptPlaces) = replayRenamesMessages && lastImportedAt != null
+        ? await _turnsTheReplayLacks(
+            messages: messages,
+            storedRows: writtenRows,
+            storedPartRows: writtenPartRows,
+            lastImportedAt: lastImportedAt,
+            syncedAt: syncedAt,
+            pace: pace,
+          )
+        : (newIds: const <String, String>{}, keptPlaces: const <String, int>{});
+    final storedRows = [
+      for (final row in writtenRows)
+        if (newIds[row.messageId] case final id?) _withMessageId(row: row, messageId: id) else row,
+    ];
+    final storedPartRows = [
+      for (final row in writtenPartRows)
+        if (newIds[row.messageId] case final id?) _partWithMessageId(row: row, messageId: id) else row,
+    ];
     final storedIds = {for (final row in storedRows) row.messageId};
     final storedPartJsonByMessage = <String, List<String>>{};
     for (final row in storedPartRows) {
@@ -1217,7 +1239,7 @@ class ChatHistoryRepository({
     }
 
     if (_interruptedTailPair(
-          interruptedAfterMessageId: interruptedAfterMessageId,
+          interruptedAfterMessageId: newIds[interruptedAfterMessageId] ?? interruptedAfterMessageId,
           staleContexts: staleContexts,
           messages: messages,
           importedFingerprints: importedSemanticFingerprints,
@@ -1282,7 +1304,7 @@ class ChatHistoryRepository({
     // takes it, and one the replay doesn't hold (Oh My Pi drops its own skill
     // runs) stays in its place with the reply rows the replay doesn't hold.
     // Its place comes from the stale rows the replay holds once by content.
-    final keptStaleIds = <String>{};
+    final keptStaleIds = {...keptPlaces.keys};
     final staleRows = [
       for (final row in storedRows)
         if (!importedIds.contains(row.messageId) && !isCurrent(row)) row,
@@ -1415,6 +1437,7 @@ class ChatHistoryRepository({
       if (below != null) importedIndexBelow[row.messageId] = below;
       below = importedIndexByStoredId[row.messageId] ?? below;
     }
+    importedIndexBelow.addAll(keptPlaces);
     final retainedCreatedAt = [
       for (final row in retained) infoOf(row: row).time?.created,
     ];
@@ -1469,13 +1492,17 @@ class ChatHistoryRepository({
     // By id, as the store keeps them: of two replayed rows under one id the
     // last stays.
     final finalMessages = {for (final row in messageRows) row.messageId: row};
-    final finalParts = {for (final row in partRows) (messageId: row.messageId, partId: row.partId): row};
-    final storedById = {for (final row in storedRows) row.messageId: row};
+    final finalParts = {
+      for (final row in partRows) (messageId: row.messageId, partId: row.partId): row,
+      for (final row in storedPartRows)
+        if (keptPlaces.containsKey(row.messageId)) (messageId: row.messageId, partId: row.partId): row,
+    };
+    final storedById = {for (final row in writtenRows) row.messageId: row};
     final storedPartsByRef = {
-      for (final row in storedPartRows) (messageId: row.messageId, partId: row.partId): row,
+      for (final row in writtenPartRows) (messageId: row.messageId, partId: row.partId): row,
     };
     final removedMessages = [
-      for (final row in storedRows)
+      for (final row in writtenRows)
         if (!finalMessages.containsKey(row.messageId)) row,
     ];
     final removedParts = [
@@ -1500,7 +1527,8 @@ class ChatHistoryRepository({
       removedParts: removedParts,
       messages: changedMessages,
       parts: changedParts,
-      retainedMessageIds: retainedIds,
+      // A kept turn counts as written by this import, so the next one keeps it too.
+      retainedMessageIds: retainedIds.difference(keptPlaces.keys.toSet()),
       watermark: watermark,
       backendActivityAt: backendActivityAt,
       syncedAt: syncedAt,
@@ -1514,10 +1542,14 @@ class ChatHistoryRepository({
         for (final row in [...removedParts, ...changedParts]) row.messageId,
       },
     ));
-    return {
+    final replacementIds = {
       ...emptyReplyAnchors,
       for (final MapEntry(key: storedId, value: importedIndex) in importedIndexByStoredId.entries)
         if (messages[importedIndex].info.id case final importedId when importedId != storedId) storedId: importedId,
+    };
+    return {
+      ...replacementIds,
+      for (final MapEntry(key: writtenId, value: newId) in newIds.entries) writtenId: replacementIds[newId] ?? newId,
     };
   }
 
@@ -2348,6 +2380,121 @@ class ChatHistoryRepository({
     }
     return part;
   }
+
+  /// How the rows an earlier import wrote line up with a replay that renames
+  /// its messages, matched by the user's texts from the newest back.
+  ///
+  /// A harness that compacts a session replays it without some turns, and one
+  /// that sends no message ids has them numbered by place, so a later message
+  /// can come under an earlier one's id. `newIds` moves each stored row to the
+  /// id its message has in the replay, or off an id another message took.
+  /// `keptPlaces` holds the rows of the turns the replay lacks, each with the
+  /// index of the replayed row it goes before.
+  Future<({Map<String, String> newIds, Map<String, int> keptPlaces})> _turnsTheReplayLacks({
+    required List<MessageWithParts> messages,
+    required List<HistoryMessagesTableData> storedRows,
+    required List<HistoryPartsTableData> storedPartRows,
+    required int lastImportedAt,
+    required int syncedAt,
+    required _EventLoopPace pace,
+  }) async {
+    final storedTexts = <String, StringBuffer>{};
+    for (final row in storedPartRows) {
+      await pace.letOthersRun();
+      storedTexts
+          .putIfAbsent(row.messageId, StringBuffer.new)
+          .write(_textOf(part: MessagePart.fromJson(jsonDecodeMap(row.partJson))));
+    }
+    String storedText({required HistoryMessagesTableData row}) =>
+        _comparable(text: "${storedTexts[row.messageId] ?? ""}");
+    final replayedTexts = [
+      for (final message in messages) _comparable(text: message.parts.map((part) => _textOf(part: part)).join()),
+    ];
+    final isUser = [for (final row in storedRows) Message.fromJson(jsonDecodeMap(row.infoJson)) is MessageUser];
+
+    // How many more times the last import held each user text than this one.
+    final missing = <String, int>{};
+    void count({required String text, required int by}) => missing[text] = (missing[text] ?? 0) + by;
+    for (final (index, message) in messages.indexed) {
+      if (message.info is MessageUser) count(text: replayedTexts[index], by: -1);
+    }
+    for (final (index, row) in storedRows.indexed) {
+      if (isUser[index] && row.updatedAt == lastImportedAt) count(text: storedText(row: row), by: 1);
+    }
+
+    final replayedIndexes = <int, int>{};
+    var before = messages.length;
+    for (var index = storedRows.length - 1; index >= 0; index--) {
+      // A live row an earlier import kept is no part of any replay.
+      if (!isUser[index] || storedRows[index].updatedAt < lastImportedAt) continue;
+      final text = storedText(row: storedRows[index]);
+      for (var candidate = before - 1; candidate >= 0; candidate--) {
+        if (messages[candidate].info is! MessageUser || replayedTexts[candidate] != text) continue;
+        replayedIndexes[index] = before = candidate;
+        break;
+      }
+    }
+
+    final replayedIndexById = {for (var index = 0; index < messages.length; index++) messages[index].info.id: index};
+    final takenIds = {
+      for (final row in storedRows)
+        if (row.updatedAt > lastImportedAt) row.messageId,
+    };
+    final newIds = <String, String>{};
+    final keptPlaces = <String, int>{};
+    var isKeptTurn = false;
+    // The replayed row the next stored one is looked for at.
+    var next = 0;
+    for (final (index, row) in storedRows.indexed) {
+      if (row.updatedAt > lastImportedAt) continue;
+      final text = storedText(row: row);
+      int? replayed;
+      if (isUser[index]) {
+        replayed = replayedIndexes[index];
+        final times = missing[text];
+        isKeptTurn = replayed == null && (times == null || times > 0);
+        if (isKeptTurn && times != null) count(text: text, by: -1);
+      } else {
+        // Also in a kept turn: Oh My Pi replays a skill run's reply alone.
+        for (var at = next; at < messages.length && messages[at].info is! MessageUser; at++) {
+          if (replayedTexts[at] != text) continue;
+          replayed = at;
+          break;
+        }
+      }
+      if (replayed != null) next = replayed + 1;
+      final sameId = replayedIndexById[row.messageId];
+      // Also a tool row, which has no text and an id of its own.
+      final isSame = sameId != null && !(isUser[index] && isKeptTurn) && replayedTexts[sameId] == text;
+      var id = replayed == null || (isSame && !isUser[index]) ? row.messageId : messages[replayed].info.id;
+      if (takenIds.contains(id) || (replayed == null && sameId != null && !isSame)) {
+        id = "${row.messageId}-kept-$syncedAt";
+      }
+      takenIds.add(id);
+      if (id != row.messageId) newIds[row.messageId] = id;
+      if (isKeptTurn && !replayedIndexById.containsKey(id)) keptPlaces[id] = next;
+    }
+    return (newIds: newIds, keptPlaces: keptPlaces);
+  }
+
+  static String _textOf({required MessagePart part}) => part is MessagePartText ? part.text : "";
+
+  /// Harnesses trim a prompt and join its text blocks each in their own way.
+  static String _comparable({required String text}) => text.replaceAll(RegExp(r"\s+"), "");
+
+  HistoryMessagesTableData _withMessageId({required HistoryMessagesTableData row, required String messageId}) =>
+      row.copyWith(
+        messageId: messageId,
+        infoJson: jsonEncode(Message.fromJson(jsonDecodeMap(row.infoJson)).copyWith(id: messageId).toJson()),
+      );
+
+  HistoryPartsTableData _partWithMessageId({required HistoryPartsTableData row, required String messageId}) =>
+      row.copyWith(
+        messageId: messageId,
+        partJson: jsonEncode(
+          MessagePart.fromJson(jsonDecodeMap(row.partJson)).copyWith(messageID: messageId).toJson(),
+        ),
+      );
 
   bool _knownTimesAgree({
     required _SemanticMessageFingerprints imported,
