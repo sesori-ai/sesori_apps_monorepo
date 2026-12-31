@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "codex_image_bearing_item_dto.dart";
 import "codex_sub_agent_item_dto.dart";
 
 part "codex_rollout_dto.freezed.dart";
@@ -203,6 +204,19 @@ sealed class CodexRolloutCompletedItemDto with _$CodexRolloutCompletedItemDto {
     required String id,
     @Default(<CodexUserInputDto>[]) List<CodexUserInputDto> content,
   }) = CodexRolloutCompletedUserMessageDto;
+
+  /// [id] is the live `mcpToolCall` item id: `exec-…` when a script made the
+  /// call, otherwise the model's own call id.
+  @FreezedUnionValue("McpToolCall")
+  const factory mcpToolCall({
+    required String id,
+    required String? server,
+    required String? tool,
+    @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown)
+    required CodexToolCallStatus status,
+    @JsonKey(name: "result") @CodexMcpResultContentConverter() required List<CodexImageBearingContentDto> content,
+    @CodexToolErrorConverter() required String? error,
+  }) = CodexRolloutCompletedMcpToolCallDto;
 
   const factory unknown() = CodexRolloutUnknownCompletedItemDto;
 

@@ -220,6 +220,31 @@ CodexRolloutCompletedUserMessageDto _$CodexRolloutCompletedUserMessageDtoFromJso
       $type: json['type'] as String?,
     );
 
+CodexRolloutCompletedMcpToolCallDto _$CodexRolloutCompletedMcpToolCallDtoFromJson(Map json) =>
+    CodexRolloutCompletedMcpToolCallDto(
+      id: json['id'] as String,
+      server: json['server'] as String?,
+      tool: json['tool'] as String?,
+      status:
+          $enumDecodeNullable(
+            _$CodexToolCallStatusEnumMap,
+            json['status'],
+            unknownValue: CodexToolCallStatus.unknown,
+          ) ??
+          CodexToolCallStatus.unknown,
+      content: const CodexMcpResultContentConverter().fromJson(json['result']),
+      error: const CodexToolErrorConverter().fromJson(json['error']),
+      $type: json['type'] as String?,
+    );
+
+const _$CodexToolCallStatusEnumMap = {
+  CodexToolCallStatus.inProgress: 'inProgress',
+  CodexToolCallStatus.completed: 'completed',
+  CodexToolCallStatus.failed: 'failed',
+  CodexToolCallStatus.declined: 'declined',
+  CodexToolCallStatus.unknown: 'unknown',
+};
+
 CodexRolloutUnknownCompletedItemDto _$CodexRolloutUnknownCompletedItemDtoFromJson(Map json) =>
     CodexRolloutUnknownCompletedItemDto($type: json['type'] as String?);
 
