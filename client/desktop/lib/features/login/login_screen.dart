@@ -14,6 +14,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
+import "account_deleted_alert.dart";
 import "login_brand_panel.dart";
 
 /// Window width at and above which the brand panel sits beside the sign-in
@@ -44,9 +45,10 @@ class const LoginScreen({super.key}) extends StatelessWidget {
             founderCallService: getIt(),
           ),
         ),
+        BlocProvider<AccountDeletedCubit>(create: (_) => AccountDeletedCubit(service: getIt())),
         BlocProvider<LastSignInProviderCubit>(create: (_) => LastSignInProviderCubit(authSession: getIt())),
       ],
-      child: const LoginView(openExternalLink: openDesktopExternalLink),
+      child: const AccountDeletedAlert(child: LoginView(openExternalLink: openDesktopExternalLink)),
     );
   }
 }

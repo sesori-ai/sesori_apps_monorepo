@@ -807,6 +807,42 @@
       }
     }
   },
+  "deleteAccountTitle": "Delete account",
+  "deleteAccountMessage": "This signs you out on all devices and computers. You can't undo it.",
+  "deleteAccountDeletedLabel": "What gets deleted",
+  "deleteAccountDeletedSignIn": "Your sign-in and device list",
+  "deleteAccountDeletedNotifications": "Notification settings",
+  "deleteAccountDeletedFeedback": "Feedback",
+  "deleteAccountKeptLabel": "What stays on your computer",
+  "deleteAccountKeptWork": "Chats, projects and agents",
+  "deleteAccountKeptSignIns": "Sign-ins of your AI tools",
+  "deleteAccountLater": "Issue reports, their copies in our issue tracker and your usage statistics are deleted afterwards.",
+  "deleteAccountCancel": "Cancel",
+  "deleteAccountContinue": "Continue",
+  "deleteAccountSignInTitle": "Sign in again",
+  "deleteAccountSignInMessage": "Confirm it's you. Your account is deleted right after.",
+  "deleteAccountProviderAccount": "{provider} account",
+  "@deleteAccountProviderAccount": {
+    "description": "Line under the account's name, such as GitHub account.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountDifferentAccount": "That's a different account. Sign in with this one:",
+  "@deleteAccountDifferentAccount": {
+    "description": "Shown above the row with the account being deleted."
+  },
+  "deleteAccountSignInAction": "Sign in and delete",
+  "deleteAccountDeletingTitle": "Deleting account",
+  "deleteAccountDeletingMessage": "This takes a few seconds.",
+  "deleteAccountFailedTitle": "Not deleted",
+  "deleteAccountFailedMessage": "Something went wrong. Your account is still there.",
+  "deleteAccountClose": "Close",
+  "deleteAccountRetry": "Try again",
+  "accountDeletedTitle": "Account deleted",
+  "accountDeletedAppleAccessLeft": "Apple didn't confirm that Sesori's access was removed. You can remove Sesori in your Apple account settings.",
   "settingsLogout": "Log out",
   "settingsLogoutConfirmTitle": "Log out?",
   "@settingsLogoutConfirmTitle": {

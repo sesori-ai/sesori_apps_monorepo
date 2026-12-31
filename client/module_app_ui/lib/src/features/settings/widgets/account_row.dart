@@ -44,7 +44,7 @@ class const _ProviderLine({required final AuthProvider provider}) extends Statel
       spacing: PregoSpacing.xs,
       children: [
         // The icon takes the colour of the line it leads, title or subtitle.
-        Icon(_providerIcon(provider), size: PregoIconSize.sm, color: DefaultTextStyle.of(context).style.color),
+        Icon(authProviderIcon(provider), size: PregoIconSize.sm, color: DefaultTextStyle.of(context).style.color),
         Flexible(
           child: Text(context.loc.settingsAccountSignedInWith(provider.label)),
         ),
@@ -53,7 +53,7 @@ class const _ProviderLine({required final AuthProvider provider}) extends Statel
   }
 }
 
-IconData _providerIcon(AuthProvider provider) {
+IconData authProviderIcon(AuthProvider provider) {
   return switch (provider) {
     GitHubAuthProvider() => TablerSolid.brand_github,
     GoogleAuthProvider() => VESPRSolid.google,

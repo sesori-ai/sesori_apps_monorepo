@@ -119,7 +119,9 @@ class const PregoModalSurface({
   required final String title,
   required final String? subtitle,
   required final VoidCallback? onBack,
-  required final VoidCallback onClose,
+
+  /// Null while the content must not be interrupted; no close button shows.
+  required final VoidCallback? onClose,
   required final PregoModalWidth width,
 
   /// Under a pointer, whether the dialog's top stays put as its content changes

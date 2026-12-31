@@ -1,8 +1,5 @@
 import "dart:async";
-import "dart:convert";
-import "dart:math";
 
-import "package:crypto/crypto.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
@@ -13,10 +10,12 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sign_in_with_apple/sign_in_with_apple.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../core/apple_sign_in.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 import "../../core/widgets/legal_document_sheet.dart";
+import "account_deleted_note.dart";
 import "email_login_sheet.dart";
 import "login_intro.dart";
 import "login_provider_buttons.dart";
@@ -33,7 +32,10 @@ class const LoginScreen({super.key}) extends StatelessWidget {
         installationAnalyticsService: getIt<InstallationAnalyticsService>(),
         founderCallService: getIt<FounderCallService>(),
       ),
-      child: const _LoginScreenBody(),
+      child: BlocProvider(
+        create: (_) => AccountDeletedCubit(service: getIt<AccountDeletionService>()),
+        child: const AccountDeletedNote(child: _LoginScreenBody()),
+      ),
     );
   }
 }
@@ -69,56 +71,28 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
     setState(() {
       _pendingOption = LoginOption.apple;
     });
-    final rawNonce = _generateNonce();
-    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
-    final loginAttempt = context.read<LoginCubit>().beginAppleLoginAttempt();
+    final cubit = context.read<LoginCubit>();
+    final loginAttempt = cubit.beginAppleLoginAttempt();
 
     try {
-      final credential = await SignInWithApple.getAppleIDCredential(
-        scopes: [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-        nonce: hashedNonce,
+      final credential = await showAppleSignInSheet(
+        scopes: const [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
       );
-
-      final idToken = credential.identityToken;
-      if (idToken == null) {
-        if (mounted) {
-          context.read<LoginCubit>().onMissingAppleIdToken(attempt: loginAttempt);
-        }
-        return;
-      }
-
       if (!mounted) return;
-
-      await context.read<LoginCubit>().loginWithApple(
-        attempt: loginAttempt,
-        idToken: idToken,
-        nonce: rawNonce,
-      );
-    } on SignInWithAppleAuthorizationException catch (e) {
-      if (e.code == AuthorizationErrorCode.canceled) {
-        logd("Apple Sign-In cancelled by user");
-        if (mounted) {
-          context.read<LoginCubit>().onAppleSignInCancelled(attempt: loginAttempt);
-        }
+      if (credential == null) {
+        cubit.onAppleSignInCancelled(attempt: loginAttempt);
         return;
       }
-      if (mounted) {
-        context.read<LoginCubit>().onAppleSignInError(attempt: loginAttempt);
+      final idToken = credential.idToken;
+      if (idToken == null) {
+        cubit.onMissingAppleIdToken(attempt: loginAttempt);
+        return;
       }
-    } on Exception catch (_) {
-      if (mounted) {
-        context.read<LoginCubit>().onAppleSignInError(attempt: loginAttempt);
-      }
+      await cubit.loginWithApple(attempt: loginAttempt, idToken: idToken, nonce: credential.nonce);
+    } on Exception catch (error, stackTrace) {
+      logw("Apple Sign-In failed", error, stackTrace);
+      if (mounted) cubit.onAppleSignInError(attempt: loginAttempt);
     }
-  }
-
-  String _generateNonce({int length = 32}) {
-    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
-    final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
   }
 
   Future<void> _showEmailLogin() async {

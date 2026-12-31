@@ -13,8 +13,18 @@ class const DesktopProfileScreen({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => ProductAnalyticsPreferenceCubit(service: getIt<ProductAnalyticsService>()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => ProductAnalyticsPreferenceCubit(service: getIt<ProductAnalyticsService>()),
+        ),
+        BlocProvider(
+          create: (_) => DeleteAccountCubit(
+            service: getIt<AccountDeletionService>(),
+            onDeleted: getIt<DesktopLogoutOrchestrator>().finishAccountDeletion,
+          ),
+        ),
+      ],
       child: _DesktopProfileView(
         onLogoutCompleted: onLogoutCompleted,
       ),
@@ -36,6 +46,7 @@ class const _DesktopProfileView({
     return ProfileView(
       account: account,
       chrome: SettingsPageInWindow(),
+      showAppleSheet: null,
       logout: () async {
         final outcome = await authGateCubit.signOut();
         if (outcome != DesktopLogoutOutcome.completed) return false;

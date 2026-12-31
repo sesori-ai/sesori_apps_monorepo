@@ -793,6 +793,85 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deleteAccountTitle => 'Delete account';
+
+  @override
+  String get deleteAccountMessage => 'This signs you out on all devices and computers. You can\'t undo it.';
+
+  @override
+  String get deleteAccountDeletedLabel => 'What gets deleted';
+
+  @override
+  String get deleteAccountDeletedSignIn => 'Your sign-in and device list';
+
+  @override
+  String get deleteAccountDeletedNotifications => 'Notification settings';
+
+  @override
+  String get deleteAccountDeletedFeedback => 'Feedback';
+
+  @override
+  String get deleteAccountKeptLabel => 'What stays on your computer';
+
+  @override
+  String get deleteAccountKeptWork => 'Chats, projects and agents';
+
+  @override
+  String get deleteAccountKeptSignIns => 'Sign-ins of your AI tools';
+
+  @override
+  String get deleteAccountLater =>
+      'Issue reports, their copies in our issue tracker and your usage statistics are deleted afterwards.';
+
+  @override
+  String get deleteAccountCancel => 'Cancel';
+
+  @override
+  String get deleteAccountContinue => 'Continue';
+
+  @override
+  String get deleteAccountSignInTitle => 'Sign in again';
+
+  @override
+  String get deleteAccountSignInMessage => 'Confirm it\'s you. Your account is deleted right after.';
+
+  @override
+  String deleteAccountProviderAccount(String provider) {
+    return '$provider account';
+  }
+
+  @override
+  String get deleteAccountDifferentAccount => 'That\'s a different account. Sign in with this one:';
+
+  @override
+  String get deleteAccountSignInAction => 'Sign in and delete';
+
+  @override
+  String get deleteAccountDeletingTitle => 'Deleting account';
+
+  @override
+  String get deleteAccountDeletingMessage => 'This takes a few seconds.';
+
+  @override
+  String get deleteAccountFailedTitle => 'Not deleted';
+
+  @override
+  String get deleteAccountFailedMessage => 'Something went wrong. Your account is still there.';
+
+  @override
+  String get deleteAccountClose => 'Close';
+
+  @override
+  String get deleteAccountRetry => 'Try again';
+
+  @override
+  String get accountDeletedTitle => 'Account deleted';
+
+  @override
+  String get accountDeletedAppleAccessLeft =>
+      'Apple didn\'t confirm that Sesori\'s access was removed. You can remove Sesori in your Apple account settings.';
+
+  @override
   String get settingsLogout => 'Log out';
 
   @override
