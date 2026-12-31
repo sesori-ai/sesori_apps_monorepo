@@ -15,7 +15,7 @@ stays until this ships, and this plan replaces it.
 ## Status
 
 Steps 1 to 4 shipped. Step 5 is partly done: the desktop cells passed in
-virtual Macs, while the command-line cells C2 and C3 and parts of P3 and P4 are
+virtual Macs and C2 in a sandbox, while C3 and parts of P1, P3 and P4 are
 not tested (see the results below its matrix). Also not yet seen in a release
 build: the step texts that follow the macOS version (#3678). The plan stays
 active for those and for phase 2.
@@ -383,18 +383,18 @@ change the real TCC settings. So:
 | C2 | L3 | agent | A sandboxed command-line bridge (`env -i`, isolated HOME, the l3-sandbox) run under `sandbox-exec`, which refuses the TCC.db read the way first-run-opening's matrix did, with a fake `open` on PATH. In a TTY after login, `y` calls the fake `open`. With no TTY, it prints one line and doesn't wait |
 | C3 | packaged | user | Real Terminal on a Mac without FDA for it: the prompt opens the right pane. After granting and reopening Terminal, the line is gone |
 
-Results so far (2026-12-24 to 2026-12-27; virtual Macs with macOS 27.0 and 27.3.1, system protection on):
+Results so far (2026-12-24 to 2026-12-30; virtual Macs with macOS 27.0 and 27.3.1, system protection on):
 
 | Cell | Result |
 |---|---|
 | U1, W1, C1 | Pass, automated tests in CI |
 | W2 | Done, renders in #3501 |
 | B1 | Covered by the signed internal build used for P1 |
-| P1 | Pass: the first run opens on the screen. On 27.3.1 the button lands on Privacy & Security with Full Disk Access in the list, not on the Full Disk Access page itself |
+| P1 | Partial: the first run opens on the screen, but on 27.3.1 the button lands on Privacy & Security with Full Disk Access in the list, not on the Full Disk Access page itself |
 | P2 | Pass: noticed without a relaunch, with macOS's "Later" chosen |
 | P3 | Partly: with the grant, agents under the app's own bridge read protected folders (on the user's Mac). Not tested: asking from the phone, with no relaunch after the grant |
 | P4 | Partly: the picker shows, and the card returns after an app restart. Not tested: the settings row saying "Not granted" |
-| C2 | Not tested. #3502 left the live run to this step |
+| C2 | Pass (2026-12-30, bridge from `9b655b46`, macOS 27.0, own login server, relay and data, a fake `open`): in a terminal after a new login, the explanation and "Open System Settings now? [y/N]" appear. `y` calls `open` with the Full Disk Access address, `n` doesn't. A terminal that is already signed in gets one line and no question. Without a terminal it prints one line and doesn't wait |
 | C3 | Not tested. Only the System Settings steps for Terminal were walked through on 27.3.1, not the bridge's question there nor the line being gone afterwards |
 
 P1 to P4 run on the user's Mac after merge, under the rule "merge, then ask the

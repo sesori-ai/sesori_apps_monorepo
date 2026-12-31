@@ -175,7 +175,7 @@ proxy key. Never `muse login`; the real `~/.muse`, `~/.local/share/muse`, keycha
 | No stray processes | No `muse` process outlives the bridge, a catalog probe or a history replay. |
 
 Feature or regression docs affected: `docs/regression/*` Muse rows, `docs/HARNESS_CAPABILITIES.md`, root `README.md`.
-Not covered (unchanged from `competitor-ideas` step 7): iOS simulator rows, managed install, outside-session import.
+Not covered (unchanged from `competitor-ideas` step 7): iOS simulator rows, managed install, outside-session import. They ran later; see step 4/4 in `TRACKER.md`.
 
 ## Complexity budget
 
