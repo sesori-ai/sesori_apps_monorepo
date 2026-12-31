@@ -229,9 +229,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 
 - The header reads "Sesori · <profile> ▾" (it opens the Profiles sheet) on one line, then two buttons: the computer
   button and three dots. The three dots open an anchored menu with an icon and a name per row: Agents, Calendar and
-  Settings. A long profile name is cut with "…"; "Sesori · Bakery" fits whole on a 320 px phone. Where the cut would
-  leave less than about three letters of the name, as at 320 px with double text, the profile's name stands alone and
-  screen readers still hear the whole title. Agents closing onto
+  Settings. "Sesori · Bakery" fits whole on a 320 px phone. Where the whole title doesn't fit, as with a long name or
+  double text, the profile's name stands alone, cut with "…" only if even that is too long, and screen readers still
+  hear the whole title. Agents closing onto
   the chat from its Sesori row selects the Chat tab.
 - While the connected computer's Sesori Desktop has an update ready, the Settings gear's small muted dot shows on the
   three dots and on the menu's Settings row, also when the update becomes ready while the menu is open. Screen readers

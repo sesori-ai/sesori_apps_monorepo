@@ -469,7 +469,7 @@ void main() {
     expect(tester.getRect(find.text("Sesori · Main")), title);
   });
 
-  testWidgets("where the title would lose the profile's name, the name stands alone", (tester) async {
+  testWidgets("where the title doesn't fit whole, the profile's name stands alone", (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -481,10 +481,16 @@ void main() {
     expect(find.text("Sesori · Main"), findsNothing);
     expect(find.bySemanticsLabel("Sesori · Main"), findsOneWidget);
 
-    // Room for the start of a long name keeps the title.
+    // A long name says more alone than cut after "Sesori · ".
     tester.view.physicalSize = const Size(440, 640);
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pumpWidget(_app(child: _header(profileName: "Wedding cakes and catering")));
+    await tester.pumpAndSettle();
+    expect(find.text("Wedding cakes and catering"), findsOneWidget);
+    expect(find.bySemanticsLabel("Sesori · Wedding cakes and catering"), findsOneWidget);
+
+    // Room for all of it keeps the title.
+    tester.view.physicalSize = const Size(900, 640);
     await tester.pumpAndSettle();
     expect(find.text("Sesori · Wedding cakes and catering"), findsOneWidget);
   });
