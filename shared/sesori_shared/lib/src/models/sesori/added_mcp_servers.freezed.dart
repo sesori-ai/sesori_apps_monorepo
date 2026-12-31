@@ -713,4 +713,721 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$StartAddedMcpSignInRequest {
+
+/// The app's own id for this sign-in, which the other two requests name.
+ String get attemptId; AddedMcpSignInTarget get target;
+
+  /// Serializes this StartAddedMcpSignInRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as StartAddedMcpSignInRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInRequest&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId)&&(identical(other.target, _this.target) || other.target == _this.target));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as StartAddedMcpSignInRequest;
+  return Object.hash(runtimeType,_this.attemptId,_this.target);
+}
+
+@override
+String toString() {
+  final _this = this as StartAddedMcpSignInRequest;
+  return 'StartAddedMcpSignInRequest(attemptId: ${_this.attemptId}, target: ${_this.target})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _StartAddedMcpSignInRequest implements StartAddedMcpSignInRequest {
+  const _StartAddedMcpSignInRequest({required this.attemptId, required this.target});
+  factory _StartAddedMcpSignInRequest.fromJson(Map<String, dynamic> json) => _$StartAddedMcpSignInRequestFromJson(json);
+
+/// The app's own id for this sign-in, which the other two requests name.
+@override final  String attemptId;
+@override final  AddedMcpSignInTarget target;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$StartAddedMcpSignInRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StartAddedMcpSignInRequest&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId)&&(identical(other.target, target) || other.target == target));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,attemptId,target);
+}
+
+@override
+String toString() {
+    return 'StartAddedMcpSignInRequest(attemptId: $attemptId, target: $target)';
+}
+
+
+}
+
+
+
+
+AddedMcpSignInTarget _$AddedMcpSignInTargetFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'newServer':
+          return AddedMcpSignInNewServer.fromJson(
+            json
+          );
+                case 'addedServer':
+          return AddedMcpSignInAddedServer.fromJson(
+            json
+          );
+        
+          default:
+            return AddedMcpSignInTargetUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$AddedMcpSignInTarget {
+
+
+
+  /// Serializes this AddedMcpSignInTarget to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpSignInTarget);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'AddedMcpSignInTarget()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class AddedMcpSignInTargetUnknown implements AddedMcpSignInTarget {
+  const AddedMcpSignInTargetUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory AddedMcpSignInTargetUnknown.fromJson(Map<String, dynamic> json) => _$AddedMcpSignInTargetUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AddedMcpSignInTargetUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpSignInTargetUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'AddedMcpSignInTarget.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class AddedMcpSignInNewServer implements AddedMcpSignInTarget {
+  const AddedMcpSignInNewServer({required this.profileId, required this.name, required this.address,  String? $type}): $type = $type ?? 'newServer';
+  factory AddedMcpSignInNewServer.fromJson(Map<String, dynamic> json) => _$AddedMcpSignInNewServerFromJson(json);
+
+ final  String profileId;
+ final  String name;
+ final  String address;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AddedMcpSignInNewServerToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpSignInNewServer&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,profileId,name,address);
+}
+
+@override
+String toString() {
+    return 'AddedMcpSignInTarget.newServer(profileId: $profileId, name: $name, address: $address)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class AddedMcpSignInAddedServer implements AddedMcpSignInTarget {
+  const AddedMcpSignInAddedServer({required this.serverId,  String? $type}): $type = $type ?? 'addedServer';
+  factory AddedMcpSignInAddedServer.fromJson(Map<String, dynamic> json) => _$AddedMcpSignInAddedServerFromJson(json);
+
+ final  String serverId;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AddedMcpSignInAddedServerToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AddedMcpSignInAddedServer&&(identical(other.serverId, serverId) || other.serverId == serverId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,serverId);
+}
+
+@override
+String toString() {
+    return 'AddedMcpSignInTarget.addedServer(serverId: $serverId)';
+}
+
+
+}
+
+
+
+
+StartAddedMcpSignInResult _$StartAddedMcpSignInResultFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'started':
+          return StartAddedMcpSignInStarted.fromJson(
+            json
+          );
+                case 'notStarted':
+          return StartAddedMcpSignInNotStarted.fromJson(
+            json
+          );
+        
+          default:
+            return StartAddedMcpSignInUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$StartAddedMcpSignInResult {
+
+
+
+  /// Serializes this StartAddedMcpSignInResult to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInResult);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class StartAddedMcpSignInUnknown implements StartAddedMcpSignInResult {
+  const StartAddedMcpSignInUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory StartAddedMcpSignInUnknown.fromJson(Map<String, dynamic> json) => _$StartAddedMcpSignInUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$StartAddedMcpSignInUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class StartAddedMcpSignInStarted implements StartAddedMcpSignInResult {
+  const StartAddedMcpSignInStarted({required this.authorizationUrl, required this.expectedCallbackUrl,  String? $type}): $type = $type ?? 'started';
+  factory StartAddedMcpSignInStarted.fromJson(Map<String, dynamic> json) => _$StartAddedMcpSignInStartedFromJson(json);
+
+ final  String authorizationUrl;
+ final  String expectedCallbackUrl;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$StartAddedMcpSignInStartedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInStarted&&(identical(other.authorizationUrl, authorizationUrl) || other.authorizationUrl == authorizationUrl)&&(identical(other.expectedCallbackUrl, expectedCallbackUrl) || other.expectedCallbackUrl == expectedCallbackUrl));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,authorizationUrl,expectedCallbackUrl);
+}
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class StartAddedMcpSignInNotStarted implements StartAddedMcpSignInResult {
+  const StartAddedMcpSignInNotStarted({@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) required this.problem,  String? $type}): $type = $type ?? 'notStarted';
+  factory StartAddedMcpSignInNotStarted.fromJson(Map<String, dynamic> json) => _$StartAddedMcpSignInNotStartedFromJson(json);
+
+@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) final  AddedMcpServerProblem problem;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$StartAddedMcpSignInNotStartedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartAddedMcpSignInNotStarted&&(identical(other.problem, problem) || other.problem == problem));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,problem);
+}
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$FinishAddedMcpSignInRequest {
+
+ String get attemptId; String get callbackUrl;
+
+  /// Serializes this FinishAddedMcpSignInRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as FinishAddedMcpSignInRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FinishAddedMcpSignInRequest&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId)&&(identical(other.callbackUrl, _this.callbackUrl) || other.callbackUrl == _this.callbackUrl));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as FinishAddedMcpSignInRequest;
+  return Object.hash(runtimeType,_this.attemptId,_this.callbackUrl);
+}
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _FinishAddedMcpSignInRequest implements FinishAddedMcpSignInRequest {
+  const _FinishAddedMcpSignInRequest({required this.attemptId, required this.callbackUrl});
+  factory _FinishAddedMcpSignInRequest.fromJson(Map<String, dynamic> json) => _$FinishAddedMcpSignInRequestFromJson(json);
+
+@override final  String attemptId;
+@override final  String callbackUrl;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FinishAddedMcpSignInRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FinishAddedMcpSignInRequest&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId)&&(identical(other.callbackUrl, callbackUrl) || other.callbackUrl == callbackUrl));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,attemptId,callbackUrl);
+}
+
+
+
+}
+
+
+
+
+FinishAddedMcpSignInResult _$FinishAddedMcpSignInResultFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'signedIn':
+          return FinishAddedMcpSignInSignedIn.fromJson(
+            json
+          );
+                case 'notSignedIn':
+          return FinishAddedMcpSignInNotSignedIn.fromJson(
+            json
+          );
+        
+          default:
+            return FinishAddedMcpSignInUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$FinishAddedMcpSignInResult {
+
+
+
+  /// Serializes this FinishAddedMcpSignInResult to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FinishAddedMcpSignInResult);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FinishAddedMcpSignInResult()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FinishAddedMcpSignInUnknown implements FinishAddedMcpSignInResult {
+  const FinishAddedMcpSignInUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory FinishAddedMcpSignInUnknown.fromJson(Map<String, dynamic> json) => _$FinishAddedMcpSignInUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FinishAddedMcpSignInUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FinishAddedMcpSignInUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'FinishAddedMcpSignInResult.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FinishAddedMcpSignInSignedIn implements FinishAddedMcpSignInResult {
+  const FinishAddedMcpSignInSignedIn({required this.server,  String? $type}): $type = $type ?? 'signedIn';
+  factory FinishAddedMcpSignInSignedIn.fromJson(Map<String, dynamic> json) => _$FinishAddedMcpSignInSignedInFromJson(json);
+
+ final  AddedMcpServerSummary server;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FinishAddedMcpSignInSignedInToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FinishAddedMcpSignInSignedIn&&(identical(other.server, server) || other.server == server));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,server);
+}
+
+@override
+String toString() {
+    return 'FinishAddedMcpSignInResult.signedIn(server: $server)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class FinishAddedMcpSignInNotSignedIn implements FinishAddedMcpSignInResult {
+  const FinishAddedMcpSignInNotSignedIn({@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) required this.problem,  String? $type}): $type = $type ?? 'notSignedIn';
+  factory FinishAddedMcpSignInNotSignedIn.fromJson(Map<String, dynamic> json) => _$FinishAddedMcpSignInNotSignedInFromJson(json);
+
+@JsonKey(unknownEnumValue: AddedMcpServerProblem.unknown) final  AddedMcpServerProblem problem;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FinishAddedMcpSignInNotSignedInToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FinishAddedMcpSignInNotSignedIn&&(identical(other.problem, problem) || other.problem == problem));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,problem);
+}
+
+@override
+String toString() {
+    return 'FinishAddedMcpSignInResult.notSignedIn(problem: $problem)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$CancelAddedMcpSignInRequest {
+
+ String get attemptId;
+
+  /// Serializes this CancelAddedMcpSignInRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CancelAddedMcpSignInRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CancelAddedMcpSignInRequest&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CancelAddedMcpSignInRequest;
+  return Object.hash(runtimeType,_this.attemptId);
+}
+
+@override
+String toString() {
+  final _this = this as CancelAddedMcpSignInRequest;
+  return 'CancelAddedMcpSignInRequest(attemptId: ${_this.attemptId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _CancelAddedMcpSignInRequest implements CancelAddedMcpSignInRequest {
+  const _CancelAddedMcpSignInRequest({required this.attemptId});
+  factory _CancelAddedMcpSignInRequest.fromJson(Map<String, dynamic> json) => _$CancelAddedMcpSignInRequestFromJson(json);
+
+@override final  String attemptId;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$CancelAddedMcpSignInRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CancelAddedMcpSignInRequest&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,attemptId);
+}
+
+@override
+String toString() {
+    return 'CancelAddedMcpSignInRequest(attemptId: $attemptId)';
+}
+
+
+}
+
+
+
+
 // dart format on

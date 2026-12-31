@@ -273,6 +273,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     AddedMcpServerProblem.tooLarge ||
     AddedMcpServerProblem.compressed ||
     AddedMcpServerProblem.cancelled ||
+    AddedMcpServerProblem.browserSignInUnavailable ||
+    AddedMcpServerProblem.signInAddressRefused ||
+    AddedMcpServerProblem.signInDeclined ||
+    AddedMcpServerProblem.signInExpired ||
+    AddedMcpServerProblem.signInReturnRefused ||
+    AddedMcpServerProblem.signInRefused ||
+    AddedMcpServerProblem.signInTooLong ||
+    AddedMcpServerProblem.serverChanged ||
     AddedMcpServerProblem.unknown => null,
   };
 

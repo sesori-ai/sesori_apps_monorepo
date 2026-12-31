@@ -17714,6 +17714,732 @@ class AddedMcpToolSettingsTableCompanion extends UpdateCompanion<AddedMcpToolSet
   }
 }
 
+mixin $AddedMcpSignInsTableTableToColumns implements Insertable<AddedMcpSignInDto> {
+  String get serverId;
+
+  /// A new one for each sign-in the user makes; renewing keeps it.
+  String get id;
+
+  /// Where the sign-in server gives out tokens.
+  String get tokenAddress;
+
+  /// The bridge's id at the sign-in server.
+  String get clientId;
+  McpClientAuthMethod get authMethod;
+
+  /// How the sign-in server knows the MCP server.
+  String get resource;
+
+  /// Null when the bridge has no secret there.
+  String? get clientSecretId;
+  String get accessTokenId;
+
+  /// Null when the server gave none, so the sign-in can't be renewed.
+  String? get renewalTokenId;
+
+  /// When the access token ends, in UTC milliseconds; null when the server
+  /// didn't say.
+  int? get expiresAt;
+
+  /// The To-do that asks the user to sign in again, once this sign-in ended.
+  String? get todoId;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['server_id'] = Variable<String>(serverId);
+    map['id'] = Variable<String>(id);
+    map['token_address'] = Variable<String>(tokenAddress);
+    map['client_id'] = Variable<String>(clientId);
+    {
+      map['auth_method'] = Variable<String>(
+        $AddedMcpSignInsTableTable.$converterauthMethod.toSql(authMethod),
+      );
+    }
+    map['resource'] = Variable<String>(resource);
+    if (!nullToAbsent || clientSecretId != null) {
+      map['client_secret_id'] = Variable<String>(clientSecretId);
+    }
+    map['access_token_id'] = Variable<String>(accessTokenId);
+    if (!nullToAbsent || renewalTokenId != null) {
+      map['renewal_token_id'] = Variable<String>(renewalTokenId);
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<int>(expiresAt);
+    }
+    if (!nullToAbsent || todoId != null) {
+      map['todo_id'] = Variable<String>(todoId);
+    }
+    return map;
+  }
+}
+
+class $AddedMcpSignInsTableTable extends AddedMcpSignInsTable
+    with TableInfo<$AddedMcpSignInsTableTable, AddedMcpSignInDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AddedMcpSignInsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<String> serverId = GeneratedColumn<String>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES added_mcp_servers (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tokenAddressMeta = const VerificationMeta(
+    'tokenAddress',
+  );
+  @override
+  late final GeneratedColumn<String> tokenAddress = GeneratedColumn<String>(
+    'token_address',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clientIdMeta = const VerificationMeta(
+    'clientId',
+  );
+  @override
+  late final GeneratedColumn<String> clientId = GeneratedColumn<String>(
+    'client_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<McpClientAuthMethod, String> authMethod =
+      GeneratedColumn<String>(
+        'auth_method',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<McpClientAuthMethod>(
+        $AddedMcpSignInsTableTable.$converterauthMethod,
+      );
+  static const VerificationMeta _resourceMeta = const VerificationMeta(
+    'resource',
+  );
+  @override
+  late final GeneratedColumn<String> resource = GeneratedColumn<String>(
+    'resource',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clientSecretIdMeta = const VerificationMeta(
+    'clientSecretId',
+  );
+  @override
+  late final GeneratedColumn<String> clientSecretId = GeneratedColumn<String>(
+    'client_secret_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accessTokenIdMeta = const VerificationMeta(
+    'accessTokenId',
+  );
+  @override
+  late final GeneratedColumn<String> accessTokenId = GeneratedColumn<String>(
+    'access_token_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _renewalTokenIdMeta = const VerificationMeta(
+    'renewalTokenId',
+  );
+  @override
+  late final GeneratedColumn<String> renewalTokenId = GeneratedColumn<String>(
+    'renewal_token_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _todoIdMeta = const VerificationMeta('todoId');
+  @override
+  late final GeneratedColumn<String> todoId = GeneratedColumn<String>(
+    'todo_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_todos (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    serverId,
+    id,
+    tokenAddress,
+    clientId,
+    authMethod,
+    resource,
+    clientSecretId,
+    accessTokenId,
+    renewalTokenId,
+    expiresAt,
+    todoId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'added_mcp_sign_ins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AddedMcpSignInDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('token_address')) {
+      context.handle(
+        _tokenAddressMeta,
+        tokenAddress.isAcceptableOrUnknown(
+          data['token_address']!,
+          _tokenAddressMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_tokenAddressMeta);
+    }
+    if (data.containsKey('client_id')) {
+      context.handle(
+        _clientIdMeta,
+        clientId.isAcceptableOrUnknown(data['client_id']!, _clientIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clientIdMeta);
+    }
+    if (data.containsKey('resource')) {
+      context.handle(
+        _resourceMeta,
+        resource.isAcceptableOrUnknown(data['resource']!, _resourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_resourceMeta);
+    }
+    if (data.containsKey('client_secret_id')) {
+      context.handle(
+        _clientSecretIdMeta,
+        clientSecretId.isAcceptableOrUnknown(
+          data['client_secret_id']!,
+          _clientSecretIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('access_token_id')) {
+      context.handle(
+        _accessTokenIdMeta,
+        accessTokenId.isAcceptableOrUnknown(
+          data['access_token_id']!,
+          _accessTokenIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_accessTokenIdMeta);
+    }
+    if (data.containsKey('renewal_token_id')) {
+      context.handle(
+        _renewalTokenIdMeta,
+        renewalTokenId.isAcceptableOrUnknown(
+          data['renewal_token_id']!,
+          _renewalTokenIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('todo_id')) {
+      context.handle(
+        _todoIdMeta,
+        todoId.isAcceptableOrUnknown(data['todo_id']!, _todoIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {serverId};
+  @override
+  AddedMcpSignInDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AddedMcpSignInDto(
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_id'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      tokenAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}token_address'],
+      )!,
+      clientId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_id'],
+      )!,
+      authMethod: $AddedMcpSignInsTableTable.$converterauthMethod.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}auth_method'],
+        )!,
+      ),
+      resource: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}resource'],
+      )!,
+      clientSecretId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_secret_id'],
+      ),
+      accessTokenId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}access_token_id'],
+      )!,
+      renewalTokenId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}renewal_token_id'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      ),
+      todoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}todo_id'],
+      ),
+    );
+  }
+
+  @override
+  $AddedMcpSignInsTableTable createAlias(String alias) {
+    return $AddedMcpSignInsTableTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<McpClientAuthMethod, String, String> $converterauthMethod =
+      const EnumNameConverter<McpClientAuthMethod>(
+        McpClientAuthMethod.values,
+      );
+  @override
+  bool get withoutRowId => true;
+}
+
+class AddedMcpSignInDto extends DataClass with $AddedMcpSignInsTableTableToColumns {
+  @override
+  final String serverId;
+
+  /// A new one for each sign-in the user makes; renewing keeps it.
+  @override
+  final String id;
+
+  /// Where the sign-in server gives out tokens.
+  @override
+  final String tokenAddress;
+
+  /// The bridge's id at the sign-in server.
+  @override
+  final String clientId;
+  @override
+  final McpClientAuthMethod authMethod;
+
+  /// How the sign-in server knows the MCP server.
+  @override
+  final String resource;
+
+  /// Null when the bridge has no secret there.
+  @override
+  final String? clientSecretId;
+  @override
+  final String accessTokenId;
+
+  /// Null when the server gave none, so the sign-in can't be renewed.
+  @override
+  final String? renewalTokenId;
+
+  /// When the access token ends, in UTC milliseconds; null when the server
+  /// didn't say.
+  @override
+  final int? expiresAt;
+
+  /// The To-do that asks the user to sign in again, once this sign-in ended.
+  @override
+  final String? todoId;
+  const AddedMcpSignInDto({
+    required this.serverId,
+    required this.id,
+    required this.tokenAddress,
+    required this.clientId,
+    required this.authMethod,
+    required this.resource,
+    this.clientSecretId,
+    required this.accessTokenId,
+    this.renewalTokenId,
+    this.expiresAt,
+    this.todoId,
+  });
+  AddedMcpSignInsTableCompanion toCompanion(bool nullToAbsent) {
+    return AddedMcpSignInsTableCompanion(
+      serverId: Value(serverId),
+      id: Value(id),
+      tokenAddress: Value(tokenAddress),
+      clientId: Value(clientId),
+      authMethod: Value(authMethod),
+      resource: Value(resource),
+      clientSecretId: clientSecretId == null && nullToAbsent ? const Value.absent() : Value(clientSecretId),
+      accessTokenId: Value(accessTokenId),
+      renewalTokenId: renewalTokenId == null && nullToAbsent ? const Value.absent() : Value(renewalTokenId),
+      expiresAt: expiresAt == null && nullToAbsent ? const Value.absent() : Value(expiresAt),
+      todoId: todoId == null && nullToAbsent ? const Value.absent() : Value(todoId),
+    );
+  }
+
+  factory AddedMcpSignInDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AddedMcpSignInDto(
+      serverId: serializer.fromJson<String>(json['serverId']),
+      id: serializer.fromJson<String>(json['id']),
+      tokenAddress: serializer.fromJson<String>(json['tokenAddress']),
+      clientId: serializer.fromJson<String>(json['clientId']),
+      authMethod: $AddedMcpSignInsTableTable.$converterauthMethod.fromJson(
+        serializer.fromJson<String>(json['authMethod']),
+      ),
+      resource: serializer.fromJson<String>(json['resource']),
+      clientSecretId: serializer.fromJson<String?>(json['clientSecretId']),
+      accessTokenId: serializer.fromJson<String>(json['accessTokenId']),
+      renewalTokenId: serializer.fromJson<String?>(json['renewalTokenId']),
+      expiresAt: serializer.fromJson<int?>(json['expiresAt']),
+      todoId: serializer.fromJson<String?>(json['todoId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'serverId': serializer.toJson<String>(serverId),
+      'id': serializer.toJson<String>(id),
+      'tokenAddress': serializer.toJson<String>(tokenAddress),
+      'clientId': serializer.toJson<String>(clientId),
+      'authMethod': serializer.toJson<String>(
+        $AddedMcpSignInsTableTable.$converterauthMethod.toJson(authMethod),
+      ),
+      'resource': serializer.toJson<String>(resource),
+      'clientSecretId': serializer.toJson<String?>(clientSecretId),
+      'accessTokenId': serializer.toJson<String>(accessTokenId),
+      'renewalTokenId': serializer.toJson<String?>(renewalTokenId),
+      'expiresAt': serializer.toJson<int?>(expiresAt),
+      'todoId': serializer.toJson<String?>(todoId),
+    };
+  }
+
+  AddedMcpSignInDto copyWith({
+    String? serverId,
+    String? id,
+    String? tokenAddress,
+    String? clientId,
+    McpClientAuthMethod? authMethod,
+    String? resource,
+    Value<String?> clientSecretId = const Value.absent(),
+    String? accessTokenId,
+    Value<String?> renewalTokenId = const Value.absent(),
+    Value<int?> expiresAt = const Value.absent(),
+    Value<String?> todoId = const Value.absent(),
+  }) => AddedMcpSignInDto(
+    serverId: serverId ?? this.serverId,
+    id: id ?? this.id,
+    tokenAddress: tokenAddress ?? this.tokenAddress,
+    clientId: clientId ?? this.clientId,
+    authMethod: authMethod ?? this.authMethod,
+    resource: resource ?? this.resource,
+    clientSecretId: clientSecretId.present ? clientSecretId.value : this.clientSecretId,
+    accessTokenId: accessTokenId ?? this.accessTokenId,
+    renewalTokenId: renewalTokenId.present ? renewalTokenId.value : this.renewalTokenId,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    todoId: todoId.present ? todoId.value : this.todoId,
+  );
+  AddedMcpSignInDto copyWithCompanion(AddedMcpSignInsTableCompanion data) {
+    return AddedMcpSignInDto(
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      id: data.id.present ? data.id.value : this.id,
+      tokenAddress: data.tokenAddress.present ? data.tokenAddress.value : this.tokenAddress,
+      clientId: data.clientId.present ? data.clientId.value : this.clientId,
+      authMethod: data.authMethod.present ? data.authMethod.value : this.authMethod,
+      resource: data.resource.present ? data.resource.value : this.resource,
+      clientSecretId: data.clientSecretId.present ? data.clientSecretId.value : this.clientSecretId,
+      accessTokenId: data.accessTokenId.present ? data.accessTokenId.value : this.accessTokenId,
+      renewalTokenId: data.renewalTokenId.present ? data.renewalTokenId.value : this.renewalTokenId,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      todoId: data.todoId.present ? data.todoId.value : this.todoId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpSignInDto(')
+          ..write('serverId: $serverId, ')
+          ..write('id: $id, ')
+          ..write('tokenAddress: $tokenAddress, ')
+          ..write('clientId: $clientId, ')
+          ..write('authMethod: $authMethod, ')
+          ..write('resource: $resource, ')
+          ..write('clientSecretId: $clientSecretId, ')
+          ..write('accessTokenId: $accessTokenId, ')
+          ..write('renewalTokenId: $renewalTokenId, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('todoId: $todoId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    serverId,
+    id,
+    tokenAddress,
+    clientId,
+    authMethod,
+    resource,
+    clientSecretId,
+    accessTokenId,
+    renewalTokenId,
+    expiresAt,
+    todoId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AddedMcpSignInDto &&
+          other.serverId == this.serverId &&
+          other.id == this.id &&
+          other.tokenAddress == this.tokenAddress &&
+          other.clientId == this.clientId &&
+          other.authMethod == this.authMethod &&
+          other.resource == this.resource &&
+          other.clientSecretId == this.clientSecretId &&
+          other.accessTokenId == this.accessTokenId &&
+          other.renewalTokenId == this.renewalTokenId &&
+          other.expiresAt == this.expiresAt &&
+          other.todoId == this.todoId);
+}
+
+class AddedMcpSignInsTableCompanion extends UpdateCompanion<AddedMcpSignInDto> {
+  final Value<String> serverId;
+  final Value<String> id;
+  final Value<String> tokenAddress;
+  final Value<String> clientId;
+  final Value<McpClientAuthMethod> authMethod;
+  final Value<String> resource;
+  final Value<String?> clientSecretId;
+  final Value<String> accessTokenId;
+  final Value<String?> renewalTokenId;
+  final Value<int?> expiresAt;
+  final Value<String?> todoId;
+  const AddedMcpSignInsTableCompanion({
+    this.serverId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.tokenAddress = const Value.absent(),
+    this.clientId = const Value.absent(),
+    this.authMethod = const Value.absent(),
+    this.resource = const Value.absent(),
+    this.clientSecretId = const Value.absent(),
+    this.accessTokenId = const Value.absent(),
+    this.renewalTokenId = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.todoId = const Value.absent(),
+  });
+  AddedMcpSignInsTableCompanion.insert({
+    required String serverId,
+    required String id,
+    required String tokenAddress,
+    required String clientId,
+    required McpClientAuthMethod authMethod,
+    required String resource,
+    this.clientSecretId = const Value.absent(),
+    required String accessTokenId,
+    this.renewalTokenId = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.todoId = const Value.absent(),
+  }) : serverId = Value(serverId),
+       id = Value(id),
+       tokenAddress = Value(tokenAddress),
+       clientId = Value(clientId),
+       authMethod = Value(authMethod),
+       resource = Value(resource),
+       accessTokenId = Value(accessTokenId);
+  static Insertable<AddedMcpSignInDto> custom({
+    Expression<String>? serverId,
+    Expression<String>? id,
+    Expression<String>? tokenAddress,
+    Expression<String>? clientId,
+    Expression<String>? authMethod,
+    Expression<String>? resource,
+    Expression<String>? clientSecretId,
+    Expression<String>? accessTokenId,
+    Expression<String>? renewalTokenId,
+    Expression<int>? expiresAt,
+    Expression<String>? todoId,
+  }) {
+    return RawValuesInsertable({
+      if (serverId != null) 'server_id': serverId,
+      if (id != null) 'id': id,
+      if (tokenAddress != null) 'token_address': tokenAddress,
+      if (clientId != null) 'client_id': clientId,
+      if (authMethod != null) 'auth_method': authMethod,
+      if (resource != null) 'resource': resource,
+      if (clientSecretId != null) 'client_secret_id': clientSecretId,
+      if (accessTokenId != null) 'access_token_id': accessTokenId,
+      if (renewalTokenId != null) 'renewal_token_id': renewalTokenId,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (todoId != null) 'todo_id': todoId,
+    });
+  }
+
+  AddedMcpSignInsTableCompanion copyWith({
+    Value<String>? serverId,
+    Value<String>? id,
+    Value<String>? tokenAddress,
+    Value<String>? clientId,
+    Value<McpClientAuthMethod>? authMethod,
+    Value<String>? resource,
+    Value<String?>? clientSecretId,
+    Value<String>? accessTokenId,
+    Value<String?>? renewalTokenId,
+    Value<int?>? expiresAt,
+    Value<String?>? todoId,
+  }) {
+    return AddedMcpSignInsTableCompanion(
+      serverId: serverId ?? this.serverId,
+      id: id ?? this.id,
+      tokenAddress: tokenAddress ?? this.tokenAddress,
+      clientId: clientId ?? this.clientId,
+      authMethod: authMethod ?? this.authMethod,
+      resource: resource ?? this.resource,
+      clientSecretId: clientSecretId ?? this.clientSecretId,
+      accessTokenId: accessTokenId ?? this.accessTokenId,
+      renewalTokenId: renewalTokenId ?? this.renewalTokenId,
+      expiresAt: expiresAt ?? this.expiresAt,
+      todoId: todoId ?? this.todoId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (serverId.present) {
+      map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (tokenAddress.present) {
+      map['token_address'] = Variable<String>(tokenAddress.value);
+    }
+    if (clientId.present) {
+      map['client_id'] = Variable<String>(clientId.value);
+    }
+    if (authMethod.present) {
+      map['auth_method'] = Variable<String>(
+        $AddedMcpSignInsTableTable.$converterauthMethod.toSql(authMethod.value),
+      );
+    }
+    if (resource.present) {
+      map['resource'] = Variable<String>(resource.value);
+    }
+    if (clientSecretId.present) {
+      map['client_secret_id'] = Variable<String>(clientSecretId.value);
+    }
+    if (accessTokenId.present) {
+      map['access_token_id'] = Variable<String>(accessTokenId.value);
+    }
+    if (renewalTokenId.present) {
+      map['renewal_token_id'] = Variable<String>(renewalTokenId.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (todoId.present) {
+      map['todo_id'] = Variable<String>(todoId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedMcpSignInsTableCompanion(')
+          ..write('serverId: $serverId, ')
+          ..write('id: $id, ')
+          ..write('tokenAddress: $tokenAddress, ')
+          ..write('clientId: $clientId, ')
+          ..write('authMethod: $authMethod, ')
+          ..write('resource: $resource, ')
+          ..write('clientSecretId: $clientSecretId, ')
+          ..write('accessTokenId: $accessTokenId, ')
+          ..write('renewalTokenId: $renewalTokenId, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('todoId: $todoId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -17752,6 +18478,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AddedMcpServersTableTable addedMcpServersTable = $AddedMcpServersTableTable(this);
   late final $AddedMcpServerAgentsTableTable addedMcpServerAgentsTable = $AddedMcpServerAgentsTableTable(this);
   late final $AddedMcpToolSettingsTableTable addedMcpToolSettingsTable = $AddedMcpToolSettingsTableTable(this);
+  late final $AddedMcpSignInsTableTable addedMcpSignInsTable = $AddedMcpSignInsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -17882,6 +18609,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     addedMcpServersTable,
     addedMcpServerAgentsTable,
     addedMcpToolSettingsTable,
+    addedMcpSignInsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -18128,6 +18856,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('added_mcp_tool_settings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'added_mcp_servers',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_sign_ins', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_todos',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('added_mcp_sign_ins', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -28727,6 +29469,27 @@ final class $$SesoriTodosTableTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$AddedMcpSignInsTableTable, List<AddedMcpSignInDto>> _addedMcpSignInsTableRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.addedMcpSignInsTable,
+    aliasName: 'sesori_todos__id__added_mcp_sign_ins__todo_id',
+  );
+
+  $$AddedMcpSignInsTableTableProcessedTableManager get addedMcpSignInsTableRefs {
+    final manager = $$AddedMcpSignInsTableTableTableManager(
+      $_db,
+      $_db.addedMcpSignInsTable,
+    ).filter((f) => f.todoId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpSignInsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $SesoriTodosTableTable> {
@@ -28931,6 +29694,30 @@ class $$SesoriTodosTableTableFilterComposer extends Composer<_$AppDatabase, $Ses
           ),
     );
     return composer;
+  }
+
+  Expression<bool> addedMcpSignInsTableRefs(
+    Expression<bool> Function($$AddedMcpSignInsTableTableFilterComposer f) f,
+  ) {
+    final $$AddedMcpSignInsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.addedMcpSignInsTable,
+      getReferencedColumn: (t) => t.todoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpSignInsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpSignInsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -29293,6 +30080,30 @@ class $$SesoriTodosTableTableAnnotationComposer extends Composer<_$AppDatabase, 
     );
     return composer;
   }
+
+  Expression<T> addedMcpSignInsTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpSignInsTableTableAnnotationComposer a) f,
+  ) {
+    final $$AddedMcpSignInsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.addedMcpSignInsTable,
+      getReferencedColumn: (t) => t.todoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpSignInsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.addedMcpSignInsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SesoriTodosTableTableTableManager
@@ -29308,7 +30119,11 @@ class $$SesoriTodosTableTableTableManager
           $$SesoriTodosTableTableUpdateCompanionBuilder,
           (SesoriTodoDto, $$SesoriTodosTableTableReferences),
           SesoriTodoDto,
-          PrefetchHooks Function({bool profileId, bool forAgentId})
+          PrefetchHooks Function({
+            bool profileId,
+            bool forAgentId,
+            bool addedMcpSignInsTableRefs,
+          })
         > {
   $$SesoriTodosTableTableTableManager(
     _$AppDatabase db,
@@ -29464,50 +30279,76 @@ class $$SesoriTodosTableTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({profileId = false, forAgentId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (profileId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.profileId,
-                        referencedTable: $$SesoriTodosTableTableReferences._profileIdTable(db),
-                        referencedColumn: $$SesoriTodosTableTableReferences._profileIdTable(db).id,
-                      ) as T;
-                    }
-                    if (forAgentId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.forAgentId,
-                        referencedTable: $$SesoriTodosTableTableReferences._forAgentIdTable(db),
-                        referencedColumn: $$SesoriTodosTableTableReferences._forAgentIdTable(db).id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                profileId = false,
+                forAgentId = false,
+                addedMcpSignInsTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (addedMcpSignInsTableRefs) db.addedMcpSignInsTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (profileId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.profileId,
+                            referencedTable: $$SesoriTodosTableTableReferences._profileIdTable(db),
+                            referencedColumn: $$SesoriTodosTableTableReferences._profileIdTable(db).id,
+                          ) as T;
+                        }
+                        if (forAgentId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.forAgentId,
+                            referencedTable: $$SesoriTodosTableTableReferences._forAgentIdTable(db),
+                            referencedColumn: $$SesoriTodosTableTableReferences._forAgentIdTable(db).id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (addedMcpSignInsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriTodoDto,
+                          $SesoriTodosTableTable,
+                          AddedMcpSignInDto,
+                          $AddedMcpSignInsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriTodosTableTableReferences._addedMcpSignInsTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SesoriTodosTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).addedMcpSignInsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'todo_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -29524,7 +30365,11 @@ typedef $$SesoriTodosTableTableProcessedTableManager =
       $$SesoriTodosTableTableUpdateCompanionBuilder,
       (SesoriTodoDto, $$SesoriTodosTableTableReferences),
       SesoriTodoDto,
-      PrefetchHooks Function({bool profileId, bool forAgentId})
+      PrefetchHooks Function({
+        bool profileId,
+        bool forAgentId,
+        bool addedMcpSignInsTableRefs,
+      })
     >;
 typedef $$SesoriDutiesTableTableCreateCompanionBuilder = SesoriDutiesTableCompanion Function({
   required String id,
@@ -31162,6 +32007,27 @@ final class $$AddedMcpServersTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AddedMcpSignInsTableTable, List<AddedMcpSignInDto>> _addedMcpSignInsTableRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.addedMcpSignInsTable,
+    aliasName: 'added_mcp_servers__id__added_mcp_sign_ins__server_id',
+  );
+
+  $$AddedMcpSignInsTableTableProcessedTableManager get addedMcpSignInsTableRefs {
+    final manager = $$AddedMcpSignInsTableTableTableManager(
+      $_db,
+      $_db.addedMcpSignInsTable,
+    ).filter((f) => f.serverId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _addedMcpSignInsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$AddedMcpServersTableTableFilterComposer extends Composer<_$AppDatabase, $AddedMcpServersTableTable> {
@@ -31294,6 +32160,30 @@ class $$AddedMcpServersTableTableFilterComposer extends Composer<_$AppDatabase, 
           }) => $$AddedMcpToolSettingsTableTableFilterComposer(
             $db: $db,
             $table: $db.addedMcpToolSettingsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> addedMcpSignInsTableRefs(
+    Expression<bool> Function($$AddedMcpSignInsTableTableFilterComposer f) f,
+  ) {
+    final $$AddedMcpSignInsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.addedMcpSignInsTable,
+      getReferencedColumn: (t) => t.serverId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpSignInsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpSignInsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -31500,6 +32390,30 @@ class $$AddedMcpServersTableTableAnnotationComposer extends Composer<_$AppDataba
     );
     return f(composer);
   }
+
+  Expression<T> addedMcpSignInsTableRefs<T extends Object>(
+    Expression<T> Function($$AddedMcpSignInsTableTableAnnotationComposer a) f,
+  ) {
+    final $$AddedMcpSignInsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.addedMcpSignInsTable,
+      getReferencedColumn: (t) => t.serverId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpSignInsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.addedMcpSignInsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AddedMcpServersTableTableTableManager
@@ -31519,6 +32433,7 @@ class $$AddedMcpServersTableTableTableManager
             bool profileId,
             bool addedMcpServerAgentsTableRefs,
             bool addedMcpToolSettingsTableRefs,
+            bool addedMcpSignInsTableRefs,
           })
         > {
   $$AddedMcpServersTableTableTableManager(
@@ -31612,12 +32527,14 @@ class $$AddedMcpServersTableTableTableManager
                 profileId = false,
                 addedMcpServerAgentsTableRefs = false,
                 addedMcpToolSettingsTableRefs = false,
+                addedMcpSignInsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (addedMcpServerAgentsTableRefs) db.addedMcpServerAgentsTable,
                     if (addedMcpToolSettingsTableRefs) db.addedMcpToolSettingsTable,
+                    if (addedMcpSignInsTableRefs) db.addedMcpSignInsTable,
                   ],
                   addJoins:
                       <
@@ -31688,6 +32605,24 @@ class $$AddedMcpServersTableTableTableManager
                           referencedColumn: 'server_id',
                           typedResults: items,
                         ),
+                      if (addedMcpSignInsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          AddedMcpServerDto,
+                          $AddedMcpServersTableTable,
+                          AddedMcpSignInDto,
+                          $AddedMcpSignInsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AddedMcpServersTableTableReferences._addedMcpSignInsTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$AddedMcpServersTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).addedMcpSignInsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'server_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -31712,6 +32647,7 @@ typedef $$AddedMcpServersTableTableProcessedTableManager =
         bool profileId,
         bool addedMcpServerAgentsTableRefs,
         bool addedMcpToolSettingsTableRefs,
+        bool addedMcpSignInsTableRefs,
       })
     >;
 typedef $$AddedMcpServerAgentsTableTableCreateCompanionBuilder = AddedMcpServerAgentsTableCompanion Function({
@@ -32317,6 +33253,513 @@ typedef $$AddedMcpToolSettingsTableTableProcessedTableManager =
       AddedMcpToolSettingDto,
       PrefetchHooks Function({bool serverId})
     >;
+typedef $$AddedMcpSignInsTableTableCreateCompanionBuilder = AddedMcpSignInsTableCompanion Function({
+  required String serverId,
+  required String id,
+  required String tokenAddress,
+  required String clientId,
+  required McpClientAuthMethod authMethod,
+  required String resource,
+  Value<String?> clientSecretId,
+  required String accessTokenId,
+  Value<String?> renewalTokenId,
+  Value<int?> expiresAt,
+  Value<String?> todoId,
+});
+typedef $$AddedMcpSignInsTableTableUpdateCompanionBuilder = AddedMcpSignInsTableCompanion Function({
+  Value<String> serverId,
+  Value<String> id,
+  Value<String> tokenAddress,
+  Value<String> clientId,
+  Value<McpClientAuthMethod> authMethod,
+  Value<String> resource,
+  Value<String?> clientSecretId,
+  Value<String> accessTokenId,
+  Value<String?> renewalTokenId,
+  Value<int?> expiresAt,
+  Value<String?> todoId,
+});
+
+final class $$AddedMcpSignInsTableTableReferences
+    extends BaseReferences<_$AppDatabase, $AddedMcpSignInsTableTable, AddedMcpSignInDto> {
+  $$AddedMcpSignInsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AddedMcpServersTableTable _serverIdTable(_$AppDatabase db) =>
+      db.addedMcpServersTable.createAlias('added_mcp_sign_ins__server_id__added_mcp_servers__id');
+
+  $$AddedMcpServersTableTableProcessedTableManager get serverId {
+    final $_column = $_itemColumn<String>('server_id')!;
+
+    final manager = $$AddedMcpServersTableTableTableManager(
+      $_db,
+      $_db.addedMcpServersTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_serverIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SesoriTodosTableTable _todoIdTable(_$AppDatabase db) =>
+      db.sesoriTodosTable.createAlias('added_mcp_sign_ins__todo_id__sesori_todos__id');
+
+  $$SesoriTodosTableTableProcessedTableManager? get todoId {
+    final $_column = $_itemColumn<String>('todo_id');
+    if ($_column == null) return null;
+    final manager = $$SesoriTodosTableTableTableManager(
+      $_db,
+      $_db.sesoriTodosTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_todoIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AddedMcpSignInsTableTableFilterComposer extends Composer<_$AppDatabase, $AddedMcpSignInsTableTable> {
+  $$AddedMcpSignInsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tokenAddress => $composableBuilder(
+    column: $table.tokenAddress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clientId => $composableBuilder(
+    column: $table.clientId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<McpClientAuthMethod, McpClientAuthMethod, String> get authMethod => $composableBuilder(
+    column: $table.authMethod,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get resource => $composableBuilder(
+    column: $table.resource,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clientSecretId => $composableBuilder(
+    column: $table.clientSecretId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accessTokenId => $composableBuilder(
+    column: $table.accessTokenId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get renewalTokenId => $composableBuilder(
+    column: $table.renewalTokenId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AddedMcpServersTableTableFilterComposer get serverId {
+    final $$AddedMcpServersTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.serverId,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableFilterComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriTodosTableTableFilterComposer get todoId {
+    final $$SesoriTodosTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.todoId,
+      referencedTable: $db.sesoriTodosTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriTodosTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriTodosTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpSignInsTableTableOrderingComposer extends Composer<_$AppDatabase, $AddedMcpSignInsTableTable> {
+  $$AddedMcpSignInsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tokenAddress => $composableBuilder(
+    column: $table.tokenAddress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get clientId => $composableBuilder(
+    column: $table.clientId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authMethod => $composableBuilder(
+    column: $table.authMethod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get resource => $composableBuilder(
+    column: $table.resource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get clientSecretId => $composableBuilder(
+    column: $table.clientSecretId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accessTokenId => $composableBuilder(
+    column: $table.accessTokenId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get renewalTokenId => $composableBuilder(
+    column: $table.renewalTokenId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AddedMcpServersTableTableOrderingComposer get serverId {
+    final $$AddedMcpServersTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.serverId,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriTodosTableTableOrderingComposer get todoId {
+    final $$SesoriTodosTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.todoId,
+      referencedTable: $db.sesoriTodosTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriTodosTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sesoriTodosTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpSignInsTableTableAnnotationComposer extends Composer<_$AppDatabase, $AddedMcpSignInsTableTable> {
+  $$AddedMcpSignInsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get tokenAddress => $composableBuilder(
+    column: $table.tokenAddress,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get clientId => $composableBuilder(column: $table.clientId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<McpClientAuthMethod, String> get authMethod => $composableBuilder(
+    column: $table.authMethod,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get resource => $composableBuilder(column: $table.resource, builder: (column) => column);
+
+  GeneratedColumn<String> get clientSecretId => $composableBuilder(
+    column: $table.clientSecretId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accessTokenId => $composableBuilder(
+    column: $table.accessTokenId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get renewalTokenId => $composableBuilder(
+    column: $table.renewalTokenId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get expiresAt => $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  $$AddedMcpServersTableTableAnnotationComposer get serverId {
+    final $$AddedMcpServersTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.serverId,
+      referencedTable: $db.addedMcpServersTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AddedMcpServersTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.addedMcpServersTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SesoriTodosTableTableAnnotationComposer get todoId {
+    final $$SesoriTodosTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.todoId,
+      referencedTable: $db.sesoriTodosTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriTodosTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sesoriTodosTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AddedMcpSignInsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AddedMcpSignInsTableTable,
+          AddedMcpSignInDto,
+          $$AddedMcpSignInsTableTableFilterComposer,
+          $$AddedMcpSignInsTableTableOrderingComposer,
+          $$AddedMcpSignInsTableTableAnnotationComposer,
+          $$AddedMcpSignInsTableTableCreateCompanionBuilder,
+          $$AddedMcpSignInsTableTableUpdateCompanionBuilder,
+          (AddedMcpSignInDto, $$AddedMcpSignInsTableTableReferences),
+          AddedMcpSignInDto,
+          PrefetchHooks Function({bool serverId, bool todoId})
+        > {
+  $$AddedMcpSignInsTableTableTableManager(
+    _$AppDatabase db,
+    $AddedMcpSignInsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$AddedMcpSignInsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$AddedMcpSignInsTableTableOrderingComposer(
+            $db: db,
+            $table: table,
+          ),
+          createComputedFieldComposer: () => $$AddedMcpSignInsTableTableAnnotationComposer(
+            $db: db,
+            $table: table,
+          ),
+          updateCompanionCallback:
+              ({
+                Value<String> serverId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> tokenAddress = const Value.absent(),
+                Value<String> clientId = const Value.absent(),
+                Value<McpClientAuthMethod> authMethod = const Value.absent(),
+                Value<String> resource = const Value.absent(),
+                Value<String?> clientSecretId = const Value.absent(),
+                Value<String> accessTokenId = const Value.absent(),
+                Value<String?> renewalTokenId = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<String?> todoId = const Value.absent(),
+              }) => AddedMcpSignInsTableCompanion(
+                serverId: serverId,
+                id: id,
+                tokenAddress: tokenAddress,
+                clientId: clientId,
+                authMethod: authMethod,
+                resource: resource,
+                clientSecretId: clientSecretId,
+                accessTokenId: accessTokenId,
+                renewalTokenId: renewalTokenId,
+                expiresAt: expiresAt,
+                todoId: todoId,
+              ),
+          createCompanionCallback:
+              ({
+                required String serverId,
+                required String id,
+                required String tokenAddress,
+                required String clientId,
+                required McpClientAuthMethod authMethod,
+                required String resource,
+                Value<String?> clientSecretId = const Value.absent(),
+                required String accessTokenId,
+                Value<String?> renewalTokenId = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<String?> todoId = const Value.absent(),
+              }) => AddedMcpSignInsTableCompanion.insert(
+                serverId: serverId,
+                id: id,
+                tokenAddress: tokenAddress,
+                clientId: clientId,
+                authMethod: authMethod,
+                resource: resource,
+                clientSecretId: clientSecretId,
+                accessTokenId: accessTokenId,
+                renewalTokenId: renewalTokenId,
+                expiresAt: expiresAt,
+                todoId: todoId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AddedMcpSignInsTableTable, AddedMcpSignInDto>(
+                    table,
+                  ),
+                  $$AddedMcpSignInsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({serverId = false, todoId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (serverId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.serverId,
+                        referencedTable: $$AddedMcpSignInsTableTableReferences._serverIdTable(db),
+                        referencedColumn: $$AddedMcpSignInsTableTableReferences._serverIdTable(db).id,
+                      ) as T;
+                    }
+                    if (todoId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.todoId,
+                        referencedTable: $$AddedMcpSignInsTableTableReferences._todoIdTable(db),
+                        referencedColumn: $$AddedMcpSignInsTableTableReferences._todoIdTable(db).id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AddedMcpSignInsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AddedMcpSignInsTableTable,
+      AddedMcpSignInDto,
+      $$AddedMcpSignInsTableTableFilterComposer,
+      $$AddedMcpSignInsTableTableOrderingComposer,
+      $$AddedMcpSignInsTableTableAnnotationComposer,
+      $$AddedMcpSignInsTableTableCreateCompanionBuilder,
+      $$AddedMcpSignInsTableTableUpdateCompanionBuilder,
+      (AddedMcpSignInDto, $$AddedMcpSignInsTableTableReferences),
+      AddedMcpSignInDto,
+      PrefetchHooks Function({bool serverId, bool todoId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -32416,4 +33859,6 @@ class $AppDatabaseManager {
         _db,
         _db.addedMcpToolSettingsTable,
       );
+  $$AddedMcpSignInsTableTableTableManager get addedMcpSignInsTable =>
+      $$AddedMcpSignInsTableTableTableManager(_db, _db.addedMcpSignInsTable);
 }

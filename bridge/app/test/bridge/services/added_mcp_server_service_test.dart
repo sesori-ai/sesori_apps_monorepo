@@ -449,6 +449,7 @@ void main() {
       access: server.access,
       toolCount: 2,
       allowed: null,
+      check: null,
     );
     hold.complete();
     expect(await listing, hasLength(3));

@@ -50,7 +50,7 @@ class AddedMcpHttpClient({
     final stop = Completer<void>();
     AddedMcpException? refusal;
     void refuse(AddedMcpProblem problem) {
-      refusal ??= AddedMcpException(problem: problem, callSent: false);
+      refusal ??= AddedMcpException(problem: problem, callSent: false, cause: null);
       if (!stop.isCompleted) stop.complete();
     }
 
@@ -130,6 +130,7 @@ class AddedMcpHttpClient({
   static AddedMcpException _refusal({required AddedMcpProblemKind kind}) => AddedMcpException(
     problem: AddedMcpConnectionProblem(kind: kind),
     callSent: false,
+    cause: null,
   );
 
   @override

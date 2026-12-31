@@ -1,6 +1,6 @@
 import "dart:async";
 import "dart:convert";
-import "dart:io" show Directory, FileSystemEntity, FileSystemEntityType, Platform;
+import "dart:io" show Directory, FileSystemEntity, FileSystemEntityType, InternetAddress, Platform;
 import "dart:math";
 import "dart:typed_data";
 
@@ -19,6 +19,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
 
 import "api/added_mcp_client.dart";
+import "api/added_mcp_sign_in_api.dart";
 import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
@@ -112,6 +113,7 @@ import "push/scheduled_task_failure_push_listener.dart";
 import "repositories/accepted_prompts_repository.dart";
 import "repositories/added_mcp_connection_repository.dart";
 import "repositories/added_mcp_server_repository.dart";
+import "repositories/added_mcp_sign_in_repository.dart";
 import "repositories/agent_approval_repository.dart";
 import "repositories/agent_outage_repository.dart";
 import "repositories/agent_page_repository.dart";
@@ -197,6 +199,7 @@ import "routing/answer_approval_handler.dart";
 import "routing/ask_side_question_handler.dart";
 import "routing/ask_todo_handler.dart";
 import "routing/cancel_added_mcp_server_add_handler.dart";
+import "routing/cancel_added_mcp_sign_in_handler.dart";
 import "routing/cancel_catalog_import_handler.dart";
 import "routing/cancel_queued_prompt_handler.dart";
 import "routing/cancel_session_wake_up_handler.dart";
@@ -209,6 +212,7 @@ import "routing/delete_scheduled_task_handler.dart";
 import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
+import "routing/finish_added_mcp_sign_in_handler.dart";
 import "routing/fork_session_handler.dart";
 import "routing/get_added_mcp_servers_handler.dart";
 import "routing/get_agent_skills_handler.dart";
@@ -328,6 +332,7 @@ import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
 import "routing/settle_todo_handler.dart";
 import "routing/snooze_inbox_item_handler.dart";
+import "routing/start_added_mcp_sign_in_handler.dart";
 import "routing/start_catalog_import_handler.dart";
 import "routing/start_session_process_handler.dart";
 import "routing/stop_accepting_edits_handler.dart";
@@ -348,6 +353,7 @@ import "server/services/left_behind_process_service.dart";
 import "services/added_mcp_server_service.dart";
 import "services/added_mcp_setup_service.dart";
 import "services/added_mcp_setup_text_builder.dart";
+import "services/added_mcp_sign_in_service.dart";
 import "services/added_tool_service.dart";
 import "services/agent_outage_service.dart";
 import "services/agent_outage_text_builder.dart";
@@ -1599,6 +1605,17 @@ class Orchestrator({
       notices: sessionNoticeService,
       texts: const AddedMcpSetupTextBuilder(text: PageAnswerTextBuilder()),
     );
+    final addedMcpSignInService = AddedMcpSignInService(
+      signIns: AddedMcpSignInRepository(
+        api: AddedMcpSignInApi(
+          limit: AddedMcpSignInApi.defaultLimit,
+          lookup: InternetAddress.lookup,
+        ),
+        clock: clock,
+      ),
+      servers: addedMcpServerService,
+      openLimit: AddedMcpSignInService.defaultOpenLimit,
+    );
     final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);
     final agentOutageService = AgentOutageService(
       agents: _sesoriAgents,
@@ -1902,6 +1919,9 @@ class Orchestrator({
         AddAddedMcpServerHandler(servers: addedMcpServerService),
         CancelAddedMcpServerAddHandler(servers: addedMcpServerService),
         RemoveAddedMcpServerHandler(servers: addedMcpServerService),
+        StartAddedMcpSignInHandler(signIns: addedMcpSignInService),
+        FinishAddedMcpSignInHandler(signIns: addedMcpSignInService),
+        CancelAddedMcpSignInHandler(signIns: addedMcpSignInService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1954,6 +1974,7 @@ class Orchestrator({
         agents: sesoriAgentService,
       ),
       addedMcpServerService: addedMcpServerService,
+      addedMcpSignInService: addedMcpSignInService,
       secretRunService: secretRunService,
       secretExpiryListener: SecretExpiryListener(expired: secretService.expired, runs: secretRunService),
       secretRunAnswerListener: SecretRunAnswerListener(inbox: inboxService, runs: secretRunService),
@@ -2209,6 +2230,7 @@ class OrchestratorSession._({
   required final InboxActionDecisionListener _inboxActionDecisionListener,
   required final McpSignInTodoListener _mcpSignInTodoListener,
   required final AddedMcpServerService _addedMcpServerService,
+  required final AddedMcpSignInService _addedMcpSignInService,
   required final SecretRunService _secretRunService,
   required final SecretExpiryListener _secretExpiryListener,
   required final SecretRunAnswerListener _secretRunAnswerListener,
@@ -2896,6 +2918,7 @@ class OrchestratorSession._({
       attempt(_scheduledCommandService.dispose),
       // Kills running secret commands too.
       attempt(_secretRunService.dispose),
+      attempt(_addedMcpSignInService.dispose),
       attempt(_addedMcpServerService.dispose),
       attempt(_agentApprovalRepository.dispose),
       attempt(_agentPageRepository.dispose),

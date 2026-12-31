@@ -127,6 +127,51 @@ class AddedMcpServerService({
     return added;
   }
 
+  /// Replaces the sign-in of the server [id], which the user signed in to at
+  /// [address], once it worked. Fails when the server has another address by
+  /// then. [cancelAdd] with the same [attemptId] stops it like an [add].
+  Future<AddedMcpServer> replaceSignIn({
+    required String attemptId,
+    required String id,
+    required Uri address,
+    required AddedMcpNewBrowserSignIn signIn,
+  }) async {
+    final cancelled = Completer<Never>()..future.ignore();
+    _tries[cancelled] = (attemptId: attemptId, todoId: null);
+    final AddedMcpServer changed;
+    try {
+      final AddedMcpServer(:profileId, :name) = await _serverById(id: id);
+      await _servers.checkStorable(id: id, profileId: profileId, name: name, signIn: signIn, access: null);
+      final tools = await Future.any([
+        _connections.tryServer(
+          address: address,
+          signInHeaders: _headersOf(signIn: signIn),
+        ),
+        cancelled.future,
+      ]);
+      changed = await _servers.change(
+        id: id,
+        name: null,
+        address: address,
+        signIn: signIn,
+        access: null,
+        toolCount: tools.length,
+        allowed: null,
+        check: ({required before}) {
+          if (cancelled.isCompleted) throw _stopped;
+          if (before.address != address) {
+            throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.unknownServer);
+          }
+        },
+      );
+    } finally {
+      _tries.remove(cancelled);
+    }
+    await _connections.close(serverId: id);
+    _notifyChanged();
+    return changed;
+  }
+
   /// Stops the add or change [attemptId], so nothing of it stays stored. Does
   /// nothing when it has ended.
   void cancelAdd({required String attemptId}) => _cancel(
@@ -147,20 +192,21 @@ class AddedMcpServerService({
   void _cancel({required List<Completer<Never>> tries}) {
     for (final stop in tries) {
       _tries.remove(stop);
-      stop.completeError(
-        const AddedMcpException(
-          problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
-          callSent: false,
-        ),
-      );
+      stop.completeError(_stopped);
     }
   }
 
+  static const AddedMcpException _stopped = AddedMcpException(
+    problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.closed),
+    callSent: false,
+    cause: null,
+  );
+
   /// Changes the server [id]. A null [name], [signIn] or [access] keeps the
-  /// present one, and [allowed] is as for [add]. A key is
-  /// never sent to a changed address, so a new one is needed then. A new
-  /// address or sign-in is tried first and stored only when that worked;
-  /// [cancelAdd] with a non-null [attemptId] stops that try as for [add].
+  /// present one, and [allowed] is as for [add]. A key or token is never sent to
+  /// a changed address, so a new one is needed then. A new address or sign-in is
+  /// tried first and stored only when that worked; [cancelAdd] with a non-null
+  /// [attemptId] stops that try as for [add].
   Future<AddedMcpServer> change({
     required String? attemptId,
     required String id,
@@ -192,7 +238,9 @@ class AddedMcpServerService({
         final headers = switch ((signIn, current.signIn)) {
           (final signIn?, _) => _headersOf(signIn: signIn),
           (null, AddedMcpNoSignIn()) => const <String, String>{},
-          (null, AddedMcpKeySignIn()) => throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.keyNeeded),
+          (null, AddedMcpKeySignIn() || AddedMcpBrowserSignIn()) => throw const AddedMcpRefusedException(
+            refusal: AddedMcpRefusal.keyNeeded,
+          ),
         };
         final tools = await Future.any([
           _connections.tryServer(address: uri, signInHeaders: headers),
@@ -211,6 +259,7 @@ class AddedMcpServerService({
       access: access,
       toolCount: toolCount,
       allowed: allowed,
+      check: null,
     );
     if (signIn != null || uri != current.address) await _connections.close(serverId: id);
     _notifyChanged();
@@ -262,12 +311,39 @@ class AddedMcpServerService({
     return after;
   }
 
-  /// Removes the server [id] with its key and connection. Does nothing when
+  /// Removes the server [id] with its sign-in and connection. Does nothing when
   /// it is gone already.
   Future<void> remove({required String id}) async {
     await _servers.remove(id: id);
     _notifyChanged();
     await _connections.close(serverId: id);
+  }
+
+  /// Throws [AddedMcpRefusedException] when a server like this could not be
+  /// added once the user signed in to it. Otherwise returns the valid form of
+  /// its address.
+  Future<Uri> checkBrowserSignIn({required String profileId, required String name, required String address}) async {
+    final uri = _validAddress(address: address);
+    _checkKeepsSignIns();
+    await _servers.checkStorable(
+      id: null,
+      profileId: profileId,
+      name: _validName(name: name),
+      signIn: null,
+      access: const AddedMcpAllAgents(),
+    );
+    return uri;
+  }
+
+  /// The address the user can sign in to the server [id] at. Throws
+  /// [AddedMcpRefusedException].
+  Future<Uri> addressToSignIn({required String id}) async {
+    _checkKeepsSignIns();
+    return (await _serverById(id: id)).address;
+  }
+
+  void _checkKeepsSignIns() {
+    if (!_servers.canKeepKeys) throw const AddedMcpRefusedException(refusal: AddedMcpRefusal.noSecretStore);
   }
 
   /// The servers of the profile [profileId], for whichever of its agents.
@@ -324,7 +400,7 @@ class AddedMcpServerService({
       rethrow;
     } on AddedMcpException catch (error) {
       Log.w("Using the added MCP server $id failed: ${error.problem}");
-      if (isSignInRefused(error: error, hasKey: server.hasKey)) {
+      if (isSignInRefused(error: error, hasSignIn: server.hasSignIn)) {
         await _setState(server: server, state: AddedMcpServerState.signInNeeded);
       }
       rethrow;
@@ -402,11 +478,11 @@ class AddedMcpServerService({
   }
 
   /// Whether [error] says that the server needs another sign-in. A 403 says so
-  /// only to a key, and not to a tool call: the key may just have no right for
-  /// that one.
-  static bool isSignInRefused({required AddedMcpException error, required bool hasKey}) => switch (error.problem) {
+  /// only to a sign-in, and not to a tool call: the sign-in may just have no
+  /// right for that one.
+  static bool isSignInRefused({required AddedMcpException error, required bool hasSignIn}) => switch (error.problem) {
     AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized) => true,
-    AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasKey && !error.callSent,
+    AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) => hasSignIn && !error.callSent,
     AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => false,
   };
 
@@ -452,7 +528,8 @@ class AddedMcpServerService({
 
   static void _checkSignIn({required AddedMcpNewSignIn signIn}) {
     switch (signIn) {
-      case AddedMcpNewNoSignIn():
+      // Checked as they came from the sign-in server.
+      case AddedMcpNewNoSignIn() || AddedMcpNewBrowserSignIn():
         return;
       case AddedMcpNewKeySignIn(:final header, :final key):
         if (!_headerName.hasMatch(header) || _protocolHeader.hasMatch(header) || !_headerValue.hasMatch(key)) {
@@ -464,5 +541,6 @@ class AddedMcpServerService({
   static Map<String, String> _headersOf({required AddedMcpNewSignIn signIn}) => switch (signIn) {
     AddedMcpNewNoSignIn() => const {},
     AddedMcpNewKeySignIn(:final header, :final key) => {header: key},
+    AddedMcpNewBrowserSignIn(:final tokens) => AddedMcpServerRepository.bearerHeaders(token: tokens.access),
   };
 }

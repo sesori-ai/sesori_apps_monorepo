@@ -54,6 +54,25 @@ are separate: see [MCP management](mcp-management.md).
 - An app that doesn't know the request shows its title and details and "Update the Sesori app to answer this."
 - `GET /sesori` says `supportsAddedMcpServers: true`; it is missing on older bridges.
 
+### Signing in in the browser
+
+No released app offers this yet.
+
+- `POST /added-mcp-servers/sign-in/start` with an id of the app's own, for a new server or one in the list, answers the
+  page to show and the exact address it returns to on the device that shows it. The app sends the return to
+  `POST /added-mcp-servers/sign-in/finish`. The bridge then signs in, tries the server and stores it, all or nothing.
+- Only the return of that sign-in counts: same address, port, path, state and issuer, once, within 10 minutes. A wrong
+  one is `signInReturnRefused` and leaves the sign-in open. `POST /added-mcp-servers/sign-in/cancel` ends it at any time.
+- The bridge finds the sign-in server through the MCP server's published description, registers itself for each sign-in
+  and uses PKCE. A server that offers less is `browserSignInUnavailable`.
+- Every address the server names must be `https` and public, also after its name was looked up, unless it is the
+  server's own or the server is on this computer. The bridge connects to the address it checked and follows no redirect.
+- The access token, renewal token and client secret are each a value of their own in the secret store. None is in the
+  database, a log, an answer or an agent's text, nor is the code or the returned address. Without a secret store the
+  sign-in does not start; a token too long for the store is `signInTooLong`.
+- Signing in again to a server in the list replaces its key or tokens. When its address changed since the start, it is
+  `serverChanged` and the tokens are dropped. Changing the address or removing the server deletes them.
+
 ### In the app
 
 - Settings › Sesori has an "MCP servers" row on phone and desktop. With a bridge that doesn't say
@@ -83,7 +102,7 @@ are separate: see [MCP management](mcp-management.md).
 
 ## Failure Signals
 
-- A key in a log, an answer, a notice, a To-do or the bridge database.
+- A key, token, code or returned address in a log, an answer, a notice, a To-do or the bridge database.
 - A server added or an address changed without the user's Allow, or two notices to Sesori for one answer.
 - A server in the list after a refused or cancelled try, or a key left in the secret store after its server is removed.
 - A working key deleted at bridge start.
@@ -91,6 +110,7 @@ are separate: see [MCP management](mcp-management.md).
 ## Sources
 
 - `bridge/app/test/bridge/routing/added_mcp_server_handlers_test.dart`
+- `bridge/app/test/bridge/routing/added_mcp_sign_in_handlers_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
 - `bridge/app/test/api/windows_credential_secret_storage_native_test.dart`

@@ -13,6 +13,8 @@ mixin _$AddedMcpServerDaoMixin on DatabaseAccessor<AppDatabase> {
   $SesoriAgentsTableTable get sesoriAgentsTable => attachedDatabase.sesoriAgentsTable;
   $AddedMcpServerAgentsTableTable get addedMcpServerAgentsTable => attachedDatabase.addedMcpServerAgentsTable;
   $AddedMcpToolSettingsTableTable get addedMcpToolSettingsTable => attachedDatabase.addedMcpToolSettingsTable;
+  $SesoriTodosTableTable get sesoriTodosTable => attachedDatabase.sesoriTodosTable;
+  $AddedMcpSignInsTableTable get addedMcpSignInsTable => attachedDatabase.addedMcpSignInsTable;
   AddedMcpServerDaoManager get managers => AddedMcpServerDaoManager(this);
 }
 
@@ -53,4 +55,12 @@ class AddedMcpServerDaoManager {
         _db.attachedDatabase,
         _db.addedMcpToolSettingsTable,
       );
+  $$SesoriTodosTableTableTableManager get sesoriTodosTable => $$SesoriTodosTableTableTableManager(
+    _db.attachedDatabase,
+    _db.sesoriTodosTable,
+  );
+  $$AddedMcpSignInsTableTableTableManager get addedMcpSignInsTable => $$AddedMcpSignInsTableTableTableManager(
+    _db.attachedDatabase,
+    _db.addedMcpSignInsTable,
+  );
 }

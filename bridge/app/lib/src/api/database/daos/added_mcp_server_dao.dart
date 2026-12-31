@@ -3,13 +3,20 @@ import "package:drift/drift.dart";
 import "../database.dart";
 import "../tables/added_mcp_server_agents_table.dart";
 import "../tables/added_mcp_servers_table.dart";
+import "../tables/added_mcp_sign_ins_table.dart";
 import "../tables/added_mcp_tool_settings_table.dart";
 import "../tables/sesori_agents_table.dart";
 
 part "added_mcp_server_dao.g.dart";
 
 @DriftAccessor(
-  tables: [AddedMcpServersTable, AddedMcpServerAgentsTable, AddedMcpToolSettingsTable, SesoriAgentsTable],
+  tables: [
+    AddedMcpServersTable,
+    AddedMcpServerAgentsTable,
+    AddedMcpToolSettingsTable,
+    AddedMcpSignInsTable,
+    SesoriAgentsTable,
+  ],
 )
 class AddedMcpServerDao({required AppDatabase database})
     extends DatabaseAccessor<AppDatabase>
@@ -24,49 +31,32 @@ class AddedMcpServerDao({required AppDatabase database})
   /// settings untouched.
   Future<bool> updateServer({required AddedMcpServerDto row}) => update(addedMcpServersTable).replace(row);
 
-  /// Sets the state of the server [id], only while it has the address and key
-  /// that [state] was learned with.
-  Future<void> updateState({
-    required String id,
-    required String address,
-    required String? keyId,
-    required AddedMcpServerState state,
-  }) => _updateLearned(
+  Future<void> updateState({required String id, required AddedMcpServerState state}) => _updateColumns(
     id: id,
-    address: address,
-    keyId: keyId,
     columns: AddedMcpServersTableCompanion(state: Value(state)),
   );
 
-  /// Sets how many tools the server [id] offers, only while it has the address
-  /// and key that [toolCount] was learned with.
-  Future<void> updateToolCount({
-    required String id,
-    required String address,
-    required String? keyId,
-    required int toolCount,
-  }) => _updateLearned(
+  Future<void> updateToolCount({required String id, required int toolCount}) => _updateColumns(
     id: id,
-    address: address,
-    keyId: keyId,
     columns: AddedMcpServersTableCompanion(toolCount: Value(toolCount)),
   );
 
-  Future<void> updateUse({required String id, required bool allAgents, required String? purpose}) async {
-    await (update(addedMcpServersTable)..where((row) => row.id.equals(id))).write(
-      AddedMcpServersTableCompanion(allAgents: Value(allAgents), purpose: Value(purpose)),
-    );
+  Future<void> updateUse({required String id, required bool allAgents, required String? purpose}) => _updateColumns(
+    id: id,
+    columns: AddedMcpServersTableCompanion(allAgents: Value(allAgents), purpose: Value(purpose)),
+  );
+
+  Future<void> _updateColumns({required String id, required AddedMcpServersTableCompanion columns}) async {
+    await (update(addedMcpServersTable)..where((row) => row.id.equals(id))).write(columns);
   }
 
-  Future<void> _updateLearned({
-    required String id,
-    required String address,
-    required String? keyId,
-    required AddedMcpServersTableCompanion columns,
-  }) async {
-    await (update(addedMcpServersTable)
-          ..where((row) => row.id.equals(id) & row.address.equals(address) & row.keyId.equalsNullable(keyId)))
-        .write(columns);
+  Future<AddedMcpSignInDto?> getSignIn({required String serverId}) =>
+      (select(addedMcpSignInsTable)..where((row) => row.serverId.equals(serverId))).getSingleOrNull();
+
+  /// Replaces the sign-in of the server [serverId]; null deletes it.
+  Future<void> replaceSignIn({required String serverId, required AddedMcpSignInDto? row}) async {
+    await (delete(addedMcpSignInsTable)..where((row) => row.serverId.equals(serverId))).go();
+    if (row != null) await into(addedMcpSignInsTable).insert(row);
   }
 
   Future<void> deleteServer({required String id}) async {
@@ -76,9 +66,15 @@ class AddedMcpServerDao({required AppDatabase database})
   Future<AddedMcpServerDto?> getServer({required String id}) =>
       (select(addedMcpServersTable)..where((row) => row.id.equals(id))).getSingleOrNull();
 
-  /// The secret store ids of every server's key.
-  Future<Set<String>> keyIds() async => {
+  /// The secret store ids of every server's key, and of every sign-in's secret
+  /// and tokens.
+  Future<Set<String>> secretIds() async => {
     for (final row in await select(addedMcpServersTable).get()) ?row.keyId,
+    for (final row in await select(addedMcpSignInsTable).get()) ...{
+      ?row.clientSecretId,
+      row.accessTokenId,
+      ?row.renewalTokenId,
+    },
   };
 
   /// The servers of [profileId], oldest first.

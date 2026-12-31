@@ -135,7 +135,7 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
         switch (server.signIn) {
           AddedMcpServerSignIn.key => loc.settingsMcpServersKeyRefused,
           AddedMcpServerSignIn.none => loc.settingsMcpServersSignInAsked,
-          AddedMcpServerSignIn.unknown => loc.settingsMcpServersSignInAgain,
+          AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown => loc.settingsMcpServersSignInAgain,
         },
         prego.colors.textWarningPrimary,
       ),
@@ -188,7 +188,9 @@ class const _ServerRow({super.key, required final AddedMcpServerSummary server, 
       builder: (_) => SettingsRemoveConfirmation(
         message: switch (server.signIn) {
           AddedMcpServerSignIn.key => loc.settingsMcpServersRemoveMessageKey,
-          AddedMcpServerSignIn.none || AddedMcpServerSignIn.unknown => loc.settingsMcpServersRemoveMessage,
+          AddedMcpServerSignIn.none ||
+          AddedMcpServerSignIn.browser ||
+          AddedMcpServerSignIn.unknown => loc.settingsMcpServersRemoveMessage,
         },
       ),
     );

@@ -41,6 +41,13 @@ final class const AddedToolKeyGone() extends AddedToolProblem;
 /// The computer's secret store, which holds the server's key, did not open.
 final class const AddedToolNoSecretStore() extends AddedToolProblem;
 
+/// The server no longer takes the user's sign-in in the browser, or it is gone
+/// from the computer's secret store.
+final class const AddedToolSignInEnded() extends AddedToolProblem;
+
+/// The server takes the user's sign-in in the browser, but not for this call.
+final class const AddedToolSignInHasNoRight() extends AddedToolProblem;
+
 final class const AddedToolServerFailed({
   required final AddedMcpProblem problem,
 
@@ -181,11 +188,17 @@ class AddedToolService({
     try {
       return await work();
     } on AddedMcpException catch (error, stackTrace) {
-      final hasKey = server.hasKey;
       final problem = switch (error.problem) {
-        _ when AddedMcpServerService.isSignInRefused(error: error, hasKey: hasKey) =>
-          hasKey ? const AddedToolKeyRefused() : const AddedToolKeyNeeded(),
-        AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) when hasKey => const AddedToolKeyHasNoRight(),
+        _ when AddedMcpServerService.isSignInRefused(error: error, hasSignIn: server.hasSignIn) =>
+          switch (server.signIn) {
+            AddedMcpNoSignIn() => const AddedToolKeyNeeded(),
+            AddedMcpKeySignIn() => const AddedToolKeyRefused(),
+            AddedMcpBrowserSignIn() => const AddedToolSignInEnded(),
+          },
+        AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) when server.signIn is AddedMcpKeySignIn =>
+          const AddedToolKeyHasNoRight(),
+        AddedMcpHttpStatusProblem(status: HttpStatus.forbidden) when server.signIn is AddedMcpBrowserSignIn =>
+          const AddedToolSignInHasNoRight(),
         final problem && (AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem()) => AddedToolServerFailed(
           problem: problem,
           callMayHaveRun: error.callMayHaveRun,
@@ -197,7 +210,8 @@ class AddedToolService({
       );
     } on AddedMcpRefusedException catch (error, stackTrace) {
       final problem = switch (error.refusal) {
-        AddedMcpRefusal.keyMissing => const AddedToolKeyGone(),
+        AddedMcpRefusal.keyMissing =>
+          server.signIn is AddedMcpBrowserSignIn ? const AddedToolSignInEnded() : const AddedToolKeyGone(),
         AddedMcpRefusal.noSecretStore => const AddedToolNoSecretStore(),
         // Removed since it was found.
         AddedMcpRefusal.unknownServer => const AddedToolServerFailed(
@@ -210,6 +224,7 @@ class AddedToolService({
         AddedMcpRefusal.invalidAddress ||
         AddedMcpRefusal.invalidKey ||
         AddedMcpRefusal.keyTooLong ||
+        AddedMcpRefusal.signInTooLong ||
         AddedMcpRefusal.keyNeeded ||
         AddedMcpRefusal.unknownAgent => throw StateError("Using a server refused with ${error.refusal.name}"),
       };

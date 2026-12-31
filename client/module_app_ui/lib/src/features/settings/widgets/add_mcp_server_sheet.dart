@@ -333,6 +333,15 @@ _Problem _problemOf({required AppLocalizations loc, required AddMcpServerFailure
     AddedMcpServerProblem.tooLarge => (part: _Part.address, text: loc.settingsMcpServersTooLarge),
     AddedMcpServerProblem.compressed => (part: _Part.address, text: loc.settingsMcpServersCompressed),
     AddedMcpServerProblem.cancelled => (part: _Part.wholeSheet, text: loc.settingsMcpServersStopped),
+    // Only a sign-in in the browser answers these, which this sheet has not yet.
+    AddedMcpServerProblem.browserSignInUnavailable ||
+    AddedMcpServerProblem.signInAddressRefused ||
+    AddedMcpServerProblem.signInDeclined ||
+    AddedMcpServerProblem.signInExpired ||
+    AddedMcpServerProblem.signInReturnRefused ||
+    AddedMcpServerProblem.signInRefused ||
+    AddedMcpServerProblem.signInTooLong ||
+    AddedMcpServerProblem.serverChanged ||
     AddedMcpServerProblem.unknown => (part: _Part.wholeSheet, text: loc.settingsMcpServersNotAdded),
   },
 };

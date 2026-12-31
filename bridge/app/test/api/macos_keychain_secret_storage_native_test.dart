@@ -114,6 +114,7 @@ void main() {
       access: const AddedMcpAllAgents(),
       toolCount: 1,
       allowed: null,
+      check: null,
     );
     expect(await servers.signInHeaders(server: changed), {"Authorization": "Bearer replaced"});
     expect(await storage.ids(), hasLength(2));

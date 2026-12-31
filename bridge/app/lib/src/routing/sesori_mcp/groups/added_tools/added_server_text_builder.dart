@@ -39,6 +39,7 @@ class const AddedServerTextBuilder() {
     AddedMcpRefusal.unknownServer => "The service or an agent went away meanwhile, so nothing changed. Try again.",
     AddedMcpRefusal.invalidKey ||
     AddedMcpRefusal.keyTooLong ||
+    AddedMcpRefusal.signInTooLong ||
     AddedMcpRefusal.keyNeeded ||
     AddedMcpRefusal.keyMissing => throw StateError("Sesori gives no key, yet it was refused with ${refusal.name}"),
   };
