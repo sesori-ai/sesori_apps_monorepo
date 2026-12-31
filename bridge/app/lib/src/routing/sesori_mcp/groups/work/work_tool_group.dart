@@ -217,7 +217,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
 
   /// What the user sent on [page], indented under its link; null when there
   /// is nothing to show.
-  String? _pageAnswers({required QuestionPage page}) => switch (_answerText.sentLines(page: page)) {
+  String? _pageAnswers({required QuestionPage page}) => switch (_answerText.sentLines(page: page, fullOptions: true)) {
     [] => null,
     final lines => [for (final line in lines) "  $line"].join("\n"),
   };

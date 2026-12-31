@@ -391,18 +391,18 @@ class InboxToolGroup({
     return switch (page.state) {
       QuestionPageAnswered(:final settledAt) => [
         "$item, answered${_settledTime(page: page, settledAt: settledAt)}:",
-        for (final line in _text.sentLines(page: page)) "  $line",
+        for (final line in _text.sentLines(page: page, fullOptions: false)) "  $line",
       ],
       QuestionPageRejected(:final note, :final settledAt) => [
         "$item, rejected by the user${_settledTime(page: page, settledAt: settledAt)}, ${switch (note) {
           final note? => "note: ${_text.userText(text: note)}",
           null => "without a note",
         }}",
-        for (final line in _text.earlierLines(page: page)) "  $line",
+        for (final line in _text.earlierLines(page: page, fullOptions: false)) "  $line",
       ],
       QuestionPageWithdrawn(:final reason, :final settledAt) => [
         "$item, withdrawn by you ${_time(time: settledAt)}: ${_text.plainText(text: reason)}",
-        for (final line in _text.sentLines(page: page)) "  $line",
+        for (final line in _text.sentLines(page: page, fullOptions: false)) "  $line",
       ],
       // Settled pages only.
       QuestionPagePending() => ["$item, waiting"],
@@ -431,14 +431,14 @@ class InboxToolGroup({
     if (page.handedOverAt == null) {
       return [
         "$item, $opened$updated",
-        for (final line in _text.earlierLines(page: page)) "  $line",
+        for (final line in _text.earlierLines(page: page, fullOptions: false)) "  $line",
       ].join("\n");
     }
     // Off the user's list until its owner settles the work item about it.
     final sent = page.sentNow.isEmpty ? "sent back to refine" : "answered in part";
     return [
       "$item, $sent by the user: not waiting for them until update_question_page changes it$updated",
-      for (final line in _text.sentLines(page: page)) "  $line",
+      for (final line in _text.sentLines(page: page, fullOptions: false)) "  $line",
     ].join("\n");
   }
 

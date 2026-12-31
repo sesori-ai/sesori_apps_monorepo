@@ -2692,6 +2692,7 @@ void main() {
           contains("It was filed at 2026-12-08T09:00:"),
           contains("tell Sesori with message_sesori instead of acting"),
           contains("settle ${await workItemOf(inboxItemId: tagged)} with complete_work_item and a one-line note"),
+          contains("get_work_item shows it again at any time, with the chosen options in full."),
         ),
       );
       final guidance = notices.sent.where((sent) => sent.sessionId == "orchestrator-a").last.notice.guidance;
