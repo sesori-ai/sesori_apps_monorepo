@@ -1405,7 +1405,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBasicUsageAnalyticsTitle => 'Basic usage analytics';
 
   @override
-  String get settingsBasicUsageAnalyticsDescription => 'Share basic feature usage, never your code or messages.';
+  String get settingsBasicUsageAnalyticsDescription =>
+      'Share basic feature usage and token counts, never your code or messages.';
 
   @override
   String get settingsBasicUsageAnalyticsLoading => 'Loading preference…';

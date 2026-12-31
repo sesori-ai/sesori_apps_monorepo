@@ -94,8 +94,8 @@ The policy lives in the auth server at `assets/legal/privacy.md` and is served o
   product analytics remains inactive while that preference is unknown." Both become true for the bridge too, because it
   checks the preference itself before every send, so this section doesn't change.
 
-The in-app control is "Basic usage analytics: Share basic feature usage, never your code or messages." It is on by
-default (`user-repo.ts` defaults to `Enabled`). That copy stays true for token counts.
+The in-app control is "Basic usage analytics: Share basic feature usage and token counts, never your code or
+messages." It is on by default (`user-repo.ts` defaults to `Enabled`). It names token counts since 2.0.3.
 
 Token counts are product usage, so the broad wording covers them. Two sentences would become inaccurate, though: the
 harness identifier exception names only message and side-question outcomes, and only the desktop app is named as a
