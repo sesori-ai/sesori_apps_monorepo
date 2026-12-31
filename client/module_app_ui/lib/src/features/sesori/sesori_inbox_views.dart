@@ -39,12 +39,13 @@ part "sesori_setup_request_views.dart";
 /// [InboxCubit].
 MarkdownTapLinkCallback _inboxLinkTapHandler({
   required BuildContext context,
+  required OnlyComputer computer,
   required ExternalLinkOpener openExternalLink,
   required PageFilePreviewCubitFactory createFilePreviewCubit,
 }) => buildPageLinkTapHandler(
   context: context,
   openExternalLink: openExternalLink,
-  openFile: ({required raw}) => context.read<InboxCubit>().openFileReference(raw: raw),
+  openFile: ({required raw}) => context.read<InboxCubit>().openFileReference(raw: raw, computer: computer),
   createFilePreviewCubit: createFilePreviewCubit,
 );
 
@@ -1163,6 +1164,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   late final InboxCubit _inbox = context.read<InboxCubit>();
   late final VoiceFields? _voiceFields;
 
+  /// The computer the To-do is on, however the app moves while it is open.
+  late final OnlyComputer _computer;
+
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
   ({int? updatedAt})? _read;
@@ -1170,6 +1174,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   @override
   void initState() {
     super.initState();
+    _computer = _inbox.computer;
     _inbox.dropClosedTodoNote(todoId: widget.todo.id);
     _note = TextEditingController(text: _inbox.todoNote(todoId: widget.todo.id));
     _inbox.attachTodoNote(todoId: widget.todo.id, insertAtCursor: _insertAtCursor);
@@ -1247,6 +1252,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final onTapLink = _inboxLinkTapHandler(
       context: context,
+      computer: _computer,
       openExternalLink: widget.openExternalLink,
       createFilePreviewCubit: widget.createFilePreviewCubit,
     );
@@ -1519,7 +1525,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                               widget.openIssueReportEditor(
                                 context: context,
                                 origin: IssueReportFromAgent(
-                                  computer: context.read<InboxCubit>().computer,
+                                  bridgeId: _computer.bridgeId,
                                   todoId: todo.id,
                                   title: todo.title,
                                   description: todo.details,

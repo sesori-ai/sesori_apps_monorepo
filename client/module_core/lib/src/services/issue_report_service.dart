@@ -129,8 +129,11 @@ class IssueReportService({
         },
       );
     }
-    if (origin case IssueReportFromAgent(:final computer, :final todoId)) {
-      await _settleTodo(computer: computer, todoId: todoId);
+    if (origin case IssueReportFromAgent(:final bridgeId, :final todoId)) {
+      await _settleTodo(
+        computer: OnlyComputer(bridgeId: bridgeId),
+        todoId: todoId,
+      );
     }
     return const IssueReportSent();
   }

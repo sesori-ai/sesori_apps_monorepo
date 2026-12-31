@@ -1481,7 +1481,7 @@ void main() {
         (origin.todoId, origin.title, origin.description, origin.report),
         ("dns", report.title, report.details, _draft),
       );
-      expect(origin.computer.bridgeId, "bridge-a");
+      expect(origin.bridgeId, "bridge-a");
 
       await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
       await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
@@ -1863,7 +1863,10 @@ void main() {
     const reference = FileReference(absolutePath: video, line: null);
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Watch [calm.mp4]($video).")]));
     when(
-      () => cubit.openFileReference(raw: video),
+      () => cubit.openFileReference(
+        raw: video,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+      ),
     ).thenAnswer(
       (_) async => const FileReferenceNeedsPreview(
         computer: OnlyComputer(bridgeId: "bridge-a"),
@@ -1909,7 +1912,12 @@ void main() {
   testWidgets("an image opened from a To-do can be saved, copied and shared", (tester) async {
     const poster = "/Users/me/prototypes/poster.png";
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Check [poster.png]($poster).")]));
-    when(() => cubit.openFileReference(raw: poster)).thenAnswer(
+    when(
+      () => cubit.openFileReference(
+        raw: poster,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+      ),
+    ).thenAnswer(
       (_) async => const FileReferenceNeedsPreview(
         computer: OnlyComputer(bridgeId: "bridge-a"),
         reference: FileReference(absolutePath: poster, line: null),

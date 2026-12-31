@@ -1096,6 +1096,93 @@ void main() {
     ).called(1);
   });
 
+  group("the computer an open agent is on", () {
+    const low = AgentModel(providerID: "openai", modelID: "gpt-6.3-astra", variant: "low");
+
+    ConnectionStatus connectedTo({required String bridgeId}) => ConnectionStatus.connected(
+      config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: bridgeId),
+      health: const HealthResponse(
+        healthy: true,
+        version: "2.0.0",
+        filesystemAccessDegraded: false,
+        bridgeKind: BridgeKind.cli,
+      ),
+    );
+
+    Future<List<String?>> actedOn({required AgentDetailCubit cubit}) async {
+      clearInteractions(agentsRepository);
+      await cubit.setPaused(paused: true);
+      await aiWrites.writeModel(
+        pluginId: "codex",
+        model: low,
+      );
+      return [
+        verify(
+          () => agentsRepository.setPaused(
+            computer: captureAny(named: "computer"),
+            agentId: "seo",
+            paused: true,
+          ),
+        ).captured.single,
+        verify(
+          () => agentsRepository.setModel(
+            computer: captureAny(named: "computer"),
+            agentId: "seo",
+            model: low,
+          ),
+        ).captured.single,
+      ].whereType<OnlyComputer>().map((computer) => computer.bridgeId).toList();
+    }
+
+    setUp(() {
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-a"));
+      when(
+        () => agentsRepository.setPaused(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          paused: true,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+      when(
+        () => agentsRepository.setModel(
+          computer: any(named: "computer"),
+          agentId: "seo",
+          model: low,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    });
+
+    test("stays the one it was found on, and another one not knowing it changes nothing", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final shown = cubit.state;
+
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-b"));
+      when(
+        () => sessionRepository.getSession(sessionId: "seo-session"),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+      when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
+      when(() => agentsRepository.loadAgentList(profileId: "main")).thenAnswer(
+        (_) async => ApiResponse.success(const SesoriAgentList(agents: [], supportsSetModel: true)),
+      );
+      expect(await cubit.refresh(), AgentDetailRefresh.failed);
+
+      expect(cubit.state, shown);
+      expect(await actedOn(cubit: cubit), ["bridge-a", "bridge-a"]);
+    });
+
+    test("follows its computer when that registers under a new id", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      when(() => connectionService.currentStatus).thenReturn(connectedTo(bridgeId: "bridge-a2"));
+      await cubit.refresh();
+      await pumpEventQueue();
+
+      expect(await actedOn(cubit: cubit), ["bridge-a2", "bridge-a2"]);
+    });
+  });
+
   test("is missing once another profile without the agent opens", () async {
     final cubit = createCubit();
     await pumpEventQueue();

@@ -120,13 +120,20 @@ class SesoriAiWriteService({
 
   /// The AI state and write queue of the agent [target].
   SesoriAiWrites of({required String target}) => _byTarget.putIfAbsent(target, () {
-    // Its writes wait here longer than its page is open.
-    final own = ContentComputer(connectionService: _connectionService);
+    // The computer the agent was last read on. Its writes wait here longer
+    // than its page is open.
+    OnlyComputer? foundOn;
+    OnlyComputer computer() => foundOn ?? _connectionService.currentComputer;
     return SesoriAiWrites(
-      read: ({required known}) => _agentsService.loadAi(agentId: target, known: known),
+      read: ({required known}) async {
+        final askedOn = _connectionService.currentComputer;
+        final read = await _agentsService.loadAi(agentId: target, known: known);
+        if (read != null) foundOn = askedOn;
+        return read;
+      },
       loadModels: _agentsService.loadModels,
       setModel: ({required model}) async {
-        switch (await _agentsService.setModel(computer: own.computer, agentId: target, model: model)) {
+        switch (await _agentsService.setModel(computer: computer(), agentId: target, model: model)) {
           case SuccessResponse():
             return true;
           case ErrorResponse(:final error):
@@ -135,12 +142,12 @@ class SesoriAiWriteService({
         }
       },
       setAccount: ({required accountId}) async =>
-          switch (await _agentsService.setAccount(computer: own.computer, agentId: target, accountId: accountId)) {
+          switch (await _agentsService.setAccount(computer: computer(), agentId: target, accountId: accountId)) {
             AgentAccountSwitched() => AgentAccountSwitchOutcome.done,
             AgentAccountSwitchNotDone(:final outcome) => outcome,
           },
       move: ({required pluginId, required model, required accountId}) => _agentsService.setHarness(
-        computer: own.computer,
+        computer: computer(),
         agentId: target,
         pluginId: pluginId,
         model: model,

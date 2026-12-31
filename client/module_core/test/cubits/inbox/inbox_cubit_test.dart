@@ -2451,8 +2451,11 @@ void main() {
       ).thenAnswer((_) async => const FileReferenceOpenedLocally());
       final cubit = createCubit();
 
-      expect(await cubit.openFileReference(raw: "/Users/me/proto/calm.mp4"), isA<FileReferenceOpenedLocally>());
-      expect(await cubit.openFileReference(raw: "proto/calm.mp4"), isNull);
+      expect(
+        await cubit.openFileReference(raw: "/Users/me/proto/calm.mp4", computer: cubit.computer),
+        isA<FileReferenceOpenedLocally>(),
+      );
+      expect(await cubit.openFileReference(raw: "proto/calm.mp4", computer: cubit.computer), isNull);
       verify(
         () => fileOpener.open(
           computer: any(named: "computer"),

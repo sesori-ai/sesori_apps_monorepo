@@ -811,7 +811,7 @@ class InboxCubit({
   /// must be an absolute path: the lists have no directory to resolve a
   /// relative one against. Returns how it opened, or `null` when [raw] is not
   /// an absolute file path.
-  Future<FileReferenceOpenOutcome?> openFileReference({required String raw}) async {
+  Future<FileReferenceOpenOutcome?> openFileReference({required String raw, required OnlyComputer computer}) async {
     final reference = parseAbsoluteFileReference(raw: raw);
     if (reference == null) return null;
     return await _fileReferenceOpener.open(reference: reference, computer: computer);

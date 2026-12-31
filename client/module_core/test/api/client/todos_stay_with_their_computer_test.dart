@@ -11,10 +11,6 @@ import "../../helpers/test_helpers.dart";
 
 class _MockSectionsStore() extends Mock implements InboxSectionsStore;
 
-class _MockWatchRepository() extends Mock implements PullRequestWatchRepository;
-
-class _MockAbortService() extends Mock implements SessionAbortService;
-
 const _todo = SesoriInboxTodo(
   id: "dns",
   title: "Add the record",
@@ -118,44 +114,5 @@ void main() {
         expect(notes.get(todoId: "dns"), "done it");
       });
     }
-  });
-
-  group("agents", () {
-    late SesoriAiWriteService writes;
-    late AgentDetailCubit page;
-
-    setUp(() {
-      final profiles = MockSesoriProfileService();
-      when(() => profiles.computer).thenAnswer((_) => BehaviorSubject.seeded(const SesoriComputerState.pending()));
-      final agents = SesoriAgentsService(
-        agentsRepository: AgentsRepository(api: AgentsApi(client: computers.client)),
-        calendarRepository: MockCalendarRepository(),
-        pullRequestWatchRepository: _MockWatchRepository(),
-        sessionRepository: MockSessionRepository(),
-        pluginManagementService: stubbedPluginManagementService(),
-        profileService: profiles,
-        connectionService: computers.connection,
-      );
-      writes = SesoriAiWriteService(agentsService: agents, connectionService: computers.connection);
-      addTearDown(writes.dispose);
-      page = AgentDetailCubit(
-        agentId: "seo",
-        profileService: profiles,
-        agentsService: agents,
-        sseEventTracker: MockSseEventTracker(),
-        connectionService: computers.connection,
-        abortService: _MockAbortService(),
-        aiWriteService: writes,
-      );
-      addTearDown(page.close);
-      computers.switchToB();
-    });
-
-    test("an open agent's actions are not sent to another computer", () async {
-      expect(await page.setPaused(paused: true), AgentPauseOutcome.failed);
-      expect(await page.setPaused(paused: false), AgentPauseOutcome.failed);
-      expect(await page.removeWorktree(worktreeId: "worktree"), isA<AgentWorktreeRemoveFailed>());
-      expect(computers.changes, {"a": isEmpty, "b": isEmpty});
-    });
   });
 }

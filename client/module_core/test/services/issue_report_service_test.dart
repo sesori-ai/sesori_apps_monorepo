@@ -38,7 +38,7 @@ const _connected = ConnectionStatus.connected(
 );
 
 const _agentDraft = IssueReportFromAgent(
-  computer: OnlyComputer(bridgeId: "bridge-a"),
+  bridgeId: "bridge-a",
   todoId: "todo-1",
   title: "Draft title",
   description: "Draft description",
