@@ -333,11 +333,11 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
-  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses() {
+  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses({required RequestComputer computer}) {
     return _client.get(
       "/session/status",
       fromJson: SessionStatusResponse.fromJson,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 

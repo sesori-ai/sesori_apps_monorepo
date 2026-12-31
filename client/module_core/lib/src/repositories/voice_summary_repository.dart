@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/voice_summary_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 
 /// The bridge's summary of a chat, for a voice session to read.
@@ -11,9 +12,9 @@ class VoiceSummaryRepository({required final VoiceSummaryApi _api}) {
   /// The summary of [sessionId]'s chat. Any failure, including an older
   /// bridge without the route, counts as [VoiceSummaryUnavailable]: voice then
   /// works on the primer alone.
-  Future<VoiceSummaryResponse> summarize({required String sessionId}) async {
+  Future<VoiceSummaryResponse> summarize({required OnlyComputer computer, required String sessionId}) async {
     try {
-      switch (await _api.summarize(sessionId: sessionId)) {
+      switch (await _api.summarize(computer: computer, sessionId: sessionId)) {
         case SuccessResponse(:final data):
           return data;
         case ErrorResponse(error: NonSuccessCodeError(:final errorCode)):

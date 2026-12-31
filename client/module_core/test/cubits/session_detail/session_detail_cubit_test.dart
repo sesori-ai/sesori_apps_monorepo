@@ -2205,7 +2205,7 @@ void main() {
             sessionId: sessionId,
           ),
         ).called(1);
-        verify(() => mockSourceRepository.getSessionStatuses()).called(1);
+        verify(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).called(1);
         verify(
           () => mockSessionApi.listAgents(
             projectId: any(named: "projectId"),
@@ -2287,7 +2287,7 @@ void main() {
             sessionId: sessionId,
           ),
         ).called(2);
-        verify(() => mockSourceRepository.getSessionStatuses()).called(2);
+        verify(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).called(2);
         verify(
           () => mockSessionApi.listAgents(
             projectId: any(named: "projectId"),
@@ -3211,7 +3211,7 @@ void main() {
           ),
         ),
       );
-      when(() => mockSourceRepository.getSessionStatuses()).thenAnswer(
+      when(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
         (_) async => ApiResponse.success(
           const SessionStatusResponse(statuses: {childId: SessionStatus.busy(since: null)}),
         ),
@@ -3253,7 +3253,7 @@ void main() {
           ),
         ),
       );
-      when(() => mockSourceRepository.getSessionStatuses()).thenAnswer(
+      when(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
         (_) async => ApiResponse.success(
           const SessionStatusResponse(statuses: {childId: SessionStatus.busy(since: null)}),
         ),
@@ -4317,7 +4317,7 @@ void main() {
         // transition (idle vs busy), allowing the test to verify the queue is
         // NOT drained even when the session becomes idle while disconnected.
         when(
-          () => mockSourceRepository.getSessionStatuses(),
+          () => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer()),
         ).thenAnswer(
           (_) async => ApiResponse.success(
             const SessionStatusResponse(statuses: {sessionId: SessionStatus.busy(since: null)}),
@@ -5568,7 +5568,7 @@ void _stubAllDefaults(
     ),
   );
   when(
-    () => sourceRepository.getSessionStatuses(),
+    () => sourceRepository.getSessionStatuses(computer: const ConnectedComputer()),
   ).thenAnswer(
     (_) => Future<ApiResponse<SessionStatusResponse>>.value(
       ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),

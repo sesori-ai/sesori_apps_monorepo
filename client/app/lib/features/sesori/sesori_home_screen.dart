@@ -1030,6 +1030,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                           summaryRepository: getIt<VoiceSummaryRepository>(),
                           orchestratorService: getIt<OmnioOrchestratorService>(),
                           lifecycleSource: getIt<LifecycleSource>(),
+                          computer: getIt<ConnectionService>().currentComputer,
                           sessionId: orchestrator.sessionId,
                         ),
                       ),

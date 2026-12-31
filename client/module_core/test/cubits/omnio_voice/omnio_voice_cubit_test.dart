@@ -109,7 +109,10 @@ void main() {
     summaries = _MockVoiceSummaryRepository();
     orchestrator = _MockOmnioOrchestratorService();
     when(
-      () => summaries.summarize(sessionId: "orchestrator"),
+      () => summaries.summarize(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "orchestrator",
+      ),
     ).thenAnswer((_) async => const VoiceSummaryResponse.unavailable());
     connected = [];
     cancels = [];
@@ -153,6 +156,7 @@ void main() {
       summaryRepository: summaries,
       orchestratorService: orchestrator,
       lifecycleSource: lifecycle,
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       sessionId: "orchestrator",
       stopTimeout: stopTimeout,
       readyTimeout: readyTimeout,
@@ -691,13 +695,23 @@ void main() {
 
     setUp(() {
       summary = Completer<VoiceSummaryResponse>();
-      when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer((_) => summary.future);
+      when(
+        () => summaries.summarize(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "orchestrator",
+        ),
+      ).thenAnswer((_) => summary.future);
     });
 
     test("starts on the voice tap and is sent once Omnio is ready, when it came first", () async {
       final cubit = build();
       final start = cubit.start();
-      verify(() => summaries.summarize(sessionId: "orchestrator")).called(1);
+      verify(
+        () => summaries.summarize(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "orchestrator",
+        ),
+      ).called(1);
       summary.complete(const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900));
       await start;
       await pumpEventQueue();
@@ -933,7 +947,12 @@ void main() {
     test("closing the sheet sends nothing after stop", () async {
       final summary = Completer<VoiceSummaryResponse>();
       final reply = Completer<String?>();
-      when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer((_) => summary.future);
+      when(
+        () => summaries.summarize(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: "orchestrator",
+        ),
+      ).thenAnswer((_) => summary.future);
       when(
         () => orchestrator.ask(
           sessionId: "orchestrator",
@@ -981,7 +1000,12 @@ void main() {
   });
 
   test("metrics follow the conversation", () async {
-    when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
+    when(
+      () => summaries.summarize(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "orchestrator",
+      ),
+    ).thenAnswer(
       (_) async => const VoiceSummaryResponse.ready(summary: "We shipped.", generationMs: 900),
     );
     when(
@@ -1027,7 +1051,12 @@ void main() {
     final sink = _RecordingSink();
     setLogSink(sink: sink);
     addTearDown(() => setLogSink(sink: const StdoutLogSink()));
-    when(() => summaries.summarize(sessionId: "orchestrator")).thenAnswer(
+    when(
+      () => summaries.summarize(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "orchestrator",
+      ),
+    ).thenAnswer(
       (_) async => const VoiceSummaryResponse.ready(summary: _marker, generationMs: 900),
     );
     when(
@@ -1053,7 +1082,10 @@ void main() {
 
   test("talking again leaves the last call's summary deadline behind", () async {
     when(
-      () => summaries.summarize(sessionId: "orchestrator"),
+      () => summaries.summarize(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "orchestrator",
+      ),
     ).thenAnswer((_) => Completer<VoiceSummaryResponse>().future);
     final cubit = build(summaryToolTimeout: const Duration(milliseconds: 30));
     await cubit.start();

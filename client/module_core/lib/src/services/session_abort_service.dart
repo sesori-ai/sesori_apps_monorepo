@@ -44,7 +44,7 @@ class SessionAbortService({required final SessionRepository _repository}) {
   Future<void> _abortDescendantsOf({required OnlyComputer computer, required String sessionId}) async {
     final children = _data(await _repository.getChildren(computer: computer, sessionId: sessionId)).items;
     if (children.isEmpty) return;
-    final snapshot = _data(await _repository.getSessionStatuses());
+    final snapshot = _data(await _repository.getSessionStatuses(computer: computer));
     await Future.wait([
       for (final child in children) _abortDescendant(computer: computer, session: child, snapshot: snapshot),
     ]);

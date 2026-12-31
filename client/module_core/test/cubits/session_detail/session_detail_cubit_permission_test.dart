@@ -446,7 +446,7 @@ void main() {
           sessionId: sessionId,
         ),
       ).called(1);
-      verify(() => mockSourceRepository.getSessionStatuses()).called(1);
+      verify(() => mockSourceRepository.getSessionStatuses(computer: const ConnectedComputer())).called(1);
       verify(
         () => mockSessionApi.listAgents(
           projectId: any(named: "projectId"),
@@ -1210,7 +1210,7 @@ void _stubLoadApis(
     ),
   );
   when(
-    () => sourceRepository.getSessionStatuses(),
+    () => sourceRepository.getSessionStatuses(computer: const ConnectedComputer()),
   ).thenAnswer(
     (_) => Future<ApiResponse<SessionStatusResponse>>.value(
       ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),

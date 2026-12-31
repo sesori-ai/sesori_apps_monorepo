@@ -98,6 +98,10 @@ void main() {
       "a tool's output",
       () => sessions.getToolOutput(computer: _computer, sessionId: "chat", messageId: "1", partId: "1"),
     ),
+    (
+      "a spoken summary",
+      () => VoiceSummaryApi(client: computers.client).summarize(computer: _computer, sessionId: "chat"),
+    ),
     ("a prompt search", () => sessions.searchPrompts(computer: _computer, sessionId: "chat", query: "why")),
   ]) {
     test("$name is not asked of another computer", () async {

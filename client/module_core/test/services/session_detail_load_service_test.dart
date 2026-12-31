@@ -100,7 +100,8 @@ void main() {
       connectionStatus.add(connectedStatus);
       _stubRepositorySnapshot(repository: repository);
       Future<Map<String, SessionStatus>?> statusesAfter(ApiResponse<SessionStatusResponse> response) async {
-        when(() => repository.getSessionStatuses()).thenAnswer((_) async => response);
+        when(() => repository.getSessionStatuses(computer: const ConnectedComputer()))
+            .thenAnswer((_) async => response);
         final result = await _load(service: service, projectId: "project-1");
         return (result as SessionDetailLoadResultLoaded).snapshot.statuses;
       }
@@ -599,13 +600,13 @@ void main() {
 
       verifyNever(() => repository.getPendingQuestions(sessionId: "session-1"));
       verifyNever(() => repository.getPendingPermissions(sessionId: "session-1"));
-      verifyNever(() => repository.getSessionStatuses());
+      verifyNever(() => repository.getSessionStatuses(computer: const ConnectedComputer()));
 
       children.complete(ApiResponse.success(const SessionListResponse(items: <Session>[])));
       expect(await load, isA<SessionDetailLoadResultLoaded>());
       verify(() => repository.getPendingQuestions(sessionId: "session-1")).called(1);
       verify(() => repository.getPendingPermissions(sessionId: "session-1")).called(1);
-      verify(() => repository.getSessionStatuses()).called(1);
+      verify(() => repository.getSessionStatuses(computer: const ConnectedComputer())).called(1);
     });
 
     test("connected API failure does not auto-loop", () async {
@@ -631,7 +632,7 @@ void main() {
           sessionId: "session-1",
         ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
-      when(() => repository.getSessionStatuses()).thenAnswer(
+      when(() => repository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
         (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
       );
       stubSessionRepositoryGetSession(
@@ -906,7 +907,7 @@ void _stubRepositorySnapshot({
       sessionId: "session-1",
     ),
   ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
-  when(() => repository.getSessionStatuses()).thenAnswer(
+  when(() => repository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
     (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
   );
   when(

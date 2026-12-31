@@ -11,11 +11,12 @@ const Duration _summaryTimeout = Duration(seconds: 20);
 /// The bridge's `POST /voice/summary`. Bridges that predate it answer 404.
 @lazySingleton
 class VoiceSummaryApi({required final RelayHttpApiClient _client}) {
-  Future<ApiResponse<VoiceSummaryResponse>> summarize({required String sessionId}) => _client.postWithTimeout(
-    "/voice/summary",
-    body: VoiceSummaryRequest(sessionId: sessionId).toJson(),
-    timeout: _summaryTimeout,
-    fromJson: VoiceSummaryResponse.fromJson,
-    computer: const ConnectedComputer(),
-  );
+  Future<ApiResponse<VoiceSummaryResponse>> summarize({required OnlyComputer computer, required String sessionId}) =>
+      _client.postWithTimeout(
+        "/voice/summary",
+        body: VoiceSummaryRequest(sessionId: sessionId).toJson(),
+        timeout: _summaryTimeout,
+        fromJson: VoiceSummaryResponse.fromJson,
+        computer: computer,
+      );
 }

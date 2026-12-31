@@ -192,7 +192,7 @@ void main() {
     ).thenAnswer(
       (_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])),
     );
-    when(api.getSessionStatuses).thenAnswer(
+    when(() => api.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
       (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
     );
     when(
@@ -247,7 +247,7 @@ void main() {
       computer: const OnlyComputer(bridgeId: "bridge-a"),
       sessionId: "session-1",
     );
-    await repository.getSessionStatuses();
+    await repository.getSessionStatuses(computer: const ConnectedComputer());
     await repository.sendMessage(
       promptId: "prompt-1",
       attachments: const [],
@@ -297,7 +297,7 @@ void main() {
         sessionId: "session-1",
       ),
     ).called(1);
-    verify(api.getSessionStatuses).called(1);
+    verify(() => api.getSessionStatuses(computer: const ConnectedComputer())).called(1);
     verify(
       () => api.sendMessage(
         promptId: "prompt-1",

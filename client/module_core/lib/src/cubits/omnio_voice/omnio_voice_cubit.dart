@@ -6,6 +6,7 @@ import "package:meta/meta.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/voice/omnio_protocol.dart";
 import "../../capabilities/voice/omnio_repository.dart";
 import "../../capabilities/voice/omnio_session.dart";
@@ -58,6 +59,7 @@ class OmnioVoiceCubit({
   required final VoiceSummaryRepository _summaryRepository,
   required final OmnioOrchestratorService _orchestratorService,
   required final LifecycleSource _lifecycleSource,
+  required final OnlyComputer _computer,
   required final String _sessionId,
   @visibleForTesting final Duration _stopTimeout = _defaultStopTimeout,
   @visibleForTesting final Duration _readyTimeout = _defaultReadyTimeout,
@@ -136,7 +138,7 @@ class OmnioVoiceCubit({
       ..reset()
       ..start();
     emit(const OmnioVoiceConnecting());
-    final summary = _summaryRepository.summarize(sessionId: _sessionId);
+    final summary = _summaryRepository.summarize(computer: _computer, sessionId: _sessionId);
     _summary = summary;
     unawaited(summary.then((response) => _onSummary(attempt: attempt, response: response)));
 

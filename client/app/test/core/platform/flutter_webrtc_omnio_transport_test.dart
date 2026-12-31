@@ -452,7 +452,10 @@ void main() {
       registerFallbackValue(cancel);
       when(() => lifecycle.lifecycleStateStream).thenAnswer((_) => BehaviorSubject.seeded(LifecycleState.resumed));
       when(
-        () => summaries.summarize(sessionId: any(named: "sessionId")),
+        () => summaries.summarize(
+          computer: const OnlyComputer(bridgeId: "bridge-a"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => const VoiceSummaryResponse.unavailable());
       when(() => repository.readPrimer(sessionId: any(named: "sessionId"))).thenAnswer((_) async => const []);
       when(
@@ -477,6 +480,7 @@ void main() {
         summaryRepository: summaries,
         orchestratorService: _MockOrchestratorService(),
         lifecycleSource: lifecycle,
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: "orchestrator",
       );
       addTearDown(cubit.close);

@@ -400,8 +400,8 @@ class SessionRepository({
     return _api.getChildren(computer: computer, sessionId: sessionId);
   }
 
-  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses() {
-    return _api.getSessionStatuses();
+  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses({required RequestComputer computer}) {
+    return _api.getSessionStatuses(computer: computer);
   }
 
   Future<ApiResponse<Session>> getSession({required String sessionId}) {

@@ -37,8 +37,10 @@ class _FakeRepository() extends SessionRepository {
   }
 
   @override
-  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses() async =>
-      ApiResponse.success(statusResponses.removeAt(0));
+  Future<ApiResponse<SessionStatusResponse>> getSessionStatuses({required RequestComputer computer}) async {
+    expect(computer, const OnlyComputer(bridgeId: "bridge-a"));
+    return ApiResponse.success(statusResponses.removeAt(0));
+  }
 }
 
 Future<void> _abort(_FakeRepository repository) => SessionAbortService(repository: repository).abortSession(

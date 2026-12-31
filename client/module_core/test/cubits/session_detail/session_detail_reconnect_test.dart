@@ -5,6 +5,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_cubit.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
@@ -422,7 +423,7 @@ void _stubLoadApis(MockSessionRepository sourceRepository, {required MockSession
       sessionId: _sessionId,
     ),
   ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
-  when(() => sourceRepository.getSessionStatuses()).thenAnswer(
+  when(() => sourceRepository.getSessionStatuses(computer: const ConnectedComputer())).thenAnswer(
     (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
   );
   when(

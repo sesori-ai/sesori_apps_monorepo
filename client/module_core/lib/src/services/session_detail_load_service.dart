@@ -219,7 +219,7 @@ class SessionDetailLoadService({
       final childrenResponse = await childrenFuture;
       final questionsFuture = _repository.getPendingQuestions(sessionId: sessionId);
       final permissionsFuture = _repository.getPendingPermissions(sessionId: sessionId);
-      final statusesFuture = _repository.getSessionStatuses();
+      final statusesFuture = _repository.getSessionStatuses(computer: const ConnectedComputer());
       final queuedPromptsFuture = _repository.getQueuedPrompts(sessionId: sessionId);
       final (
         messagesResponse,
