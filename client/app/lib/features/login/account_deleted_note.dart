@@ -59,9 +59,14 @@ class _AccountDeletedNoteState() extends State<AccountDeletedNote> {
                       onSizeChanged: (size) {
                         if (mounted) setState(() => _noteHeight = size.height);
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.all(PregoSpacing.xl).copyWith(top: PregoSpacing.md, bottom: 0),
-                        child: _Note(appleAccess: shown),
+                      // Scrolls where the largest text makes it taller than the screen.
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: media.size.height - media.padding.vertical),
+                        child: PregoSingleChildScrollView(
+                          controller: null,
+                          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
+                          child: _Note(appleAccess: shown),
+                        ),
                       ),
                     ),
                   ),

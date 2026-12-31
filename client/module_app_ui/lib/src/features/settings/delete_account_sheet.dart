@@ -10,7 +10,6 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
-import "widgets/account_row.dart";
 
 const _stepDuration = Duration(milliseconds: 200);
 
@@ -59,19 +58,15 @@ class _DeleteAccountRowState() extends State<DeleteAccountRow> {
 
   @override
   Widget build(BuildContext context) {
-    final red = context.prego.colors.textErrorPrimary;
     return BlocListener<DeleteAccountCubit, DeleteAccountState>(
       // Closed while deleting, so the user still learns that it failed.
       listenWhen: (_, state) => state is DeleteAccountFailed && !_isSheetOpen,
       listener: (_, _) => unawaited(_openSheet()),
       child: PregoGroupedRow(
         iconDot: null,
-        leading: Icon(TablerRegular.trash, size: PregoIconSize.md, color: red),
-        leadingWidth: 24,
-        title: Text(
-          context.loc.deleteAccountTitle,
-          style: TextStyle(color: red),
-        ),
+        icon: TablerRegular.trash,
+        destructive: true,
+        title: Text(context.loc.deleteAccountTitle),
         onTap: widget.onBlockedTap ?? () => unawaited(_openSheet()),
       ),
     );
@@ -282,7 +277,12 @@ class _SignInAgainState() extends State<_SignInAgain> {
             primary: _DestructiveButton(
               key: const Key("delete_account_sign_in"),
               label: loc.deleteAccountSignInAction,
-              icon: isEmail ? null : authProviderIcon(provider),
+              icon: switch (provider) {
+                GitHubAuthProvider() => VESPRSolid.github,
+                AppleAuthProvider() => VESPRSolid.apple,
+                GoogleAuthProvider() => VESPRSolid.google,
+                EmailAuthProvider() => null,
+              },
               isLoading: widget.waiting,
               onPressed: _prove,
             ),

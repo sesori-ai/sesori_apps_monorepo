@@ -1501,12 +1501,14 @@ void main() {
   testWidgets("Delete account waits until the server says it can do it", (tester) async {
     final offered = Completer<bool>();
     when(accountDeletionService.isOffered).thenAnswer((_) => offered.future);
-    authSession._authState.add(AuthState.authenticated(user: testAuthUser()));
     _useTallSurface(tester);
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
     await tester.tap(find.text("Account").last);
     await tester.pumpAndSettle();
+    authSession._authState.add(AuthState.authenticated(user: testAuthUser()));
+    await tester.pumpAndSettle();
+    expect(find.text("testuser"), findsOneWidget);
     expect(find.text("Delete account"), findsNothing);
 
     offered.complete(true);
