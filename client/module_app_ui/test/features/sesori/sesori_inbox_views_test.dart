@@ -3123,8 +3123,9 @@ void main() {
       Finder answer(String key) => find.byKey(Key("sesori-approval-$key-run"));
       Finder labelled(String key, String label) => find.descendant(of: answer(key), matching: find.text(label));
 
+      // Wider than a phone, as the test font is wider than the real one.
       Future<void> open(WidgetTester tester, {required SesoriInboxTodo todo}) async {
-        tester.view.physicalSize = const Size(390, 844);
+        tester.view.physicalSize = const Size(520, 844);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         when(() => cubit.state).thenReturn(loaded(open: [todo]));
