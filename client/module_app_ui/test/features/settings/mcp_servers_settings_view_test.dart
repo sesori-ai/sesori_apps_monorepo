@@ -683,12 +683,17 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Open the sign-in page again"), findsNothing);
+    final reason = find.byKey(const Key("add-mcp-server-problem-key"));
+    expect(tester.getBottomLeft(reason).dy, lessThan(tester.getTopLeft(find.byKey(_key)).dy));
     await tester.enterText(find.byKey(_key), "made-up");
+    await tester.pumpAndSettle();
+    expect(reason, findsOneWidget, reason: "typing the key moves nothing");
 
     // Another address may be another server, which is asked again.
     await tester.enterText(find.byKey(_address), "https://other.example.com/mcp");
     await tester.pumpAndSettle();
     expect(find.byKey(_key), findsNothing);
+    expect(reason, findsNothing);
     await tapVisible(tester, key: _add);
     verify(
       () => adding.add(
