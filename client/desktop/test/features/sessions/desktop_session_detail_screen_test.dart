@@ -602,6 +602,7 @@ void main() {
                 final sideChat = SideChatCubit(
                   computer: const OnlyComputer(bridgeId: "bridge-a"),
                   repository: sideChats,
+                  drafts: inMemoryComposerDraftRepository(),
                   productAnalyticsService: MockProductAnalyticsService(),
                   sessionId: sessionId,
                   pluginId: pluginId,
