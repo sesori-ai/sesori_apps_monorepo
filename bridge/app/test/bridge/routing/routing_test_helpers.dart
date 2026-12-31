@@ -400,7 +400,7 @@ class FakeSessionRepository({
   Future<String?> historyMessageId({required String sessionId, required String promptId}) async => null;
 
   @override
-  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) => true;
+  bool modelLimitCovers({required String pluginId, required String? limitedModel, required String? modelId}) => true;
 
   @override
   bool isPluginEligible({required String pluginId}) => eligiblePluginIds.contains(pluginId);

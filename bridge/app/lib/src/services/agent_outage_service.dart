@@ -211,11 +211,12 @@ class AgentOutageService({
   /// Whether the limit of [limitedModel] covers the model of [agent]'s next
   /// turn, as its harness says. True without one, or with no model picked.
   Future<bool> _isCovered({required SesoriAgent agent, required String? limitedModel}) async {
-    if (limitedModel == null) return true;
     final session = await _sessions.getCatalogSession(sessionId: agent.sessionId);
-    final modelId = session?.promptDefaults?.model?.modelID;
-    return modelId == null ||
-        _sessions.modelLimitCovers(pluginId: agent.pluginId, limitedModel: limitedModel, modelId: modelId);
+    return _sessions.modelLimitCovers(
+      pluginId: agent.pluginId,
+      limitedModel: limitedModel,
+      modelId: session?.promptDefaults?.model?.modelID,
+    );
   }
 
   Future<SessionNotice> _outageNotice({required SesoriAgent agent, required AgentOutage outage}) async {

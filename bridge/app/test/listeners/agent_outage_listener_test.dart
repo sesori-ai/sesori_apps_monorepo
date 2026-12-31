@@ -1006,7 +1006,9 @@ final class _Sessions() implements SessionRepository {
   AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) => availability;
 
   @override
-  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+  bool modelLimitCovers({required String pluginId, required String? limitedModel, required String? modelId}) =>
+      limitedModel == null ||
+      modelId == null ||
       const ClaudePluginDescriptor().modelLimitCovers(limitedModel: limitedModel, modelId: modelId);
 
   @override

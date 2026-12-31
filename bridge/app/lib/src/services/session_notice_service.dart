@@ -198,6 +198,8 @@ class SessionNoticeService({
     // An idle ending a turn the agent replied in with no error after: the
     // harness works again.
     var cleanIdle = Completer<void>();
+    // The harness reported a used-up allowance.
+    var usageLimit = Completer<void>();
     // Whether the agent replied since the last error or idle. An idle uses
     // it up, so a harness that reports one turn's end twice counts it once.
     var replied = false;
@@ -218,6 +220,10 @@ class SessionNoticeService({
         (sourced) {
           if (_isAgentReply(event: sourced.event, sessionId: sessionId)) replied = true;
           if (_isError(event: sourced.event, sessionId: sessionId)) replied = false;
+          if (sourced.event case NormalizedQuotaInterruptionEvent(sessionId: final limited)
+              when limited == sessionId && !usageLimit.isCompleted) {
+            usageLimit.complete();
+          }
           if (idleSessionIdOf(event: sourced.event) == sessionId) {
             if (!idle.isCompleted) idle.complete();
             if (replied && !cleanIdle.isCompleted) cleanIdle.complete();
@@ -341,9 +347,15 @@ class SessionNoticeService({
                   "Session $sessionId's harness failed before its agent read a notice; it waits for a turn to end "
                   "well or a later notice",
                 );
-                final signal = Future.any([cleanIdle.future, retry.future]);
+                final signal = Future.any([cleanIdle.future, retry.future])..ignore();
                 if (reach == PluginSesoriPromptReach.failed) {
-                  await _signalOrOutOfUsage(sessionId: sessionId, signal: signal);
+                  // Nothing signals a usage reset, which the next attempt
+                  // awaits. The limit may be known by now, or another model's.
+                  while (!cleanIdle.isCompleted && !retry.isCompleted) {
+                    usageLimit = Completer<void>();
+                    if (await _isOutOfUsage(sessionId: sessionId)) break;
+                    await Future.any([signal, usageLimit.future]);
+                  }
                 } else {
                   await signal;
                 }
@@ -383,18 +395,6 @@ class SessionNoticeService({
   Future<void> _turnEnd({required String sessionId, required Completer<void> idle}) async {
     if (idle.isCompleted) return;
     if (await _sessions.getSessionQuietness(sessionId: sessionId) == SessionQuietness.working) await idle.future;
-  }
-
-  /// Completes at [signal], or once the agent of [sessionId] turns out to be
-  /// out of usage: nothing signals the reset, which the next attempt awaits.
-  Future<void> _signalOrOutOfUsage({required String sessionId, required Future<void> signal}) async {
-    var isSignalled = false;
-    final signalled = signal.then((_) => isSignalled = true)..ignore();
-    while (!isSignalled) {
-      final session = await _promptableSession(sessionId: sessionId);
-      if (session == null || await _outOfUsageFor(session: session) != null) return;
-      await signalled.timeout(_heldRecheck, onTimeout: () => false);
-    }
   }
 
   /// The place that holds back every later one in [line], if any.
@@ -623,20 +623,22 @@ class SessionNoticeService({
     return const _Sent();
   }
 
+  Future<bool> _isOutOfUsage({required String sessionId}) async {
+    final session = await _promptableSession(sessionId: sessionId);
+    return session != null && await _outOfUsageFor(session: session) != null;
+  }
+
   /// How long notices still wait for the used-up allowance of [session]'s
   /// agent, or null when one may go now: the allowance is back, it is another
   /// model's, or a try is due.
   Future<Duration?> _outOfUsageFor({required Session session}) async {
     final usedUp = await _outages.usedUp(sessionId: session.id);
-    final covers = switch ((usedUp?.limitedModel, session.promptDefaults?.model?.modelID)) {
-      (final limitedModel?, final modelId?) => _sessions.modelLimitCovers(
-        pluginId: session.pluginId,
-        limitedModel: limitedModel,
-        modelId: modelId,
-      ),
-      (null, _) || (_, null) => true,
-    };
-    if (usedUp == null || !covers) {
+    if (usedUp == null ||
+        !_sessions.modelLimitCovers(
+          pluginId: session.pluginId,
+          limitedModel: usedUp.limitedModel,
+          modelId: session.promptDefaults?.model?.modelID,
+        )) {
       _lastUsageTries.remove(session.id);
       return null;
     }

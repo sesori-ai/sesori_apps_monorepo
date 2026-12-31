@@ -2005,17 +2005,47 @@ void main() {
       });
     });
 
-    test("one its harness failed on, as the turn it waited in ran out, goes out after the reset too", () {
+    for (final isKnownBefore in [true, false]) {
+      test("one its harness failed on goes out after the reset too, limit known before that: $isKnownBefore", () {
+        run((async) {
+          final reach = Completer<PluginSesoriPromptReach>();
+          prompts.reaches.add(reach.future);
+          notify(summary: "First");
+          async.flushMicrotasks();
+          void runOut() {
+            usedUp(resetAt: reset);
+            events.usedUp(sessionId: "s1");
+            async.elapse(const Duration(seconds: 30));
+          }
+
+          if (isKnownBefore) runOut();
+          reach.complete(PluginSesoriPromptReach.failed);
+          async.elapse(const Duration(seconds: 30));
+          if (!isKnownBefore) runOut();
+          async.elapse(const Duration(hours: 1));
+          expect(sent(), ["First"]);
+          async.elapse(const Duration(hours: 3));
+          expect(sent(), ["First", "First"]);
+        });
+      });
+    }
+
+    test("another model's limit does not send a notice again that its harness failed on, a later own one does", () {
       run((async) {
-        final reach = Completer<PluginSesoriPromptReach>();
-        prompts.reaches.add(reach.future);
+        sessions.promptDefaults = const SessionPromptDefaults(
+          agent: null,
+          model: AgentModel(providerID: "anthropic", modelID: "sonnet", variant: null),
+          fastMode: false,
+        );
+        prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
         notify(summary: "First");
         async.flushMicrotasks();
-        reach.complete(PluginSesoriPromptReach.failed);
-        async.elapse(const Duration(seconds: 30));
-        usedUp(resetAt: reset);
+        usedUp(resetAt: reset, limitedModel: "opus");
+        events.usedUp(sessionId: "s1");
         async.elapse(const Duration(hours: 1));
         expect(sent(), ["First"]);
+        usedUp(resetAt: reset, limitedModel: "sonnet");
+        events.usedUp(sessionId: "s1");
         async.elapse(const Duration(hours: 3));
         expect(sent(), ["First", "First"]);
       });
@@ -2161,8 +2191,8 @@ final class _Outages() implements AgentOutageRepository {
 
 final class _Sessions() implements SessionRepository {
   @override
-  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
-      limitedModel == modelId;
+  bool modelLimitCovers({required String pluginId, required String? limitedModel, required String? modelId}) =>
+      limitedModel == null || modelId == null || limitedModel == modelId;
 
   /// Whether a harness may have what a failed send carried.
   bool mayHave = false;
@@ -2341,6 +2371,20 @@ final class _Events() implements SessionEventDispatcher {
     pluginId: "claude",
     generation: 1,
     event: NormalizedOtherEvent(event: BridgeSseSessionError(sessionID: sessionId)),
+    allowDuringStop: false,
+    terminalHandoffConsumed: null,
+  ));
+
+  void usedUp({required String sessionId}) => _controller.add((
+    pluginId: "claude",
+    generation: 1,
+    event: NormalizedQuotaInterruptionEvent(
+      sessionId: sessionId,
+      errorMessageId: "error",
+      observedAt: DateTime.utc(2026),
+      resetAt: null,
+      limitedModel: null,
+    ),
     allowDuringStop: false,
     terminalHandoffConsumed: null,
   ));
