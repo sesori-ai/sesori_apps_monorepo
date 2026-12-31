@@ -2645,9 +2645,9 @@ void main() {
           if (message.parts.single.type == PluginMessagePartType.tool) message.info.id: message.parts.single,
       };
       expect(tools["call-shell"]?.state.status, PluginToolStatus.error);
-      expect(tools["call-shell"]?.state.output, contains("early output"));
-      expect(tools["call-shell"]?.state.output, contains("middle output"));
-      expect(tools["call-shell"]?.state.output, contains("aborted by user after 1.0s"));
+      expect(tools["call-shell"]?.state.error, contains("early output"));
+      expect(tools["call-shell"]?.state.error, contains("middle output"));
+      expect(tools["call-shell"]?.state.error, contains("aborted by user after 1.0s"));
       expect(tools["call-completed"]?.state.status, PluginToolStatus.completed);
       expect(tools["call-aborted"]?.state.status, PluginToolStatus.error);
       expect(tools["call-legacy-completed"]?.state.status, PluginToolStatus.completed);

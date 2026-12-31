@@ -854,8 +854,9 @@ class CodexEventMapper({
   /// tool/exec/file-change item, so mobile renders the agent's actions (not
   /// just its prose). Mirrors the opencode plugin's tool-part mapping; the
   /// status vocabulary matches what the mobile `ToolPartWidget` renders
-  /// (`running`/`completed`/`error`). [output] is shown only when completed;
-  /// [error] (falling back to [output]) only when errored.
+  /// (`running`/`completed`/`error`). A failed tool without its own [error]
+  /// carries its [output] as the error, and only there: in both fields it
+  /// would show twice.
   List<BridgeSseEvent> _toolItemEvents({
     required String threadId,
     required String itemId,
@@ -869,6 +870,7 @@ class CodexEventMapper({
     required String? error,
     required String? sesoriTool,
   }) {
+    final failedWithoutError = error == null && status == PluginToolStatus.error;
     return [
       BridgeSseMessageUpdated(
         info: _assistantMessage(itemId: itemId, threadId: threadId, time: time),
@@ -883,8 +885,8 @@ class CodexEventMapper({
             status: status,
             title: title,
             shellCommand: shellCommand,
-            output: output,
-            error: error ?? (status == PluginToolStatus.error ? output : null),
+            output: failedWithoutError ? null : output,
+            error: failedWithoutError ? output : error,
             attachments: attachments,
           ),
           sesoriTool: sesoriTool,

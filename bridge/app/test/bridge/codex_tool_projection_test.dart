@@ -79,7 +79,7 @@ void main() {
           if (line == lines.last) {
             expect(state.status, failed ? ToolStatus.error : ToolStatus.completed);
             if (fixture.command != null) {
-              expect(state.output, contains("result"));
+              expect(state.output, failed ? isNull : contains("result"));
               expect(state.error, failed ? contains("result") : isNull);
             }
           }
@@ -125,7 +125,7 @@ void main() {
       final state = _project(tool: tool ?? fail("the command item was not observed"));
       expect(state.shellCommand, completed ? "echo updated" : "pwd");
       if (completed) {
-        expect(state.output, "result");
+        expect(state.output, isNull);
         expect(state.error, "result");
       }
     }

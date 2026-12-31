@@ -12,7 +12,8 @@ sub-agent parts.
   contract: stable identity, tool name, lifecycle status (pending, running,
   completed, error, plus a forward-compatible unknown), a bounded title naming
   what the tool touched, and attachments. Shell tools additionally carry the
-  explicit command and its bounded output or error. Ordinary non-shell tool
+  explicit command and its bounded output or error; a failed Codex command's
+  text shows once, as the error. Ordinary non-shell tool
   output snippets and errors stop at the bridge remapping boundary and never
   enter chat history or live client events.
 - The title is the tool's primary argument: Claude reads it from the tool input

@@ -1063,7 +1063,7 @@ void main() {
       final rawPart = (completed[1] as BridgeSseMessagePartUpdated).part;
       final latePart = (lateItem[1] as BridgeSseMessagePartUpdated).part;
       expect(rawPart.state.status, PluginToolStatus.error);
-      expect(rawPart.state.output, contains("Chunk ID: failed"));
+      expect(rawPart.state.error, contains("Chunk ID: failed"));
       expect(latePart.state.status, rawPart.state.status);
       expect(latePart.state.output, rawPart.state.output);
       expect(latePart.state.error, rawPart.state.error);
@@ -1183,7 +1183,7 @@ void main() {
       final part = (events[1] as BridgeSseMessagePartUpdated).part;
       expect(part.messageID, "call-aborted");
       expect(part.state.status, PluginToolStatus.error);
-      expect(part.state.output, contains("early output"));
+      expect(part.state.error, contains("early output"));
       rolloutLifecycle.clearRolloutTurn(threadId: "t-aborted");
     });
 
@@ -1270,7 +1270,7 @@ void main() {
 
       final part = (events[1] as BridgeSseMessagePartUpdated).part;
       expect(part.state.status, PluginToolStatus.error);
-      expect(part.state.output, "opaque executor output");
+      expect(part.state.output, isNull);
       expect(part.state.error, "opaque executor output");
       rolloutLifecycle.clearRolloutTurn(threadId: "t-structured");
     });
