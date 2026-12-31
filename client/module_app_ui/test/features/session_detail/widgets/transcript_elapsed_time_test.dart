@@ -1,4 +1,5 @@
 import "package:clock/clock.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -191,5 +192,52 @@ void main() {
 
       await tester.pumpWidget(_harness(child: const SizedBox()));
     });
+  });
+
+  _clockTestWidgets("large text wraps the words and the time and puts Stop under them", (tester) async {
+    tester.view.physicalSize = const Size(320, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final sinceMs = _nowMs(tester: tester) - 4325000;
+    Future<void> pumpRows({required double textScale}) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      await tester.pumpWidget(
+        _harness(
+          child: Column(
+            children: [
+              TranscriptWorkingRow(sinceMs: sinceMs, padding: EdgeInsets.zero),
+              TranscriptSubAgentsRow(count: 1, sinceMs: sinceMs),
+              TranscriptBackgroundCommandsRow(
+                commands: const [],
+                sinceMs: sinceMs,
+                stopping: false,
+                onStop: () {},
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final commandWords = find.text("0 commands running in the background · ");
+    await pumpRows(textScale: 1);
+    expect(tester.getRect(find.text("Stop")).left, greaterThan(tester.getRect(commandWords).right));
+
+    await pumpRows(textScale: 3.12);
+    expect(tester.takeException(), isNull);
+    for (final words in [
+      "Working… · ",
+      "1 sub-agent running in the background · ",
+      "You can keep chatting meanwhile.",
+    ]) {
+      expect(tester.renderObject<RenderParagraph>(find.text(words)).didExceedMaxLines, isFalse, reason: words);
+    }
+    for (final time in find.byType(TranscriptElapsedTime).evaluate()) {
+      expect(tester.getRect(find.byWidget(time.widget)).right, lessThanOrEqualTo(320));
+    }
+    expect(tester.getRect(find.text("Stop")).top, greaterThan(tester.getRect(commandWords).bottom));
+
+    await tester.pumpWidget(_harness(child: const SizedBox()));
   });
 }

@@ -199,24 +199,10 @@ class const TranscriptWorkingRow({
           Expanded(
             // The label replaces the ticking text for screen readers, so the
             // time is read as of this build instead of every second.
-            child: sinceMs == null
-                ? TranscriptLiveLabel(
-                    label: Text(working, style: style),
-                    semanticLabel: working,
-                  )
-                : TranscriptLiveLabel(
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      // In a narrow row "Working…" gives way and the time stays whole.
-                      children: [
-                        Flexible(
-                          child: Text("$working · ", style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        TranscriptElapsedTime(sinceMs: sinceMs, style: style),
-                      ],
-                    ),
-                    semanticLabel: "$working · ${_elapsed(loc: loc, sinceMs: sinceMs)}",
-                  ),
+            child: TranscriptLiveLabel(
+              label: _RunningLine(running: working, sinceMs: sinceMs, style: style),
+              semanticLabel: sinceMs == null ? working : "$working · ${_elapsed(loc: loc, sinceMs: sinceMs)}",
+            ),
           ),
         ],
       ),
@@ -227,6 +213,35 @@ class const TranscriptWorkingRow({
     loc: loc,
     duration: Duration(milliseconds: clock.now().millisecondsSinceEpoch - sinceMs),
   );
+}
+
+/// What runs and, with a known [sinceMs], for how long. One line, but large text
+/// leaves the words too little room beside the time, so there both wrap.
+class const _RunningLine({required final String running, required final int? sinceMs, required final TextStyle style})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final sinceMs = this.sinceMs;
+    if (context.hasLargeText) {
+      return Wrap(
+        children: [
+          Text(sinceMs == null ? running : "$running · ", style: style),
+          if (sinceMs != null) TranscriptElapsedTime(sinceMs: sinceMs, style: style),
+        ],
+      );
+    }
+    if (sinceMs == null) return Text(running, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      // In a narrow row the words give way and the time stays whole.
+      children: [
+        Flexible(
+          child: Text("$running · ", style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        TranscriptElapsedTime(sinceMs: sinceMs, style: style),
+      ],
+    );
+  }
 }
 
 /// The live row while only sub-agents work: a spinner, as on the composer's
@@ -266,23 +281,12 @@ class const TranscriptSubAgentsRow({super.key, required final int count, require
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (sinceMs == null)
-                    Text(running, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)
-                  else
-                    Row(
-                      // In a narrow row the count gives way and the time stays whole.
-                      children: [
-                        Flexible(
-                          child: Text("$running · ", style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        TranscriptElapsedTime(sinceMs: sinceMs, style: style),
-                      ],
-                    ),
+                  _RunningLine(running: running, sinceMs: sinceMs, style: style),
                   Text(
                     keepChatting,
                     style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: context.hasLargeText ? null : 1,
+                    overflow: context.hasLargeText ? null : TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -327,6 +331,17 @@ class const TranscriptBackgroundCommandsRow({
       for (final command in commands.take(_shownCommands)) ?command.command,
     ];
     final onStop = this.onStop;
+    final stop = onStop == null
+        ? null
+        : PregoButtonsSolid(
+            label: loc.transcriptBackgroundCommandsStop,
+            hierarchy: PregoButtonsSolidHierarchy.secondary,
+            size: PregoButtonsSolidSize.sm,
+            isLoading: stopping,
+            onPressed: onStop,
+          );
+    // Beside large text the button would leave the words too narrow a column.
+    final stopsBelow = context.hasLargeText;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -338,42 +353,28 @@ class const TranscriptBackgroundCommandsRow({
           ),
           SizedBox(width: prego.spacing.md),
           Expanded(
-            // The label replaces the ticking text for screen readers, so the
-            // time is read as of this build instead of every second.
-            child: Semantics(
-              label: [firstLine, ...shown].join("\n"),
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (sinceMs == null)
-                    Text(running, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)
-                  else
-                    Row(
-                      // In a narrow row the count gives way and the time stays whole.
-                      children: [
-                        Flexible(
-                          child: Text("$running · ", style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        TranscriptElapsedTime(sinceMs: sinceMs, style: style),
-                      ],
-                    ),
-                  for (final text in shown)
-                    Text(text, style: commandStyle, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
-                ],
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The label replaces the ticking text for screen readers, so the
+                // time is read as of this build instead of every second.
+                Semantics(
+                  label: [firstLine, ...shown].join("\n"),
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _RunningLine(running: running, sinceMs: sinceMs, style: style),
+                      for (final text in shown)
+                        Text(text, style: commandStyle, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
+                    ],
+                  ),
+                ),
+                if (stop != null && stopsBelow) ...[SizedBox(height: prego.spacing.sm), stop],
+              ],
             ),
           ),
-          if (onStop != null) ...[
-            SizedBox(width: prego.spacing.sm),
-            PregoButtonsSolid(
-              label: loc.transcriptBackgroundCommandsStop,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.sm,
-              isLoading: stopping,
-              onPressed: onStop,
-            ),
-          ],
+          if (stop != null && !stopsBelow) ...[SizedBox(width: prego.spacing.sm), stop],
         ],
       ),
     );

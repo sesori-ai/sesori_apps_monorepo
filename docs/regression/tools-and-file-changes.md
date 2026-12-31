@@ -248,6 +248,8 @@ sub-agent parts.
   a still terminal glyph, “1 command running in the background · 1h 42m”
   ticking from the earliest command's start (no time when none is known), and
   under it up to three commands, one muted monospace line each, ellipsized.
+  At large text sizes the words of this row, of the sub-agents row and of
+  “Working…” wrap and the time follows them, with Stop under the words.
   A prompt on its way, or the wake-up turn a command's end opens, brings
   “Working…” back as usual. Where the harness can stop a command, a Stop
   button on the row stops every stoppable command the row lists (all of
