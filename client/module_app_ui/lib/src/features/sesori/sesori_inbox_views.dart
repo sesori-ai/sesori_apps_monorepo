@@ -851,8 +851,6 @@ class _InboxRowState() extends State<_InboxRow> {
     if (!_unreadBackground || approval != null) return marked;
     return Material(
       color: prego.colors.bgSurface2.withValues(alpha: emphasis),
-      borderRadius: BorderRadius.circular(PregoRadius.md),
-      clipBehavior: Clip.antiAlias,
       child: marked,
     );
   }
