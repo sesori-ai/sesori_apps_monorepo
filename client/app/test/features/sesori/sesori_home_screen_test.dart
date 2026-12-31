@@ -13,6 +13,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
     show
         AppLocalizations,
+        InboxItemRouteSettings,
         BridgeInstall,
         ConnectionBanner,
         HomeComputerButton,
@@ -1301,11 +1302,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SesoriTodoDetail), findsOneWidget);
       expect(find.text("This To-do is already closed."), findsNothing);
-      verify(() => home.setInboxItemOpen(itemId: "mx", isOpen: true)).called(1);
-
-      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-      await tester.pumpAndSettle();
-      verify(() => home.setInboxItemOpen(itemId: "mx", isOpen: false)).called(1);
+      expect(
+        ModalRoute.settingsOf(tester.element(find.byType(SesoriTodoDetail))),
+        isA<InboxItemRouteSettings>().having((route) => route.itemId, "itemId", "mx"),
+      );
     });
 
     for (final (name, found, note, opens) in [

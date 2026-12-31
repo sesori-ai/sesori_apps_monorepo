@@ -208,4 +208,28 @@ void main() {
       expect(routeSource.isRouteCovered, isFalse);
     });
   }
+
+  testWidgets("names the open Inbox item only while nothing covers it", (tester) async {
+    await pumpRouter(tester);
+    router.go("/sessions/p1/s1");
+    await tester.pumpAndSettle();
+    expect(routeSource.inboxItemInFront, isNull);
+
+    showDialog<void>(
+      context: tester.element(find.text("session detail")),
+      routeSettings: const InboxItemRouteSettings(itemId: "td_1"),
+      builder: (_) => const Text("to-do"),
+    );
+    await tester.pumpAndSettle();
+    expect(routeSource.inboxItemInFront, "td_1");
+    expect(routeSource.isRouteCovered, isTrue);
+
+    showDialog<void>(context: tester.element(find.text("to-do")), builder: (_) => const Text("editor"));
+    await tester.pumpAndSettle();
+    expect(routeSource.inboxItemInFront, isNull);
+
+    Navigator.of(tester.element(find.text("editor"))).pop();
+    await tester.pumpAndSettle();
+    expect(routeSource.inboxItemInFront, "td_1");
+  });
 }

@@ -19,6 +19,9 @@ class _FakeRouteSource({required AppRouteDef? initialRoute}) implements RouteSou
   @override
   bool get isRouteCovered => false;
 
+  @override
+  String? get inboxItemInFront => null;
+
   void emit({required AppRouteDef? route}) => routes.add(route);
 
   Future<void> dispose() => routes.close();

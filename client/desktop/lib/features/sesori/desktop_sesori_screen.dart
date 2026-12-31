@@ -626,6 +626,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
         context: context,
         createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
         createFilePreviewCubit: widget.panelContent.createFilePreviewCubit,
+        pageId: page.page.id,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openDesktopExternalLink,

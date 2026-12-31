@@ -58,6 +58,7 @@ void main() {
     late RecordingSelectedComputerService selectedComputerService;
     late MockSesoriProfileService profileService;
     late BehaviorSubject<SesoriComputerState> computer;
+    late StreamController<void> loads;
     late MockAgentsRepository agentsRepository;
     late SesoriChatService chatService;
     late InboxItemOpenService inboxItems;
@@ -75,6 +76,8 @@ void main() {
       computer = BehaviorSubject.seeded(_currentComputerReady);
       profileService = MockSesoriProfileService();
       when(() => profileService.computer).thenAnswer((_) => computer.stream);
+      loads = StreamController.broadcast();
+      when(() => profileService.loads).thenAnswer((_) => loads.stream);
       when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
       agentsRepository = MockAgentsRepository();
       chatService = SesoriChatService(profileService: profileService, routeSource: routeSource);
@@ -115,6 +118,7 @@ void main() {
       await pushMessagingSource.dispose();
       await localNotificationClient.dispose();
       await computer.close();
+      await loads.close();
     });
 
     group("an agent's notification", () {
@@ -370,7 +374,10 @@ void main() {
 
       test("of a profile added while the app was away opens once the profiles are loaded again", () async {
         computer.add(_currentComputerWithoutWork);
-        when(() => profileService.refresh()).thenAnswer((_) async => computer.add(_currentComputerReady));
+        when(() => profileService.refresh()).thenAnswer((_) async {
+          computer.add(_currentComputerReady);
+          loads.add(null);
+        });
         selectOpens();
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
@@ -380,26 +387,32 @@ void main() {
         expect(inboxItems.ready.value?.item, work);
       });
 
-      test("of a profile that is gone is left to the open one", () async {
+      test("of a profile that is gone is left to the open one once the profiles loaded", () async {
         when(() => profileService.refresh()).thenAnswer((_) async {});
         const gone = NotificationOpenInboxItem(kind: SesoriInboxItemKind.page, itemId: "p", profileId: "gone");
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current", item: gone));
         await pumpEventQueue();
 
+        // The profiles couldn't be loaded, so it isn't known to be gone yet.
+        verify(() => profileService.refresh()).called(1);
+        expect(inboxItems.ready.value, isNull);
+
+        loads.add(null);
+        await pumpEventQueue();
         verifyNever(() => profileService.select(profileId: any(named: "profileId")));
         expect(inboxItems.ready.value?.item, gone);
       });
 
-      test("already in front stays as it is, and one under another opens again", () async {
-        inboxItems.setOpen(itemId: "todo-1", isOpen: true);
+      test("already in front stays as it is, and one covered opens again", () async {
+        routeSource.inboxItemInFront = "todo-1";
         await dispatcher.start();
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
         await pumpEventQueue();
         expect(routeDispatcher.popupDismissals, 0);
         expect(routeDispatcher.replacedStacks, isEmpty);
 
-        inboxItems.setOpen(itemId: "page-1", isOpen: true);
+        routeSource.inboxItemInFront = null;
         pushMessagingSource.emitOpen(request(bridgeId: "br_current"));
         await pumpEventQueue();
         expect(routeDispatcher.replacedStacks, hasLength(1));
@@ -802,6 +815,9 @@ class FakeRouteSource() implements RouteSource {
 
   @override
   bool get isRouteCovered => false;
+
+  @override
+  String? inboxItemInFront;
 
   final BehaviorSubject<AppRouteDef?> _currentRoute = BehaviorSubject.seeded(null);
 

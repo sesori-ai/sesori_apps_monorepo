@@ -149,7 +149,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   when needed, closes the menus and sheets over the home, shows the Inbox tab and opens the item over it once the Inbox
   has loaded anew. Until then, also after a cold start or offline, the home and then the Inbox show their own spinner or
   Retry. A newer tap, another tab, profile or computer, or opening something else drops the item. One already in front
-  stays as it is, with the note being written. A question page of another item stays open under the new one.
+  stays as it is, with the note being written; one under another sheet or page, such as the report editor, opens again.
+  A question page of another item stays open under the new one. While the profiles can't load, an item of a profile the
+  app doesn't know yet waits for the next load instead of being called gone.
   - One that no longer waits opens read-only under a line: "This page is already answered.", "This page is already
     closed." (rejected or withdrawn), "This To-do is already closed.", "This approval is already answered." or "Sesori is
     already working on this.". It is also found among the older settled items not loaded yet.

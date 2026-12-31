@@ -852,17 +852,16 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   /// once it closes, so what the user answered there moves on.
   void _openPage({required SesoriInboxPage page}) {
     final inbox = context.read<InboxCubit>();
-    _home.setInboxItemOpen(itemId: page.page.id, isOpen: true);
     unawaited(
       showInboxQuestionPage(
         context: context,
         createCubit: () => _createPageCubit(pageId: page.page.id),
         createFilePreviewCubit: _createFilePreviewCubit,
+        pageId: page.page.id,
         title: page.page.title,
         source: page.forAgent?.name,
         openExternalLink: openExternalLink,
       ).then((_) {
-        _home.setInboxItemOpen(itemId: page.page.id, isOpen: false);
         if (!inbox.isClosed) unawaited(inbox.refresh());
       }),
     );
@@ -887,7 +886,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   /// Shows [todo] in a sheet; [knownClosed] as [SesoriTodoDetail.knownClosed].
   void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
-    _home.setInboxItemOpen(itemId: todo.id, isOpen: true);
     unawaited(
       showSesoriTodo(
         context: context,
@@ -898,7 +896,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         createMcpSignInCubit: _createMcpSignInCubit,
         openIssueReportEditor: _openIssueReportEditor,
         openSender: _openSender,
-      ).then((_) => _home.setInboxItemOpen(itemId: todo.id, isOpen: false)),
+      ),
     );
   }
 

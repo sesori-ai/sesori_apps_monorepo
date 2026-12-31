@@ -40,6 +40,9 @@ Future<T?> showPregoModal<T>({
   bool isDismissible = true,
   PregoBottomSheetBodySize bodySize = PregoBottomSheetBodySize.natural,
   PregoModalWidth width = PregoModalWidth.regular,
+
+  /// Names the route for code that looks at what is open.
+  RouteSettings? routeSettings,
 }) {
   // ignore: no_slop_linter/avoid_interaction_mode_reads, the adaptive presenter, a sheet on touch and a dialog under a pointer
   return switch (PregoInteractionScope.of(context)) {
@@ -49,11 +52,12 @@ Future<T?> showPregoModal<T>({
       builder: builder,
       isDismissible: isDismissible,
       bodySize: bodySize,
+      routeSettings: routeSettings,
     ),
     PregoInteractionMode.pointer => _showDialogFrame<T>(
       context: context,
       isDismissible: isDismissible,
-      routeSettings: null,
+      routeSettings: routeSettings,
       builder: (dialogContext) => _PregoDialogFrame(
         title: title,
         subtitle: null,

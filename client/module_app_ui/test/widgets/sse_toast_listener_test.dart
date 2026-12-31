@@ -23,6 +23,9 @@ class _EmptyRouteSource() implements RouteSource {
   @override
   bool get isRouteCovered => false;
 
+  @override
+  String? get inboxItemInFront => null;
+
   Future<void> dispose() => _route.close();
 }
 

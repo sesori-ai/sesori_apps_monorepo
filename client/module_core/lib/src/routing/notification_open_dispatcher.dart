@@ -147,7 +147,7 @@ class NotificationOpenDispatcher({
     if (request.target case final NotificationOpenInboxItem item) {
       if (dispatch != _dispatches) return;
       // Already in front: opening it again would cut off what the user does there.
-      if (_inboxItemOpenService.isInFront(itemId: item.itemId)) return;
+      if (_routeSource.inboxItemInFront == item.itemId) return;
       // The home opens it once Sesori there and its Inbox have loaded.
       _inboxItemOpenService.request(item: item, bridgeId: computerId);
       _routeDispatcher.dismissPopups();

@@ -73,11 +73,6 @@ class SesoriHomeCubit({
   /// Forgets the item still to open: the person moved on.
   void dropInboxItem() => _inboxItemOpenService.drop();
 
-  /// Tells whether the page or To-do [itemId] is on screen, so a tap on its
-  /// notification leaves it alone.
-  void setInboxItemOpen({required String itemId, required bool isOpen}) =>
-      _inboxItemOpenService.setOpen(itemId: itemId, isOpen: isOpen);
-
   /// Loads Sesori's state on the computer again, such as after a failed load
   /// or once harness settings close.
   Future<void> refresh() => _profileService.refresh();

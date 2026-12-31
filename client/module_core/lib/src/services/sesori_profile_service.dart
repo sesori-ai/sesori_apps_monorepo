@@ -38,6 +38,7 @@ class SesoriProfileService({
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _eventsSubscription;
 
+  final StreamController<void> _loads = StreamController.broadcast();
   final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
   /// The profile chosen on each computer in this run, by bridge id.
@@ -108,6 +109,10 @@ class SesoriProfileService({
   /// as when the connection dropped first, once a later load lists it and
   /// opens it, with the attempt it belongs to.
   Stream<SesoriKeptProfileAdd> get keptProfileAdds => _keptAdds.stream;
+
+  /// Fires after every load that a computer answered, also when nothing
+  /// changed and [computer] stays as it was.
+  Stream<void> get loads => _loads.stream;
 
   /// Loads Sesori again from the connected computer, e.g. to retry a failed
   /// load. Does nothing while no Sesori-capable computer is connected.
@@ -316,6 +321,7 @@ class SesoriProfileService({
       switch (await _repository.loadState()) {
         case SuccessResponse(:final data):
           await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
+          if (generation == _generation && !_loads.isClosed) _loads.add(null);
         case ErrorResponse(:final error):
           logw("Failed to load Sesori from bridge $bridgeId", error);
           if (generation != _generation) return;
@@ -414,6 +420,7 @@ class SesoriProfileService({
     await _computer.close();
     await _selection.close();
     await _keptAdds.close();
+    await _loads.close();
   }
 }
 

@@ -13,6 +13,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../../platform/external_link_opener.dart";
+import "../../../platform/go_router_route_source.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
 import "../file_preview/file_preview_screen.dart";
@@ -65,6 +66,7 @@ Future<void> showQuestionPage({
   };
   return _pushQuestionPage(
     context: context,
+    routeSettings: null,
     content: ({required close, required leave}) => scope.around(
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {
         close();
@@ -107,11 +109,13 @@ Future<void> showInboxQuestionPage({
   required BuildContext context,
   required PendingPageCubit Function() createCubit,
   required FilePreviewCubitFactory createFilePreviewCubit,
+  required String pageId,
   required String title,
   required String? source,
   required ExternalLinkOpener openExternalLink,
 }) => _pushQuestionPage(
   context: context,
+  routeSettings: InboxItemRouteSettings(itemId: pageId),
   content: ({required close, required leave}) => BlocProvider(
     create: (_) => createCubit(),
     // The route's own context, so a blocked link's alert and a file's preview
@@ -168,6 +172,7 @@ MarkdownTapLinkCallback buildPageLinkTapHandler({
 /// opened, such as a file preview.
 Future<void> _pushQuestionPage({
   required BuildContext context,
+  required RouteSettings? routeSettings,
   required Widget Function({required VoidCallback close, required VoidCallback leave}) content,
 }) {
   final reducedMotion = context.isReducedMotion;
@@ -183,6 +188,7 @@ Future<void> _pushQuestionPage({
   }
 
   route = PageRouteBuilder<void>(
+    settings: routeSettings,
     // The screen below stays drawn: the wide overlay shows it around the page.
     opaque: false,
     transitionDuration: reducedMotion ? Duration.zero : _openDuration,

@@ -3,6 +3,9 @@ import "package:go_router/go_router.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
+/// Names the route that shows the question page or To-do [itemId].
+class const InboxItemRouteSettings({required final String itemId}) extends RouteSettings;
+
 /// Surface-neutral [RouteSource] backed by a product shell's [GoRouter].
 ///
 /// Product shells own their route tables and register a thin lifecycle adapter
@@ -31,20 +34,30 @@ class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) i
   String? get currentLocation => _currentLocation(_routerDelegate.currentConfiguration);
 
   @override
-  bool get isRouteCovered => [
+  bool get isRouteCovered =>
+      // The router builds its own routes from a [Page]; sheets and dialogs have none.
+      _topRouteSettings.any((route) => route is! Page && route.name != sessionRequestSheet.name);
+
+  @override
+  String? get inboxItemInFront => switch (_topRouteSettings.where((route) => route is! Page).firstOrNull) {
+    InboxItemRouteSettings(:final itemId) => itemId,
+    _ => null,
+  };
+
+  /// What shows on top in the root navigator, then in a shell under it.
+  Iterable<RouteSettings> get _topRouteSettings => [
     _routerDelegate.navigatorKey,
     if (_routerDelegate.currentConfiguration.matches.lastOrNull case ShellRouteMatch(:final navigatorKey)) navigatorKey,
-  ].any(_showsPageOutsideRouter);
+  ].map(_topSettingsOf).nonNulls;
 
-  /// The router builds its own routes from a [Page]; sheets and dialogs have none.
-  static bool _showsPageOutsideRouter(GlobalKey<NavigatorState> navigatorKey) {
-    var isOutside = false;
+  static RouteSettings? _topSettingsOf(GlobalKey<NavigatorState> navigatorKey) {
+    RouteSettings? settings;
     // Only looks at the top route: true at once pops nothing.
     navigatorKey.currentState?.popUntil((route) {
-      isOutside = route.settings is! Page && route.settings.name != sessionRequestSheet.name;
+      settings = route.settings;
       return true;
     });
-    return isOutside;
+    return settings;
   }
 
   Future<void> dispose() async {

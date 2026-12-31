@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
+import "../../platform/go_router_route_source.dart";
 import "../../widgets/markdown_styles.dart";
 import "../issue_report/issue_report_editor_view.dart";
 import "../mcp/mcp_sign_in_sheet.dart";
@@ -910,6 +911,7 @@ Future<void> showSesoriTodo({
     context: context,
     title: _todoTitle(todo: todo, loc: context.loc),
     bodySize: PregoBottomSheetBodySize.seventyPercent,
+    routeSettings: InboxItemRouteSettings(itemId: todo.id),
     builder: (_) => BlocProvider.value(
       value: cubit,
       child: SingleChildScrollView(

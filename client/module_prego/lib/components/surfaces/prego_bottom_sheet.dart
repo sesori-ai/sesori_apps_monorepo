@@ -242,6 +242,9 @@ Future<T?> showPregoBottomSheet<T>({
   bool isDismissible = true,
   bool showCloseButton = true,
   PregoBottomSheetBodySize bodySize = PregoBottomSheetBodySize.natural,
+
+  /// Names the route for code that looks at what is open.
+  RouteSettings? routeSettings,
 }) {
   // Capture the real status-bar inset here, from the presenting context: the
   // modal route strips the top padding from the sheet's own MediaQuery, so the
@@ -256,6 +259,7 @@ Future<T?> showPregoBottomSheet<T>({
     // The sheet caps itself just below the status bar, so no route SafeArea.
     useSafeArea: false,
     isDismissible: isDismissible,
+    routeSettings: routeSettings,
     // Keep swipe-down consistent with the scrim: a non-dismissible sheet must
     // not be drag-dismissable either (enableDrag defaults to true otherwise).
     enableDrag: isDismissible,
