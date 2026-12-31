@@ -3006,7 +3006,7 @@ class _PromptInputState() extends State<PromptInput> {
   TextStyle _rowTextStyle(BuildContext context) {
     final style = context.prego.textTheme.textMd.regular;
     final lineHeight = MediaQuery.textScalerOf(context).lineHeightOf(style: style);
-    return lineHeight > _actionButtonSize ? style.copyWith(height: 1.2) : style;
+    return lineHeight > _actionButtonSize ? style.copyWith(height: 1.3) : style;
   }
 
   /// The row of the buttons in every layout: as tall as they are, or as the
