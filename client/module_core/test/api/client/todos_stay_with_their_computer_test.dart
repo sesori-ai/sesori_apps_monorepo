@@ -42,6 +42,12 @@ SesoriInbox _inboxWith({required List<SesoriInboxTodo> todos}) => SesoriInbox(
   handedOverTodos: null,
 );
 
+SesoriComputerState _ready({required String bridgeId}) => SesoriComputerState.ready(
+  bridgeId: bridgeId,
+  sesori: const SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+  openProfile: mainProfile,
+);
+
 /// What is on screen can still be acted on while the app moves to another
 /// computer: it reaches its own computer or none.
 void main() {
@@ -66,11 +72,7 @@ void main() {
       computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: todos).toJson());
       final profiles = MockSesoriProfileService();
       shown = BehaviorSubject<SesoriComputerState>.seeded(
-        SesoriComputerState.ready(
-          bridgeId: bridgeId,
-          sesori: const SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
-          openProfile: mainProfile,
-        ),
+        _ready(bridgeId: bridgeId),
       );
       addTearDown(shown.close);
       when(() => profiles.computer).thenAnswer((_) => shown);
@@ -137,11 +139,7 @@ void main() {
       test("$name is not sent there once its lists show either", () async {
         computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: const []).toJson());
         shown.add(
-          const SesoriComputerState.ready(
-            bridgeId: "b",
-            sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
-            openProfile: mainProfile,
-          ),
+          _ready(bridgeId: "b"),
         );
         await pumpEventQueue();
         expect(inbox.state, isA<InboxLoaded>().having((state) => state.openTodos, "To-dos", isEmpty));
@@ -151,6 +149,32 @@ void main() {
 
         expect(computers.changes, {"a": isEmpty, "b": isEmpty});
         expect(notes.get(todoId: "dns"), "done it");
+      });
+    }
+
+    for (final (name, answer, onB)
+        in <(String, FutureOr<({int status, Map<String, dynamic> body})> Function(), Matcher)>[
+          ("fails", () => (status: 500, body: const <String, dynamic>{}), isA<InboxLoadFailed>()),
+          ("never answers", () => Completer<({int status, Map<String, dynamic> body})>().future, isA<InboxLoading>()),
+        ]) {
+      test("a To-do can't be acted on at once on another computer whose inbox $name, and comes back", () async {
+        computers.answers["GET /inbox"] = answer;
+        shown.add(const SesoriComputerState.pending());
+        await pumpEventQueue(times: 1);
+        expect(inbox.state, isA<InboxLoading>());
+
+        shown.add(_ready(bridgeId: "b"));
+        await pumpEventQueue();
+        expect(inbox.state, onB);
+        expect(await inbox.markDone(todoId: "dns", note: "done it"), TodoOutcomeResult.failed);
+        expect(computers.changes, {"a": isEmpty, "b": isEmpty});
+
+        computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: [_todo]).toJson());
+        computers.switchToA();
+        shown.add(_ready(bridgeId: "a"));
+        await pumpEventQueue();
+        expect(inbox.state, isA<InboxLoaded>().having((state) => state.todoById(id: "dns"), "the To-do", isNotNull));
+        expect(inbox.todoNote(todoId: "dns"), "done it");
       });
     }
 
