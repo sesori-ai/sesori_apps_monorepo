@@ -41,6 +41,7 @@ const _textFirstPointer = (
 const List<_Screen> _screens = [
   (name: "390", width: 390, textScale: 1, direction: TextDirection.ltr),
   (name: "320 2x", width: 320, textScale: 2, direction: TextDirection.ltr),
+  (name: "390 at the largest text", width: 390, textScale: 3.12, direction: TextDirection.ltr),
   (name: "390 RTL", width: 390, textScale: 1, direction: TextDirection.rtl),
   (name: "320 2x RTL", width: 320, textScale: 2, direction: TextDirection.rtl),
 ];
@@ -215,6 +216,8 @@ void main() {
         for (final name in shared) {
           expect(typing[name], resting[name], reason: name);
         }
+        // At every text size the buttons keep their gap to the bottom.
+        expect(resting["send"]?.bottom, (resting["composer"]?.bottom ?? 0) - PregoSpacing.md - PregoSpacing.sm);
       });
     }
   }
@@ -233,6 +236,7 @@ void main() {
 
       expect(fromEdge(control: rects["options"], atStart: true), 12);
       expect(fromEdge(control: rects["send"], atStart: false), 12);
+      expect(rects["send"]?.center.dy, rects["options"]?.center.dy);
     });
   }
 
