@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
@@ -14,6 +15,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginSesoriPromptReach;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/agent_outage_repository.dart";
 import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/models/prompt_acceptance.dart";
@@ -40,7 +42,8 @@ import "session_prompt_service.dart";
 /// The notice is a bridge prompt marked [PromptStampNotice], so it shows as a
 /// Sesori row with its summary, plus its detail when it carries one. It never stops the agent's work or cuts
 /// across input the user has not given; [SessionNoticeTiming] says whether it
-/// may join a running turn. This service keeps nothing across a bridge restart;
+/// may join a running turn. While its agent is out of usage a notice waits.
+/// This service keeps nothing across a bridge restart;
 /// an outbox that must survive one, such as the agent messages, stores its
 /// items itself and delivers them again at startup. Logs
 /// carry the session id and the reason, never the notice text.
@@ -54,6 +57,7 @@ class SessionNoticeService({
   required final SesoriAgentRepository _agents,
   required final SessionMutationDispatcher _mutations,
   required final SessionAbortService _aborts,
+  required final AgentOutageRepository _outages,
 }) {
   /// Per session, the deliveries whose send a harness deferred, oldest first,
   /// and every delivery that came after one: they go out in this order, the
@@ -65,6 +69,11 @@ class SessionNoticeService({
   /// ends well or a retry reaches the agent, and one refused because of a
   /// process an earlier bridge left, until that is gone.
   final Map<String, List<_Place>> _lines = {};
+
+  /// Per session whose allowance is used up with no known reset, when a
+  /// waiting notice was last let through as a try, or the first one began to
+  /// wait. In memory only: a restart begins a new [_usageTryInterval].
+  final Map<String, DateTime> _lastUsageTries = {};
 
   final StreamController<SessionNoticeReach> _reaches = StreamController.broadcast();
 
@@ -194,6 +203,7 @@ class SessionNoticeService({
     var replied = false;
     final place = _Place(
       isOpeningNotice: isOpeningNotice,
+      isForAgent: _agents.isPivotSession(sessionId: sessionId),
       wake: () {
         if (!idle.isCompleted) idle.complete();
       },
@@ -276,7 +286,9 @@ class SessionNoticeService({
             _reaches.add(SessionNoticeReached(sessionId: sessionId));
             return SessionNoticeOutcome.sent;
           case _Skipped():
-            Log.i("Skipped a notice for session $sessionId: it was archived or deleted while it waited");
+            Log.i(
+              "Skipped a notice for session $sessionId: it was archived, deleted or left by its agent while it waited",
+            );
             return SessionNoticeOutcome.skippedInactive;
           case _NothingToSend():
             return SessionNoticeOutcome.nothingToSend;
@@ -426,10 +438,17 @@ class SessionNoticeService({
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return const _Skipped();
+    // Its agent moved to another session, as one out of usage may.
+    if (place.isForAgent && !_agents.isPivotSession(sessionId: sessionId)) return const _Skipped();
     // A paused agent starts no turn, so a notice such as a pull request
     // update waits for its resume.
     // ponytail: rechecks once a minute and is lost on a bridge restart, like every wait here.
     if (await _agents.isPausedSession(sessionId: sessionId)) return const _Waiting(atMost: _heldRecheck);
+    if (await _outOfUsageFor(session: session) case final left?) {
+      // In line, so that what waits goes out in the order it came.
+      if (!isOpeningNotice) _waitBehind(sessionId: sessionId, place: place);
+      return _Waiting(atMost: left < _heldRecheck ? left : _heldRecheck);
+    }
     final opening = _lines[sessionId]?.where((other) => other.isOpeningNotice).firstOrNull;
     if (isOpeningNotice) {
       // Another delivery's harness took it or put it off, and that one goes on.
@@ -492,6 +511,8 @@ class SessionNoticeService({
       _queueBehind(sessionId: sessionId, place: place, isOpeningNotice: isOpeningNotice);
       return const _Waiting(atMost: null);
     }
+    // While the allowance has no known reset, this is a try: the next waits.
+    if (_lastUsageTries.containsKey(sessionId)) _lastUsageTries[sessionId] = clock.now();
     final promptId = SessionPromptService.generatePromptId();
     final Future<PromptAcceptance> send;
     // Null when a Stop overtook the send.
@@ -585,6 +606,34 @@ class SessionNoticeService({
     return const _Sent();
   }
 
+  /// How long notices still wait for the used-up allowance of [session]'s
+  /// agent, or null when one may go now: the allowance is back, it is another
+  /// model's, or a try is due.
+  Future<Duration?> _outOfUsageFor({required Session session}) async {
+    final usedUp = await _outages.usedUp(sessionId: session.id);
+    final covers = switch ((usedUp?.limitedModel, session.promptDefaults?.model?.modelID)) {
+      (final limitedModel?, final modelId?) => _sessions.modelLimitCovers(
+        pluginId: session.pluginId,
+        limitedModel: limitedModel,
+        modelId: modelId,
+      ),
+      (null, _) || (_, null) => true,
+    };
+    if (usedUp == null || !covers) {
+      _lastUsageTries.remove(session.id);
+      return null;
+    }
+    final DateTime until;
+    if (usedUp.resetAt case final resetAt?) {
+      _lastUsageTries.remove(session.id);
+      until = resetAt.add(_usageResetMargin);
+    } else {
+      until = _lastUsageTries.putIfAbsent(session.id, clock.now).add(_usageTryInterval);
+    }
+    final left = until.difference(clock.now());
+    return left > Duration.zero ? left : null;
+  }
+
   /// What became of a [send] a Stop overtook. One the harness took counts as
   /// read when it gives no answer on that, as without a Stop; one it did not
   /// take goes out again.
@@ -652,6 +701,13 @@ class SessionNoticeService({
   }
 
   static const _heldRecheck = Duration(minutes: 1);
+
+  /// How long after the reset notices still wait: a harness asked too early
+  /// may name the next day's reset. Shorter than what a "Continue." waits, so
+  /// that finds the turn a notice started and isn't sent too.
+  static const _usageResetMargin = Duration(minutes: 1);
+
+  static const _usageTryInterval = Duration(minutes: 30);
 
   /// How long a notice may hold back later ones once its turn came. A harness
   /// usually confirms one it took at the agent's next tool call. A longer tool
@@ -810,7 +866,13 @@ final class _StoredDelivery() {
 }
 
 /// A delivery's place in its session's line; [wake] makes it try again now.
-final class _Place({required final bool isOpeningNotice, required final void Function() wake}) {
+final class _Place({
+  required final bool isOpeningNotice,
+
+  /// Whether the session was Sesori's or an agent's when the delivery began.
+  required final bool isForAgent,
+  required final void Function() wake,
+}) {
   /// Whether [SessionNoticeService._holdLimit] has passed since its turn came,
   /// so later notices no longer wait for it.
   bool isOverdue = false;

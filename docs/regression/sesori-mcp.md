@@ -562,14 +562,26 @@ own, because there a session given one breaks the profile's own servers
     reset or on another login, or a used-up allowance after a plain failure, is a new outage. The notices are kept
     notices, so one that Sesori's harness can't take now goes out once it can, after a restart too, and in order: it can
     then tell of an outage that is over, followed by the "works again". Until that minute is over the outage is only in
-    memory, and `list_agents` and `message_agent` don't show it. A bridge that ends within it tells nothing; the next
+    memory, and `list_agents` doesn't show it. A bridge that ends within it tells nothing; the next
     failed turn does, or the next good one for a lost "works again".
   - Only Claude Code, Pi and Codex say that an allowance is used up, Codex without the reset time; a failed turn on any
     other harness is told as failed. Logs name no account and no message; a database error is
     logged without its values.
-  - `list_agents` shows each agent's login and its outage. `message_agent` to an agent out of usage still sends the
-    message at once and says that it waits in the conversation, and whether another message is needed after the reset.
-    Both go by the reset time once it passed.
+  - `list_agents` shows each agent's login and its outage. `message_agent` to an agent out of usage says that the
+    message waits and goes out by itself, from the failed turn on. Both go by the reset time once it passed.
+- While an agent, or Sesori itself, is out of usage, every notice, duty and message from Sesori or an agent waits from
+  the failed turn on. What the user types in the chat is never held.
+  - They go out in the order they came one minute after the reset. That is before a "Continue." would, so the turn they
+    start is the only one. After a switch to another account, or to a model the limit doesn't cover, they go out within
+    a minute. After a move to another harness, the new conversation gets what is stored; nothing starts a turn in the
+    old one.
+  - With no known reset, one waiting notice goes out every 30 minutes as a try, and the rest within about two minutes of
+    a turn that ended well. A bridge restart begins a new 30 minutes.
+  - After a plain error nothing is held, nor for an agent on a model the limit doesn't cover.
+  - Stored notices, messages, work-list changes and answers survive a bridge restart and go out once each; between these
+    kinds the order can then differ. Known limits: a "learned a skill" or "added MCP server" notice is kept nowhere, so
+    a restart loses it, and so is a duty's own notice, whose item stays on the work list. An outage of less than a
+    minute is not stored, so after a restart within it the first notice finds it out again.
   - When Sesori itself is out of usage, the user's phone gets one push, "Sesori: out of usage until 20:20", per outage,
     with no To-do. An agent's outage never goes to the phone. A push that failed to send is tried after the next failed
     turn.

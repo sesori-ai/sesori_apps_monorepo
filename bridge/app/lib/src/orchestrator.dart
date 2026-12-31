@@ -1138,6 +1138,7 @@ class Orchestrator({
       clock: clock,
     );
     final agentApprovalRepository = AgentApprovalRepository(random: Random.secure());
+    final agentOutageRepository = AgentOutageRepository(dao: sesoriToolRecordDao, clock: clock);
     final sessionNoticeService = SessionNoticeService(
       sessions: sessionRepository,
       operations: sessionOperationDispatcher,
@@ -1148,6 +1149,7 @@ class Orchestrator({
       agents: _sesoriAgents,
       mutations: sessionMutationDispatcher,
       aborts: sessionAbortService,
+      outages: agentOutageRepository,
     );
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final unreachableAgentService = UnreachableAgentService(
@@ -1570,7 +1572,7 @@ class Orchestrator({
     final addedToolService = AddedToolService(agents: _sesoriAgents, servers: addedMcpServerService);
     final agentOutageService = AgentOutageService(
       agents: _sesoriAgents,
-      outages: AgentOutageRepository(dao: sesoriToolRecordDao, clock: clock),
+      outages: agentOutageRepository,
       sessions: sessionRepository,
       views: sessionViews,
       accounts: harnessAccountService,

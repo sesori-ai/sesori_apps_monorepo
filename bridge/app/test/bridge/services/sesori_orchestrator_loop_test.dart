@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/listeners/sesori_delivery_listener.dart";
+import "package:sesori_bridge/src/repositories/agent_outage_repository.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/prompt_acceptance.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -74,6 +75,10 @@ void main() {
       agents: agents,
       mutations: _Mutations(),
       aborts: _Aborts(),
+      outages: AgentOutageRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
     );
     return SesoriMessageService(
       agents: agents,

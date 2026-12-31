@@ -7,7 +7,9 @@ import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dar
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/agent_outage_repository.dart";
 import "package:sesori_bridge/src/repositories/kept_notice_repository.dart";
+import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/models/kept_notice.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
@@ -73,6 +75,7 @@ void main() {
   late RetiredSessionAgents agents;
   late _Mutations mutations;
   late _Aborts aborts;
+  late _Outages outages;
   late SessionOperationDispatcher operations;
   late SessionNoticeService service;
 
@@ -85,6 +88,7 @@ void main() {
     agents = RetiredSessionAgents();
     mutations = _Mutations();
     aborts = _Aborts();
+    outages = _Outages();
     operations = SessionOperationDispatcher(sessionRepository: sessions);
     addTearDown(operations.dispose);
     service = SessionNoticeService(
@@ -97,6 +101,7 @@ void main() {
       agents: agents,
       mutations: mutations,
       aborts: aborts,
+      outages: outages,
     );
   });
 
@@ -117,6 +122,7 @@ void main() {
       agents: agents,
       mutations: mutations,
       aborts: aborts,
+      outages: outages,
     );
   }
 
@@ -952,6 +958,7 @@ void main() {
         agents: agents,
         mutations: mutations,
         aborts: aborts,
+        outages: outages,
       );
       expect(await deliver(), SessionNoticeOutcome.sent);
       expect(prompts.sent, hasLength(1));
@@ -1884,6 +1891,163 @@ void main() {
     expect(prompts.sent, hasLength(3));
   });
 
+  group("while its agent is out of usage", () {
+    // On this computer's clock, as a harness reports a reset.
+    final start = DateTime.utc(2026, 12, 31, 18);
+    final reset = start.add(const Duration(hours: 2));
+
+    void run(void Function(FakeAsync async) body) => fakeAsync((async) {
+      buildInFakeZone();
+      body(async);
+    }, initialTime: start);
+
+    void notify({
+      required String summary,
+      String sessionId = "s1",
+      SessionNoticeTiming timing = SessionNoticeTiming.derived,
+    }) => unawaited(
+      service.deliver(
+        sessionId: sessionId,
+        timing: timing,
+        build: () => SessionNotice(summary: summary, guidance: "Fixture", reference: null, detail: null),
+        onSent: null,
+      ),
+    );
+
+    List<String> sent() => [
+      for (final prompt in prompts.sent)
+        for (final summary in ["First", "Second", "Third", "Fourth"])
+          if (prompt.text.contains(summary)) summary,
+    ];
+
+    void usedUp({required DateTime? resetAt, String? limitedModel}) =>
+        outages.bySession["s1"] = AgentOutageUsedUp(resetAt: resetAt, limitedModel: limitedModel);
+
+    test("everything waits until just after the reset, then goes out in order ahead of a Continue.", () {
+      run((async) {
+        usedUp(resetAt: reset);
+        notify(summary: "First");
+        async.elapse(const Duration(seconds: 20));
+        notify(summary: "Second", timing: SessionNoticeTiming.afterTurn);
+        async.elapse(const Duration(seconds: 25));
+        notify(summary: "Third");
+        async.elapse(reset.difference(clock.now()));
+        expect(sent(), isEmpty);
+        async.elapse(const Duration(seconds: 59));
+        expect(sent(), isEmpty, reason: "a harness asked too early would name tomorrow's reset");
+        async.elapse(const Duration(seconds: 1));
+        // A "Continue." comes two minutes after the reset at the earliest.
+        expect(sent(), ["First", "Second", "Third"]);
+      });
+    });
+
+    test("they go out in order within a minute once the agent is on another account", () {
+      run((async) {
+        usedUp(resetAt: reset);
+        notify(summary: "First");
+        async.elapse(const Duration(seconds: 40));
+        notify(summary: "Second");
+        async.elapse(const Duration(minutes: 5));
+        expect(sent(), isEmpty);
+        outages.bySession.clear();
+        async.elapse(const Duration(minutes: 1));
+        expect(sent(), ["First", "Second"]);
+      });
+    });
+
+    test("with no known reset one goes out every 30 minutes, and the rest once it works", () {
+      run((async) {
+        usedUp(resetAt: null);
+        for (final summary in ["First", "Second", "Third", "Fourth"]) {
+          notify(summary: summary);
+          async.elapse(const Duration(seconds: 1));
+        }
+        async.elapse(const Duration(minutes: 29));
+        expect(sent(), isEmpty);
+        async.elapse(const Duration(minutes: 2));
+        expect(sent(), ["First"]);
+        async.elapse(const Duration(minutes: 28));
+        expect(sent(), ["First"]);
+        async.elapse(const Duration(minutes: 2));
+        expect(sent(), ["First", "Second"]);
+        outages.bySession.clear();
+        async.elapse(const Duration(minutes: 1));
+        expect(sent(), ["First", "Second", "Third", "Fourth"]);
+      });
+    });
+
+    test("a used-up model holds only an agent that uses it", () {
+      run((async) {
+        usedUp(resetAt: reset, limitedModel: "opus");
+        SessionPromptDefaults on(String modelId) => SessionPromptDefaults(
+          agent: null,
+          model: AgentModel(providerID: "anthropic", modelID: modelId, variant: null),
+          fastMode: false,
+        );
+        sessions.promptDefaults = on("opus");
+        notify(summary: "First");
+        async.elapse(const Duration(minutes: 5));
+        expect(sent(), isEmpty);
+        sessions.promptDefaults = on("sonnet");
+        async.elapse(const Duration(minutes: 1));
+        expect(sent(), ["First"]);
+      });
+    });
+
+    test("another agent's notices go out", () {
+      run((async) {
+        sessions.known.add("s2");
+        usedUp(resetAt: reset);
+        notify(summary: "First");
+        notify(summary: "Second", sessionId: "s2");
+        async.flushMicrotasks();
+        expect(sent(), ["Second"]);
+      });
+    });
+
+    test("a kept notice waits across a bridge restart and goes out once", () {
+      final db = createTestDatabase();
+      addTearDown(db.close);
+      run((async) {
+        usedUp(resetAt: reset);
+        final before = testKeptNotices(notices: service, database: db);
+        unawaited(
+          before.deliver(
+            sessionId: "s1",
+            timing: SessionNoticeTiming.derived,
+            kind: KeptNoticeKind.page,
+            notice: const SessionNotice(summary: "First", guidance: "Fixture", reference: null, detail: null),
+            secretId: null,
+          ),
+        );
+        async.elapse(const Duration(minutes: 5));
+        unawaited(events.close());
+        async.elapse(const Duration(minutes: 5));
+        expect(sent(), isEmpty);
+
+        buildInFakeZone();
+        unawaited(testKeptNotices(notices: service, database: db).resumePending());
+        async.elapse(const Duration(hours: 1));
+        expect(sent(), isEmpty);
+        async.elapse(const Duration(hours: 5));
+        expect(sent(), ["First"]);
+      });
+    });
+
+    test("what waits for a session its agent moved away from never starts a turn there", () {
+      run((async) {
+        agents.pivotSessionIds.add("s1");
+        usedUp(resetAt: reset);
+        notify(summary: "First");
+        async.elapse(const Duration(minutes: 5));
+        agents.pivotSessionIds.remove("s1");
+        outages.bySession.clear();
+        async.elapse(const Duration(hours: 3));
+        expect(sent(), isEmpty);
+      });
+    });
+  });
+
   test("the build runs only once the session is quiet, right before the send, and onSent right after", () async {
     sessions.quietness = SessionQuietness.awaitingUser;
     final steps = <String>[];
@@ -1955,7 +2119,21 @@ Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, re
   );
 }
 
+final class _Outages() implements AgentOutageRepository {
+  final Map<String, AgentOutageUsedUp> bySession = {};
+
+  @override
+  Future<AgentOutageUsedUp?> usedUp({required String sessionId}) async => bySession[sessionId];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 final class _Sessions() implements SessionRepository {
+  @override
+  bool modelLimitCovers({required String pluginId, required String limitedModel, required String modelId}) =>
+      limitedModel == modelId;
+
   /// Whether a harness may have what a failed send carried.
   bool mayHave = false;
 

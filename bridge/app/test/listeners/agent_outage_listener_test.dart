@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/listeners/agent_outage_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/repositories/agent_outage_repository.dart";
+import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/harness_start_blocker.dart";
 import "package:sesori_bridge/src/repositories/models/normalized_bridge_event.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -547,7 +548,9 @@ void main() {
             async: async,
             future: bridge.service.messageWaits(agent: seo),
           ),
-          startsWith("SEO is out of Fable usage until 20:20. Your message still goes into its conversation now"),
+          startsWith(
+            "SEO is out of Fable usage until 20:20. Your message waits and goes out by itself after the reset",
+          ),
         );
       });
     });
@@ -768,6 +771,57 @@ void main() {
     });
   });
 
+  test("what waits for a used-up allowance knows it from the failure on, and after a restart", () {
+    run((async, bridge) {
+      DateTime? until({required _Bridge of, String sessionId = "SEO"}) => resultOf(
+        async: async,
+        future: of.outages.usedUp(sessionId: sessionId),
+      )?.resetAt?.toLocal();
+
+      bridge.turn(usedUpUntil: () => _today);
+      expect(until(of: bridge), _today, reason: "a minute before Sesori is told");
+      async.elapse(AgentOutageService.settleAfter);
+      unawaited(bridge.listener.dispose());
+      final restarted = startBridge();
+      expect(until(of: restarted), _today);
+      restarted.turn();
+      async.elapse(AgentOutageService.settleAfter);
+      expect(until(of: restarted), null, reason: "it works again");
+
+      // Sesori's own counts even when the push that tells of it failed.
+      push.outcome = const PushNotDelivered(reason: PushUndeliveredReason.pushError);
+      restarted.turn(sessionId: "Sesori", usedUpUntil: () => _today);
+      async.elapse(AgentOutageService.settleAfter);
+      expect(until(of: restarted, sessionId: "Sesori"), _today);
+      restarted.turn(sessionId: "Sesori");
+      async.elapse(AgentOutageService.settleAfter);
+      expect(until(of: restarted, sessionId: "Sesori"), null);
+    });
+  });
+
+  test("a plain error, a stopped turn and a move hold nothing", () {
+    run((async, bridge) {
+      AgentOutageUsedUp? usedUp() => resultOf(
+        async: async,
+        future: bridge.outages.usedUp(sessionId: "SEO"),
+      );
+
+      bridge.turn(usedUpUntil: () => null);
+      bridge.stop();
+      expect(usedUp(), null);
+      bridge.turn(usedUpUntil: () => null);
+      bridge.turn(fails: true);
+      async.elapse(AgentOutageService.settleAfter);
+      expect(told(), ["SEO's last turn failed"]);
+      expect(usedUp(), null);
+      bridge.turn(usedUpUntil: () => null);
+      expect(usedUp(), isNotNull);
+      unawaited(bridge.service.forget(sessionId: "SEO"));
+      async.flushMicrotasks();
+      expect(usedUp(), null);
+    });
+  });
+
   test("a harness that can't continue by itself is told with its reset, and to be messaged after it", () {
     sessions.availability = AutoContinuationAvailability.unavailable;
     run((async, bridge) {
@@ -783,7 +837,7 @@ void main() {
           async: async,
           future: bridge.service.messageWaits(agent: seo),
         ),
-        endsWith("It does not continue by itself, so send SEO one short message then."),
+        endsWith("Your message waits and goes out by itself after the reset, so don't send it again."),
       );
     });
   });
@@ -798,24 +852,14 @@ void main() {
         async: async,
         future: bridge.service.messageWaits(agent: seo),
       );
-      const stays =
-          "Your message still goes into its conversation now and waits there: SEO can't act on it before the allowance "
-          "is back.";
-
       expect((outage(), message()), (null, null));
       bridge.turn(usedUpUntil: () => _today);
       async.elapse(AgentOutageService.settleAfter);
       expect(outage(), "out of usage until 20:20");
       expect(
         message(),
-        "SEO is out of usage until 20:20. $stays It continues by itself after the reset, so don't send the message "
+        "SEO is out of usage until 20:20. Your message waits and goes out by itself after the reset, so don't send it "
         "again.",
-      );
-      views.continues = false;
-      expect(
-        message(),
-        "SEO is out of usage until 20:20. $stays Continuing after a reset is turned off in Settings › Check-ins, so "
-        "send SEO one short message after it.",
       );
       async.elapse(const Duration(hours: 3));
       expect((outage(), message()), (null, null), reason: "the reset has passed");
@@ -824,8 +868,8 @@ void main() {
       async.elapse(AgentOutageService.settleAfter);
       expect(
         message(),
-        "SEO is out of usage, reset time unknown. $stays It does not continue by itself, so send SEO one short message "
-        "then.",
+        "SEO is out of usage, reset time unknown. Your message waits and goes out by itself once SEO works again; "
+        "until then, one waiting notice is tried every 30 minutes. Don't send it again.",
       );
 
       bridge.turn();
@@ -851,12 +895,13 @@ class _Bridge({
   final _Accounts accounts = _Accounts();
   final _Plugins plugins = _Plugins();
   late final KeptNoticeService kept = testKeptNotices(notices: _notices, database: _db);
+  late final AgentOutageRepository outages = AgentOutageRepository(
+    dao: SesoriToolRecordDao(database: _db),
+    clock: clock,
+  );
   late final AgentOutageService service = AgentOutageService(
     agents: _agents,
-    outages: AgentOutageRepository(
-      dao: SesoriToolRecordDao(database: _db),
-      clock: clock,
-    ),
+    outages: outages,
     sessions: _sessions,
     views: _views,
     accounts: accounts,
