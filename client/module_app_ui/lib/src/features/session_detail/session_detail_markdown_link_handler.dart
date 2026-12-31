@@ -30,7 +30,8 @@ MarkdownTapLinkCallback buildSessionDetailMarkdownLinkTapHandler({required Build
       openFileLink(
         context: context,
         open: () => context.read<SessionDetailCubit>().openFileReference(raw: href),
-        showPreview: ({required reference}) => showFilePreview(context: context, reference: reference),
+        showPreview: ({required reference, required computer}) =>
+            showFilePreview(context: context, reference: reference),
         cantOpenReason: null,
       ),
     );
@@ -51,7 +52,7 @@ bool _isWebOrMailLink({required String href}) {
 Future<void> openFileLink({
   required BuildContext context,
   required Future<FileReferenceOpenOutcome?> Function() open,
-  required Future<void> Function({required FileReference reference}) showPreview,
+  required Future<void> Function({required FileReference reference, required OnlyComputer computer}) showPreview,
   required String? cantOpenReason,
 }) async {
   final outcome = await open();
@@ -61,7 +62,7 @@ Future<void> openFileLink({
       showLinkCantOpen(context: context, reason: cantOpenReason);
     case FileReferenceOpenedLocally():
       return;
-    case FileReferenceNeedsPreview(:final reference):
-      await showPreview(reference: reference);
+    case FileReferenceNeedsPreview(:final reference, :final computer):
+      await showPreview(reference: reference, computer: computer);
   }
 }

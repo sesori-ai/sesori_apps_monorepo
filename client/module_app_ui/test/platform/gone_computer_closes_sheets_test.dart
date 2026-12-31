@@ -114,7 +114,7 @@ void main() {
         context: home,
         todo: _todo,
         openExternalLink: ({required url, required mode}) async => true,
-        createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+        createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
         knownClosed: false,
         createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
         createMcpServerSetupCubit: ({required todoId}) => throw UnimplementedError(),

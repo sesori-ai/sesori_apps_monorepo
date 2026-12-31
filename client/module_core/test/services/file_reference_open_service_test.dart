@@ -49,23 +49,43 @@ void main() {
   test("opens a file on this computer in its default app", () async {
     when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
 
-    final outcome = await service(localBridgeId: "br_here").open(reference: _reference);
+    final outcome = await service(localBridgeId: "br_here").open(
+      computer: const OnlyComputer(bridgeId: "br_here"),
+      reference: _reference,
+    );
 
     expect(outcome, isA<FileReferenceOpenedLocally>());
     verify(() => launcher.launch(Uri.file("/work/repo/lib/main.dart"), mode: UrlLaunchMode.externalApp)).called(1);
   });
 
   test("asks for the preview when the bridge is on another computer", () async {
-    final outcome = await service(localBridgeId: "br_elsewhere").open(reference: _reference);
+    final outcome = await service(localBridgeId: "br_elsewhere").open(
+      computer: const OnlyComputer(bridgeId: "br_here"),
+      reference: _reference,
+    );
 
     expect(outcome, isA<FileReferenceNeedsPreview>());
     verifyNever(() => launcher.launch(any(), mode: any(named: "mode")));
   });
 
-  test("asks for the preview when no bridge is connected", () async {
-    when(() => connection.activeConfig).thenReturn(null);
+  test("a file of another computer than the connected one is previewed from there", () async {
+    final outcome = await service(localBridgeId: "br_here").open(
+      computer: const OnlyComputer(bridgeId: "br_elsewhere"),
+      reference: _reference,
+    );
 
-    final outcome = await service(localBridgeId: "br_here").open(reference: _reference);
+    expect(
+      outcome,
+      isA<FileReferenceNeedsPreview>().having((outcome) => outcome.computer.bridgeId, "computer", "br_elsewhere"),
+    );
+    verifyNever(() => launcher.launch(any(), mode: any(named: "mode")));
+  });
+
+  test("asks for the preview when the file's computer is not known", () async {
+    final outcome = await service(localBridgeId: "br_here").open(
+      computer: const OnlyComputer(bridgeId: null),
+      reference: _reference,
+    );
 
     expect(outcome, isA<FileReferenceNeedsPreview>());
   });
@@ -73,12 +93,24 @@ void main() {
   test("falls back to the preview when the default app does not open", () async {
     when(() => launcher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => false);
 
-    expect(await service(localBridgeId: "br_here").open(reference: _reference), isA<FileReferenceNeedsPreview>());
+    expect(
+      await service(localBridgeId: "br_here").open(
+        computer: const OnlyComputer(bridgeId: "br_here"),
+        reference: _reference,
+      ),
+      isA<FileReferenceNeedsPreview>(),
+    );
   });
 
   test("falls back to the preview when the launcher throws", () async {
     when(() => launcher.launch(any(), mode: any(named: "mode"))).thenThrow(StateError("no handler"));
 
-    expect(await service(localBridgeId: "br_here").open(reference: _reference), isA<FileReferenceNeedsPreview>());
+    expect(
+      await service(localBridgeId: "br_here").open(
+        computer: const OnlyComputer(bridgeId: "br_here"),
+        reference: _reference,
+      ),
+      isA<FileReferenceNeedsPreview>(),
+    );
   });
 }

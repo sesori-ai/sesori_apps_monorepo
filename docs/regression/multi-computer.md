@@ -120,8 +120,10 @@ area documents linked below own the detail.
 - **Requests stay with their computer.** What the user starts on a screen is for the computer the screen was opened
   for. That computer is taken when the action starts, before any confirmation, wait or sign-in retry, and the app sends
   the request only while it works on it. Otherwise nothing is sent and the action's usual failure shows. This holds
-  for settings and harness actions, secrets, MCP servers, connectors, profiles, a new chat and its first message, and
-  answers to a question page. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
+  for settings and harness actions, secrets, MCP servers, connectors, profiles, a new chat and its first message,
+  answers to a question page, everything done to a To-do, and pausing an agent, removing its worktrees or changing what
+  it runs on. A file link opens the file of the computer its text is from: in the default app when that is this
+  computer, else in the preview. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
 - **An open question page shows only on its computer.** Once the app is on another computer, a question page still
   open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
   with its picks and texts, or offers to try again when it can't be read.

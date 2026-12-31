@@ -38,6 +38,7 @@ const _connected = ConnectionStatus.connected(
 );
 
 const _agentDraft = IssueReportFromAgent(
+  computer: OnlyComputer(bridgeId: "bridge-a"),
   todoId: "todo-1",
   title: "Draft title",
   description: "Draft description",
@@ -267,11 +268,21 @@ void main() {
       test("settles the To-do once the report was sent", () async {
         when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
         when(
-          () => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome),
+          () => inboxRepository.settleTodo(
+            computer: any(named: "computer"),
+            todoId: "todo-1",
+            outcome: sentOutcome,
+          ),
         ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
 
         expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSent>());
-        verify(() => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome)).called(1);
+        verify(
+          () => inboxRepository.settleTodo(
+            computer: any(named: "computer"),
+            todoId: "todo-1",
+            outcome: sentOutcome,
+          ),
+        ).called(1);
         final reported = verify(
           () => analytics.logEvent(
             event: captureAny(named: "event"),
@@ -284,7 +295,11 @@ void main() {
       test("still counts as sent when the To-do cannot settle", () async {
         when(() => repository.submit(request: any(named: "request"))).thenAnswer((_) async {});
         when(
-          () => inboxRepository.settleTodo(todoId: "todo-1", outcome: sentOutcome),
+          () => inboxRepository.settleTodo(
+            computer: any(named: "computer"),
+            todoId: "todo-1",
+            outcome: sentOutcome,
+          ),
         ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
 
         expect(await service.send(origin: _agentDraft, request: request), isA<IssueReportSent>());

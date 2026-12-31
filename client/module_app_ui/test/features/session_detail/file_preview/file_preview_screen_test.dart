@@ -237,7 +237,12 @@ void main() {
     final sessionCubit = _MockSessionDetailCubit();
     when(
       () => sessionCubit.openFileReference(raw: "lib/main.dart:2"),
-    ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+    ).thenAnswer(
+      (_) async => const FileReferenceNeedsPreview(
+        computer: OnlyComputer(bridgeId: "bridge-a"),
+        reference: reference,
+      ),
+    );
     final repository = _MockFilePreviewRepository();
     when(
       () => repository.load(
@@ -543,8 +548,10 @@ void main() {
     Future<void> openImage(WidgetTester tester, {required FilePreviewResult content}) async {
       final sessionCubit = _MockSessionDetailCubit();
       when(() => sessionCubit.openFileReference(raw: "/repo/shot.png")).thenAnswer(
-        (_) async =>
-            const FileReferenceNeedsPreview(reference: FileReference(absolutePath: "/repo/shot.png", line: null)),
+        (_) async => const FileReferenceNeedsPreview(
+          computer: OnlyComputer(bridgeId: "bridge-a"),
+          reference: FileReference(absolutePath: "/repo/shot.png", line: null),
+        ),
       );
       final repository = _MockFilePreviewRepository();
       when(

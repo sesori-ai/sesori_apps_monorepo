@@ -204,7 +204,7 @@ class const _MobileSessionDetailBody({
         sessionId: sessionId,
       ),
       createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
-        computer: getIt<ConnectionService>().currentComputer,
+        computer: context.read<SessionDetailCubit>().computer,
         repository: getIt<FilePreviewRepository>(),
         largeFiles: getIt<LargeFileLoadService>(),
         videos: getIt<VideoStreamService>(),

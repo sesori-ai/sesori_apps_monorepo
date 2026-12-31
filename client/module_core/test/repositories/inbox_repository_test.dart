@@ -300,10 +300,19 @@ void main() {
 
   test("marks an item read or unread through the bridge's read route", () async {
     const request = SetInboxItemReadRequest(kind: SesoriInboxItemKind.page, id: "p1", read: false);
-    when(() => api.setItemRead(request: request))
-        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => api.setItemRead(
+        computer: any(named: "computer"),
+        request: request,
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     expect(
-      await repository.setRead(kind: SesoriInboxItemKind.page, id: "p1", read: false),
+      await repository.setRead(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        kind: SesoriInboxItemKind.page,
+        id: "p1",
+        read: false,
+      ),
       ApiResponse.success(const SuccessEmptyResponse()),
     );
   });
@@ -315,10 +324,19 @@ void main() {
       id: "t1",
       until: until.millisecondsSinceEpoch,
     );
-    when(() => api.snoozeItem(request: request))
-        .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
+    when(
+      () => api.snoozeItem(
+        computer: any(named: "computer"),
+        request: request,
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
     expect(
-      await repository.snooze(kind: SesoriInboxItemKind.todo, id: "t1", until: until.toLocal()),
+      await repository.snooze(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        kind: SesoriInboxItemKind.todo,
+        id: "t1",
+        until: until.toLocal(),
+      ),
       ApiResponse.success(const SuccessEmptyResponse()),
     );
   });

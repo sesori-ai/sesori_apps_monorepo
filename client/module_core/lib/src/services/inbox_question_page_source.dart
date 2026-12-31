@@ -62,7 +62,9 @@ class InboxQuestionPageSource({
         ),
         tracksRead: _,
       ):
-        if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
+        if (await _repository.openPage(computer: computer, pageId: pageId) case ErrorResponse(:final error)) {
+          throw error;
+        }
         // Opening freezes the page, so load it again: an agent may have added
         // questions since the load above.
         final SesoriInboxPage? opened;
@@ -89,7 +91,7 @@ class InboxQuestionPageSource({
             tracksRead: true,
           )
           when !_revisions.containsKey(unread):
-        if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) {
+        if (await _repository.openPage(computer: computer, pageId: pageId) case ErrorResponse(:final error)) {
           logw("Could not mark question page $pageId read", error);
         }
       case _:

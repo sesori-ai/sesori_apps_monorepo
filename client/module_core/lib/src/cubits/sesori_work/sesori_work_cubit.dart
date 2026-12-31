@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
@@ -30,6 +31,9 @@ class SesoriWorkCubit({
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _workSubscription;
+
+  /// The computer [_sesori] is on.
+  OnlyComputer? _computer;
 
   /// The open profile's Sesori, or null while there is none to load.
   SesoriOrchestratorSummary? _sesori;
@@ -135,6 +139,7 @@ class SesoriWorkCubit({
     };
     if (sesori != null && sesori.agentId == _sesori?.agentId) return;
     _sesori = sesori;
+    if (computer case SesoriComputerReady(:final bridgeId)) _computer = OnlyComputer(bridgeId: bridgeId);
     // A load still on its way belongs to the Sesori that left.
     _loads++;
     emit(next);
@@ -152,9 +157,10 @@ class SesoriWorkCubit({
   /// False when the load failed while a list kept showing.
   Future<bool> _load() async {
     final sesori = _sesori;
-    if (sesori == null) return true;
+    final computer = _computer;
+    if (sesori == null || computer == null) return true;
     final load = ++_loads;
-    final work = await _agentsRepository.loadWork(agentId: sesori.agentId);
+    final work = await _agentsRepository.loadWork(computer: computer, agentId: sesori.agentId);
     if (isClosed || load != _loads) return true;
     switch (work) {
       case SuccessResponse(data: final work):

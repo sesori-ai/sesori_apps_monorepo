@@ -19,32 +19,37 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
     computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<SesoriWorkList>> getWork({required String agentId}) => _client.get(
+  Future<ApiResponse<SesoriWorkList>> getWork({required OnlyComputer computer, required String agentId}) => _client.get(
     "${_agentPath(agentId: agentId)}/work",
     fromJson: SesoriWorkList.fromJson,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<SesoriAgentSkills>> getSkills({required String agentId}) => _client.get(
-    "${_agentPath(agentId: agentId)}/skills",
-    fromJson: SesoriAgentSkills.fromJson,
-    computer: const ConnectedComputer(),
-  );
+  Future<ApiResponse<SesoriAgentSkills>> getSkills({required OnlyComputer computer, required String agentId}) =>
+      _client.get(
+        "${_agentPath(agentId: agentId)}/skills",
+        fromJson: SesoriAgentSkills.fromJson,
+        computer: computer,
+      );
 
-  Future<ApiResponse<SesoriAgentWorktreeList>> getWorktrees({required String agentId}) => _client.get(
+  Future<ApiResponse<SesoriAgentWorktreeList>> getWorktrees({
+    required OnlyComputer computer,
+    required String agentId,
+  }) => _client.get(
     "${_agentPath(agentId: agentId)}/worktrees",
     fromJson: SesoriAgentWorktreeList.fromJson,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   Future<ApiResponse<SesoriAgentWorktreeRemoval>> removeWorktree({
+    required OnlyComputer computer,
     required String agentId,
     required String worktreeId,
   }) => _client.post(
     "${_agentPath(agentId: agentId)}/worktrees/remove",
     fromJson: SesoriAgentWorktreeRemoval.fromJson,
     body: RemoveAgentWorktreeRequest(worktreeId: worktreeId),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   Future<ApiResponse<SesoriSkillList>> listSkills({required String profileId}) => _client.get(
@@ -54,29 +59,35 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
     computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<SesoriAgentSummary>> pauseAgent({required String agentId}) => _client.post(
-    "${_agentPath(agentId: agentId)}/pause",
-    fromJson: SesoriAgentSummary.fromJson,
-    body: null,
-    computer: const ConnectedComputer(),
-  );
-
-  Future<ApiResponse<SesoriAgentSummary>> resumeAgent({required String agentId}) => _client.post(
-    "${_agentPath(agentId: agentId)}/resume",
-    fromJson: SesoriAgentSummary.fromJson,
-    body: null,
-    computer: const ConnectedComputer(),
-  );
-
-  Future<ApiResponse<SessionPromptDefaults>> setAgentModel({required String agentId, required AgentModel model}) =>
+  Future<ApiResponse<SesoriAgentSummary>> pauseAgent({required OnlyComputer computer, required String agentId}) =>
       _client.post(
-        "${_agentPath(agentId: agentId)}/model",
-        fromJson: SessionPromptDefaults.fromJson,
-        body: SetAgentModelRequest(model: model),
-        computer: const ConnectedComputer(),
+        "${_agentPath(agentId: agentId)}/pause",
+        fromJson: SesoriAgentSummary.fromJson,
+        body: null,
+        computer: computer,
       );
 
+  Future<ApiResponse<SesoriAgentSummary>> resumeAgent({required OnlyComputer computer, required String agentId}) =>
+      _client.post(
+        "${_agentPath(agentId: agentId)}/resume",
+        fromJson: SesoriAgentSummary.fromJson,
+        body: null,
+        computer: computer,
+      );
+
+  Future<ApiResponse<SessionPromptDefaults>> setAgentModel({
+    required OnlyComputer computer,
+    required String agentId,
+    required AgentModel model,
+  }) => _client.post(
+    "${_agentPath(agentId: agentId)}/model",
+    fromJson: SessionPromptDefaults.fromJson,
+    body: SetAgentModelRequest(model: model),
+    computer: computer,
+  );
+
   Future<ApiResponse<SesoriAgentSummary>> setAgentHarness({
+    required OnlyComputer computer,
     required String agentId,
     required String pluginId,
     required AgentModel? model,
@@ -86,14 +97,18 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
     fromJson: SesoriAgentSummary.fromJson,
     body: SetAgentHarnessRequest(pluginId: pluginId, model: model, accountId: accountId),
     timeout: _harnessMoveTimeout,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<Session>> setAgentAccount({required String agentId, required String? accountId}) => _client.post(
+  Future<ApiResponse<Session>> setAgentAccount({
+    required OnlyComputer computer,
+    required String agentId,
+    required String? accountId,
+  }) => _client.post(
     "${_agentPath(agentId: agentId)}/account",
     fromJson: Session.fromJson,
     body: SetAgentAccountRequest(accountId: accountId),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";

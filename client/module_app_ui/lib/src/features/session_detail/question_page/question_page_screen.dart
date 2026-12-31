@@ -111,7 +111,7 @@ Future<void> showQuestionPage({
 Future<void> showInboxQuestionPage({
   required BuildContext context,
   required PendingPageCubit Function() createCubit,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
   required String pageId,
   required String title,
   required String? source,
@@ -144,7 +144,7 @@ MarkdownTapLinkCallback buildPageLinkTapHandler({
   required BuildContext context,
   required ExternalLinkOpener openExternalLink,
   required Future<FileReferenceOpenOutcome?> Function({required String raw}) openFile,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
 }) {
   final openLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink);
   // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
@@ -157,10 +157,10 @@ MarkdownTapLinkCallback buildPageLinkTapHandler({
       openFileLink(
         context: context,
         open: () => openFile(raw: href),
-        showPreview: ({required reference}) => showPageFilePreview(
+        showPreview: ({required reference, required computer}) => showPageFilePreview(
           context: context,
           reference: reference,
-          createCubit: createFilePreviewCubit,
+          createCubit: () => createFilePreviewCubit(reference: reference, computer: computer),
           openExternalLink: openExternalLink,
         ),
         cantOpenReason: context.loc.questionPageFileLinkNeedsFullPath,

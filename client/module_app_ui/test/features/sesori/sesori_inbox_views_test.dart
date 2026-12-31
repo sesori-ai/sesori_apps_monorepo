@@ -243,7 +243,8 @@ const _draft = SesoriInboxIssueReport(
 );
 
 Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
-FilePreviewCubit _noPreview({required FileReference reference}) => throw UnimplementedError();
+FilePreviewCubit _noPreview({required FileReference reference, required OnlyComputer computer}) =>
+    throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
     throw UnimplementedError();
 McpServerSetupCubit _noSetup({required String todoId}) => throw UnimplementedError();
@@ -328,7 +329,7 @@ void main() {
     McpSignInCubitFactory createMcpSignInCubit = _noMcp,
     McpServerSetupCubitFactory createMcpServerSetupCubit = _noSetup,
     IssueReportEditorOpener openIssueReportEditor = _noIssueReport,
-    FilePreviewCubitFactory createFilePreviewCubit = _noPreview,
+    PageFilePreviewCubitFactory createFilePreviewCubit = _noPreview,
     SesoriSenderOpener openSender = _noSender,
     ImageSaver? imageSaver,
     String? spoken,
@@ -412,6 +413,7 @@ void main() {
 
   setUp(() {
     cubit = _MockInboxCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     notes = {};
     when(() => cubit.todoNote(todoId: any(named: "todoId"))).thenAnswer(
       (invocation) => notes[invocation.namedArguments[#todoId]],
@@ -1479,6 +1481,7 @@ void main() {
         (origin.todoId, origin.title, origin.description, origin.report),
         ("dns", report.title, report.details, _draft),
       );
+      expect(origin.computer.bridgeId, "bridge-a");
 
       await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Not a bug");
       await tester.tap(find.byKey(const Key("sesori-todo-discard-dns")));
@@ -1861,7 +1864,12 @@ void main() {
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Watch [calm.mp4]($video).")]));
     when(
       () => cubit.openFileReference(raw: video),
-    ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+    ).thenAnswer(
+      (_) async => const FileReferenceNeedsPreview(
+        computer: OnlyComputer(bridgeId: "bridge-a"),
+        reference: reference,
+      ),
+    );
     final previews = _MockFilePreviewRepository();
     when(
       () => previews.load(
@@ -1873,7 +1881,7 @@ void main() {
     await pumpDetail(
       tester,
       todo: _dns,
-      createFilePreviewCubit: ({required reference}) {
+      createFilePreviewCubit: ({required reference, required computer}) {
         previewed.add(reference);
         return FilePreviewCubit(
           repository: previews,
@@ -1902,7 +1910,10 @@ void main() {
     const poster = "/Users/me/prototypes/poster.png";
     when(() => cubit.state).thenReturn(loaded(open: [_dns.copyWith(details: "Check [poster.png]($poster).")]));
     when(() => cubit.openFileReference(raw: poster)).thenAnswer(
-      (_) async => const FileReferenceNeedsPreview(reference: FileReference(absolutePath: poster, line: null)),
+      (_) async => const FileReferenceNeedsPreview(
+        computer: OnlyComputer(bridgeId: "bridge-a"),
+        reference: FileReference(absolutePath: poster, line: null),
+      ),
     );
     final previews = _MockFilePreviewRepository();
     when(
@@ -1915,7 +1926,7 @@ void main() {
     await pumpDetail(
       tester,
       todo: _dns,
-      createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
+      createFilePreviewCubit: ({required reference, required computer}) => FilePreviewCubit(
         repository: previews,
         largeFiles: _MockLargeFileLoadService(),
         videos: _MockVideoStreamService(),

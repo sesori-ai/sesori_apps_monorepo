@@ -40,25 +40,34 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     computer: const ConnectedComputer(),
   );
 
-  Future<ApiResponse<SuccessEmptyResponse>> openPage({required OpenInboxPageRequest request}) => _client.post(
+  Future<ApiResponse<SuccessEmptyResponse>> openPage({
+    required OnlyComputer computer,
+    required OpenInboxPageRequest request,
+  }) => _client.post(
     "/inbox/page/open",
     fromJson: SuccessEmptyResponse.fromJson,
     body: request,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<SuccessEmptyResponse>> setItemRead({required SetInboxItemReadRequest request}) => _client.post(
+  Future<ApiResponse<SuccessEmptyResponse>> setItemRead({
+    required OnlyComputer computer,
+    required SetInboxItemReadRequest request,
+  }) => _client.post(
     "/inbox/item/read",
     fromJson: SuccessEmptyResponse.fromJson,
     body: request,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<SuccessEmptyResponse>> snoozeItem({required SnoozeInboxItemRequest request}) => _client.post(
+  Future<ApiResponse<SuccessEmptyResponse>> snoozeItem({
+    required OnlyComputer computer,
+    required SnoozeInboxItemRequest request,
+  }) => _client.post(
     "/inbox/item/snooze",
     fromJson: SuccessEmptyResponse.fromJson,
     body: request,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   Future<ApiResponse<PageSubmitResult>> submitPage({
@@ -94,16 +103,19 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     computer: computer,
   );
 
-  Future<ApiResponse<TodoSettleResult>> settleTodo({required SettleTodoRequest request}) => _client.postWithTimeout(
+  Future<ApiResponse<TodoSettleResult>> settleTodo({
+    required OnlyComputer computer,
+    required SettleTodoRequest request,
+  }) => _client.postWithTimeout(
     "/todo/settle",
     fromJson: TodoSettleResult.fromJson,
     body: request,
     timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
   Future<ApiResponse<TodoSettleResult>> answerApproval({
-    required RequestComputer computer,
+    required OnlyComputer computer,
     required AnswerApprovalRequest request,
     required Duration timeout,
   }) => _client.postWithTimeout(
@@ -114,11 +126,12 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     computer: computer,
   );
 
-  Future<ApiResponse<TodoSettleResult>> askTodo({required AskTodoRequest request}) => _client.postWithTimeout(
-    "/todo/ask",
-    fromJson: TodoSettleResult.fromJson,
-    body: request,
-    timeout: const Duration(seconds: 30),
-    computer: const ConnectedComputer(),
-  );
+  Future<ApiResponse<TodoSettleResult>> askTodo({required OnlyComputer computer, required AskTodoRequest request}) =>
+      _client.postWithTimeout(
+        "/todo/ask",
+        fromJson: TodoSettleResult.fromJson,
+        body: request,
+        timeout: const Duration(seconds: 30),
+        computer: computer,
+      );
 }

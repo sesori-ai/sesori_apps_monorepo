@@ -363,7 +363,7 @@ void main() {
                     onNewProfile: () => newProfileOpens++,
                     createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
                     panelContent: DesktopSesoriPanelContent(
-                      createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+                      createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
                       createAgentCubit: ({required agentId}) => agent,
                       aiWritesOf: ({required agentId}) => testAiWrites(),
                       loadAgentModels: ({required projectId, required pluginId}) async => const [],

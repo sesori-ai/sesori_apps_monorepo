@@ -2101,14 +2101,14 @@ void main() {
                   onPressed: () => showInboxQuestionPage(
                     context: context,
                     createCubit: () => cubit,
-                    createFilePreviewCubit: ({required reference}) {
+                    createFilePreviewCubit: ({required reference, required computer}) {
                       previewed.add(reference);
                       return FilePreviewCubit(
                         repository: previews,
                         largeFiles: _MockLargeFileLoadService(),
                         videos: _MockVideoStreamService(),
                         reference: reference,
-                        computer: const OnlyComputer(bridgeId: "bridge"),
+                        computer: computer,
                       );
                     },
                     pageId: "p1",
@@ -2143,7 +2143,12 @@ void main() {
       const reference = FileReference(absolutePath: video, line: null);
       when(
         () => cubit.openFileReference(raw: video),
-      ).thenAnswer((_) async => const FileReferenceNeedsPreview(reference: reference));
+      ).thenAnswer(
+        (_) async => const FileReferenceNeedsPreview(
+          computer: OnlyComputer(bridgeId: "bridge-a"),
+          reference: reference,
+        ),
+      );
       await openInboxPage(tester);
       when(
         () => previews.load(
@@ -2169,6 +2174,7 @@ void main() {
     testWidgets("an image from a file link can be saved, copied and shared", (tester) async {
       when(() => cubit.openFileReference(raw: video)).thenAnswer(
         (_) async => const FileReferenceNeedsPreview(
+          computer: OnlyComputer(bridgeId: "bridge-a"),
           reference: FileReference(absolutePath: "/Users/me/poster.png", line: null),
         ),
       );

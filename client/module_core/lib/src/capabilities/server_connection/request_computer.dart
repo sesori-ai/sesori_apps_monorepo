@@ -24,3 +24,21 @@ extension CurrentComputer on ConnectionService {
   /// The computer the app works on right now.
   OnlyComputer get currentComputer => OnlyComputer(bridgeId: currentStatus.targetBridgeId);
 }
+
+/// The computer that one chat, agent or page belongs to: the one it was opened
+/// on, or the first one known after that. It stays the same however the app
+/// moves meanwhile.
+class ContentComputer({required final ConnectionService _connectionService}) {
+  OnlyComputer? _known;
+
+  this {
+    computer;
+  }
+
+  OnlyComputer get computer {
+    if (_known case final known?) return known;
+    final current = _connectionService.currentComputer;
+    if (current.bridgeId != null) _known = current;
+    return current;
+  }
+}

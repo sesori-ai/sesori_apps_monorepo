@@ -785,7 +785,11 @@ void main() {
         return calls == 1 ? Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing"))) : reload.future;
       });
       when(
-        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+        () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.done(note: null),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -803,7 +807,11 @@ void main() {
     test("a Done whose reload landed first shows the To-do once", () async {
       final settle = Completer<ApiResponse<TodoSettleResult>>();
       when(
-        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+        () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.done(note: null),
+        ),
       ).thenAnswer((_) => settle.future);
       final cubit = createCubit();
       await pumpEventQueue();
@@ -835,6 +843,7 @@ void main() {
     test("Reject sends the trimmed note as can't do, and a failure keeps the To-do with its failure", () async {
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
@@ -847,6 +856,7 @@ void main() {
 
       verify(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: const SesoriTodoOutcome.cantDo(note: "No card"),
         ),
@@ -860,6 +870,7 @@ void main() {
     test("Approve settles the approval as done, unreported", () async {
       when(
         () => inboxRepository.answerApproval(
+          computer: any(named: "computer"),
           todoId: "high",
           decision: SesoriApprovalDecision.alwaysAllow,
           allowFor: null,
@@ -881,7 +892,12 @@ void main() {
 
     test("Deny settles the approval as can't do; an answered one says so", () async {
       when(
-        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.deny, allowFor: null),
+        () => inboxRepository.answerApproval(
+          computer: any(named: "computer"),
+          todoId: "high",
+          decision: SesoriApprovalDecision.deny,
+          allowFor: null,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -894,7 +910,12 @@ void main() {
 
     test("a failed approval answer keeps it open with its failure", () async {
       when(
-        () => inboxRepository.answerApproval(todoId: "high", decision: SesoriApprovalDecision.approve, allowFor: null),
+        () => inboxRepository.answerApproval(
+          computer: any(named: "computer"),
+          todoId: "high",
+          decision: SesoriApprovalDecision.approve,
+          allowFor: null,
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -911,7 +932,11 @@ void main() {
     test("a Done the bridge accepts after the user left the screen is still reported", () async {
       final settle = Completer<ApiResponse<TodoSettleResult>>();
       when(
-        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+        () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.done(note: null),
+        ),
       ).thenAnswer((_) => settle.future);
       final cubit = createCubit();
       await pumpEventQueue();
@@ -927,6 +952,7 @@ void main() {
     test("an accepted Reject reports the To-do dismissed", () async {
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: const SesoriTodoOutcome.cantDo(note: ""),
         ),
@@ -943,6 +969,7 @@ void main() {
     test("an already settled To-do reports it, and shows how it closed once reloaded", () async {
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
@@ -975,6 +1002,7 @@ void main() {
     test("Done sends its note, trimmed", () async {
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: const SesoriTodoOutcome.done(note: "Paid"),
         ),
@@ -997,7 +1025,11 @@ void main() {
         return calls == 1 ? Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing"))) : reload.future;
       });
       when(
-        () => inboxRepository.askTodo(todoId: "high", question: "Which card?"),
+        () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          question: "Which card?",
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1014,7 +1046,11 @@ void main() {
 
     test("Refine sends an empty note when the user left none", () async {
       when(
-        () => inboxRepository.askTodo(todoId: "high", question: ""),
+        () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          question: "",
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1027,7 +1063,11 @@ void main() {
     test("Refine whose reload brought Sesori's answer first keeps the answer", () async {
       final ask = Completer<ApiResponse<TodoSettleResult>>();
       when(
-        () => inboxRepository.askTodo(todoId: "high", question: "Which card?"),
+        () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          question: "Which card?",
+        ),
       ).thenAnswer((_) => ask.future);
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1078,7 +1118,11 @@ void main() {
         return calls == 1 ? Future.value(ApiResponse.success(first)) : reload.future;
       });
       when(
-        () => inboxRepository.askTodo(todoId: "high", question: ""),
+        () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
+          todoId: "high",
+          question: "",
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1092,6 +1136,7 @@ void main() {
       TodoSettleResult? taken;
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
@@ -1121,6 +1166,7 @@ void main() {
       final answer = Completer<ApiResponse<TodoSettleResult>>();
       when(
         () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           question: any(named: "question"),
         ),
@@ -1138,6 +1184,7 @@ void main() {
     test("a sent Refine drops the note it sent, not one a sign-in's request for help left unsent", () async {
       when(
         () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           question: any(named: "question"),
         ),
@@ -1269,6 +1316,7 @@ void main() {
       final answer = Completer<ApiResponse<TodoSettleResult>>();
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
@@ -1307,12 +1355,14 @@ void main() {
       late Completer<ApiResponse<TodoSettleResult>> answer;
       when(
         () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           question: any(named: "question"),
         ),
       ).thenAnswer((_) => answer.future);
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
@@ -1339,12 +1389,14 @@ void main() {
     test("Refine on a To-do settled meanwhile reports it settled, and a failure marks it failed", () async {
       when(
         () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           question: any(named: "question"),
         ),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
       when(
         () => inboxRepository.askTodo(
+          computer: any(named: "computer"),
           todoId: "whenever",
           question: any(named: "question"),
         ),
@@ -1394,7 +1446,12 @@ void main() {
     test("opening an unread To-do reads it at once and on the bridge; approvals and read ones are left", () async {
       inboxWithReadState(unread: 2);
       when(
-        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1407,13 +1464,21 @@ void main() {
         ),
         isFalse,
       );
-      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true)).called(1);
+      verify(
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
+      ).called(1);
 
       await cubit.markTodoRead(todoId: "approval");
       await cubit.markTodoRead(todoId: "read");
       await cubit.markTodoRead(todoId: "high");
       verifyNever(
         () => inboxRepository.setRead(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           read: any(named: "read"),
@@ -1428,6 +1493,7 @@ void main() {
       await cubit.markTodoRead(todoId: "high");
       verifyNever(
         () => inboxRepository.setRead(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           read: any(named: "read"),
@@ -1438,7 +1504,12 @@ void main() {
     test("a failed read with a failed reload shows the To-do unread, and opening it again retries", () async {
       inboxWithReadState(unread: 2);
       when(
-        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1457,14 +1528,26 @@ void main() {
       );
 
       await cubit.markTodoRead(todoId: "high");
-      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true)).called(2);
+      verify(
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
+      ).called(2);
     });
 
     test("a read that fails after the cubit closed changes nothing and throws nothing", () async {
       inboxWithReadState(unread: 2);
       final pending = Completer<ApiResponse<SuccessEmptyResponse>>();
       when(
-        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
       ).thenAnswer((_) => pending.future);
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1478,7 +1561,12 @@ void main() {
     test("a failed read reloads, so the To-do shows unread again as the bridge has it", () async {
       inboxWithReadState(unread: 2);
       when(
-        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
       ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1506,6 +1594,7 @@ void main() {
       inboxes["main"] = completeInbox(pages: [readPage], todos: [_high, read, snoozed]).copyWith(unread: 1);
       when(
         () => inboxRepository.setRead(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           read: any(named: "read"),
@@ -1513,6 +1602,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
       when(
         () => inboxRepository.snooze(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           until: any(named: "until"),
@@ -1539,7 +1629,14 @@ void main() {
       expect(await cubit.markUnread(item: page), InboxItemChangeResult.sent);
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.isUnread(item: loaded.openItems.firstWhere((item) => item.id == "normal-old")), isTrue);
-      verify(() => inboxRepository.setRead(kind: SesoriInboxItemKind.page, id: "normal-old", read: false)).called(1);
+      verify(
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.page,
+          id: "normal-old",
+          read: false,
+        ),
+      ).called(1);
     });
 
     test("snoozing moves the item to the Snoozed list until the chosen local time", () async {
@@ -1552,13 +1649,19 @@ void main() {
       expect(ids(loaded.openItems), ["high", "normal-old"]);
       expect(ids(loaded.snoozedItems), ["snoozed", "read"]);
       verify(
-        () => inboxRepository.snooze(kind: SesoriInboxItemKind.todo, id: "read", until: DateTime(2026, 12, 17, 9)),
+        () => inboxRepository.snooze(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "read",
+          until: DateTime(2026, 12, 17, 9),
+        ),
       ).called(1);
     });
 
     test("a failed snooze reloads, so the item waits again as the bridge has it", () async {
       when(
         () => inboxRepository.snooze(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           until: any(named: "until"),
@@ -1577,6 +1680,7 @@ void main() {
       final pending = Completer<ApiResponse<SuccessEmptyResponse>>();
       when(
         () => inboxRepository.snooze(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           until: any(named: "until"),
@@ -1590,6 +1694,7 @@ void main() {
       expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
       verifyNever(
         () => inboxRepository.setRead(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           read: any(named: "read"),
@@ -1603,12 +1708,20 @@ void main() {
       inboxes["main"] = completeInbox(pages: [readPage], todos: [read, snoozed]).copyWith(unread: 1);
       await cubit.refresh();
       expect(await cubit.markUnread(item: gone), InboxItemChangeResult.gone);
-      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
+      verifyNever(
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: false,
+        ),
+      );
     });
 
     test("a failed mark unread with a failed reload shows the item read again", () async {
       when(
         () => inboxRepository.setRead(
+          computer: any(named: "computer"),
           kind: any(named: "kind"),
           id: any(named: "id"),
           read: any(named: "read"),
@@ -1630,7 +1743,12 @@ void main() {
     test("Mark as unread waits for the read of opening the item, while a snooze goes ahead", () async {
       final read = Completer<ApiResponse<SuccessEmptyResponse>>();
       when(
-        () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: true,
+        ),
       ).thenAnswer((_) => read.future);
       final cubit = createCubit();
       await pumpEventQueue();
@@ -1638,7 +1756,14 @@ void main() {
       final reading = cubit.markTodoRead(todoId: "high");
       final item = (cubit.state as InboxLoaded).openItems.firstWhere((item) => item.id == "high");
       expect(await cubit.markUnread(item: item), InboxItemChangeResult.busy);
-      verifyNever(() => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: false));
+      verifyNever(
+        () => inboxRepository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "high",
+          read: false,
+        ),
+      );
       expect(await cubit.snooze(item: item, choice: InboxSnoozeChoice.inAnHour), InboxItemChangeResult.sent);
 
       read.complete(ApiResponse.success(const SuccessEmptyResponse()));
@@ -1657,10 +1782,16 @@ void main() {
         final read = Completer<ApiResponse<SuccessEmptyResponse>>();
         final snooze = Completer<ApiResponse<SuccessEmptyResponse>>();
         when(
-          () => inboxRepository.setRead(kind: SesoriInboxItemKind.todo, id: "high", read: true),
+          () => inboxRepository.setRead(
+            computer: any(named: "computer"),
+            kind: SesoriInboxItemKind.todo,
+            id: "high",
+            read: true,
+          ),
         ).thenAnswer((_) => read.future);
         when(
           () => inboxRepository.snooze(
+            computer: any(named: "computer"),
             kind: any(named: "kind"),
             id: any(named: "id"),
             until: any(named: "until"),
@@ -2056,7 +2187,11 @@ void main() {
       test("stays empty with a bridge that doesn't say, so every settled item is closed", () async {
         inboxes["main"] = inbox(pages: [_answered, older], handedOverPages: null, handedOverTodos: null);
         when(
-          () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+          () => inboxRepository.settleTodo(
+            computer: any(named: "computer"),
+            todoId: "high",
+            outcome: const SesoriTodoOutcome.done(note: null),
+          ),
         ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
         final cubit = createCubit();
         await pumpEventQueue();
@@ -2073,6 +2208,7 @@ void main() {
         inboxes["main"] = inbox(pages: [], handedOverPages: [], handedOverTodos: []);
         when(
           () => inboxRepository.settleTodo(
+            computer: any(named: "computer"),
             todoId: "high",
             outcome: const SesoriTodoOutcome.done(note: "Paid"),
           ),
@@ -2307,12 +2443,22 @@ void main() {
   group("openFileReference", () {
     test("opens an absolute path and ignores a relative one", () async {
       const reference = FileReference(absolutePath: "/Users/me/proto/calm.mp4", line: null);
-      when(() => fileOpener.open(reference: reference)).thenAnswer((_) async => const FileReferenceOpenedLocally());
+      when(
+        () => fileOpener.open(
+          computer: any(named: "computer"),
+          reference: reference,
+        ),
+      ).thenAnswer((_) async => const FileReferenceOpenedLocally());
       final cubit = createCubit();
 
       expect(await cubit.openFileReference(raw: "/Users/me/proto/calm.mp4"), isA<FileReferenceOpenedLocally>());
       expect(await cubit.openFileReference(raw: "proto/calm.mp4"), isNull);
-      verify(() => fileOpener.open(reference: reference)).called(1);
+      verify(
+        () => fileOpener.open(
+          computer: any(named: "computer"),
+          reference: reference,
+        ),
+      ).called(1);
     });
   });
 }

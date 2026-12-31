@@ -7,6 +7,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/models/sse_event.dart";
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
@@ -39,6 +40,7 @@ class AgentDetailCubit({
   /// read or set that.
   required final SesoriAiWriteService _aiWriteService,
 }) extends Cubit<AgentDetailState> {
+  final ContentComputer _own = ContentComputer(connectionService: _connectionService);
   late final SesoriAiWrites _ai = _aiWriteService.of(target: _agentId);
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
@@ -182,7 +184,7 @@ class AgentDetailCubit({
   /// applied to the latest list by id, so removals answered out of order
   /// never bring a removed row back.
   Future<AgentWorktreeRemoveOutcome> removeWorktree({required String worktreeId}) async {
-    switch (await _agentsService.removeWorktree(agentId: _agentId, worktreeId: worktreeId)) {
+    switch (await _agentsService.removeWorktree(computer: _own.computer, agentId: _agentId, worktreeId: worktreeId)) {
       case SuccessResponse(data: SesoriAgentWorktreeRemoval(:final verdict)):
         // A list asked for before the removal may still show the row.
         _worktreeLoads++;
@@ -245,7 +247,7 @@ class AgentDetailCubit({
   /// agent takes no messages and starts no turn until it is resumed.
   Future<AgentPauseOutcome> setPaused({required bool paused}) async {
     try {
-      switch (await _agentsService.setPaused(agentId: _agentId, paused: paused)) {
+      switch (await _agentsService.setPaused(computer: _own.computer, agentId: _agentId, paused: paused)) {
         case SuccessResponse(data: final agent):
           _agentLoads++;
           final latest = state;
@@ -368,7 +370,7 @@ class AgentDetailCubit({
     final agentLoad = ++_agentLoads;
     // What the agent runs on is the AI state's to read, apart from the page.
     unawaited(_ai.reload());
-    final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
+    final page = await _agentsService.loadAgentPage(computer: _own.computer, profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
     switch (page) {
@@ -494,7 +496,7 @@ class AgentDetailCubit({
 
   Future<void> _loadWorktrees() async {
     final load = ++_worktreeLoads;
-    final response = await _agentsService.loadWorktrees(agentId: _agentId);
+    final response = await _agentsService.loadWorktrees(computer: _own.computer, agentId: _agentId);
     final current = state;
     if (isClosed || load != _worktreeLoads || current is! AgentDetailLoaded) return;
     switch (response) {
@@ -512,7 +514,7 @@ class AgentDetailCubit({
       return;
     }
     final load = ++_workLoads;
-    final response = await _agentsService.loadWork(agentId: _agentId);
+    final response = await _agentsService.loadWork(computer: _own.computer, agentId: _agentId);
     final current = state;
     if (isClosed || load != _workLoads || current is! AgentDetailLoaded) return;
     switch (response) {

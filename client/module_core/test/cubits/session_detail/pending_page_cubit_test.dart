@@ -81,6 +81,7 @@ void main() {
     statuses = BehaviorSubject.seeded(_connected);
     events = StreamController<SseEvent>.broadcast();
     when(() => connection.status).thenAnswer((_) => statuses);
+    when(() => connection.currentStatus).thenAnswer((_) => statuses.value);
     when(() => connection.events).thenAnswer((_) => events.stream);
     lookupAnswers(const PageLookupResponse.pending(page: page));
     addTearDown(statuses.close);

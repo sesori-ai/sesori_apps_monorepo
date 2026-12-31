@@ -40,7 +40,7 @@ part "sesori_setup_request_views.dart";
 MarkdownTapLinkCallback _inboxLinkTapHandler({
   required BuildContext context,
   required ExternalLinkOpener openExternalLink,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
 }) => buildPageLinkTapHandler(
   context: context,
   openExternalLink: openExternalLink,
@@ -966,7 +966,7 @@ Future<void> showSesoriTodo({
   required BuildContext context,
   required SesoriInboxTodo todo,
   required ExternalLinkOpener openExternalLink,
-  required FilePreviewCubitFactory createFilePreviewCubit,
+  required PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required bool knownClosed,
@@ -1044,7 +1044,7 @@ class const SesoriTodoPage({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// As [SesoriTodoDetail.knownClosed].
   required final bool knownClosed,
@@ -1116,7 +1116,7 @@ class const SesoriTodoDetail({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
-  required final FilePreviewCubitFactory createFilePreviewCubit,
+  required final PageFilePreviewCubitFactory createFilePreviewCubit,
 
   /// Whether the To-do is known to be closed, as when it opens from a card in
   /// Sesori's chat about its outcome: while the lists still hold it open, it
@@ -1519,6 +1519,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                               widget.openIssueReportEditor(
                                 context: context,
                                 origin: IssueReportFromAgent(
+                                  computer: context.read<InboxCubit>().computer,
                                   todoId: todo.id,
                                   title: todo.title,
                                   description: todo.details,

@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
@@ -151,7 +152,11 @@ class SesoriAgentsService({
           .map((snapshot) => snapshot.account(pluginId: pluginId, accountId: accountId))
           .distinct();
 
-  Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
+  Future<ApiResponse<SesoriAgentPage>> loadAgentPage({
+    required OnlyComputer computer,
+    required String profileId,
+    required String agentId,
+  }) async {
     final agentsLoad = _loadAgentList(profileId: profileId);
     final (list, session, work, skills, calendar, watches, accounts) = await (
       agentsLoad,
@@ -165,8 +170,8 @@ class SesoriAgentsService({
           ErrorResponse(:final error) => ApiResponse<Session>.error(error),
         },
       ),
-      _agentsRepository.loadWork(agentId: agentId),
-      _agentsRepository.loadSkills(agentId: agentId),
+      _agentsRepository.loadWork(computer: computer, agentId: agentId),
+      _agentsRepository.loadSkills(computer: computer, agentId: agentId),
       _calendarRepository.loadCalendar(profileId: profileId),
       _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
       agentsLoad.then(
@@ -289,26 +294,36 @@ class SesoriAgentsService({
 
   /// Pauses [agentId] for the user or resumes it; see
   /// [AgentsRepository.setPaused].
-  Future<ApiResponse<SesoriAgentSummary>> setPaused({required String agentId, required bool paused}) async {
-    final response = await _agentsRepository.setPaused(agentId: agentId, paused: paused);
+  Future<ApiResponse<SesoriAgentSummary>> setPaused({
+    required OnlyComputer computer,
+    required String agentId,
+    required bool paused,
+  }) async {
+    final response = await _agentsRepository.setPaused(computer: computer, agentId: agentId, paused: paused);
     if (response case SuccessResponse(data: final agent)) _reported.add([agent]);
     return response;
   }
 
   /// Sets the model and effort [agentId] runs on from its next turn, and
   /// answers with the model that now holds.
-  Future<ApiResponse<AgentModel?>> setModel({required String agentId, required AgentModel model}) async =>
-      switch (await _agentsRepository.setModel(agentId: agentId, model: model)) {
-        SuccessResponse(data: final defaults) => ApiResponse.success(defaults.model),
-        ErrorResponse(:final error) => ApiResponse.error(error),
-      };
+  Future<ApiResponse<AgentModel?>> setModel({
+    required OnlyComputer computer,
+    required String agentId,
+    required AgentModel model,
+  }) async => switch (await _agentsRepository.setModel(computer: computer, agentId: agentId, model: model)) {
+    SuccessResponse(data: final defaults) => ApiResponse.success(defaults.model),
+    ErrorResponse(:final error) => ApiResponse.error(error),
+  };
 
   /// Puts the agent or orchestrator [agentId] on its harness's added account
   /// [accountId], or on the computer's own login when it is null, from its
   /// next turn, and answers with its session as it is now. Its running turn
   /// stops first.
-  Future<AgentAccountSwitch> setAccount({required String agentId, required String? accountId}) =>
-      _agentsRepository.setAccount(agentId: agentId, accountId: accountId);
+  Future<AgentAccountSwitch> setAccount({
+    required OnlyComputer computer,
+    required String agentId,
+    required String? accountId,
+  }) => _agentsRepository.setAccount(computer: computer, agentId: agentId, accountId: accountId);
 
   /// The agent id of the orchestrator whose chat is [sessionId], when the
   /// bridge can switch its account, following Sesori's profiles as they load
@@ -390,12 +405,14 @@ class SesoriAgentsService({
   /// [model] or the harness's default and the added account [accountId] or
   /// the computer's own login. Its running turn stops first.
   Future<AgentHarnessSwitch> setHarness({
+    required OnlyComputer computer,
     required String agentId,
     required String pluginId,
     required AgentModel? model,
     required String? accountId,
   }) async {
     final moved = await _agentsRepository.setHarness(
+      computer: computer,
       agentId: agentId,
       pluginId: pluginId,
       model: model,
@@ -440,20 +457,23 @@ class SesoriAgentsService({
       };
 
   /// The work list of the orchestrator or agent [agentId], oldest first.
-  Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) =>
-      _agentsRepository.loadWork(agentId: agentId);
+  Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required OnlyComputer computer, required String agentId}) =>
+      _agentsRepository.loadWork(computer: computer, agentId: agentId);
 
   /// The worktrees [agentId] made, oldest first, each with what the bridge's
   /// cleanup would do with it now.
-  Future<ApiResponse<List<SesoriAgentWorktree>>> loadWorktrees({required String agentId}) =>
-      _agentsRepository.loadWorktrees(agentId: agentId);
+  Future<ApiResponse<List<SesoriAgentWorktree>>> loadWorktrees({
+    required OnlyComputer computer,
+    required String agentId,
+  }) => _agentsRepository.loadWorktrees(computer: computer, agentId: agentId);
 
   /// Removes [agentId]'s worktree [worktreeId] when the bridge's cleanup rule
   /// lets it go, and answers with what happened and its worktrees after it.
   Future<ApiResponse<SesoriAgentWorktreeRemoval>> removeWorktree({
+    required OnlyComputer computer,
     required String agentId,
     required String worktreeId,
-  }) => _agentsRepository.removeWorktree(agentId: agentId, worktreeId: worktreeId);
+  }) => _agentsRepository.removeWorktree(computer: computer, agentId: agentId, worktreeId: worktreeId);
 
   /// The pull requests [profileId]'s orchestrator and agents watch, each
   /// with who watches it.

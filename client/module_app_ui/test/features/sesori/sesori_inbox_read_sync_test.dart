@@ -78,7 +78,10 @@ void main() {
   late SesoriInbox bridgeInbox;
   late InboxCubit Function() createCubit;
 
-  setUpAll(() => registerFallbackValue(SesoriInboxItemKind.todo));
+  setUpAll(() {
+    registerFallbackValue(SesoriInboxItemKind.todo);
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
+  });
 
   setUp(() {
     final profiles = _MockSesoriProfileService();
@@ -116,6 +119,7 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.success(bridgeInbox));
     when(
       () => repository.setRead(
+        computer: any(named: "computer"),
         kind: any(named: "kind"),
         id: any(named: "id"),
         read: any(named: "read"),
@@ -196,7 +200,14 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-inbox-mark-unread")));
     await tester.pumpAndSettle();
     expect(dot, findsOneWidget);
-    verify(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: false)).called(1);
+    verify(
+      () => repository.setRead(
+        computer: any(named: "computer"),
+        kind: SesoriInboxItemKind.todo,
+        id: "dns",
+        read: false,
+      ),
+    ).called(1);
   });
 
   group("an open To-do", () {
@@ -213,7 +224,7 @@ void main() {
             child: SesoriTodoDetail(
               todo: _todo(readAt: null, updatedAt: null),
               openExternalLink: ({required url, required mode}) async => true,
-              createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+              createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
               knownClosed: false,
               createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
               createMcpServerSetupCubit: ({required todoId}) => throw UnimplementedError(),
@@ -232,11 +243,25 @@ void main() {
     }
 
     void verifyReads(int times) {
-      final read = verify(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: true));
+      final read = verify(
+        () => repository.setRead(
+          computer: any(named: "computer"),
+          kind: SesoriInboxItemKind.todo,
+          id: "dns",
+          read: true,
+        ),
+      );
       read.called(times);
     }
 
-    void verifyNoRead() => verifyNever(() => repository.setRead(kind: SesoriInboxItemKind.todo, id: "dns", read: true));
+    void verifyNoRead() => verifyNever(
+      () => repository.setRead(
+        computer: any(named: "computer"),
+        kind: SesoriInboxItemKind.todo,
+        id: "dns",
+        read: true,
+      ),
+    );
 
     testWidgets("is read again when Sesori changes it in front of the user, once per change", (tester) async {
       bridgeInbox = _inbox(readAt: null);
