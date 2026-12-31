@@ -348,7 +348,7 @@ class InboxCubit({
           ),
         );
         return TodoOutcomeResult.alreadySettled;
-      case SuccessResponse(data: TodoSettleUnknown()):
+      case SuccessResponse(data: TodoSettleUnknown() || TodoSettleTryFailed()):
         logw("Sesori's To-do $todoId was settled with a result this app doesn't know");
       case ErrorResponse(:final error):
         logw("Could not settle Sesori's To-do $todoId", error);
@@ -398,7 +398,7 @@ class InboxCubit({
     final result = switch (response) {
       SuccessResponse(data: TodoSettleAccepted()) => TodoRefineResult.sent,
       SuccessResponse(data: TodoSettleAlreadySettled()) => TodoRefineResult.settled,
-      SuccessResponse(data: TodoSettleUnknown()) => TodoRefineResult.failed,
+      SuccessResponse(data: TodoSettleUnknown() || TodoSettleTryFailed()) => TodoRefineResult.failed,
       ErrorResponse() => TodoRefineResult.failed,
     };
     _update(

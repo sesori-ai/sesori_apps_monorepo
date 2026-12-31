@@ -113,15 +113,19 @@ void main() {
     address: address ?? "${stub.address}",
     signIn: signIn,
     access: access,
+    purpose: null,
+    allowed: null,
   );
 
   Future<AddedMcpServer> change({required AddedMcpServer server, Uri? address, AddedMcpNewSignIn? signIn}) =>
       service.change(
+        attemptId: null,
         id: server.id,
         name: server.name,
         address: "${address ?? server.address}",
         signIn: signIn,
         access: server.access,
+        allowed: null,
       );
 
   Future<AddedMcpServer> stored({required String id}) async =>
@@ -309,11 +313,13 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     await service.change(
+      attemptId: null,
       id: server.id,
       name: server.name,
       address: "${server.address}",
       signIn: null,
       access: AddedMcpChosenAgents(agentIds: {ben.id}),
+      allowed: null,
     );
     turn.complete();
     await pumpEventQueue();
@@ -385,11 +391,13 @@ void main() {
       final server = await add(signIn: _keySignIn);
       stub.requests.clear();
       final changed = await service.change(
+        attemptId: null,
         id: server.id,
         name: "posts",
         address: "${server.address}",
         signIn: null,
         access: const AddedMcpChosenAgents(agentIds: {}),
+        allowed: null,
       );
       expect(changed.name, "posts");
       expect((changed.access as AddedMcpChosenAgents).agentIds, isEmpty);
@@ -440,6 +448,7 @@ void main() {
       signIn: null,
       access: server.access,
       toolCount: 2,
+      allowed: null,
     );
     hold.complete();
     expect(await listing, hasLength(3));

@@ -69,6 +69,7 @@ const Set<String> sesoriToolNames = {
   "read_skill",
   "reply_on_pr",
   "report_issue",
+  "request_added_server",
   "resume_agent",
   "resume_task",
   "retire_agent",

@@ -590,6 +590,7 @@ void main() {
           "withdraw_secret_run",
           "list_added_tools",
           "call_added_tool",
+          "request_added_server",
           "update_added_server",
           "get_guide",
         ],

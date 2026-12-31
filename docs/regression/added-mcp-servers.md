@@ -33,6 +33,25 @@ are separate: see [MCP management](mcp-management.md).
 - Without a secret store that opens (Linux; a macOS build that isn't a signed release; a locked keychain), a key is
   refused with `noSecretStore` before the server is contacted, and a server without a sign-in can still be added.
 - A change to the servers, their state or their number of tools sends `sesori.profiles.changed`.
+- `request_added_server` files an approval To-do, "Set up X" or "Change the address of X", with typed values: name, old
+  and new address, sign-in, agents, purpose, and the why line that is Sesori's own. Nothing is contacted before the
+  answer. "Approve everything" never answers it.
+- Asking again with the same name, capitals aside, replaces the waiting request, which closes as "Sesori asked again.".
+  Of two requests filed at the same moment, only the later stays open.
+- `POST /todo/approval` answers it with `approve` or `deny`, an optional `note` and, for `approve`, the `key`. Allow
+  tries the server and stores it in one step with closing the request. A failed try answers `tryFailed` with one of the
+  problems of adding, stores nothing, and the request stays open. Each Allow carries an `attemptId` the app makes up:
+  `/added-mcp-servers/add/cancel` with it stops that try alone, not one of another device, and a changed address keeps
+  the old address and key. Declining or replacing the request stops all its tries.
+- One answer counts: a second one, one that comes after the request was replaced, or an Allow whose try was overtaken
+  by a decline or a new request answers `alreadySettled` and stores nothing.
+- A request survives a bridge restart and can be answered afterwards.
+- A changed address signs the server out: the old key is deleted, and the request says "You'll need to enter the key
+  again.". The agents, the purpose and the tool settings stay.
+- An allowed request that no longer fits (name taken, chosen agent gone, server removed or changed) closes without a
+  change; Sesori is told which of these it was.
+- Sesori gets one notice with the outcome and the note. Agents that got the server get their own notice.
+- An app that doesn't know the request shows its title and details and "Update the Sesori app to answer this."
 - `GET /sesori` says `supportsAddedMcpServers: true`; it is missing on older bridges.
 
 ### In the app
@@ -56,7 +75,7 @@ are separate: see [MCP management](mcp-management.md).
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated. The bridge suites cover the routes, every problem, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page and the sheet. |
+| L1 Smoke | Automated. The bridge suites cover the routes, every problem, Sesori's requests and their answers, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page and the sheet. |
 | L2 Routine | Automated. On macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. On Windows: a new process reads a kept and a replaced key, and nothing is left after removal. |
 | L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in from a phone, restart the bridge, and both still work. |
 | L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
@@ -64,7 +83,8 @@ are separate: see [MCP management](mcp-management.md).
 
 ## Failure Signals
 
-- A key in a log, an answer or the bridge database.
+- A key in a log, an answer, a notice, a To-do or the bridge database.
+- A server added or an address changed without the user's Allow, or two notices to Sesori for one answer.
 - A server in the list after a refused or cancelled try, or a key left in the secret store after its server is removed.
 - A working key deleted at bridge start.
 

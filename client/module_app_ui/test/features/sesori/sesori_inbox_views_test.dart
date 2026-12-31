@@ -2514,13 +2514,32 @@ void main() {
       expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
     });
 
-    testWidgets("an approval this app does not know can't be answered", (tester) async {
-      final unknown = _approval.copyWith(kind: const SesoriInboxApproval.unknown());
-      when(() => cubit.state).thenReturn(loaded(open: [unknown]));
-      await pumpDetail(tester, todo: unknown);
-      expect(find.text("Update the Sesori app to answer this."), findsOneWidget);
-      expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
-    });
+    for (final (name, kind) in [
+      ("this app does not know", const SesoriInboxApproval.unknown()),
+      (
+        "to set up an MCP server",
+        const SesoriInboxApproval.mcpServerSetup(
+          serverName: "Posts",
+          connection: McpServerSetupConnection.web(
+            address: "https://posts.example/mcp",
+            signIn: AddedMcpServerSignIn.none,
+          ),
+          replaces: null,
+          access: McpServerSetupAccess.allAgents(),
+          purpose: "Social posts",
+          why: "For the launch.",
+        ),
+      ),
+    ]) {
+      testWidgets("an approval $name can't be answered", (tester) async {
+        final unanswerable = _approval.copyWith(kind: kind);
+        when(() => cubit.state).thenReturn(loaded(open: [unanswerable]));
+        await pumpDetail(tester, todo: unanswerable);
+        expect(find.byKey(const Key("sesori-approval-unsupported")), findsOneWidget);
+        expect(find.byKey(const Key("sesori-approval-approve-run")), findsNothing);
+        expect(find.byKey(const Key("sesori-approval-deny-run")), findsNothing);
+      });
+    }
 
     testWidgets("in full it says what runs and closes once answered", (tester) async {
       when(() => cubit.state).thenReturn(loaded(open: const [_approval]));

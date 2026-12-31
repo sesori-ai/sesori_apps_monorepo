@@ -1,11 +1,12 @@
 import "dart:math";
 
 import "package:clock/clock.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart" show SesoriApprovalMcpServerSetup, SesoriInboxPriority;
 
 import "../api/database/daos/sesori_todo_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_todos_table.dart";
+import "models/added_mcp_server.dart";
 import "models/inbox_settled_cursor.dart";
 import "models/todo.dart";
 import "random_hex_id.dart";
@@ -79,6 +80,40 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
   }
+
+  /// Files the MCP server setup request [setup] and withdraws, for [reason],
+  /// those of the same name open in [profileId], in one transaction: of requests
+  /// filed at the same moment only the last stays open.
+  Future<({Todo filed, List<Todo> replaced})> addSetup({
+    required String profileId,
+    required String title,
+    required String details,
+    required SesoriInboxPriority priority,
+    required SesoriApprovalMcpServerSetup setup,
+    required String reason,
+  }) => _dao.transaction(() async {
+    final replaced = <Todo>[];
+    for (final row in await _dao.listOpenApprovals()) {
+      if (row.profileId != profileId) continue;
+      if (row.approval
+          case SesoriApprovalMcpServerSetup(
+            :final serverName,
+          )
+          when isSameAddedMcpServerName(name: serverName, other: setup.serverName)) {
+        if (await withdraw(id: row.id, reason: reason) case final withdrawn?) replaced.add(withdrawn);
+      }
+    }
+    final filed = await add(
+      profileId: profileId,
+      title: title,
+      details: details,
+      summary: null,
+      priority: priority,
+      forAgentId: null,
+      kind: TodoApproval(approval: setup),
+    );
+    return (filed: filed, replaced: replaced);
+  });
 
   Future<Todo?> find({required String id}) async {
     final row = await _dao.getTodo(id: id);
