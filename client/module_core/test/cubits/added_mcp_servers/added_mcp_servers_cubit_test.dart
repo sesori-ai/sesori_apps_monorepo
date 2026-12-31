@@ -175,7 +175,7 @@ void main() {
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
     addTearDown(adding.close);
-    unawaited(adding.add(name: "Posts", address: "https://mcp.example.com", key: "made-up"));
+    unawaited(adding.add(name: "Posts", address: "https://mcp.example.com", key: "made-up", canSignInInBrowser: false));
     adding.cancel();
 
     // The computer had stored it before the stop arrived, and says so.
