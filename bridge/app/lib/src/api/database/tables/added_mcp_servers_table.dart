@@ -14,6 +14,9 @@ enum AddedMcpSignInKind() {
 
   /// A key in a header of every request.
   keyHeader,
+
+  /// The user signed in on a page; `added_mcp_sign_ins` holds the rest.
+  browser,
 }
 
 /// Whether an added MCP server can be used.
@@ -25,7 +28,7 @@ enum AddedMcpServerState() {
 }
 
 /// The MCP servers the user added in Sesori, for the agents of one profile.
-/// Never holds a key: only the operating system's secret store does.
+/// Never holds a key or token: only the operating system's secret store does.
 @DataClassName("AddedMcpServerDto")
 @TableIndex.sql(
   "CREATE UNIQUE INDEX idx_added_mcp_servers_name ON added_mcp_servers (profile_id, name COLLATE NOCASE)",

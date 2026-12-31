@@ -53,6 +53,12 @@ class StubMcpServer._({required final HttpServer _server}) {
   /// [keyRefusal] when set.
   String? key;
   int keyRefusal = 401;
+
+  /// The `www-authenticate` header of that refusal.
+  String? challenge;
+
+  /// What a GET of a path answers besides the MCP protocol, as JSON.
+  Map<String, Map<String, Object?>> pages = {};
   late StubMcpAnswer onCall = ({required request, required id}) => answer(request: request, id: id, text: "hello");
 
   Uri get address => Uri.parse("http://127.0.0.1:${_server.port}/mcp");
@@ -103,8 +109,12 @@ class StubMcpServer._({required final HttpServer _server}) {
     final rpcMethod = message?["method"] as String?;
     final id = message?["id"];
     requests.add((method: request.method, rpcMethod: rpcMethod, headers: request.headers, body: body));
+    if (pages[request.uri.path] case final page? when request.method == "GET") {
+      return await json(request: request, body: page);
+    }
     if (status case final status?) return await refuse(request: request, status: status);
     if (key != null && (request.headers.value("x-key") ?? request.headers.value("authorization")) != key) {
+      if (challenge case final challenge?) request.response.headers.set("www-authenticate", challenge);
       return await refuse(request: request, status: keyRefusal);
     }
     final session = request.headers.value("mcp-session-id");

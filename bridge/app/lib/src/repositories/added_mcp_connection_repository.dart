@@ -80,7 +80,7 @@ class AddedMcpConnectionRepository({
       );
     }
     final target = _targetOf(server: server);
-    // One to an earlier address or with an earlier key is never used again.
+    // One to an earlier address or with an earlier sign-in is never used again.
     if (_connections[server.id] case final open? when open.target != target) unawaited(close(serverId: server.id));
     final connection = _connections[server.id] ??= _Connection(
       target: target,
@@ -98,16 +98,10 @@ class AddedMcpConnectionRepository({
     }
   }
 
-  static _Target _targetOf({required AddedMcpServer server}) => (
-    address: server.address,
-    keyId: switch (server.signIn) {
-      AddedMcpKeySignIn(:final keyId) => keyId,
-      AddedMcpNoSignIn() => null,
-    },
-  );
+  static _Target _targetOf({required AddedMcpServer server}) => (address: server.address, signInId: server.signIn.id);
 }
 
-typedef _Target = ({Uri address, String? keyId});
+typedef _Target = ({Uri address, String? signInId});
 
 class _Connection({required final _Target target, required final AddedMcpClient client}) {
   int uses = 0;

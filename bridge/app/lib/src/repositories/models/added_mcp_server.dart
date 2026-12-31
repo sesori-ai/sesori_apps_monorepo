@@ -1,5 +1,6 @@
 import "../../api/database/tables/added_mcp_servers_table.dart";
 import "../../api/database/tables/added_mcp_tool_settings_table.dart";
+import "added_mcp_browser_sign_in.dart";
 
 export "../../api/database/tables/added_mcp_servers_table.dart" show AddedMcpServerState;
 export "../../api/database/tables/added_mcp_tool_settings_table.dart" show AddedMcpToolSetting;
@@ -28,8 +29,8 @@ final class const AddedMcpServer({
   required final Map<String, AddedMcpToolSetting> toolSettings,
   required final DateTime createdAt,
 }) {
-  bool get hasKey => switch (signIn) {
-    AddedMcpKeySignIn() => true,
+  bool get hasSignIn => switch (signIn) {
+    AddedMcpKeySignIn() || AddedMcpBrowserSignIn() => true,
     AddedMcpNoSignIn() => false,
   };
 
@@ -45,17 +46,53 @@ bool isSameAddedMcpServerName({required String name, required String other}) =>
 String _folded({required String name}) =>
     name.replaceAllMapped(RegExp("[A-Z]"), (match) => "${match[0]}".toLowerCase());
 
-/// How the bridge signs in to an added MCP server, without the key itself.
-sealed class const AddedMcpSignIn();
+/// How the bridge signs in to an added MCP server, without the key or tokens
+/// themselves.
+sealed class const AddedMcpSignIn() {
+  /// Tells this sign-in from any other the server has or had; null for none.
+  String? get id;
 
-final class const AddedMcpNoSignIn() extends AddedMcpSignIn;
+  /// The ids of everything it keeps in the secret store.
+  Set<String> get secretIds;
+}
+
+final class const AddedMcpNoSignIn() extends AddedMcpSignIn {
+  @override
+  String? get id => null;
+
+  @override
+  Set<String> get secretIds => const {};
+}
 
 final class const AddedMcpKeySignIn({
   required final String header,
 
   /// The key's id in the secret store. Each key has its own.
   required final String keyId,
-}) extends AddedMcpSignIn;
+}) extends AddedMcpSignIn {
+  @override
+  String get id => keyId;
+
+  @override
+  Set<String> get secretIds => {keyId};
+}
+
+/// The user signed in on a page in the browser.
+final class const AddedMcpBrowserSignIn({
+  @override required final String id,
+  required final AddedMcpRegistration registration,
+
+  /// The ids of its values in the secret store, each a new one for each value.
+  required final String? clientSecretId,
+  required final String accessTokenId,
+  required final String? renewalTokenId,
+
+  /// When the access token ends; null when the server didn't say.
+  required final DateTime? expiresAt,
+}) extends AddedMcpSignIn {
+  @override
+  Set<String> get secretIds => {?clientSecretId, accessTokenId, ?renewalTokenId};
+}
 
 /// A sign-in the user just gave, with its key. Never serialized, logged or
 /// printed: its `toString` is [Object]'s.
@@ -68,6 +105,12 @@ final class const AddedMcpNewKeySignIn({
 
   /// The header's whole value, so with its scheme, as in `Bearer …`.
   required final String key,
+}) extends AddedMcpNewSignIn;
+
+final class const AddedMcpNewBrowserSignIn({
+  required final AddedMcpRegistration registration,
+  required final String? clientSecret,
+  required final AddedMcpTokens tokens,
 }) extends AddedMcpNewSignIn;
 
 /// Which agents of its profile may use an added MCP server.
@@ -104,13 +147,17 @@ enum AddedMcpRefusal() {
   /// The computer's secret store takes no value this long.
   keyTooLong,
 
+  /// The computer's secret store doesn't take the sign-in's tokens, which are
+  /// too long.
+  signInTooLong,
+
   /// This computer has no secret store, or it did not open on this start.
   noSecretStore,
 
-  /// The address changed, so its key must be given anew.
+  /// The address changed, so its key or sign-in must be given anew.
   keyNeeded,
 
-  /// The key is gone from the secret store, so it must be given anew.
+  /// The key or token is gone from the secret store, so it must be given anew.
   keyMissing,
 
   /// A chosen agent is not on the profile's roster.

@@ -11,15 +11,16 @@ import "../api/database/database.dart";
 import "../api/database/tables/added_mcp_servers_table.dart";
 import "../api/database/tables/sesori_todos_table.dart";
 import "../api/os_secret_storage_api.dart";
+import "models/added_mcp_browser_sign_in.dart";
 import "models/added_mcp_server.dart";
 import "random_hex_id.dart";
 
-/// The MCP servers added in Sesori: each key in an area of its own in the
-/// operating system's secret store, the rest in the database.
+/// The MCP servers added in Sesori: their keys and tokens in an area of their
+/// own in the operating system's secret store, the rest in the database.
 ///
-/// A key is stored under a new id before the row names it, and deleted after
-/// the row no longer does, so an interrupted change leaves at most a value no
-/// row names; [load] deletes those.
+/// Each key and token is a value of its own there, stored under a new id before
+/// a row names it, and deleted after no row does, so an interrupted change
+/// leaves at most a value no row names; [load] deletes those.
 class AddedMcpServerRepository._({
   required final OsSecretStorageApi _storage,
   required final AddedMcpServerDao _dao,
@@ -41,13 +42,16 @@ class AddedMcpServerRepository._({
     switch (await storage.check()) {
       case OsSecretStorageAvailable():
         available = true;
-        await _dropUnnamedKeys(storage: storage, named: await dao.keyIds());
+        await _dropUnnamedSecrets(storage: storage, named: await dao.secretIds());
       case OsSecretStorageUnavailable(:final reason):
         available = false;
         Log.i("The keys of added MCP servers are unavailable on this start: $reason");
     }
     return AddedMcpServerRepository._(storage: storage, dao: dao, todos: todos, clock: clock, keysAvailable: available);
   }
+
+  /// Whether this computer can keep a server's key or sign-in.
+  bool get canKeepKeys => _keysAvailable;
 
   Future<AddedMcpServer?> serverById({required String id}) async {
     final row = await _dao.getServer(id: id);
@@ -78,11 +82,23 @@ class AddedMcpServerRepository._({
       final onRoster = await _dao.rosterAgentIds(profileId: profileId, agentIds: agentIds);
       if (!onRoster.containsAll(agentIds)) throw _refused(refusal: AddedMcpRefusal.unknownAgent);
     }
-    if (signIn case AddedMcpNewKeySignIn(:final key)) {
-      if (!_keysAvailable) throw _refused(refusal: AddedMcpRefusal.noSecretStore);
-      if (_storage.maxValueBytes case final maxBytes? when utf8.encode(key).length > maxBytes) {
-        throw _refused(refusal: AddedMcpRefusal.keyTooLong);
-      }
+    switch (signIn) {
+      case AddedMcpNewKeySignIn(:final key):
+        _checkKeepable(values: [key], tooLong: AddedMcpRefusal.keyTooLong);
+      case AddedMcpNewBrowserSignIn(:final clientSecret, :final tokens):
+        _checkKeepable(
+          values: [?clientSecret, tokens.access, ?tokens.renewal],
+          tooLong: AddedMcpRefusal.signInTooLong,
+        );
+      case AddedMcpNewNoSignIn() || null:
+        break;
+    }
+  }
+
+  void _checkKeepable({required List<String> values, required AddedMcpRefusal tooLong}) {
+    if (!_keysAvailable) throw _refused(refusal: AddedMcpRefusal.noSecretStore);
+    if (_storage.maxValueBytes case final maxBytes? when values.any((value) => utf8.encode(value).length > maxBytes)) {
+      throw _refused(refusal: tooLong);
     }
   }
 
@@ -128,9 +144,9 @@ class AddedMcpServerRepository._({
   );
 
   /// Replaces what is stored of the server [id]. A null [name] or [access]
-  /// keeps the present one, and [allowed] is as for [add]. Without a new [signIn] it
-  /// keeps the present one, which it can't when that is a key and [address]
-  /// changed. With a new address or sign-in it is ready again. A null
+  /// keeps the present one, and [allowed] is as for [add]. Without a new
+  /// [signIn] it keeps that too, which it can't when the server has one and
+  /// [address] changed. With a new address or sign-in it is ready again. A null
   /// [toolCount], for a server that wasn't asked anew, keeps the present one.
   /// Throws [AddedMcpRefusedException].
   Future<AddedMcpServer> change({
@@ -155,7 +171,7 @@ class AddedMcpServerRepository._({
         access: access,
       );
       final addressChanged = current.address != address.toString();
-      if (addressChanged && stored == null && current.keyId != null) {
+      if (addressChanged && stored == null && current.signInKind != AddedMcpSignInKind.none) {
         throw _refused(refusal: AddedMcpRefusal.keyNeeded);
       }
       final columns = stored == null
@@ -209,33 +225,35 @@ class AddedMcpServerRepository._({
     return await serverById(id: server.id) ?? (throw _refused(refusal: AddedMcpRefusal.unknownServer));
   });
 
-  /// Removes the server [id] and its key.
+  /// Removes the server [id] with its key or tokens.
   Future<void> remove({required String id}) async {
-    final keyId = await _dao.transaction(() async {
-      final keyId = (await _dao.getServer(id: id))?.keyId;
+    final secretIds = await _dao.transaction(() async {
+      final secretIds = (await serverById(id: id))?.signIn.secretIds;
       await _dao.deleteServer(id: id);
-      return keyId;
+      return secretIds;
     });
-    if (keyId != null) await _deleteKey(keyId: keyId);
+    if (secretIds != null) await _deleteSecrets(ids: secretIds);
   }
 
   /// Records what a use of [server] showed. Does nothing when its address or
-  /// key changed since.
-  Future<void> setState({required AddedMcpServer server, required AddedMcpServerState state}) => _dao.updateState(
-    id: server.id,
-    address: server.address.toString(),
-    keyId: _keyIdOf(server: server),
-    state: state,
+  /// sign-in changed since.
+  Future<void> setState({required AddedMcpServer server, required AddedMcpServerState state}) => _whileUnchanged(
+    server: server,
+    write: () => _dao.updateState(id: server.id, state: state),
   );
 
   /// Records how many tools [server] offered. Does nothing when its address or
-  /// key changed since.
-  Future<void> setToolCount({required AddedMcpServer server, required int toolCount}) => _dao.updateToolCount(
-    id: server.id,
-    address: server.address.toString(),
-    keyId: _keyIdOf(server: server),
-    toolCount: toolCount,
+  /// sign-in changed since.
+  Future<void> setToolCount({required AddedMcpServer server, required int toolCount}) => _whileUnchanged(
+    server: server,
+    write: () => _dao.updateToolCount(id: server.id, toolCount: toolCount),
   );
+
+  Future<void> _whileUnchanged({required AddedMcpServer server, required Future<void> Function() write}) =>
+      _dao.transaction(() async {
+        final current = await serverById(id: server.id);
+        if (current?.address == server.address && current?.signIn.id == server.signIn.id) await write();
+      });
 
   Future<void> setToolSetting({
     required String serverId,
@@ -250,27 +268,32 @@ class AddedMcpServerRepository._({
 
   /// The headers that sign in to [server]. Throws [AddedMcpRefusedException]
   /// with [AddedMcpRefusal.noSecretStore] or [AddedMcpRefusal.keyMissing].
-  Future<Map<String, String>> signInHeaders({required AddedMcpServer server}) async {
-    switch (server.signIn) {
-      case AddedMcpNoSignIn():
-        return const {};
-      case AddedMcpKeySignIn(:final header, :final keyId):
-        if (!_keysAvailable) throw _refused(refusal: AddedMcpRefusal.noSecretStore);
-        final Uint8List? key;
-        try {
-          key = await _storage.read(id: keyId);
-        } on OsSecretStorageException catch (error, stackTrace) {
-          Log.w("The key of added MCP server ${server.id} could not be read", error, stackTrace);
-          throw _refused(refusal: AddedMcpRefusal.noSecretStore);
-        }
-        if (key == null) throw _refused(refusal: AddedMcpRefusal.keyMissing);
-        return {header: utf8.decode(key)};
+  Future<Map<String, String>> signInHeaders({required AddedMcpServer server}) async => switch (server.signIn) {
+    AddedMcpNoSignIn() => const {},
+    AddedMcpKeySignIn(:final header, :final keyId) => {header: await _readSecret(server: server, id: keyId)},
+    AddedMcpBrowserSignIn(:final accessTokenId) => bearerHeaders(
+      token: await _readSecret(server: server, id: accessTokenId),
+    ),
+  };
+
+  static Map<String, String> bearerHeaders({required String token}) => {"Authorization": "Bearer $token"};
+
+  Future<String> _readSecret({required AddedMcpServer server, required String id}) async {
+    if (!_keysAvailable) throw _refused(refusal: AddedMcpRefusal.noSecretStore);
+    final Uint8List? value;
+    try {
+      value = await _storage.read(id: id);
+    } on OsSecretStorageException catch (error, stackTrace) {
+      Log.w("The sign-in of added MCP server ${server.id} could not be read", error, stackTrace);
+      throw _refused(refusal: AddedMcpRefusal.noSecretStore);
     }
+    return value == null ? throw _refused(refusal: AddedMcpRefusal.keyMissing) : utf8.decode(value);
   }
 
-  /// Keeps the key of [signIn], then settles the request [allowed], runs
-  /// [write] and stores a non-null [access] in one transaction, then deletes the key the server had
-  /// before. When one of them throws, the new key goes and the old one stays.
+  /// Keeps the key or tokens of [signIn], then settles the request [allowed],
+  /// runs [write] and stores a non-null [access] in one transaction, then
+  /// deletes what the server's sign-in kept before. When one of them throws, the
+  /// new ones go and the old ones stay.
   Future<AddedMcpServer> _store({
     required String id,
     required AddedMcpNewSignIn? signIn,
@@ -278,34 +301,34 @@ class AddedMcpServerRepository._({
     required AddedMcpAccess? access,
     required AddedMcpSetupAllowed? allowed,
   }) async {
-    final stored = switch (signIn) {
-      AddedMcpNewKeySignIn(:final header, :final key) => AddedMcpKeySignIn(
-        header: header,
-        keyId: await _writeKey(key: key),
-      ),
-      AddedMcpNewNoSignIn() => const AddedMcpNoSignIn(),
-      null => null,
-    };
-    final ({AddedMcpServerDto row, String? replacedKeyId}) written;
+    final stored = signIn == null ? null : await _keepSignIn(signIn: signIn);
+    final ({AddedMcpServer server, Set<String> replacedIds}) written;
     try {
       written = await _dao.transaction(() async {
         if (allowed != null) await _settleAllowed(allowed: allowed);
-        final before = (await _dao.getServer(id: id))?.keyId;
+        final before = (await serverById(id: id))?.signIn.secretIds ?? const {};
         final row = await write(id: id, stored: stored);
+        if (stored != null) {
+          await _dao.replaceSignIn(
+            serverId: id,
+            row: _signInRow(serverId: id, signIn: stored),
+          );
+        }
         if (access != null) {
           await _dao.replaceChosenAgents(
             serverId: id,
             agentIds: _chosenAgentIds(access: access),
           );
         }
-        return (row: row, replacedKeyId: before == row.keyId ? null : before);
+        final server = await _fromRow(row: row);
+        return (server: server, replacedIds: before.difference(server.signIn.secretIds));
       });
     } on Object {
-      if (stored case AddedMcpKeySignIn(:final keyId)) await _deleteKey(keyId: keyId);
+      if (stored != null) await _deleteSecrets(ids: stored.secretIds);
       rethrow;
     }
-    if (written.replacedKeyId case final keyId?) await _deleteKey(keyId: keyId);
-    return await _fromRow(row: written.row);
+    await _deleteSecrets(ids: written.replacedIds);
+    return written.server;
   }
 
   Future<void> _settleAllowed({required AddedMcpSetupAllowed allowed}) async {
@@ -320,33 +343,62 @@ class AddedMcpServerRepository._({
     if (settled == null) throw const AddedMcpSetupClosedException();
   }
 
-  Future<String> _writeKey({required String key}) async {
+  Future<AddedMcpSignIn> _keepSignIn({required AddedMcpNewSignIn signIn}) async {
+    switch (signIn) {
+      case AddedMcpNewNoSignIn():
+        return const AddedMcpNoSignIn();
+      case AddedMcpNewKeySignIn(:final header, :final key):
+        final [keyId] = await _writeSecrets(values: [key]);
+        return AddedMcpKeySignIn(header: header, keyId: keyId);
+      case AddedMcpNewBrowserSignIn(:final registration, :final clientSecret, :final tokens):
+        final AddedMcpTokens(:access, :renewal, :expiresAt) = tokens;
+        final ids = await _writeSecrets(values: [access, ?renewal, ?clientSecret]);
+        return AddedMcpBrowserSignIn(
+          id: generateRandomHexId(secureRandom: _secureRandom, prefix: "sign-in-", byteLength: 8),
+          registration: registration,
+          accessTokenId: ids.first,
+          renewalTokenId: renewal == null ? null : ids[1],
+          clientSecretId: clientSecret == null ? null : ids.last,
+          expiresAt: expiresAt,
+        );
+    }
+  }
+
+  /// Keeps each of [values] under a new id, in their order, or none of them.
+  Future<List<String>> _writeSecrets({required List<String> values}) async {
     if (!_keysAvailable) throw _refused(refusal: AddedMcpRefusal.noSecretStore);
-    final keyId = generateRandomHexId(secureRandom: _secureRandom, prefix: "key-", byteLength: 16);
+    final ids = <String>[];
     try {
-      await _storage.write(id: keyId, value: Uint8List.fromList(utf8.encode(key)));
+      for (final value in values) {
+        final id = generateRandomHexId(secureRandom: _secureRandom, prefix: "key-", byteLength: 16);
+        await _storage.write(id: id, value: Uint8List.fromList(utf8.encode(value)));
+        ids.add(id);
+      }
     } on OsSecretStorageException catch (error, stackTrace) {
-      Log.w("The secret store refused the key of an added MCP server", error, stackTrace);
+      Log.w("The secret store refused the sign-in of an added MCP server", error, stackTrace);
+      await _deleteSecrets(ids: ids.toSet());
       throw _refused(refusal: AddedMcpRefusal.noSecretStore);
     }
-    return keyId;
+    return ids;
   }
 
-  /// A failure is not reported: no row names the key, so [load] deletes it.
-  Future<void> _deleteKey({required String keyId}) async {
+  /// A failure is not reported: no row names them, so [load] deletes them.
+  Future<void> _deleteSecrets({required Set<String> ids}) async {
     if (!_keysAvailable) return;
-    try {
-      await _storage.delete(id: keyId);
-    } on OsSecretStorageException catch (error, stackTrace) {
-      Log.w("The key $keyId of an added MCP server stays until the next start's cleanup", error, stackTrace);
+    for (final id in ids) {
+      try {
+        await _storage.delete(id: id);
+      } on OsSecretStorageException catch (error, stackTrace) {
+        Log.w("The key $id of an added MCP server stays until the next start's cleanup", error, stackTrace);
+      }
     }
   }
 
-  static Future<void> _dropUnnamedKeys({required OsSecretStorageApi storage, required Set<String> named}) async {
+  static Future<void> _dropUnnamedSecrets({required OsSecretStorageApi storage, required Set<String> named}) async {
     try {
-      for (final keyId in (await storage.ids()).difference(named)) {
-        Log.w("Deleting the key $keyId, which no added MCP server names");
-        await storage.delete(id: keyId);
+      for (final id in (await storage.ids()).difference(named)) {
+        Log.w("Deleting the key $id, which no added MCP server names");
+        await storage.delete(id: id);
       }
     } on OsSecretStorageException catch (error, stackTrace) {
       Log.w("Cleaning up the keys of added MCP servers failed", error, stackTrace);
@@ -358,11 +410,7 @@ class AddedMcpServerRepository._({
     profileId: row.profileId,
     name: row.name,
     address: Uri.parse(row.address),
-    // The table holds the header and the key's id exactly for a key.
-    signIn: switch ((row.keyHeader, row.keyId)) {
-      (final header?, final keyId?) => AddedMcpKeySignIn(header: header, keyId: keyId),
-      _ => const AddedMcpNoSignIn(),
-    },
+    signIn: await _signInOf(row: row),
     access: row.allAgents
         ? const AddedMcpAllAgents()
         : AddedMcpChosenAgents(agentIds: (await _dao.chosenAgentIds(serverId: row.id)).toSet()),
@@ -373,9 +421,55 @@ class AddedMcpServerRepository._({
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   );
 
-  static String? _keyIdOf({required AddedMcpServer server}) => switch (server.signIn) {
-    AddedMcpKeySignIn(:final keyId) => keyId,
-    AddedMcpNoSignIn() => null,
+  Future<AddedMcpSignIn> _signInOf({required AddedMcpServerDto row}) async {
+    switch (row.signInKind) {
+      case AddedMcpSignInKind.none:
+        return const AddedMcpNoSignIn();
+      case AddedMcpSignInKind.keyHeader:
+        // The table holds both exactly for a key.
+        return switch ((row.keyHeader, row.keyId)) {
+          (final header?, final keyId?) => AddedMcpKeySignIn(header: header, keyId: keyId),
+          _ => throw StateError("The added MCP server ${row.id} has no key"),
+        };
+      case AddedMcpSignInKind.browser:
+        final signIn =
+            await _dao.getSignIn(serverId: row.id) ??
+            (throw StateError("The added MCP server ${row.id} has no sign-in"));
+        return AddedMcpBrowserSignIn(
+          id: signIn.id,
+          registration: AddedMcpRegistration(
+            tokenAddress: Uri.parse(signIn.tokenAddress),
+            clientId: signIn.clientId,
+            authMethod: signIn.authMethod,
+            resource: signIn.resource,
+          ),
+          clientSecretId: signIn.clientSecretId,
+          accessTokenId: signIn.accessTokenId,
+          renewalTokenId: signIn.renewalTokenId,
+          expiresAt: switch (signIn.expiresAt) {
+            final expiresAt? => DateTime.fromMillisecondsSinceEpoch(expiresAt, isUtc: true),
+            null => null,
+          },
+        );
+    }
+  }
+
+  /// Null for a sign-in that the server's own row holds.
+  static AddedMcpSignInDto? _signInRow({required String serverId, required AddedMcpSignIn signIn}) => switch (signIn) {
+    AddedMcpNoSignIn() || AddedMcpKeySignIn() => null,
+    AddedMcpBrowserSignIn(:final registration) => AddedMcpSignInDto(
+      serverId: serverId,
+      id: signIn.id,
+      tokenAddress: "${registration.tokenAddress}",
+      clientId: registration.clientId,
+      authMethod: registration.authMethod,
+      resource: registration.resource,
+      clientSecretId: signIn.clientSecretId,
+      accessTokenId: signIn.accessTokenId,
+      renewalTokenId: signIn.renewalTokenId,
+      expiresAt: signIn.expiresAt?.millisecondsSinceEpoch,
+      todoId: null,
+    ),
   };
 
   static ({AddedMcpSignInKind kind, String? keyHeader, String? keyId}) _signInColumns({
@@ -387,6 +481,7 @@ class AddedMcpServerRepository._({
       keyHeader: header,
       keyId: keyId,
     ),
+    AddedMcpBrowserSignIn() => (kind: AddedMcpSignInKind.browser, keyHeader: null, keyId: null),
   };
 
   static bool _isForAll({required AddedMcpAccess access}) => switch (access) {

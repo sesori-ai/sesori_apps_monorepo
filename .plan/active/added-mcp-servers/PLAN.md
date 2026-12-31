@@ -196,7 +196,8 @@ the server's page offers "Always allow" and "Off".
 6. `⚙️ [added-mcp-servers] Let Sesori ask for a server [step 6/14]`: computer; the request, the outcome, and the tool that
    gives a server to an agent or takes it away.
 7. `⚙️ [added-mcp-servers] Answer a setup request in the Inbox [step 7/14]`: app; web address and key.
-8. `🚧 [added-mcp-servers] Sign in to an MCP server in the browser: computer [step 8/14]`: also renewing.
+8. `🚧 [added-mcp-servers] Sign in to an MCP server in the browser: computer [step 8a/14]`, then
+   `[step 8b/14]`: renewing, “Sign in again” and its To-do.
 9. `⚙️ [added-mcp-servers] Sign in to an MCP server in the browser: app [step 9/14]`: Settings, setup request, "Sign in
    again".
 10. `🚧 [added-mcp-servers] Run program servers [step 10/14]`: computer; start, stop, clean up, fixed versions.

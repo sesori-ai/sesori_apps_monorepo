@@ -9,6 +9,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../foundation/data_directory_hardening.dart";
+import "../models/added_mcp_sign_in.dart";
 import "converters/agent_model_converter.dart";
 import "converters/issue_report_converter.dart";
 import "converters/pending_page_converter.dart";
@@ -24,6 +25,7 @@ import "database_error_interceptor.dart";
 import "tables/accepted_prompts_table.dart";
 import "tables/added_mcp_server_agents_table.dart";
 import "tables/added_mcp_servers_table.dart";
+import "tables/added_mcp_sign_ins_table.dart";
 import "tables/added_mcp_tool_settings_table.dart";
 import "tables/agent_pages_table.dart";
 import "tables/catalog_hydrations_table.dart";
@@ -87,12 +89,13 @@ part "database.g.dart";
     AddedMcpServersTable,
     AddedMcpServerAgentsTable,
     AddedMcpToolSettingsTable,
+    AddedMcpSignInsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
 class AppDatabase(super.e) extends _$AppDatabase {
   static const fileName = "sesori.db";
-  static const currentSchemaVersion = 69;
+  static const currentSchemaVersion = 70;
   static const _readPoolSize = 4;
 
   @override
@@ -685,6 +688,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // Every secret keeps its permission, without times or former names.
         await m.addColumn(schema.persistentSecrets, schema.persistentSecrets.timePermissionsJson);
         await m.addColumn(schema.persistentSecrets, schema.persistentSecrets.formerNames);
+      },
+      from69To70: (m, schema) async {
+        await m.createTable(schema.addedMcpSignIns);
       },
     ),
     beforeOpen: (details) async {

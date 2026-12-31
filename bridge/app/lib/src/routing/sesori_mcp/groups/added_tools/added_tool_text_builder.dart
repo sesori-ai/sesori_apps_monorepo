@@ -142,8 +142,11 @@ class const AddedToolTextBuilder() {
       AddedToolKeyGone() =>
         "The key for $name is gone from this computer: the user has to remove the server in Settings and add it again. "
             "$_tellSomeone",
+      AddedToolSignInEnded() =>
+        "The user's sign-in to $name has ended: they have to sign in again in Settings. $_tellSomeone",
+      AddedToolSignInHasNoRight() => "$name refused this: the user's sign-in doesn't allow it. $_tellSomeone",
       AddedToolNoSecretStore() =>
-        "Sesori can't read the key for $name, because this computer's secret store isn't open. $_tellSomeone",
+        "Sesori can't read the sign-in for $name, because this computer's secret store isn't open. $_tellSomeone",
       AddedToolServerFailed(problem: AddedMcpHttpStatusProblem(status: 403)) =>
         "$name refused this (HTTP 403). It may need a key. $_tellSomeone",
       AddedToolServerFailed(problem: AddedMcpHttpStatusProblem(:final status)) =>

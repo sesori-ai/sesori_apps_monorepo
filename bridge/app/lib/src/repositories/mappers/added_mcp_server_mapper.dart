@@ -3,17 +3,20 @@ import "dart:io" show HttpStatus;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../models/added_mcp_call.dart";
+import "../models/added_mcp_browser_sign_in.dart";
 import "../models/added_mcp_server.dart";
 import "../models/sesori_agent.dart";
 
 extension AddedMcpServerMapper on AddedMcpServer {
-  /// The server as Settings › MCP servers lists it, without its key.
+  /// The server as Settings › MCP servers lists it, without its key or
+  /// tokens.
   AddedMcpServerSummary toSummary() => AddedMcpServerSummary(
     id: id,
     name: name,
     signIn: switch (signIn) {
       AddedMcpNoSignIn() => AddedMcpServerSignIn.none,
       AddedMcpKeySignIn() => AddedMcpServerSignIn.key,
+      AddedMcpBrowserSignIn() => AddedMcpServerSignIn.browser,
     },
     status: switch (state) {
       AddedMcpServerState.ready => AddedMcpServerStatus.ready,
@@ -74,14 +77,16 @@ extension McpServerSetupAccessMapper on McpServerSetupAccess {
 }
 
 extension AddedMcpRefusalMapper on AddedMcpRefusal {
+  /// Why adding a server for all agents, or signing in to one, failed.
   AddedMcpServerProblem toAddProblem() => switch (this) {
     AddedMcpRefusal.invalidName => AddedMcpServerProblem.invalidName,
     AddedMcpRefusal.nameTaken => AddedMcpServerProblem.nameTaken,
     AddedMcpRefusal.invalidAddress => AddedMcpServerProblem.invalidAddress,
     AddedMcpRefusal.invalidKey => AddedMcpServerProblem.invalidKey,
     AddedMcpRefusal.keyTooLong => AddedMcpServerProblem.keyTooLong,
+    AddedMcpRefusal.signInTooLong => AddedMcpServerProblem.signInTooLong,
     AddedMcpRefusal.noSecretStore => AddedMcpServerProblem.noSecretStore,
-    AddedMcpRefusal.unknownServer ||
+    AddedMcpRefusal.unknownServer => AddedMcpServerProblem.serverChanged,
     AddedMcpRefusal.keyNeeded ||
     AddedMcpRefusal.keyMissing ||
     AddedMcpRefusal.unknownAgent => throw StateError("Adding for all agents never ends with $name"),
@@ -107,5 +112,34 @@ extension AddedMcpProblemMapper on AddedMcpProblem {
       AddedMcpProblemKind.serverError => AddedMcpServerProblem.serverError,
       AddedMcpProblemKind.closed => AddedMcpServerProblem.cancelled,
     },
+  };
+
+  /// Why a sign-in in the browser did not start. A server may take only apps it
+  /// knows.
+  AddedMcpServerProblem toSignInStartProblem() => switch (this) {
+    AddedMcpHttpStatusProblem(status: HttpStatus.badRequest || HttpStatus.unauthorized || HttpStatus.forbidden) ||
+    AddedMcpConnectionProblem(
+      kind: AddedMcpProblemKind.invalidAnswer,
+    ) => AddedMcpServerProblem.browserSignInUnavailable,
+    AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => toAddProblem(hasKey: true),
+  };
+
+  /// Why a server the user just signed in to in the browser was not stored.
+  AddedMcpServerProblem toSignInProblem() => switch (this) {
+    AddedMcpHttpStatusProblem(status: HttpStatus.unauthorized || HttpStatus.forbidden) ||
+    AddedMcpConnectionProblem(kind: AddedMcpProblemKind.invalidAnswer) => AddedMcpServerProblem.signInRefused,
+    AddedMcpHttpStatusProblem() || AddedMcpConnectionProblem() => toAddProblem(hasKey: true),
+  };
+}
+
+extension AddedMcpSignInProblemMapper on AddedMcpSignInProblem {
+  AddedMcpServerProblem toAddProblem() => switch (this) {
+    AddedMcpSignInProblem.unavailable => AddedMcpServerProblem.browserSignInUnavailable,
+    AddedMcpSignInProblem.addressRefused => AddedMcpServerProblem.signInAddressRefused,
+    AddedMcpSignInProblem.declined => AddedMcpServerProblem.signInDeclined,
+    AddedMcpSignInProblem.expired => AddedMcpServerProblem.signInExpired,
+    AddedMcpSignInProblem.returnRefused => AddedMcpServerProblem.signInReturnRefused,
+    AddedMcpSignInProblem.refused => AddedMcpServerProblem.signInRefused,
+    AddedMcpSignInProblem.serverChanged => AddedMcpServerProblem.serverChanged,
   };
 }
