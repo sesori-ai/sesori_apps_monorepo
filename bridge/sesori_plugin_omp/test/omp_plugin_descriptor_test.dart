@@ -300,6 +300,7 @@ void main() {
         "PI_CODING_AGENT_DIR": "/profile",
         "PI_INTENT_TRACING": "1",
         "PI_NO_PTY": "1",
+        "PI_NO_TITLE": "1",
       });
       expect(
         processes.lifetimes.single,
