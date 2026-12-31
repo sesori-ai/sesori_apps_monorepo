@@ -49,9 +49,9 @@ class const _Places() extends StatelessWidget {
 
 void main() {
   const elsewhere =
-      "Another copy of this computer's bridge is running, here or on a cloned machine. Stop it where it was\u00a0started.";
+      "Another copy of this computer's bridge is running, here or on a cloned machine. Stop it where it was started. If it comes back, turn off the service that starts\u00a0it.";
   const here =
-      "Another bridge is running on this computer. Take over to use Sesori's own. This stops the other\u00a0bridge.";
+      "Another bridge is running on this computer. Take over to use Sesori's own. This stops the other bridge. If it comes back, turn off the service that starts\u00a0it.";
   const survived = "The other bridge couldn't be stopped and is still running. Try again, or quit it\u00a0yourself.";
   final takenOver = BridgeControlStatus.offline.copyWith(
     helperOnline: true,

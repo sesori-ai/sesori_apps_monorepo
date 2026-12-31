@@ -331,7 +331,7 @@ abstract class AppLocalizations {
   /// Shown with Take over when a bridge that this app did not start runs on this computer.
   ///
   /// In en, this message translates to:
-  /// **'Another bridge is running on this computer. Take over to use Sesori\'s own. This stops the other bridge.'**
+  /// **'Another bridge is running on this computer. Take over to use Sesori\'s own. This stops the other bridge. If it comes back, turn off the service that starts it.'**
   String get desktopBridgeOtherRuns;
 
   /// Replaces desktopBridgeOtherRuns after Take over or Turn Bridge Off failed to end the other bridge.
@@ -343,7 +343,7 @@ abstract class AppLocalizations {
   /// Shown with Take over when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) took its place at the relay. Other computers never cause it.
   ///
   /// In en, this message translates to:
-  /// **'Another copy of this computer\'s bridge is running, here or on a cloned machine. Stop it where it was started.'**
+  /// **'Another copy of this computer\'s bridge is running, here or on a cloned machine. Stop it where it was started. If it comes back, turn off the service that starts it.'**
   String get desktopBridgeCopyRuns;
 
   /// Action to reclaim local or relay bridge ownership.

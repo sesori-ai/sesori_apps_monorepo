@@ -194,7 +194,8 @@ void main() {
 
     expect(
       find.text(
-        "Another bridge is running on this computer. Take over to use Sesori's own. This stops the other\u00a0bridge.",
+        "Another bridge is running on this computer. Take over to use Sesori's own. This stops the other bridge. "
+        "If it comes back, turn off the service that starts\u00a0it.",
       ),
       findsOneWidget,
     );

@@ -139,7 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBridgeOtherRuns =>
-      'Another bridge is running on this computer. Take over to use Sesori\'s own. This stops the other bridge.';
+      'Another bridge is running on this computer. Take over to use Sesori\'s own. This stops the other bridge. If it comes back, turn off the service that starts it.';
 
   @override
   String get desktopBridgeOtherStillRuns =>
@@ -147,7 +147,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBridgeCopyRuns =>
-      'Another copy of this computer\'s bridge is running, here or on a cloned machine. Stop it where it was started.';
+      'Another copy of this computer\'s bridge is running, here or on a cloned machine. Stop it where it was started. If it comes back, turn off the service that starts it.';
 
   @override
   String get desktopBridgeTakeOver => 'Take over';
