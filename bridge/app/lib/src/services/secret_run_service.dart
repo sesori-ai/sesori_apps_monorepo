@@ -219,7 +219,7 @@ class SecretRunService({
     );
     if (secret.alwaysAllowed) {
       Log.i("Running an always-allowed command with secret $secretId for session ${caller.sessionId}");
-      unawaited(_start(run: run));
+      unawaited(_start(run: run, approved: false));
       return const SecretRunStarted();
     }
     final todo = await _inbox.fileApproval(
@@ -346,7 +346,7 @@ class SecretRunService({
       case SesoriApprovalDecision.alwaysAllow:
         unawaited(_alwaysAllowAndStart(run: run));
       case SesoriApprovalDecision.approve:
-        unawaited(_start(run: run));
+        unawaited(_start(run: run, approved: true));
     }
   }
 
@@ -450,7 +450,22 @@ class SecretRunService({
       write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
     );
     Log.i("The user always allows secret ${run.secretId}");
-    await _start(run: run);
+    await _start(run: run, approved: true);
+  }
+
+  /// The one check right before a command or script starts with a secret, which
+  /// it returns: whether the agent [agentId] may still run with [secretId] now.
+  /// Null when the agent was retired, the secret is gone, or the user neither
+  /// [approved] this very run nor allows the secret without asking any more.
+  /// Await nothing between this and the start.
+  Future<StoredSecret?> secretToStartWith({
+    required String agentId,
+    required String secretId,
+    required bool approved,
+  }) async {
+    if (await _agents.agentById(agentId: agentId) == null) return null;
+    final secret = _secrets.find(id: secretId);
+    return secret != null && (approved || secret.alwaysAllowed) ? secret : null;
   }
 
   /// Whether the agent that asked for [run] was retired since, as when the
@@ -764,10 +779,10 @@ class SecretRunService({
 
   /// Runs [run] in the background. Never throws, so a failure can't end the
   /// bridge.
-  Future<void> _start({required _CommandRun run}) async {
+  Future<void> _start({required _CommandRun run, required bool approved}) async {
     _running.add(run);
     try {
-      await _run(run: run);
+      await _run(run: run, approved: approved);
     } on Object catch (error, stackTrace) {
       // Only the error's type: its text could hold the secret or the output.
       Log.e(
@@ -789,26 +804,13 @@ class SecretRunService({
     }
   }
 
-  Future<void> _run({required _CommandRun run}) async {
-    final secret = _secrets.find(id: run.secretId);
-    if (secret == null) {
-      _notify(
-        sessionId: run.sessionId,
-        notice: _builder.cancelled(
-          secretTitle: run.secretTitle,
-          command: run.command,
-          reason: "the secret is gone. Ask the user for it again if you still need it.",
-        ),
-        secretId: null,
-      );
-      return;
-    }
+  Future<void> _run({required _CommandRun run, required bool approved}) async {
     await _save(
       secretId: run.secretId,
       write: () => _secrets.markUsed(id: run.secretId, at: clock.now()),
     );
-    // Last, so no wait lets the agent be retired before the command starts.
-    if (await _askerIsGone(run: run)) return;
+    final secret = await secretToStartWith(agentId: run.agentId, secretId: run.secretId, approved: approved);
+    if (secret == null) return await _tellNotStarted(run: run);
     final result = await _commands.run(
       command: run.command,
       workingDirectory: run.folder,
@@ -836,6 +838,23 @@ class SecretRunService({
         ),
       },
       secretId: run.secretId,
+    );
+  }
+
+  /// Tells [run]'s session why its command did not start; a retired agent
+  /// hears nothing.
+  Future<void> _tellNotStarted({required _CommandRun run}) async {
+    if (await _askerIsGone(run: run)) return;
+    _notify(
+      sessionId: run.sessionId,
+      notice: _builder.cancelled(
+        secretTitle: run.secretTitle,
+        command: run.command,
+        reason: _secrets.find(id: run.secretId) == null
+            ? "the secret is gone. Ask the user for it again if you still need it."
+            : "the user no longer allows the secret without asking. Call run_with_secret again if you still need it.",
+      ),
+      secretId: null,
     );
   }
 

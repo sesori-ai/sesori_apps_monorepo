@@ -1233,6 +1233,22 @@ void main() {
       expect(notices.sent, isEmpty);
     });
 
+    test("a run whose Always allow is taken back while its use is saved asks instead", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      whileUseSaves = () => secrets.service.setAlwaysAllowed(id: "sec-key", alwaysAllowed: false);
+
+      await runDueAt(at: now);
+
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(1));
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
