@@ -529,6 +529,9 @@ class ApprovalRegistry({
     switch (change.lifecycle) {
       case CodexCorrelatableItemLifecycle.started:
         _fileChanges[key] = change.changes;
+        for (final entry in change.changes) {
+          if (entry.kind case CodexFileChangeUnknown(:final type)) Log.w("[codex] unknown file change kind: $type");
+        }
       case CodexCorrelatableItemLifecycle.completed:
         _fileChanges.remove(key);
     }
@@ -662,7 +665,8 @@ class ApprovalRegistry({
   static String _oneLine({required String text}) =>
       visibleText(text: text).replaceAll("\n", "⟨U+000A⟩").replaceAll("\t", "⟨U+0009⟩");
 
-  /// Every file the change of [params] touches, one per line. Says so when
+  /// Every file the change of [params] touches and what happens to it, one per
+  /// line. A kind this bridge doesn't know leaves only the path. Says so when
   /// Codex didn't name them all.
   String _changedFiles({required Map<String, dynamic> params}) {
     final changes = switch (params) {
@@ -670,9 +674,16 @@ class ApprovalRegistry({
       _ => null,
     };
     final files = [
-      for (final CodexFileChangeEntryDto(:path, :movePath) in changes ?? const <CodexFileChangeEntryDto>[])
+      for (final CodexFileChangeEntryDto(:path, :kind) in changes ?? const <CodexFileChangeEntryDto>[])
         if (path != null && path.isNotEmpty)
-          movePath == null ? _oneLine(text: path) : "${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
+          switch (kind) {
+            CodexFileChangeAdd() => "Create: ${_oneLine(text: path)}",
+            CodexFileChangeDelete() => "Delete: ${_oneLine(text: path)}",
+            CodexFileChangeUpdate(movePath: null) => "Edit: ${_oneLine(text: path)}",
+            CodexFileChangeUpdate(:final String movePath) =>
+              "Move: ${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
+            CodexFileChangeUnknown() => _oneLine(text: path),
+          },
     ];
     final named = markdownCodeBlock(text: files.join("\n"));
     if (files.isNotEmpty && files.length == changes?.length) return named;

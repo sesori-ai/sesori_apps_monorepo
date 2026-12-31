@@ -98,10 +98,12 @@ reaches the backend so the turn continues.
   Keyboard and safe-area insets keep the floating surface clear of system UI.
   Scrim, swipe, or Escape dismissal leaves the request pending; external settlement closes
   it without a reply.
-- A Codex file change approval lists every file it touches, one per line and a
-  move as `old → new`, then "Codex's reason: …"; when Codex named no files it says
-  "Codex didn't say which files it wants to change", and lists the ones it did
-  name under "Files it named:". Failure signal: an internal method name on the card.
+- A Codex file change approval lists every file it touches, one per line, as
+  `Create: `, `Edit: ` or `Delete: ` and the path, or `Move: old → new` (a kind the
+  bridge doesn't know leaves only the path), then "Codex's reason: …"; when Codex
+  named no files it says "Codex didn't say which files it wants to change", and
+  lists the ones it did name under "Files it named:". Failure signal: an internal
+  method name on the card.
 - A Codex request for more access says what it wants (the internet, reading or
   writing), lists every folder and file, and says how long Allow and Always approve
   last: until the answer ends, and for that chat until it has been idle for a while
