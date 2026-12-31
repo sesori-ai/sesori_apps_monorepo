@@ -35,7 +35,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   bridge's 30-second check-in pass brings it back unread once that time came (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
-- The app shows an unread waiting page or To-do with a red dot on its glyph and a bold title; approvals and settled
+- The app shows an unread waiting page or To-do with a red dot on its glyph and a bold title, an approval until it is answered; settled
   rows never do. One the user read and Sesori changed since has an orange dot and an orange "Updated" tag
   instead, until it is read again; no other row or detail has that tag. One changed before the user ever read it, or
   marked unread by hand, is red without the tag. Opening a To-do's detail reads it (approvals stay unread), and opening an unread page
@@ -69,7 +69,10 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   stored. Choosing another filter fades its list in from the top (at once with reduced motion).
 - With nothing to list, the filters say "Nothing waits for you.", "Nothing is with Sesori.", "Nothing is snoozed." and
   "Nothing is done yet."
-- In Open, approvals pin on top under "Waiting for your approval" (see Approvals). Below them, every waiting page and every
+- In Open, approvals pin on top under "Waiting for your approval" and their number. Each is a row like the others in a
+  frame of its own: a shield, the title, when it was filed, the command as its summary, then its priority, "Approval"
+  and "for <agent>". It has no buttons and no menu; a tap opens the request, which is the only place it is answered.
+  Below them, every waiting page and every
   other open To-do is one flat row in one list, newest filed first, with no headings between them. An update turns a
   row unread and tags it "Updated" but never moves it. Bug reports are in the same list with their chip.
 - Priority is only styling: Urgent, High and Whenever have a tag, and Urgent and High a 3px bar at the row's leading
@@ -358,12 +361,12 @@ provided" instead of the fields. The key field, on phone and desktop:
   with its secret; see sesori-mcp.md) is high priority and
   answered only through `POST /todo/approval` with `approve`, `deny` or `alwaysAllow`; the first answer wins and a
   later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
-  or deny this.", so an app without the Approval card can't settle it by Done. Its outcome reaches Sesori and the
+  or deny this.", so an app that doesn't know approvals can't settle it by Done. Its outcome reaches Sesori and the
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
   secret, the user removing the secret, the agent's `forget_secret` or its `withdraw_secret_run` withdraws it. Its
   details never hold the secret.
 - A secret save approval To-do (`save_secret_from_command`; see sesori-mcp.md) works the same way with Approve and
-  Deny only. Its card shows the title "Save a command's output as the secret “<title>”", the command and folder; its
+  Deny only. Its row shows the title "Save a command's output as the secret “<title>”" and the command; its
   sheet adds the From, Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
   and the agent sees only its id, title and length. An app that predates it shows "Update the Sesori app to answer
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
@@ -428,7 +431,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Done once Sesori completes its work item. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, approvals pinned as rows without buttons, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Done and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; each filter with its count, and Done scrolled past the newest 20; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown (orange dot and "Updated" once it was read); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
