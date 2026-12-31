@@ -79,6 +79,8 @@ class _MockPluginManagementService() extends Mock implements PluginManagementSer
   }
 }
 
+class _MockAccountDeletionService() extends Mock implements AccountDeletionService;
+class _MockDesktopLogoutOrchestrator() extends Mock implements DesktopLogoutOrchestrator;
 class _MockDesktopAttentionService() extends Mock implements DesktopAttentionService;
 class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
@@ -196,6 +198,8 @@ void main() {
   });
 
   late _MockAuthGateCubit authGateCubit;
+  late _MockAccountDeletionService accountDeletionService;
+  late _MockDesktopLogoutOrchestrator desktopLogoutOrchestrator;
   late _MockBridgeControlCubit bridgeControl;
   late _MockAppearanceStore appearanceStore;
   late AppearanceCubit appearanceCubit;
@@ -337,6 +341,11 @@ void main() {
     when(() => analyticsService.state).thenAnswer((_) => analyticsStates.value);
     when(() => analyticsService.stateStream).thenAnswer((_) => analyticsStates.stream);
     getIt.registerSingleton<ProductAnalyticsService>(analyticsService);
+    accountDeletionService = _MockAccountDeletionService();
+    when(accountDeletionService.isOffered).thenAnswer((_) async => false);
+    getIt.registerSingleton<AccountDeletionService>(accountDeletionService);
+    desktopLogoutOrchestrator = _MockDesktopLogoutOrchestrator();
+    getIt.registerSingleton<DesktopLogoutOrchestrator>(desktopLogoutOrchestrator);
     pluginSnapshots = BehaviorSubject<PluginManagementLoadResult>.seeded(
       const PluginManagementLoadResult.supported(response: _pluginResponse, refreshError: null),
     );
@@ -1550,6 +1559,8 @@ void main() {
     expect(find.text("alex"), findsOneWidget);
     expect(find.bySemanticsLabel("Back"), findsNothing);
     expect(find.text("Profile"), findsNothing);
+    // This server can't delete accounts, so there is no dead row.
+    expect(find.text("Delete account"), findsNothing);
     // The sign-in method is said once, beside its provider icon.
     expect(find.textContaining("Signed in with"), findsOneWidget);
     await tester.tap(find.text("Log out"));
@@ -1604,6 +1615,29 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key("desktop-settings-modal")), findsNothing);
+  });
+
+  testWidgets("Delete account shows once the server offers it, and ends this account's bridge", (tester) async {
+    when(accountDeletionService.isOffered).thenAnswer((_) async => true);
+    when(
+      () => accountDeletionService.proveInBrowser(isCancelled: any(named: "isCancelled")),
+    ).thenAnswer((_) async => const AccountProofPassed(deletionPass: "pass-1"));
+    when(
+      () => accountDeletionService.deleteAccount(deletionPass: "pass-1"),
+    ).thenAnswer((_) async => const AccountDeleted(userId: "user-1"));
+    when(
+      () => desktopLogoutOrchestrator.finishAccountDeletion(userId: any(named: "userId")),
+    ).thenAnswer((_) async {});
+    await open(tester: tester, tab: DesktopSettingsTab.account);
+    await tester.tap(find.text("Delete account"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("delete_account_continue")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("delete_account_sign_in")));
+    await tester.pump();
+    await tester.pump();
+
+    verify(() => desktopLogoutOrchestrator.finishAccountDeletion(userId: "user-1")).called(1);
   });
 
   testWidgets("late logout completion cannot pop the opener after dismissal", (tester) async {

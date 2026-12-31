@@ -46,6 +46,8 @@ class _StubAuthSession() extends Mock implements AuthSession {
 
 class _MockNotificationRegistrationService() extends Mock implements NotificationRegistrationService;
 
+class _MockAccountDeletionService() extends Mock implements AccountDeletionService;
+
 class _MockAppearanceStore() extends Mock implements AppearanceStore;
 
 class _MockChatInputModeStore() extends Mock implements ChatInputModeStore;
@@ -159,6 +161,7 @@ void main() {
   late _MockUrlLauncher urlLauncher;
   late MockFounderCallService founderCallService;
   late _MockLegalRepository legalRepository;
+  late _MockAccountDeletionService accountDeletionService;
   late MockProductAnalyticsService productAnalyticsService;
   late BehaviorSubject<ProductAnalyticsState> productAnalyticsStates;
   late _MockBridgeSettingsService bridgeSettingsService;
@@ -230,6 +233,9 @@ void main() {
     when(productAnalyticsService.prepareForLogout).thenAnswer((_) async {});
     when(productAnalyticsService.resumeAfterFailedLogout).thenAnswer((_) async {});
     GetIt.instance.registerSingleton<ProductAnalyticsService>(productAnalyticsService);
+    accountDeletionService = _MockAccountDeletionService();
+    when(accountDeletionService.isOffered).thenAnswer((_) async => false);
+    GetIt.instance.registerSingleton<AccountDeletionService>(accountDeletionService);
     GetIt.instance.registerSingleton<FeedbackPromptService>(FakeFeedbackPromptService());
     final voiceTranscriptionService = MockVoiceTranscriptionService();
     stubVoiceTranscriptionService(service: voiceTranscriptionService);
@@ -1490,6 +1496,22 @@ void main() {
       () => productAnalyticsService.setPreference(preference: ProductAnalyticsPreference.disabled),
     ).called(1);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets("Delete account waits until the server says it can do it", (tester) async {
+    final offered = Completer<bool>();
+    when(accountDeletionService.isOffered).thenAnswer((_) => offered.future);
+    authSession._authState.add(AuthState.authenticated(user: testAuthUser()));
+    _useTallSurface(tester);
+    await tester.pumpWidget(_app(appearance: appearance));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Account").last);
+    await tester.pumpAndSettle();
+    expect(find.text("Delete account"), findsNothing);
+
+    offered.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text("Delete account"), findsOneWidget);
   });
 
   testWidgets("Log out asks first, and Cancel keeps the account signed in", (tester) async {

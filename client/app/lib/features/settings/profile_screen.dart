@@ -27,7 +27,7 @@ class const ProfileScreen({super.key}) extends StatelessWidget {
           create: (_) => DeleteAccountCubit(
             service: getIt<AccountDeletionService>(),
             // Signing out already ended everything this phone runs.
-            onDeleted: () async {},
+            onDeleted: ({required userId}) async {},
           ),
         ),
       ],

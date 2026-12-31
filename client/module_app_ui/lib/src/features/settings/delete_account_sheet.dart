@@ -142,8 +142,10 @@ class _DeleteAccountSheetState() extends State<_DeleteAccountSheet> {
                     alignment: AlignmentDirectional.topStart,
                     children: [
                       // Out of the layout, so the sheet takes the new step's height.
-                      for (final child in previous) PositionedDirectional(top: 0, start: 0, end: 0, child: child),
-                      ?current,
+                      for (final child in previous)
+                        PositionedDirectional(key: child.key, top: 0, start: 0, end: 0, child: child),
+                      // The same wrapper, so a step keeps its state as it leaves.
+                      if (current != null) PositionedDirectional(key: current.key, child: current),
                     ],
                   ),
                   child: step,

@@ -8,6 +8,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -28,6 +29,8 @@ class _MockLastSignInProviderCubit() extends MockCubit<AuthProvider?> implements
 class _MockWindowHost() extends Mock implements WindowHost;
 
 class _MockAuthSession() extends Mock implements AuthSession;
+
+class _MockAccountDeletionService() extends Mock implements AccountDeletionService;
 
 class _MockInstallationAnalyticsService() extends Mock implements InstallationAnalyticsService;
 
@@ -419,7 +422,10 @@ void main() {
       when(authSession.lastSignedInProvider).thenAnswer((_) async => AuthProvider.google);
       final lifecycle = FakeLifecycleSource();
       addTearDown(lifecycle.close);
+      final accountDeletion = _MockAccountDeletionService();
+      when(() => accountDeletion.deleted).thenAnswer((_) => BehaviorSubject.seeded(null).stream);
       getIt
+        ..registerSingleton<AccountDeletionService>(accountDeletion)
         ..registerSingleton<AuthSession>(authSession)
         ..registerSingleton<OAuthFlowProvider>(MockOAuthFlowProvider())
         ..registerSingleton<UrlLauncher>(MockUrlLauncher())
