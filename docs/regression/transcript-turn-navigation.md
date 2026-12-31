@@ -185,6 +185,32 @@ stored or sent to the bridge.
   is 1, and a user message the list hides still takes a number. Loading older
   pages never changes a number already shown. A bridge that sends no count
   leaves every row unnumbered.
+- Sesori's own chat has its own Prompts screen, since that chat only grows. It
+  asks the bridge for the newest 50 prompts and never for the whole index. It
+  opens on the prompt being read when that is one of them, else at the newest
+  end. Coming near an end that has more loads the next 50, with a spinner at
+  that end, and no row on screen moves as they join, also during a fling. A
+  failed page leaves a "Retry" button there. The list ends with "{n} prompts"
+  for the whole chat.
+- There the calendar button beside the field opens "Go to a date": a wheel that
+  starts at the day of the topmost row and ends at today. "Go" cross-fades to
+  that day's first prompt, or the next later one, right under its heading, and
+  pages go on in both directions. "Jump to latest" shows while the newest
+  prompts are more than a screen away or not loaded, and cross-fades back to them when they are not
+  loaded. A jump that fails keeps the list and says "Couldn't load your
+  prompts…".
+- There the bridge does all searching, about 250 ms after typing pauses: the
+  matches fade in over the prompts, newest first, 50 at a time, each with "You",
+  its time and up to two lines around the match, and end with "{n} matches".
+  The previous matches stay until the new ones arrive, an older search's answer
+  never replaces a newer one's, and clearing the field fades back to the
+  prompts exactly where they were. When the first search takes longer than
+  300 ms, as right after an update, the prompt search every bridge has runs
+  beside it and shows its matches meanwhile. The calendar button gives way to
+  the field while a search is typed, and the field keeps its height.
+- A tap on a row or a match there lands like a tap on an unloaded row. A bridge
+  without prompt pages answers 404 and the chat gets the screen described
+  above, without the calendar button.
 - For ACP harnesses the bridge stamps a prompt it sends with the instant it
   dispatched it, or created the session for a first prompt, so its row and
   "Working…" carry that time; a prompt read back from the harness's own

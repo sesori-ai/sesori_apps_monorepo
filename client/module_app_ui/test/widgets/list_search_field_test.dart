@@ -17,10 +17,16 @@ enum _Surface() {
   page,
 }
 
-Future<void> _pump(WidgetTester tester, {required Brightness brightness, required _Surface surface}) =>
+Future<void> _pump(WidgetTester tester, {required Brightness brightness, required _Surface surface}) => _pumpThemed(
+  tester,
+  theme: buildPregoThemeData(brightness: brightness),
+  surface: surface,
+);
+
+Future<void> _pumpThemed(WidgetTester tester, {required ThemeData theme, required _Surface surface}) =>
     tester.pumpWidget(
       MaterialApp(
-        theme: buildPregoThemeData(brightness: brightness),
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Align(
@@ -105,4 +111,18 @@ void main() {
     final hovered = await _colors(tester);
     expect(hovered.fill, resting.fill);
   });
+
+  for (final (name, theme) in [
+    ("the phone", buildPregoThemeData(brightness: Brightness.light)),
+    ("the desktop app", buildPregoDesktopThemeData(brightness: Brightness.light)),
+  ]) {
+    testWidgets("in $name, it keeps its height when the first letter brings the clear button", (tester) async {
+      await _pumpThemed(tester, theme: theme, surface: _Surface.page);
+      final height = tester.getSize(find.byType(TextField)).height;
+      await tester.enterText(find.byType(TextField), "a");
+      await tester.pump();
+      expect(find.byType(IconButton), findsOneWidget);
+      expect(tester.getSize(find.byType(TextField)).height, height);
+    });
+  }
 }

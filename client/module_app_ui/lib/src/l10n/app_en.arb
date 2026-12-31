@@ -2063,7 +2063,7 @@
   "transcriptPromptsCount": "{count, plural, =1{1 prompt} other{{count} prompts}}",
   "@transcriptPromptsCount": {
     "description": "Last row of the Prompts screen when it lists every prompt in the session, loaded or not: how many there are.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
   },
   "transcriptPromptsOpenFailed": "Couldn't open this prompt. Check your connection and try again.",
   "@transcriptPromptsOpenFailed": {
@@ -2102,7 +2102,7 @@
   "transcriptPromptsAllMatches": "{count, plural, =0{No matches} =1{1 match} other{{count} matches}}",
   "@transcriptPromptsAllMatches": {
     "description": "Last row of the Prompts screen while searching once it lists every prompt of the session: how many prompts match.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}
   },
   "transcriptPromptsSearchingEarlier": "Searching earlier prompts…",
   "@transcriptPromptsSearchingEarlier": {
@@ -2115,6 +2115,22 @@
   "transcriptPromptsSearchRetry": "Retry",
   "@transcriptPromptsSearchRetry": {
     "description": "Button under the failed search row of the Prompts screen that asks the bridge to search every prompt again."
+  },
+  "transcriptPromptsGoToDate": "Go to a date",
+  "@transcriptPromptsGoToDate": {
+    "description": "Tooltip of the calendar button on the screen listing the user's own prompts in Sesori's chat, and the title of the sheet it opens to pick a day."
+  },
+  "transcriptPromptsGo": "Go",
+  "@transcriptPromptsGo": {
+    "description": "Button of the sheet that picks a day, which moves the list of prompts to that day."
+  },
+  "transcriptPromptsLoadFailed": "Couldn't load your prompts. Check your connection and try again.",
+  "@transcriptPromptsLoadFailed": {
+    "description": "Shown when the list of the user's own prompts, or the part of it at a picked day, could not be loaded."
+  },
+  "transcriptSearchAuthorYou": "You",
+  "@transcriptSearchAuthorYou": {
+    "description": "Names the user as the author of a message a search of Sesori's chat found."
   },
   "transcriptPromptsNoDate": "No date",
   "@transcriptPromptsNoDate": {

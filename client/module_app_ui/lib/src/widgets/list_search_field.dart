@@ -36,6 +36,10 @@ class _ListSearchFieldState() extends State<ListSearchField> {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    // The search icon's own room, which already sets the field's least height.
+    final iconExtent = Theme.of(
+      context,
+    ).visualDensity.effectiveConstraints(const BoxConstraints(minHeight: kMinInteractiveDimension)).minHeight;
     return Padding(
       padding: widget.padding,
       child: TextField(
@@ -51,6 +55,8 @@ class _ListSearchFieldState() extends State<ListSearchField> {
         decoration: InputDecoration(
           hintText: widget.hintText,
           prefixIcon: const Icon(TablerRegular.search, size: PregoIconSize.md),
+          // Capped, so the field never grows as the button comes.
+          suffixIconConstraints: BoxConstraints(maxHeight: iconExtent),
           suffixIcon: ListenableBuilder(
             listenable: _controller,
             builder: (context, _) => _controller.text.isEmpty

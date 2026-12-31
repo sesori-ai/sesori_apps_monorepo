@@ -2518,10 +2518,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String transcriptPromptsCount(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count prompts',
+      other: '$countString prompts',
       one: '1 prompt',
     );
     return '$_temp0';
@@ -2576,10 +2579,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String transcriptPromptsAllMatches(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count matches',
+      other: '$countString matches',
       one: '1 match',
       zero: 'No matches',
     );
@@ -2594,6 +2600,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transcriptPromptsSearchRetry => 'Retry';
+
+  @override
+  String get transcriptPromptsGoToDate => 'Go to a date';
+
+  @override
+  String get transcriptPromptsGo => 'Go';
+
+  @override
+  String get transcriptPromptsLoadFailed => 'Couldn\'t load your prompts. Check your connection and try again.';
+
+  @override
+  String get transcriptSearchAuthorYou => 'You';
 
   @override
   String get transcriptPromptsNoDate => 'No date';

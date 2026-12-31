@@ -14,8 +14,10 @@ import "package:sesori_dart_core/src/repositories/models/session_messages_throug
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_process_start_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_index_result.dart";
+import "package:sesori_dart_core/src/repositories/models/session_prompt_page_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_search_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_rewind_result.dart";
+import "package:sesori_dart_core/src/repositories/models/session_search_result.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -897,6 +899,84 @@ void main() {
       final result = await autoMergeFor(error: ApiError.nonSuccessCode(errorCode: 409, rawErrorString: "conflict"));
 
       expect(result, isA<PullRequestWatchAutoMergeFailure>());
+    });
+  });
+
+  group("getPromptPage", () {
+    const newest = SessionPromptPagePosition.newest();
+
+    Future<SessionPromptPageResult> pageFor({required ApiResponse<SessionPromptPageResponse> response}) {
+      final api = MockSessionApi();
+      when(() => api.getPromptPage(sessionId: "s1", position: newest, limit: 50)).thenAnswer((_) async => response);
+      return SessionRepository(api: api).getPromptPage(sessionId: "s1", position: newest, limit: 50);
+    }
+
+    test("passes the page through", () async {
+      final result = await pageFor(
+        response: ApiResponse.success(
+          const SessionPromptPageResponse(entries: [], olderCursor: 3, newerCursor: null, total: 9),
+        ),
+      );
+      expect(
+        result,
+        isA<SessionPromptPageAvailable>()
+            .having((value) => value.olderCursor, "olderCursor", 3)
+            .having((value) => value.total, "total", 9),
+      );
+    });
+
+    test("reads only the router's 404 as a bridge that predates the route", () async {
+      expect(
+        await pageFor(
+          response: ApiResponse.error(
+            ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found for POST /session/prompts/page"),
+          ),
+        ),
+        isA<SessionPromptPageUnsupported>(),
+      );
+      expect(
+        await pageFor(
+          response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "session not found")),
+        ),
+        isA<SessionPromptPageFailure>(),
+      );
+    });
+  });
+
+  group("searchSession", () {
+    Future<SessionSearchResult> searchFor({required ApiResponse<SessionSearchResponse> response}) {
+      final api = MockSessionApi();
+      when(
+        () => api.searchSession(sessionId: "s1", query: "cake", author: null, limit: 50, before: null),
+      ).thenAnswer((_) async => response);
+      return SessionRepository(
+        api: api,
+      ).searchSession(sessionId: "s1", query: "cake", author: null, limit: 50, before: null);
+    }
+
+    test("passes the matches through", () async {
+      final result = await searchFor(
+        response: ApiResponse.success(const SessionSearchResponse.results(matches: [], nextCursor: 4, total: 12)),
+      );
+      expect(
+        result,
+        isA<SessionSearchAvailable>()
+            .having((value) => value.nextCursor, "nextCursor", 4)
+            .having((value) => value.total, "total", 12),
+      );
+    });
+
+    test("a missing index, an unknown answer and an older bridge all mean the prompts alone", () async {
+      for (final response in [
+        ApiResponse.success(const SessionSearchResponse.notIndexed()),
+        ApiResponse.success(const SessionSearchResponse.unknown()),
+        ApiResponse<SessionSearchResponse>.error(
+          ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found for POST /session/search"),
+        ),
+      ]) {
+        expect(await searchFor(response: response), isA<SessionSearchNotIndexedResult>());
+      }
+      expect(await searchFor(response: ApiResponse.error(ApiError.generic())), isA<SessionSearchFailure>());
     });
   });
 

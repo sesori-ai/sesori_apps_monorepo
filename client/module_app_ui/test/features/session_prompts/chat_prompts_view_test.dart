@@ -1,0 +1,316 @@
+import "dart:async";
+
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_prompts/chat_prompts_view.dart";
+import "package:sesori_app_ui/src/widgets/list_search_field.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockSessionRepository() extends Mock implements SessionRepository;
+
+final DateTime _now = DateTime.now();
+
+/// 300 prompts, ten a day, the newest today. Prompt n has seq n * 10.
+const _total = 300;
+DateTime _dayOf({required int number}) => DateTime(_now.year, _now.month, _now.day - (_total - number) ~/ 10);
+
+SessionPromptIndexEntry _entry({required int number}) => SessionPromptIndexEntry.opener(
+  messageId: "p$number",
+  seq: number * 10,
+  number: number,
+  createdAt: _dayOf(number: number).add(Duration(hours: 8, minutes: number % 10)).millisecondsSinceEpoch,
+  preview: "Prompt number $number",
+  invocation: null,
+);
+
+SessionPromptPageAvailable _page({required int from, required int to}) => SessionPromptPageAvailable(
+  entries: [for (var number = from; number <= to; number++) _entry(number: number)],
+  olderCursor: from == 1 ? null : from * 10,
+  newerCursor: to == _total ? null : to * 10,
+  total: _total,
+);
+
+/// The bridge's answer over the 300 prompts.
+SessionPromptPageAvailable _pageAt({required SessionPromptPagePosition position}) {
+  final from = switch (position) {
+    SessionPromptPageNewest() => _total - 49,
+    SessionPromptPageBefore(:final seq) => seq ~/ 10 - 50,
+    SessionPromptPageAfter(:final seq) => seq ~/ 10 + 1,
+    SessionPromptPageDate(:final at) => [
+      for (var number = 1; number <= _total; number++)
+        if (_dayOf(number: number).millisecondsSinceEpoch >= at) number,
+    ].first,
+  };
+  final to = position is SessionPromptPageBefore ? position.seq ~/ 10 - 1 : from + 49;
+  return _page(from: from.clamp(1, _total), to: to.clamp(1, _total));
+}
+
+SessionSearchMatch _match({required int number}) => SessionSearchMatch(
+  messageId: "p$number",
+  seq: number * 10,
+  createdAt: _entry(number: number).createdAt,
+  author: SessionSearchAuthor.user,
+  excerpt: SessionPromptExcerpt(before: "…about the ", match: "cake", after: " $number"),
+);
+
+Finder _row({required int number}) => find.byKey(ValueKey("p$number"));
+
+void main() {
+  late _MockSessionRepository repository;
+  late List<String> landed;
+  late List<String> opened;
+  late LoadThroughOutcome outcome;
+  late bool isPageHeld;
+  late List<Completer<void>> held;
+
+  setUpAll(() => registerFallbackValue(const SessionPromptPagePosition.newest()));
+
+  setUp(() {
+    repository = _MockSessionRepository();
+    landed = [];
+    opened = [];
+    outcome = const LoadThroughLoaded();
+    isPageHeld = false;
+    held = [];
+    when(
+      () => repository.getPromptPage(
+        sessionId: "s1",
+        position: any(named: "position"),
+        limit: PromptPagesCubit.pageSize,
+      ),
+    ).thenAnswer((call) async {
+      final position = call.namedArguments[#position];
+      if (position is! SessionPromptPagePosition) throw StateError("no position");
+      if (isPageHeld) {
+        final hold = Completer<void>();
+        held.add(hold);
+        await hold.future;
+      }
+      return _pageAt(position: position);
+    });
+  });
+
+  void searchFinds({required String query, required List<int> numbers}) =>
+      when(
+        () => repository.searchSession(
+          sessionId: "s1",
+          query: query,
+          author: SessionSearchAuthor.user,
+          limit: MessageSearchCubit.pageSize,
+          before: null,
+        ),
+      ).thenAnswer(
+        (_) async => SessionSearchAvailable(
+          matches: [for (final number in numbers) _match(number: number)],
+          nextCursor: null,
+          total: numbers.length,
+        ),
+      );
+
+  Future<void> pump({
+    required WidgetTester tester,
+    required String? anchor,
+    required double textScale,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: SessionDetailPresentationScope(
+          messageImageRepository: () => throw StateError("Unused"),
+          sessionRepository: () => repository,
+          createPendingPageCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
+          createPendingFormCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
+          createFilePreviewCubit: ({required reference}) => throw StateError("Unused"),
+          createExternalActionCubit: ({required requestId, required sessionId}) => throw StateError("Unused"),
+          openExternalLink: ({required url, required mode}) => throw StateError("Unused"),
+          openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+          returnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+          openHarnessSettings: () {},
+          openBridgeSettings: () {},
+          openSideChat: null,
+          child: ChatPromptsView(
+            sessionId: "s1",
+            anchorMessageId: anchor,
+            maxWidth: null,
+            autofocusSearch: false,
+            onLoadThrough: ({required messageId, required seq}) async {
+              opened.add("$messageId@$seq");
+              return outcome;
+            },
+            onMessageTap: ({required messageId}) => landed.add(messageId),
+            onClose: () => landed.add("closed"),
+            onUnsupported: () => landed.add("unsupported"),
+            fullListBuilder: (_) => const Text("Every prompt"),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("opens at the newest prompts and pages older ones in without moving the reader's row", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    await pump(tester: tester, anchor: null, textScale: 1);
+    expect(_row(number: 300).hitTestable(), findsOneWidget);
+    expect(find.text("300 prompts"), findsOneWidget);
+
+    isPageHeld = true;
+    // Up to near the first of the fifty, which asks for the ones above.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1000));
+    await tester.pump(const Duration(seconds: 1));
+    expect(held, hasLength(1));
+    final reader = _row(number: 270).hitTestable();
+    final before = tester.getTopLeft(reader).dy;
+    held.single.complete();
+    isPageHeld = false;
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getTopLeft(reader).dy, before);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(reader).dy, before);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    expect(_row(number: 230).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a fling goes on through a page that joins above it", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    await pump(tester: tester, anchor: null, textScale: 1);
+    isPageHeld = true;
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 300), 3000);
+    await tester.pump(const Duration(milliseconds: 50));
+    while (held.isEmpty) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final position = tester.state<ScrollableState>(find.byType(Scrollable).last).position;
+    final offsetBefore = position.pixels;
+    held.single.complete();
+    isPageHeld = false;
+    // Two frames: one brings the page in, the next moves the fling on.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    // Fifty rows and their headings joined above, so the offset grew by them.
+    expect(position.pixels, greaterThan(offsetBefore + 1500));
+    expect(position.isScrollingNotifier.value, isTrue);
+    final during = position.pixels;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(position.pixels, lessThan(during));
+    expect(during - position.pixels, lessThan(400));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets("goes to a date, pages on from there, and jumps back to the latest", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    await pump(tester: tester, anchor: null, textScale: 1);
+    await tester.tap(find.byKey(const Key("session-prompts-date")));
+    await tester.pumpAndSettle();
+    expect(find.text("Go to a date"), findsOneWidget);
+    final day = _dayOf(number: 105);
+    tester.widget<PregoDateTimeWheel>(find.byType(PregoDateTimeWheel)).onChanged(day);
+    await tester.tap(find.byKey(const Key("session-prompts-date-go")));
+    await tester.pumpAndSettle();
+
+    // The day's first prompt lies right under its heading, below the header.
+    final first = _row(number: 101).hitTestable();
+    expect(first, findsOneWidget);
+    expect(tester.getTopLeft(first).dy, lessThan(110));
+    // The pages on both sides are already there.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(_row(number: 98).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text("Jump to latest"));
+    await tester.pumpAndSettle();
+    expect(_row(number: 300).hitTestable(), findsOneWidget);
+    expect(find.text("Jump to latest").hitTestable(), findsNothing);
+  });
+
+  testWidgets("a search lies over the prompts, which are where they were once it is cleared", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    searchFinds(query: "cake", numbers: [290, 120]);
+    searchFinds(query: "wedding", numbers: []);
+    await pump(tester: tester, anchor: null, textScale: 1);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(_row(number: 285)).dy;
+    final fieldHeight = tester.getSize(find.byType(ListSearchField)).height;
+
+    await tester.enterText(find.byType(TextField), "cake");
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text("2 matches"), findsOneWidget);
+    expect(find.text("You"), findsNWidgets(2));
+    expect(find.byKey(const Key("session-prompts-date")), findsNothing);
+    expect(tester.getSize(find.byType(ListSearchField)).height, fieldHeight);
+    await tester.tap(find.textContaining("cake 120", findRichText: true));
+    await tester.pumpAndSettle();
+    expect(opened, ["p120@1200"]);
+    expect(landed, ["p120"]);
+
+    await tester.enterText(find.byType(TextField), "wedding");
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text("No matches"), findsOneWidget);
+
+    await tester.tap(find.byTooltip("Clear search"));
+    await tester.pumpAndSettle();
+    expect(find.text("No matches"), findsNothing);
+    expect(tester.getTopLeft(_row(number: 285).hitTestable()).dy, before);
+    expect(find.byKey(const Key("session-prompts-date")), findsOneWidget);
+  });
+
+  testWidgets("a prompt that can't be opened says why and stays", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    outcome = const LoadThroughFailed();
+    await pump(tester: tester, anchor: null, textScale: 1);
+    await tester.tap(_row(number: 299));
+    await tester.pumpAndSettle();
+    expect(opened, ["p299@2990"]);
+    expect(landed, isEmpty);
+    expect(find.text("Couldn't open this prompt. Check your connection and try again."), findsOneWidget);
+  });
+
+  testWidgets("a bridge without pages lists every prompt instead", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    when(
+      () => repository.getPromptPage(
+        sessionId: "s1",
+        position: any(named: "position"),
+        limit: PromptPagesCubit.pageSize,
+      ),
+    ).thenAnswer((_) async => const SessionPromptPageUnsupported());
+    await pump(tester: tester, anchor: null, textScale: 1);
+    expect(find.text("Every prompt"), findsOneWidget);
+    expect(find.byType(ListSearchField), findsNothing);
+    expect(landed, ["unsupported"]);
+  });
+
+  testWidgets("fits a 320 px window with large text", (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    searchFinds(query: "cake", numbers: [290, 120]);
+    await pump(tester: tester, anchor: "p295", textScale: 1.3);
+    expect(_row(number: 295).hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const Key("session-prompts-date")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("session-prompts-date-go")));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), "cake");
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text("You"), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+}

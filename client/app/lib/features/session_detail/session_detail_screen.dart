@@ -50,6 +50,7 @@ class const SesoriChatSession({
     headerBuilder: _noHeader,
     // The phone's full width, like any session page.
     columnWidths: SessionDetailColumnWidths(transcript: double.infinity, composer: double.infinity),
+    isSesoriChat: true,
   );
 
   static Widget _noHeader({

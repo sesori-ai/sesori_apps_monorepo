@@ -13,6 +13,7 @@ import "../../../utils/markdown_plain_text.dart";
 import "../../../widgets/composer_or_notice.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "../../sesori/sesori_chat_placeholder.dart";
+import "../../session_prompts/chat_prompts_view.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
 import "../session_detail_presentation_scope.dart";
@@ -60,6 +61,10 @@ typedef SessionDetailMenuEntriesBuilder = List<PregoMenuEntry> Function({
 class const SessionDetailPageChrome({
   required final SessionDetailHeaderBuilder headerBuilder,
   required final SessionDetailColumnWidths columnWidths,
+
+  /// Whether the session is Sesori's own chat, whose Prompts screen reads the
+  /// history a page at a time, since that chat only ever grows.
+  required final bool isSesoriChat,
 });
 
 /// What a header action is drawn with, which decides how it comes and goes.
@@ -338,10 +343,11 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
       ),
     );
     _transition.forward();
-    cubit
-      ..setPromptsOpen(isOpen: true)
-      ..reportPromptsOpened(entry: entry);
+    cubit.reportPromptsOpened(entry: entry);
+    if (!_isSesoriChat) cubit.setPromptsOpen(isOpen: true);
   }
+
+  bool get _isSesoriChat => _body.pageChrome?.isSesoriChat ?? false;
 
   /// Where [globalPoint] lies on the page, as the transition's scale origin.
   Alignment _alignmentOf({required Offset globalPoint}) => switch (context.findRenderObject()) {
@@ -358,6 +364,29 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
   /// Grows the Prompts screen from the pinching fingers.
   void _openPromptsFromPinch({required Offset focalPoint}) =>
       _openPrompts(origin: focalPoint, entry: AnalyticsPromptsEntry.pinch);
+
+  /// The Prompts screen over the list of every prompt.
+  Widget _buildFullPromptList({
+    required BuildContext context,
+    required ({String? anchorMessageId, TranscriptPromptList list, Alignment origin}) prompts,
+    required SessionDetailLoaded state,
+  }) => SessionPromptsView(
+    sessionId: _body.sessionId,
+    prompts: prompts.list,
+    anchorMessageId: prompts.anchorMessageId,
+    maxWidth: _body.pageChrome?.columnWidths.transcript,
+    // A list from the prompt index already holds every prompt.
+    onLoadEarlier: state.olderMessagesCursor == null || prompts.list.isIndexed
+        ? null
+        : () => unawaited(context.read<SessionDetailCubit>().loadOlderMessages()),
+    // The cubit ignores an older-page load while a refresh runs.
+    isLoadingAll: state.isLoadingPromptIndex,
+    isLoadEarlierBusy: state.isLoadingOlderMessages || state.isRefreshing,
+    autofocusSearch: _body.pageChrome != null,
+    onPromptTap: _returnToPrompt,
+    onLoadThrough: _loadForPrompts,
+    onClose: _closePrompts,
+  );
 
   /// The prompts the transcript renders from [state]'s messages, the one before
   /// them, and every other it has not loaded once the prompt index has arrived.
@@ -791,23 +820,23 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
                           onProgress: _followPinchOut,
                           onRelease: _releasePinchOut,
                         ),
-                        child: SessionPromptsView(
-                          sessionId: _body.sessionId,
-                          prompts: prompts.list,
-                          anchorMessageId: prompts.anchorMessageId,
-                          maxWidth: pageChrome?.columnWidths.transcript,
-                          // A list from the prompt index already holds every prompt.
-                          onLoadEarlier: promptsState.olderMessagesCursor == null || prompts.list.isIndexed
-                              ? null
-                              : () => unawaited(context.read<SessionDetailCubit>().loadOlderMessages()),
-                          // The cubit ignores an older-page load while a refresh runs.
-                          isLoadingAll: promptsState.isLoadingPromptIndex,
-                          isLoadEarlierBusy: promptsState.isLoadingOlderMessages || promptsState.isRefreshing,
-                          autofocusSearch: pageChrome != null,
-                          onPromptTap: _returnToPrompt,
-                          onLoadThrough: _loadForPrompts,
-                          onClose: _closePrompts,
-                        ),
+                        child: _isSesoriChat
+                            ? ChatPromptsView(
+                                sessionId: _body.sessionId,
+                                anchorMessageId: prompts.anchorMessageId,
+                                maxWidth: pageChrome?.columnWidths.transcript,
+                                autofocusSearch: pageChrome != null,
+                                onLoadThrough: _loadForPrompts,
+                                onMessageTap: _returnToPrompt,
+                                onClose: _closePrompts,
+                                onUnsupported: () => context.read<SessionDetailCubit>().setPromptsOpen(isOpen: true),
+                                fullListBuilder: (context) => _buildFullPromptList(
+                                  context: context,
+                                  prompts: prompts,
+                                  state: promptsState,
+                                ),
+                              )
+                            : _buildFullPromptList(context: context, prompts: prompts, state: promptsState),
                       ),
                     ),
                     if (Theme.of(context).platform == TargetPlatform.iOS)

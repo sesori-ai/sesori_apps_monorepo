@@ -7293,6 +7293,7 @@ void main() {
             required onShowPrompts,
           }) => const SizedBox(height: 56),
           columnWidths: const SessionDetailColumnWidths(transcript: 760, composer: 680),
+          isSesoriChat: false,
         ),
       ),
     };

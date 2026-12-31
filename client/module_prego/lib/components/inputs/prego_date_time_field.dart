@@ -4,10 +4,13 @@ import "package:material_ui/material_ui.dart";
 
 import "../../module_prego.dart";
 
-/// What a [PregoDateTimeField] picks.
+/// What a [PregoDateTimeField] or [PregoDateTimeWheel] picks.
 enum PregoDateTimeFieldMode() {
   /// A time of day; the date part of the value is ignored.
   time,
+
+  /// A day; the time part of the value is ignored.
+  date,
   dateAndTime,
 }
 
@@ -80,29 +83,12 @@ class const PregoDateTimeField({
       title: label,
       builder: (modalContext) => Padding(
         padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-        child: SizedBox(
-          height: _pickerHeight,
-          child: CupertinoTheme(
-            data: CupertinoThemeData(
-              brightness: Theme.of(modalContext).brightness,
-              textTheme: CupertinoTextThemeData(
-                dateTimePickerTextStyle: modalContext.prego.textTheme.textXl.regular.copyWith(
-                  color: modalContext.prego.colors.textPrimary,
-                ),
-              ),
-            ),
-            child: CupertinoDatePicker(
-              mode: switch (mode) {
-                PregoDateTimeFieldMode.time => CupertinoDatePickerMode.time,
-                PregoDateTimeFieldMode.dateAndTime => CupertinoDatePickerMode.dateAndTime,
-              },
-              initialDateTime: initial,
-              minimumDate: minimum,
-              maximumDate: maximum,
-              use24hFormat: MediaQuery.alwaysUse24HourFormatOf(modalContext),
-              onDateTimeChanged: onChanged,
-            ),
-          ),
+        child: PregoDateTimeWheel(
+          mode: mode,
+          initial: initial,
+          minimum: minimum,
+          maximum: maximum,
+          onChanged: onChanged,
         ),
       ),
     );
@@ -118,4 +104,44 @@ class const PregoDateTimeField({
     final minute = _toMinute(moment);
     return minute == moment ? minute : minute.add(const Duration(minutes: 1));
   }
+}
+
+/// The bare wheel a [PregoDateTimeField] opens, in the app's own type.
+class const PregoDateTimeWheel({
+  super.key,
+  required final PregoDateTimeFieldMode mode,
+
+  /// Where the wheel rests at first: a wall-clock time between [minimum] and
+  /// [maximum], in whole minutes.
+  required final DateTime initial,
+  required final DateTime? minimum,
+  required final DateTime? maximum,
+  required final ValueChanged<DateTime> onChanged,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _pickerHeight,
+    child: CupertinoTheme(
+      data: CupertinoThemeData(
+        brightness: Theme.of(context).brightness,
+        textTheme: CupertinoTextThemeData(
+          dateTimePickerTextStyle: context.prego.textTheme.textXl.regular.copyWith(
+            color: context.prego.colors.textPrimary,
+          ),
+        ),
+      ),
+      child: CupertinoDatePicker(
+        mode: switch (mode) {
+          PregoDateTimeFieldMode.time => CupertinoDatePickerMode.time,
+          PregoDateTimeFieldMode.date => CupertinoDatePickerMode.date,
+          PregoDateTimeFieldMode.dateAndTime => CupertinoDatePickerMode.dateAndTime,
+        },
+        initialDateTime: initial,
+        minimumDate: minimum,
+        maximumDate: maximum,
+        use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+        onDateTimeChanged: onChanged,
+      ),
+    ),
+  );
 }
