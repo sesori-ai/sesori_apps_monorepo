@@ -320,20 +320,15 @@ class AcpApprovalRegistry({
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
     final title = _str(toolCall["title"]);
-    final subject = title == null
-        ? _str(toolCall["toolCallId"])
-        : permissionSubject(title: title, kind: _str(toolCall["kind"]));
+    final subject = title == null ? "" : permissionSubject(title: title, kind: _str(toolCall["kind"]));
     final command = toolCall["kind"] == "execute" ? _str(_asMap(toolCall["rawInput"])?["command"]) : null;
-    if (command != null && !(subject ?? "").contains(command)) {
+    if (command != null && !subject.contains(command)) {
       return (tool: "execute", description: markdownCodeBlock(text: command));
     }
+    final text = _withPaths(toolCall: toolCall, title: subject);
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: subject == null
-          ? "permission requested"
-          : markdownCodeBlock(
-              text: _withPaths(toolCall: toolCall, title: subject),
-            ),
+      description: text.isEmpty ? "The agent didn't say what it wants to do." : markdownCodeBlock(text: text),
     );
   }
 
@@ -351,7 +346,7 @@ class AcpApprovalRegistry({
     for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
       final shown = path.replaceAll("\n", "\n  ");
       final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
-      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : "$text\n$shown";
+      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : [if (text.isNotEmpty) text, shown].join("\n");
     }
     return text;
   }

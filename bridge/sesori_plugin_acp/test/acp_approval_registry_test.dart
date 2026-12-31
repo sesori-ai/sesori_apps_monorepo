@@ -154,6 +154,13 @@ void main() {
         ),
         (
           {
+            "toolCallId": "call_1",
+            "locations": at(["/w/a"]),
+          },
+          ["/w/a"],
+        ),
+        (
+          {
             "title": "Think",
             "locations": "none",
             "content": [
@@ -385,7 +392,7 @@ void main() {
       await pump();
       final asked = emitted.single as BridgeSsePermissionAsked;
       expect(asked.tool, "tool");
-      expect(asked.description, "permission requested");
+      expect(asked.description, "The agent didn't say what it wants to do.");
     });
 
     test("unknown server methods get a soft -32601 error", () async {
