@@ -133,7 +133,8 @@ class ChatHistoryRepository({
   static const _earlierPromptsRead = 5;
   final StreamController<StoredMessagesWritten> _messagesWritten = StreamController.broadcast(sync: true);
 
-  /// The messages of each write, once it landed. A purge is not one.
+  /// The messages of each write that can change their words, once it landed. A
+  /// purge is not one.
   Stream<StoredMessagesWritten> get messagesWritten => _messagesWritten.stream;
 
   static const _promptIndexMapper = PromptIndexMapper();

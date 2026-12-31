@@ -29,6 +29,7 @@ class ChatSearchService({
   final Map<String, Set<String>> _written = {};
   final Map<String, Future<void>> _following = {};
   StreamSubscription<StoredMessagesWritten>? _writes;
+  Future<void> _comparison = Future.value();
   bool _isDisposed = false;
 
   /// Follows the stored messages from now on and compares every chat, without
@@ -39,7 +40,7 @@ class ChatSearchService({
         _written.putIfAbsent(written.sessionId, () => {}).addAll(written.messageIds);
       }
     });
-    unawaited(_compareAll());
+    _comparison = _compareAll();
   }
 
   bool _isSearchable({required String sessionId}) =>
@@ -50,6 +51,7 @@ class ChatSearchService({
       final sessionIds = _sesoriAgents.pivotSessionIds.where((id) => _isSearchable(sessionId: id)).toSet();
       await _chatSearchRepository.keepOnly(sessionIds: sessionIds);
       for (final sessionId in sessionIds) {
+        if (_isDisposed) return;
         await _follow(sessionId: sessionId);
       }
     } on Object catch (error, stackTrace) {
@@ -94,7 +96,7 @@ class ChatSearchService({
       });
 
   Future<void> _bringUpToDate({required String sessionId}) async {
-    if (!_compared.contains(sessionId)) {
+    if (!_compared.contains(sessionId) && !_isDisposed) {
       int? before;
       do {
         final page = await _chatHistoryRepository.getMessageTextsBefore(
@@ -132,10 +134,16 @@ class ChatSearchService({
     }
   }
 
-  /// Stops following and waits for the step that is running, so the store can close.
+  /// Stops following and waits for the step that is running, so the store can
+  /// close.
   Future<void> dispose() async {
     _isDisposed = true;
     await _writes?.cancel();
-    await Future.wait([..._following.values]);
+    await _comparison;
+    try {
+      await Future.wait(_following.values.toList());
+    } on Object {
+      // The search that started it logged why.
+    }
   }
 }

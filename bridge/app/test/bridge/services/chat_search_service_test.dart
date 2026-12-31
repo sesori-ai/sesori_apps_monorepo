@@ -56,6 +56,11 @@ void main() {
     for (final match in (await find(query: query, author: author)).matches) match.messageId,
   ];
 
+  Future<int> texts() async =>
+      (await history.database.customSelect("SELECT COUNT(*) AS c FROM history_search_texts").getSingle()).read<int>(
+        "c",
+      );
+
   /// The index and the texts it was built from fit together.
   Future<void> checkIndex() => history.database.customStatement(
     "INSERT INTO history_search_index(history_search_index, rank) VALUES ('integrity-check', 1)",
@@ -242,11 +247,22 @@ void main() {
     await checkIndex();
   });
 
+  test("nothing is compared once a stop is over, so the store can close", () async {
+    await service.dispose();
+    await import(
+      messages: [_reply(id: "a1", text: "zebrafinch")],
+      syncedAt: 100,
+    );
+
+    service = createService()..start();
+    await service.dispose();
+    final kept = await texts();
+    await pumpEventQueue();
+
+    expect(await texts(), kept);
+  });
+
   test("keeps no texts of other chats, and none of a deleted one", () async {
-    Future<int> texts() async =>
-        (await history.database.customSelect("SELECT COUNT(*) AS c FROM history_search_texts").getSingle()).read<int>(
-          "c",
-        );
     await import(
       messages: [_reply(id: "a1", text: "zebrafinch")],
       syncedAt: 100,

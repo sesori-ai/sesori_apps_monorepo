@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:drift/drift.dart";
 
 import "chat_history_database.dart";
@@ -686,7 +688,8 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     };
   }
 
-  /// Removes every stored row for [sessionIds] in one transaction.
+  /// Removes every stored row for [sessionIds] and their searchable texts in one
+  /// transaction.
   ///
   /// Ids are chunked because each one becomes a bind variable and a session
   /// family is unbounded; SQLite would otherwise reject the statement for a
@@ -702,7 +705,10 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         await (delete(historyPartsTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historyMessagesTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historySyncStateTable)..where((table) => table.sessionId.isIn(chunk))).go();
-        await attachedDatabase.chatSearchDao.deleteSessions(sessionIds: chunk);
+        await customStatement(
+          "DELETE FROM history_search_texts WHERE session_id IN (SELECT value FROM json_each(?))",
+          [jsonEncode(chunk)],
+        );
       }
     });
   }

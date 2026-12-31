@@ -82,11 +82,6 @@ class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistory
     [jsonEncode(sessionIds.toList())],
   );
 
-  Future<void> deleteSessions({required List<String> sessionIds}) => customStatement(
-    "DELETE FROM history_search_texts WHERE session_id IN (SELECT value FROM json_each(?))",
-    [jsonEncode(sessionIds)],
-  );
-
   /// Keeps [texts] as the texts of [messageIds]; one of them without a text
   /// keeps none. Only a text that differs is written, and none of a message
   /// that was deleted meanwhile.
@@ -166,7 +161,9 @@ class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistory
   Future<int> count({required String sessionId, required ChatTextMatch match, required bool? isUser}) async {
     final (:where, :variables) = _matching(sessionId: sessionId, match: match, isUser: isUser);
     final row = await customSelect(
-      "SELECT COUNT(*) AS c FROM history_search_texts t WHERE $where",
+      "SELECT COUNT(*) AS c FROM history_search_texts t WHERE $where "
+      "AND EXISTS (SELECT 1 FROM history_messages m "
+      "WHERE m.session_id = t.session_id AND m.message_id = t.message_id)",
       variables: variables,
     ).getSingle();
     return row.read<int>("c");
