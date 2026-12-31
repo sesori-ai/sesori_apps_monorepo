@@ -48,6 +48,13 @@ final class const PluginAuthenticationBrowserWaiting() extends PluginAuthenticat
 
 final class const PluginAuthenticationBrowserFinalizing() extends PluginAuthenticationBrowserState;
 
+/// The browser way can't go on; the computer is asked for the harness's way with a code.
+final class const PluginAuthenticationBrowserSwitchingToCode() extends PluginAuthenticationBrowserState;
+
+/// [challenge], with a code, took the browser sign-in's place.
+final class const PluginAuthenticationBrowserReplacedByCode({required final PluginAuthenticationChallenge challenge})
+    extends PluginAuthenticationBrowserState;
+
 final class const PluginAuthenticationBrowserCancelling() extends PluginAuthenticationBrowserState;
 
 final class const PluginAuthenticationBrowserCancellingUncertain() extends PluginAuthenticationBrowserState;
@@ -499,11 +506,58 @@ class PluginManagementService({
   }) async {
     _recordBrowserFailure(failure: failure);
     if (!_ownsBrowserOperation(pluginId: pluginId, generation: generation)) return;
+    if (await _switchToCode(pluginId: pluginId)) return;
+    if (_disposed || !_selfStartedAuthentications.contains(pluginId)) return;
     _publishAuthenticationBrowserState(
       pluginId: pluginId,
       browserState: PluginAuthenticationBrowserFatalFailure(failure: failure),
     );
     await _completeAuthenticationCancellation(pluginId: pluginId);
+  }
+
+  /// Asks the computer to go on with a code. False when it can't, such as an
+  /// older bridge: the caller then ends the sign-in.
+  Future<bool> _switchToCode({required String pluginId}) async {
+    final fence = _authenticationFences[pluginId];
+    if (fence == null ||
+        !_ownsAuthenticationFence(pluginId: pluginId, fence: fence) ||
+        _authenticationRequestOwners.containsKey(pluginId)) {
+      return false;
+    }
+    final requestOwner = _AuthenticationRequestToken();
+    _authenticationRequestOwners[pluginId] = (token: requestOwner, fence: fence);
+    _publishAuthenticationBrowserState(
+      pluginId: pluginId,
+      browserState: const PluginAuthenticationBrowserSwitchingToCode(),
+    );
+    await _cancelOwnedBrowserCapture(pluginId: pluginId);
+    final result = await _pluginRepository.useAuthenticationCode(
+      pluginId: pluginId,
+      computer: _connectionService.currentComputer,
+    );
+    // A cancellation took over meanwhile and settles the sign-in.
+    if (!identical(_authenticationRequestOwners[pluginId]?.token, requestOwner)) return true;
+    _authenticationRequestOwners.remove(pluginId);
+    if (!_ownsAuthenticationFence(pluginId: pluginId, fence: fence)) return false;
+    final pending = _pendingAuthenticationOutcomes.remove(pluginId);
+    if (pending != null) {
+      _settleAuthentication(pluginId: pluginId, progress: pending);
+      return true;
+    }
+    switch (result) {
+      case PluginAuthenticationStartChallenge(
+        challenge: final challenge &&
+            (PluginAuthenticationDeviceCodeChallenge() || PluginAuthenticationPastedCodeChallenge()),
+      ):
+        _publishAuthenticationChallenge(pluginId: pluginId, challenge: challenge);
+        _publishAuthenticationBrowserState(
+          pluginId: pluginId,
+          browserState: PluginAuthenticationBrowserReplacedByCode(challenge: challenge),
+        );
+        return true;
+      case PluginAuthenticationStartChallenge() || PluginAuthenticationStartFailed():
+        return false;
+    }
   }
 
   void _recordBrowserFailure({required PluginAuthenticationBrowserFlowFailed failure}) {
@@ -761,6 +815,8 @@ class PluginManagementService({
         PluginAuthenticationBrowserOpening() ||
         PluginAuthenticationBrowserWaiting() ||
         PluginAuthenticationBrowserFinalizing() ||
+        PluginAuthenticationBrowserSwitchingToCode() ||
+        PluginAuthenticationBrowserReplacedByCode() ||
         PluginAuthenticationBrowserBlocked() ||
         PluginAuthenticationBrowserRetryableFailure() ||
         null => false,

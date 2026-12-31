@@ -47,10 +47,11 @@ class PluginApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<PluginAuthenticationChallengeResponse>> startAuthentication({
     required OnlyComputer computer,
     required String pluginId,
+    required StartPluginAuthenticationRequest request,
   }) {
     return _client.post(
       "/plugin/${Uri.encodeComponent(pluginId)}/authentication",
-      body: const SuccessEmptyResponse().toJson(),
+      body: request.toJson(),
       fromJson: PluginAuthenticationChallengeResponse.fromJson,
       // Preparation and backend startup can consume the two-minute operation
       // budget. Leave relay headroom because this timer starts before the bridge's.
@@ -79,10 +80,11 @@ class PluginApi({required final RelayHttpApiClient _client}) {
     required OnlyComputer computer,
     required String pluginId,
     required String accountId,
+    required StartPluginAuthenticationRequest request,
   }) {
     return _client.post(
       "/plugin/${Uri.encodeComponent(pluginId)}/accounts/${Uri.encodeComponent(accountId)}/authentication",
-      body: const SuccessEmptyResponse().toJson(),
+      body: request.toJson(),
       fromJson: PluginAuthenticationChallengeResponse.fromJson,
       timeout: const Duration(minutes: 2, seconds: 30),
       computer: computer,
@@ -148,6 +150,20 @@ class PluginApi({required final RelayHttpApiClient _client}) {
       "/plugin/${Uri.encodeComponent(pluginId)}/authentication/code",
       body: request.toJson(),
       fromJson: SuccessEmptyResponse.fromJson,
+      computer: computer,
+    );
+  }
+
+  /// Replaces the running browser sign-in with the harness's way with a code.
+  Future<ApiResponse<PluginAuthenticationChallengeResponse>> useAuthenticationCode({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) {
+    return _client.post(
+      "/plugin/${Uri.encodeComponent(pluginId)}/authentication/use-code",
+      body: const SuccessEmptyResponse().toJson(),
+      fromJson: PluginAuthenticationChallengeResponse.fromJson,
+      timeout: const Duration(minutes: 2, seconds: 30),
       computer: computer,
     );
   }

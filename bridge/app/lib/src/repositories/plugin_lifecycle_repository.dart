@@ -69,7 +69,8 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
   PluginRuntimeAuthenticationOperation authenticate({
     required String pluginId,
     required PluginAuthenticationTarget target,
-  }) => _runtime.authenticate(pluginId: pluginId, target: target);
+    required bool acceptsBrowserReturn,
+  }) => _runtime.authenticate(pluginId: pluginId, target: target, acceptsBrowserReturn: acceptsBrowserReturn);
 
   Future<PluginRuntimeAuthenticationContinuationResult> submitAuthenticationRedirect({
     required String pluginId,

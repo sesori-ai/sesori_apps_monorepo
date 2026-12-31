@@ -179,7 +179,7 @@ void main() {
   test("an add-account request carries an optional label", () {
     expect(AddHarnessAccountRequest.fromJson(const {"label": "Work"}).label, "Work");
     expect(AddHarnessAccountRequest.fromJson(const {}).label, isNull);
-    expect(const AddHarnessAccountRequest(label: null).toJson(), isEmpty);
+    expect(const AddHarnessAccountRequest(label: null).toJson(), {"acceptsBrowserReturn": false});
   });
 
   test("older management payloads leave MCP scopes unreported", () {

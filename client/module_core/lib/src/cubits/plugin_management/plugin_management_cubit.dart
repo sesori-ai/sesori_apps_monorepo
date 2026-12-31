@@ -873,7 +873,8 @@ PluginAuthenticationPresentationState _browserPresentation({
   required PluginAuthenticationBrowserChallenge challenge,
   required PluginAuthenticationBrowserState? browserState,
 }) => switch (browserState) {
-  PluginAuthenticationBrowserOpening() => PluginAuthenticationPresentationState.browserOpening(
+  PluginAuthenticationBrowserOpening() ||
+  PluginAuthenticationBrowserSwitchingToCode() => PluginAuthenticationPresentationState.browserOpening(
     pluginId: pluginId,
     challenge: challenge,
   ),
@@ -883,6 +884,11 @@ PluginAuthenticationPresentationState _browserPresentation({
     pluginId: pluginId,
     challenge: challenge,
   ),
+  PluginAuthenticationBrowserReplacedByCode(challenge: final codeChallenge) =>
+    PluginAuthenticationPresentationState.challenge(
+      pluginId: pluginId,
+      challenge: _presentationForChallenge(codeChallenge),
+    ),
   PluginAuthenticationBrowserCancelling() => PluginAuthenticationPresentationState.cancelling(
     pluginId: pluginId,
     challenge: challenge,

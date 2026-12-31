@@ -15,8 +15,12 @@ abstract interface class InteractivePluginAuthenticationDescriptor() {
   /// account's. The bridge sends an account target only to a plugin declaring
   /// `PluginControlCapability.accounts`. [stateDirectory] exists by then, also
   /// for a harness that never started on this computer.
+  ///
+  /// [acceptsBrowserReturn] says that the app passes the sign-in page's return
+  /// on. Without it, a plugin that also has a way with a code uses that one.
   PluginAuthenticationOperation authenticate({
     required PluginAuthenticationTarget target,
+    required bool acceptsBrowserReturn,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
@@ -109,7 +113,8 @@ final class const PluginAuthenticationDeviceCodeOperation({
   @override required final Stream<PluginAuthenticationDeviceCodeEvent> events,
 }) extends PluginAuthenticationOperation;
 
-/// Browser login accepts one redirect URI through the active operation.
+/// Browser login accepts one redirect URI through the active operation. When
+/// the harness can't start it, the plugin may answer with a device code instead.
 final class const PluginAuthenticationBrowserOperation({
   @override required final Stream<PluginAuthenticationBrowserEvent> events,
   required final Future<void> Function({required Uri redirectUri}) submitRedirect,
@@ -140,7 +145,7 @@ sealed class const PluginAuthenticationPastedCodeEvent() implements PluginAuthen
 final class const PluginAuthenticationDeviceCodeChallenge({
   required final Uri verificationUri,
   required final String userCode,
-}) extends PluginAuthenticationEvent implements PluginAuthenticationDeviceCodeEvent;
+}) extends PluginAuthenticationEvent implements PluginAuthenticationDeviceCodeEvent, PluginAuthenticationBrowserEvent;
 
 final class const PluginAuthenticationBrowserChallenge({
   required final Uri authorizationUri,

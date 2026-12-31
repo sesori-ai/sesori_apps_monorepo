@@ -17,19 +17,24 @@ class PostHarnessAccountHandler({required final HarnessAccountService _harnessAc
   }) async {
     final pluginId = targetParams.pathParams["id"];
     if (pluginId == null) return buildErrorResponse(request: request, status: 400, message: "plugin id is required");
-    final String? label;
+    final AddHarnessAccountRequest addRequest;
     try {
-      label = AddHarnessAccountRequest.fromJson(jsonDecodeMap(request.body ?? "{}")).label?.trim();
+      addRequest = AddHarnessAccountRequest.fromJson(jsonDecodeMap(request.body ?? "{}"));
     } on Object catch (error, stackTrace) {
       Log.w("POST ${request.path}: invalid add account body", error, stackTrace);
       return buildErrorResponse(request: request, status: 400, message: "invalid add account body");
     }
+    final label = addRequest.label?.trim();
     if (label != null && (label.isEmpty || label.length > AddHarnessAccountRequest.maxLabelLength)) {
       return buildErrorResponse(request: request, status: 400, message: "invalid account label");
     }
     return buildOkJsonResponse(
       request: request,
-      body: await _harnessAccountService.addAccount(pluginId: pluginId, label: label),
+      body: await _harnessAccountService.addAccount(
+        pluginId: pluginId,
+        label: label,
+        acceptsBrowserReturn: addRequest.acceptsBrowserReturn,
+      ),
     );
   }
 }
@@ -50,9 +55,20 @@ class PostHarnessAccountAuthenticationHandler({required final HarnessAccountServ
     if (pluginId == null || accountId == null) {
       return buildErrorResponse(request: request, status: 400, message: "plugin id and account id are required");
     }
+    final StartPluginAuthenticationRequest startRequest;
+    try {
+      startRequest = StartPluginAuthenticationRequest.fromJson(jsonDecodeMap(request.body ?? "{}"));
+    } on Object catch (error, stackTrace) {
+      Log.w("POST ${request.path}: invalid sign-in body", error, stackTrace);
+      return buildErrorResponse(request: request, status: 400, message: "invalid sign-in body");
+    }
     return buildOkJsonResponse(
       request: request,
-      body: await _harnessAccountService.signInAgain(pluginId: pluginId, accountId: accountId),
+      body: await _harnessAccountService.signInAgain(
+        pluginId: pluginId,
+        accountId: accountId,
+        acceptsBrowserReturn: startRequest.acceptsBrowserReturn,
+      ),
     );
   }
 }

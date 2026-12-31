@@ -50,6 +50,36 @@ void main() {
     expect(service.cancelledPluginId, "codex");
   });
 
+  test("only an app that says so gets the browser way", () async {
+    final service = _FakePluginLifecycleService();
+    final handler = PostPluginAuthenticationHandler(lifecycleService: service);
+
+    await handler.routeForTest(makeRequest("POST", "/plugin/codex/authentication", body: "{}"));
+    expect(service.startedAcceptsBrowserReturn, isFalse);
+
+    await handler.routeForTest(
+      makeRequest(
+        "POST",
+        "/plugin/codex/authentication",
+        body: jsonEncode(const StartPluginAuthenticationRequest(acceptsBrowserReturn: true).toJson()),
+      ),
+    );
+    expect(service.startedAcceptsBrowserReturn, isTrue);
+  });
+
+  test("use-code POST switches to a code and maps a conflict", () async {
+    final service = _FakePluginLifecycleService();
+    final handler = PostPluginAuthenticationUseCodeHandler(lifecycleService: service);
+    final request = makeRequest("POST", "/plugin/codex/authentication/use-code");
+
+    expect(handler.canHandle(request), isTrue);
+    expect((await handler.routeForTest(request)).status, 200);
+    expect(service.switchedPluginId, "codex");
+
+    service.error = const PluginAuthenticationConflictException(conflict: _conflict);
+    expect((await handler.routeForTest(request)).status, 409);
+  });
+
   test("POST maps unknown plugins and typed conflicts", () async {
     final service = _FakePluginLifecycleService();
     final handler = PostPluginAuthenticationHandler(lifecycleService: service);
@@ -190,6 +220,8 @@ const _continuationConflict = PluginAuthenticationConflict(
 
 class _FakePluginLifecycleService() implements PluginLifecycleService {
   String? startedPluginId;
+  bool? startedAcceptsBrowserReturn;
+  String? switchedPluginId;
   String? cancelledPluginId;
   String? redirectPluginId;
   Uri? submittedRedirect;
@@ -202,12 +234,24 @@ class _FakePluginLifecycleService() implements PluginLifecycleService {
 
   @override
   Future<PluginAuthenticationChallengeResponse> authenticate({
+    required bool acceptsBrowserReturn,
     required PluginSignInTarget target,
     required String pluginId,
   }) async {
     startedPluginId = pluginId;
+    startedAcceptsBrowserReturn = acceptsBrowserReturn;
     final currentError = error;
     if (currentError != null) throw currentError;
+    return const PluginAuthenticationChallengeResponse.deviceCode(
+      verificationUrl: "https://auth.example/device",
+      userCode: "ABCD-EFGH",
+    );
+  }
+
+  @override
+  Future<PluginAuthenticationChallengeResponse> useAuthenticationCode({required String pluginId}) async {
+    switchedPluginId = pluginId;
+    if (error case final currentError?) throw currentError;
     return const PluginAuthenticationChallengeResponse.deviceCode(
       verificationUrl: "https://auth.example/device",
       userCode: "ABCD-EFGH",

@@ -46,26 +46,43 @@ class PluginRepository({required final PluginApi _api}) {
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) async {
+    const start = StartPluginAuthenticationRequest(acceptsBrowserReturn: true);
     final response = switch (target) {
-      PluginAuthenticationTargetComputer() => _api.startAuthentication(pluginId: pluginId, computer: computer),
+      PluginAuthenticationTargetComputer() => _api.startAuthentication(
+        pluginId: pluginId,
+        request: start,
+        computer: computer,
+      ),
       PluginAuthenticationTargetNewAccount(:final label) => _api.addAccount(
         pluginId: pluginId,
-        request: AddHarnessAccountRequest(label: label),
+        request: AddHarnessAccountRequest(label: label, acceptsBrowserReturn: true),
         computer: computer,
       ),
       PluginAuthenticationTargetExistingAccount(:final accountId) => _api.signInAccountAgain(
         pluginId: pluginId,
         accountId: accountId,
+        request: start,
         computer: computer,
       ),
     };
-    return switch (await response) {
-      SuccessResponse(:final data) => _mapAuthenticationChallenge(response: data),
-      ErrorResponse(:final error) => PluginAuthenticationStartResult.failed(
-        failure: _mapAuthenticationFailure(error: error),
-      ),
-    };
+    return _mapAuthenticationStart(response: await response);
   }
+
+  Future<PluginAuthenticationStartResult> useAuthenticationCode({
+    required OnlyComputer computer,
+    required String pluginId,
+  }) async => _mapAuthenticationStart(
+    response: await _api.useAuthenticationCode(pluginId: pluginId, computer: computer),
+  );
+
+  PluginAuthenticationStartResult _mapAuthenticationStart({
+    required ApiResponse<PluginAuthenticationChallengeResponse> response,
+  }) => switch (response) {
+    SuccessResponse(:final data) => _mapAuthenticationChallenge(response: data),
+    ErrorResponse(:final error) => PluginAuthenticationStartResult.failed(
+      failure: _mapAuthenticationFailure(error: error),
+    ),
+  };
 
   Future<HarnessAccountRemoveResult> removeAccount({
     required OnlyComputer computer,

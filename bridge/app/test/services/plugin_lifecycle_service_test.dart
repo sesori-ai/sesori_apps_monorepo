@@ -145,8 +145,16 @@ void main() {
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
 
-    final first = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
-    final joined = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final first = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
+    final joined = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     expect(service.managementSnapshot.plugins.single.authenticationState, PluginAuthenticationState.inProgress);
     repository.authenticationEvents.add(
       PluginAuthenticationDeviceCodeChallenge(
@@ -185,7 +193,11 @@ void main() {
     );
     addTearDown(service.dispose);
     final terminal = service.authenticationProgress.first;
-    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final challenge = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents.add(
       PluginAuthenticationBrowserChallenge(
         authorizationUri: Uri.parse("https://auth.example/authorize"),
@@ -217,7 +229,11 @@ void main() {
     );
     addTearDown(service.dispose);
     final terminal = service.authenticationProgress.first;
-    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final challenge = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents.add(
       PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/oauth?state=opaque")),
     );
@@ -254,7 +270,11 @@ void main() {
       setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
     );
     addTearDown(service.dispose);
-    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final challenge = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     final redirectUri = Uri.parse("http://127.0.0.1/callback?code=code");
 
     await expectLater(
@@ -338,7 +358,11 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final challenge = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents.add(
       PluginAuthenticationDeviceCodeChallenge(
         verificationUri: Uri.parse("https://auth.example/device"),
@@ -368,6 +392,95 @@ void main() {
     );
   });
 
+  group("switching a browser sign-in to a code", () {
+    late _CommandLifecycleRepository repository;
+    late PluginLifecycleService service;
+    late List<PluginAuthenticationProgressUpdate> progress;
+
+    setUp(() async {
+      repository = _CommandLifecycleRepository(
+        inspectionResult: const PluginSetupAuthenticationRequired(actionHint: "Sign in."),
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+      service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: const {PluginControlCapability.authentication},
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
+      );
+      addTearDown(service.dispose);
+      progress = [];
+      service.authenticationProgress.listen(progress.add);
+      final challenge = service.authenticate(
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+        acceptsBrowserReturn: true,
+      );
+      repository.authenticationEvents.add(
+        PluginAuthenticationBrowserChallenge(
+          authorizationUri: Uri.parse("https://auth.example/authorize"),
+          expectedCallbackUri: Uri.parse("http://127.0.0.1:1455/auth/callback"),
+        ),
+      );
+      expect(await challenge, isA<PluginAuthenticationBrowserChallengeResponse>());
+    });
+
+    test("replaces the attempt without reporting an outcome for it", () async {
+      final browserEvents = repository.authenticationEvents;
+      repository.authenticationEvents = StreamController();
+
+      final code = service.useAuthenticationCode(pluginId: "one");
+      repository.authenticationEvents.add(
+        PluginAuthenticationDeviceCodeChallenge(
+          verificationUri: Uri.parse("https://auth.example/device"),
+          userCode: "ABCD-EFGH",
+        ),
+      );
+
+      expect(await code, isA<PluginAuthenticationDeviceCodeChallengeResponse>());
+      expect(browserEvents.isClosed, isTrue);
+      expect(repository.acceptedBrowserReturns, [true, false]);
+      expect(progress, isEmpty);
+      expect(service.managementSnapshot.plugins.single.authenticationState, PluginAuthenticationState.inProgress);
+
+      // A repeated request, such as after a lost response, keeps the code.
+      expect(await service.useAuthenticationCode(pluginId: "one"), same(await code));
+      expect(repository.authenticationCalls, 2);
+
+      await service.cancelAuthentication(pluginId: "one");
+      expect(progress.single.progress, const PluginAuthenticationProgress.cancelled());
+    });
+
+    test("a cancellation meanwhile wins", () async {
+      final code = expectLater(
+        service.useAuthenticationCode(pluginId: "one"),
+        throwsA(isA<PluginAuthenticationConflictException>()),
+      );
+      await service.cancelAuthentication(pluginId: "one");
+      await code;
+
+      expect(repository.authenticationCalls, 1);
+      expect(progress.single.progress, const PluginAuthenticationProgress.cancelled());
+    });
+
+    test("needs a running sign-in", () async {
+      await service.cancelAuthentication(pluginId: "one");
+
+      await expectLater(
+        service.useAuthenticationCode(pluginId: "one"),
+        throwsA(
+          isA<PluginAuthenticationConflictException>().having(
+            (error) => error.conflict.reasons,
+            "reasons",
+            [PluginAuthenticationConflictReason.noActive],
+          ),
+        ),
+      );
+    });
+  });
+
   test("authentication cancellation remains cancelled when setup inspection fails", () async {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupAuthenticationRequired(actionHint: "Sign in."),
@@ -384,7 +497,11 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final started = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
 
     final cancelled = service.cancelAuthentication(pluginId: "one");
     await expectLater(started, throwsA(isA<PluginAuthenticationChallengeUnavailableException>()));
@@ -410,7 +527,11 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final started = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents
       ..add(
         PluginAuthenticationDeviceCodeChallenge(
@@ -449,7 +570,11 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final started = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final started = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents
       ..add(PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/sign-in")))
       ..add(const PluginAuthenticationAccountOverridden());
@@ -481,7 +606,11 @@ void main() {
     addTearDown(service.dispose);
     final progress = <PluginAuthenticationProgressUpdate>[];
     service.authenticationProgress.listen(progress.add);
-    final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+    final challenge = service.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginSignInTarget.computer(),
+    );
     repository.authenticationEvents
       ..add(
         PluginAuthenticationDeviceCodeChallenge(
@@ -514,7 +643,11 @@ void main() {
     );
     addTearDown(unsupported.dispose);
     expect(
-      () => unsupported.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
+      () => unsupported.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+      ),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -533,7 +666,8 @@ void main() {
     );
     addTearDown(ready.dispose);
     expect(
-      () => ready.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
+      () =>
+          ready.authenticate(acceptsBrowserReturn: false, pluginId: "one", target: const PluginSignInTarget.computer()),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -563,7 +697,11 @@ void main() {
     unawaited(commandConflict.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()));
     await Future<void>.delayed(Duration.zero);
     expect(
-      () => commandConflict.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
+      () => commandConflict.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+      ),
       throwsA(
         isA<PluginAuthenticationConflictException>().having(
           (error) => error.conflict.reasons,
@@ -600,7 +738,11 @@ void main() {
 
     Future<PluginAuthenticationProgress> signIn({required PluginLifecycleService service}) async {
       final terminal = service.authenticationProgress.first;
-      final challenge = service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer());
+      final challenge = service.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+      );
       repository.authenticationEvents.add(
         PluginAuthenticationPastedCodeChallenge(authorizationUri: Uri.parse("https://auth.example/oauth")),
       );
@@ -618,7 +760,11 @@ void main() {
         isNot(contains(PluginManagementCapability.signInAgain)),
       );
       expect(
-        () => service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()),
+        () => service.authenticate(
+          acceptsBrowserReturn: false,
+          pluginId: "one",
+          target: const PluginSignInTarget.computer(),
+        ),
         throwsA(
           isA<PluginAuthenticationConflictException>().having(
             (error) => error.conflict.reasons,
@@ -704,6 +850,7 @@ void main() {
       final names = <String?>[];
       final terminal = service.authenticationProgress.first;
       final challenge = service.authenticate(
+        acceptsBrowserReturn: false,
         pluginId: "one",
         target: account(accountId: "a1", onSignedIn: ({required suggestedLabel}) async => names.add(suggestedLabel)),
       );
@@ -724,6 +871,7 @@ void main() {
     test("fails, and has the plugin forget the stored login, when the account can't be added", () async {
       final terminal = service.authenticationProgress.first;
       final challenge = service.authenticate(
+        acceptsBrowserReturn: false,
         pluginId: "one",
         target: account(accountId: "a1", onSignedIn: ({required suggestedLabel}) async => throw StateError("disk")),
       );
@@ -748,6 +896,7 @@ void main() {
       Future<void> noop({required String? suggestedLabel}) async {}
       final deleted = <String>[];
       final challenge = service.authenticate(
+        acceptsBrowserReturn: false,
         pluginId: "one",
         target: account(accountId: "a1", onSignedIn: noop),
       );
@@ -779,6 +928,7 @@ void main() {
 
       expect(
         () => service.authenticate(
+          acceptsBrowserReturn: false,
           pluginId: "one",
           target: account(accountId: "a1", onSignedIn: noop),
         ),
@@ -820,6 +970,7 @@ void main() {
       ]) {
         expect(
           () => candidate.authenticate(
+            acceptsBrowserReturn: false,
             pluginId: "one",
             target: account(accountId: "a1", onSignedIn: noop),
           ),
@@ -2917,7 +3068,14 @@ void main() {
       () => service.command(pluginId: "one", request: const PluginLifecycleCommandRequest.refresh()),
       throwsStateError,
     );
-    expect(() => service.authenticate(pluginId: "one", target: const PluginSignInTarget.computer()), throwsStateError);
+    expect(
+      () => service.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+      ),
+      throwsStateError,
+    );
     await expectLater(
       service.submitAuthenticationRedirect(pluginId: "one", redirectUri: Uri.parse("http://localhost/callback")),
       throwsStateError,
@@ -4572,8 +4730,7 @@ class _CommandLifecycleRepository({
   Completer<void>? upgradeGate;
   Object? upgradeError;
   final List<String> upgradeQueries = [];
-  final StreamController<PluginAuthenticationEvent> authenticationEvents =
-      StreamController<PluginAuthenticationEvent>();
+  StreamController<PluginAuthenticationEvent> authenticationEvents = StreamController<PluginAuthenticationEvent>();
   int authenticationCalls = 0;
   bool authenticationAborted = false;
   PluginRuntimeAuthenticationContinuationResult authenticationContinuationResult =
@@ -4583,6 +4740,7 @@ class _CommandLifecycleRepository({
   Object? inspectionError;
 
   final List<PluginAuthenticationTarget> authenticationTargets = [];
+  final List<bool> acceptedBrowserReturns = [];
   final List<String> forgottenAccounts = [];
 
   Completer<void>? forgetGate;
@@ -4595,16 +4753,20 @@ class _CommandLifecycleRepository({
 
   @override
   PluginRuntimeAuthenticationOperation authenticate({
+    required bool acceptsBrowserReturn,
     required String pluginId,
     required PluginAuthenticationTarget target,
   }) {
     authenticationCalls++;
     authenticationTargets.add(target);
+    acceptedBrowserReturns.add(acceptsBrowserReturn);
+    final events = authenticationEvents;
     return PluginRuntimeAuthenticationOperation(
-      events: authenticationEvents.stream,
+      events: events.stream,
       abort: () {
         authenticationAborted = true;
-        authenticationEvents
+        if (events.isClosed) return;
+        events
           ..addError(const PluginStartAbortedException())
           ..close();
       },

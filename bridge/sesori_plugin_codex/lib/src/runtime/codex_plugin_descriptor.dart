@@ -603,6 +603,7 @@ class const CodexPluginDescriptor({
   @override
   PluginAuthenticationOperation authenticate({
     required PluginAuthenticationTarget target,
+    required bool acceptsBrowserReturn,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
