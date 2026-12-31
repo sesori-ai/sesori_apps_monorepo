@@ -668,23 +668,60 @@ SesoriInboxPriority? _shownPriority({required InboxOpenItem item}) {
   };
 }
 
+/// How long a row takes to turn read or unread.
+const _readFade = Duration(milliseconds: 200);
+
+// TEMPORARY, for the pictures: version B, a lighter background for unread rows.
+const _unreadBackground = bool.fromEnvironment("INBOX_B");
+
+/// How far [read] is on the way to [unread]: 0 for a read row, 1 for an unread one.
+Color _readColor({required Color read, required Color unread, required double emphasis}) =>
+    Color.lerp(read, unread, emphasis) ?? unread;
+
 /// An item in the list: a glyph for its kind, its title, a one-line summary
-/// and its tags. An unread item has a red dot on its glyph and a bold title;
-/// one that changed since the user read it has an orange dot and an orange
+/// and its tags. An unread item has a red dot on its glyph, and its title and
+/// summary are bold in the full text colour; a read one's are regular and
+/// grey. Its time and tags follow, a step quieter, and a read one's priority
+/// is toned down. An item that changed since the user read it has an orange dot and an orange
 /// Updated tag instead, and one back from a snooze a tag that says so. A waiting urgent or high item has a bar in its
 /// priority's colour at its leading edge. Its time stands beside the title, or
-/// before the tags at large text sizes. The row opens the item.
+/// before the tags at large text sizes. The row opens the item. It keeps its
+/// height when it turns read, and fades.
 class const _InboxRow({
   required final InboxOpenItem item,
   required final _RowContent content,
   required final InboxItemMark mark,
   required final VoidCallback onTap,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
   @override
-  Widget build(BuildContext context) {
+  State<_InboxRow> createState() => _InboxRowState();
+}
+
+class _InboxRowState() extends State<_InboxRow> {
+  /// The last mark that had a tag. A row that turned read keeps the tag's
+  /// place, so it doesn't get shorter.
+  late InboxItemMark _taggedMark = widget.mark;
+
+  @override
+  void didUpdateWidget(_InboxRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.mark != InboxItemMark.none) _taggedMark = widget.mark;
+  }
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: widget.mark == InboxItemMark.none ? 0 : 1),
+    duration: context.isReducedMotion ? Duration.zero : _readFade,
+    builder: (context, emphasis, _) => _row(context: context, emphasis: emphasis),
+  );
+
+  /// The row [emphasis] of the way from read to unread.
+  Widget _row({required BuildContext context, required double emphasis}) {
     final loc = context.loc;
     final prego = context.prego;
-    final (:time, :state, :summary, :priority, :issueReport, :approval, :labels) = content;
+    final mark = widget.mark;
+    final item = widget.item;
+    final (:time, :state, :summary, :priority, :issueReport, :approval, :labels) = widget.content;
     final (:key, :icon, :title) = switch (item) {
       InboxOpenPage(:final page) => (
         key: Key("sesori-question-${page.page.id}"),
@@ -702,14 +739,21 @@ class const _InboxRow({
       ),
     };
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final textStyle = TextStyle(
+      fontWeight: FontWeight.lerp(FontWeight.w400, FontWeight.w700, emphasis),
+      color: _readColor(read: prego.colors.textSecondary, unread: prego.colors.textPrimary, emphasis: emphasis),
+    );
+    final quietColor = _readColor(
+      read: prego.colors.textTertiary,
+      unread: prego.colors.textSecondary,
+      emphasis: emphasis,
+    );
     final timeText = time == null
         ? null
         : Text(
             context.formatTimeOrDate(time),
             key: Key("sesori-inbox-time-${item.id}"),
-            style: prego.textTheme.textXs.regular.copyWith(
-              color: mark == InboxItemMark.none ? prego.colors.textTertiary : prego.colors.textPrimary,
-            ),
+            style: prego.textTheme.textXs.regular.copyWith(color: quietColor),
           );
     final hasTags =
         state != null ||
@@ -717,8 +761,19 @@ class const _InboxRow({
         issueReport ||
         approval != null ||
         labels.isNotEmpty ||
-        mark == InboxItemMark.changed ||
-        mark == InboxItemMark.returned;
+        _taggedMark == InboxItemMark.changed ||
+        _taggedMark == InboxItemMark.returned;
+    Widget titleText({required int maxLines}) => Text(
+      title,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: textStyle,
+      semanticsLabel: switch (mark) {
+        InboxItemMark.none => null,
+        InboxItemMark.unread || InboxItemMark.returned => loc.sesoriInboxUnreadTitle(title),
+        InboxItemMark.changed => loc.sesoriInboxUpdatedTitle(title),
+      },
+    );
     final row = PregoGroupedRow(
       key: key,
       selectableText: true,
@@ -728,34 +783,28 @@ class const _InboxRow({
         InboxItemMark.unread || InboxItemMark.returned => prego.colors.fgErrorPrimary,
         InboxItemMark.changed => _warningColors(context: context).shape,
       },
-      title: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        spacing: PregoSpacing.md,
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              maxLines: large ? 2 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: mark == InboxItemMark.none ? null : FontWeight.w700,
-                color: state == null ? null : prego.colors.textSecondary,
-              ),
-              semanticsLabel: switch (mark) {
-                InboxItemMark.none => null,
-                InboxItemMark.unread || InboxItemMark.returned => loc.sesoriInboxUnreadTitle(title),
-                InboxItemMark.changed => loc.sesoriInboxUpdatedTitle(title),
-              },
+      title: large
+          // As tall as the two lines it may use, however many it needs: bold is wider.
+          ? Stack(
+              children: [
+                const SelectionContainer.disabled(child: ExcludeSemantics(child: Text("\n", maxLines: 2))),
+                titleText(maxLines: 2),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: PregoSpacing.md,
+              children: [
+                Expanded(child: titleText(maxLines: 1)),
+                ?timeText,
+              ],
             ),
-          ),
-          if (!large) ?timeText,
-        ],
-      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (summary != null && summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (summary != null && summary.isNotEmpty)
+            Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle),
           if (hasTags || (large && timeText != null))
             Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
@@ -767,38 +816,56 @@ class const _InboxRow({
                 approval: approval,
                 labels: labels,
                 mark: mark,
+                taggedMark: _taggedMark,
+                emphasis: emphasis,
+                quietColor: quietColor,
               ),
             ),
         ],
       ),
-      onTap: onTap,
+      onTap: widget.onTap,
     );
     final barColor = priority == null || state != null ? null : _priorityBarColor(context: context, priority: priority);
-    if (barColor == null) return row;
-    return Stack(
-      children: [
-        row,
-        PositionedDirectional(
-          start: 0,
-          top: PregoSpacing.md,
-          bottom: PregoSpacing.md,
-          width: 3,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              key: Key("sesori-priority-bar-${item.id}"),
-              decoration: BoxDecoration(color: barColor, borderRadius: BorderRadius.circular(3)),
-            ),
-          ),
-        ),
-      ],
+    final marked = barColor == null
+        ? row
+        : Stack(
+            children: [
+              row,
+              PositionedDirectional(
+                start: 0,
+                top: PregoSpacing.md,
+                bottom: PregoSpacing.md,
+                width: 3,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: Key("sesori-priority-bar-${item.id}"),
+                    decoration: BoxDecoration(
+                      color: barColor.withValues(alpha: _readBarOpacity + (1 - _readBarOpacity) * emphasis),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+    if (!_unreadBackground || approval != null) return marked;
+    return Material(
+      color: prego.colors.bgSurface2.withValues(alpha: emphasis),
+      borderRadius: BorderRadius.circular(PregoRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: marked,
     );
   }
+
+  /// How strong a read row's priority bar is.
+  static const double _readBarOpacity = 0.4;
 }
 
 /// The [time] when it has no room beside the title, the item's [state] and
 /// [priority], when there is one, the bug report chip for an [issueReport] or
 /// the tag of an [approval], that it is back from a snooze, the other
-/// [labels], then Updated in orange for one that changed since the user read it.
+/// [labels], then Updated in orange for one that changed since the user read
+/// it. The tag of [taggedMark] keeps its place once [mark] has none.
 class const _Tags({
   required final Widget? time,
   required final ({IconData? icon, String label})? state,
@@ -807,7 +874,17 @@ class const _Tags({
   required final ({IconData icon, String label})? approval,
   required final List<String> labels,
   required final InboxItemMark mark,
+  required final InboxItemMark taggedMark,
+
+  /// How far the row is from read (0) to unread (1).
+  required final double emphasis,
+  required final Color quietColor,
 }) extends StatelessWidget {
+  Widget _whileMarked({required Widget child}) => ExcludeSemantics(
+    excluding: mark != taggedMark,
+    child: Opacity(opacity: mark == taggedMark ? 1 : emphasis, child: child),
+  );
+
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: PregoSpacing.xs,
@@ -815,8 +892,9 @@ class const _Tags({
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       ?time,
-      if (state case (:final icon, :final label)) PregoTag(icon: icon, label: label, accent: null),
-      if (priority case final priority?) _PriorityTag(priority: priority),
+      if (state case (:final icon, :final label))
+        PregoTag(icon: icon, label: label, accent: null, foreground: quietColor),
+      if (priority case final priority?) _PriorityTag(priority: priority, emphasis: emphasis, quietColor: quietColor),
       if (issueReport)
         PregoTag(
           key: const Key("sesori-issue-report-tag"),
@@ -824,19 +902,25 @@ class const _Tags({
           label: context.loc.sesoriIssueReportTag,
           accent: context.prego.colors.textDonePrimary,
         ),
-      if (approval case (:final icon, :final label)) PregoTag(icon: icon, label: label, accent: null),
-      if (mark == InboxItemMark.returned)
-        PregoTag(
-          key: const Key("sesori-inbox-returned-tag"),
-          icon: TablerRegular.clock,
-          label: context.loc.sesoriInboxReturnedTag,
-          accent: null,
+      if (approval case (:final icon, :final label))
+        PregoTag(icon: icon, label: label, accent: null, foreground: quietColor),
+      if (taggedMark == InboxItemMark.returned)
+        _whileMarked(
+          child: PregoTag(
+            key: const Key("sesori-inbox-returned-tag"),
+            icon: TablerRegular.clock,
+            label: context.loc.sesoriInboxReturnedTag,
+            accent: null,
+            foreground: quietColor,
+          ),
         ),
-      for (final label in labels) PregoTag(label: label, accent: null),
-      if (mark == InboxItemMark.changed)
-        PregoTag(
-          label: context.loc.sesoriTodoUpdatedTag,
-          accent: _warningColors(context: context).text,
+      for (final label in labels) PregoTag(label: label, accent: null, foreground: quietColor),
+      if (taggedMark == InboxItemMark.changed)
+        _whileMarked(
+          child: PregoTag(
+            label: context.loc.sesoriTodoUpdatedTag,
+            accent: _warningColors(context: context).text,
+          ),
         ),
     ],
   );
@@ -1322,6 +1406,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   approval: null,
                   labels: _todoTags(todo: todo, loc: loc),
                   mark: InboxItemMark.none,
+                  taggedMark: InboxItemMark.none,
+                  emphasis: 1,
+                  quietColor: context.prego.colors.textTertiary,
                 ),
               ),
               const SizedBox(height: PregoSpacing.md),
@@ -1750,26 +1837,41 @@ enum _Blocked() {
   gone,
 }
 
-/// Urgent is filled so it reads first; the others are outlined.
-class const _PriorityTag({required final SesoriInboxPriority priority}) extends StatelessWidget {
+/// Urgent is filled on an unread row so it reads first; on a read one, and for
+/// the others, the tag is outlined. Its bold label keeps its width.
+class const _PriorityTag({
+  required final SesoriInboxPriority priority,
+
+  /// How far the row is from read (0) to unread (1).
+  required final double emphasis,
+  required final Color quietColor,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
     return switch (priority) {
       SesoriInboxPriority.urgent => DecoratedBox(
-        decoration: BoxDecoration(color: prego.colors.fgPrimary, borderRadius: BorderRadius.circular(PregoRadius.sm)),
+        decoration: BoxDecoration(
+          color: prego.colors.fgPrimary.withValues(alpha: emphasis),
+          border: Border.all(
+            color: _readColor(read: prego.colors.borderPrimary, unread: prego.colors.fgPrimary, emphasis: emphasis),
+          ),
+          borderRadius: BorderRadius.circular(PregoRadius.sm),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
           child: Text(
             loc.sesoriPriorityUrgent,
-            style: prego.textTheme.textXs.bold.copyWith(color: prego.colors.bgSurface3),
+            style: prego.textTheme.textXs.bold.copyWith(
+              color: _readColor(read: prego.colors.textTertiary, unread: prego.colors.bgSurface3, emphasis: emphasis),
+            ),
           ),
         ),
       ),
-      SesoriInboxPriority.high => PregoTag(label: loc.sesoriPriorityHigh, accent: null),
-      SesoriInboxPriority.normal => PregoTag(label: loc.sesoriPriorityNormal, accent: null),
-      SesoriInboxPriority.whenever => PregoTag(label: loc.sesoriPriorityWhenever, accent: null),
+      SesoriInboxPriority.high => PregoTag(label: loc.sesoriPriorityHigh, accent: null, foreground: quietColor),
+      SesoriInboxPriority.normal => PregoTag(label: loc.sesoriPriorityNormal, accent: null, foreground: quietColor),
+      SesoriInboxPriority.whenever => PregoTag(label: loc.sesoriPriorityWhenever, accent: null, foreground: quietColor),
       SesoriInboxPriority.unknown => const SizedBox.shrink(),
     };
   }
