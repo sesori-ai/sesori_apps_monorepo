@@ -2264,7 +2264,7 @@ class _PromptInputState() extends State<PromptInput> {
             child: _buildHoldSurface(
               context,
               hint: hint,
-              child: _buildVoiceAwareSlot(height: _actionButtonSize, idle: const SizedBox()),
+              child: _buildVoiceAwareSlot(height: _rowHeight(context), idle: const SizedBox()),
             ),
           ),
           // The room held for the actions in the layer above. It closes while the
@@ -2400,7 +2400,7 @@ class _PromptInputState() extends State<PromptInput> {
     );
     return ExcludeSemantics(
       child: SizedBox(
-        height: _actionButtonSize,
+        height: _rowHeight(context),
         child: AnimatedPadding(
           // Follows the options when the harness' attachment support resolves.
           duration: prefersReducedMotion(context) ? Duration.zero : _morphDuration,
@@ -2443,7 +2443,7 @@ class _PromptInputState() extends State<PromptInput> {
           _buildLeadingSlot(context),
           Expanded(
             child: _buildVoiceAwareSlot(
-              height: _actionButtonSize,
+              height: _rowHeight(context),
               idle: SelectionContainer.disabled(
                 child: MouseRegion(
                   cursor: SystemMouseCursors.text,
@@ -2805,7 +2805,7 @@ class _PromptInputState() extends State<PromptInput> {
             _buildLeadingSlot(context),
             Expanded(
               child: _buildVoiceAwareSlot(
-                height: _actionButtonSize,
+                height: _rowHeight(context),
                 idle: switch (widget.composerHeader) {
                   final pickers? when _pointerShell => Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -2996,6 +2996,15 @@ class _PromptInputState() extends State<PromptInput> {
       context.getInheritedWidgetOfExactType<PregoInteractionScope>()?.mode == PregoInteractionMode.pointer;
 
   double get _actionButtonSize => _pointerShell ? 32 : 44;
+
+  /// The row of the buttons in every layout: as tall as they are, or as the
+  /// hint's line where large text makes that taller. One height for all, so that
+  /// nothing in the row moves between resting, typing and recording.
+  double _rowHeight(BuildContext context) {
+    final hint = context.prego.textTheme.textMd.regular;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(hint.fontSize ?? 0) * (hint.height ?? 1);
+    return max(_actionButtonSize, lineHeight.ceilToDouble());
+  }
 
   PregoButtonsSolidSize get _actionSize => _pointerShell ? PregoButtonsSolidSize.md : PregoButtonsSolidSize.lg;
 
@@ -3539,7 +3548,7 @@ class _PromptInputState() extends State<PromptInput> {
 
   /// Shows [idle] normally, the recording waveform in its place while recording,
   /// and nothing while transcribing, when the caption above shows the shimmer.
-  /// [height] pins the slot to the resting pills' 44pt row.
+  /// [height] pins the slot to the row, see [_rowHeight].
   Widget _buildVoiceAwareSlot({required double height, required Widget idle}) {
     final Widget child = switch (_voicePresentation) {
       _VoicePresentation.idle => KeyedSubtree(key: const ValueKey("voice-slot-idle"), child: idle),
