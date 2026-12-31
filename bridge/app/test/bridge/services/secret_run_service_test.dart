@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/secrets/secret_tool_group.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/secret_label.dart";
 import "package:sesori_bridge/src/services/secret_output_masker.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
 import "package:sesori_bridge/src/services/secret_service.dart";
@@ -131,6 +132,32 @@ void main() {
     final kept = (await loadSecrets()).service.find(id: "sec-p");
     expect((kept?.title, kept?.note, kept?.alwaysAllowed), ("Prod API: acme", "Replace in May", true));
     expect(kept?.value, isA<SecretKeyValue>().having((value) => value.key, "key", _key));
+  });
+
+  test("an agent's note has the short limit, and a longer one the user wrote stays through a rename", () async {
+    final userNote = "n" * UpdateSecretRequest.maxNoteLength;
+    await service.update(secretId: "sec-1", title: null, note: (text: userNote));
+
+    for (final title in [null, "Prod API: acme"]) {
+      await expectLater(
+        service.updateFor(
+          caller: _receiver,
+          secretId: "sec-1",
+          title: title,
+          note: (text: "n" * (maxAgentSecretNoteLength + 1)),
+        ),
+        throwsA(
+          isA<SecretLabelRefusedException>().having((e) => e.problem, "problem", SecretLabelProblem.noteTooLong),
+        ),
+      );
+    }
+    await service.updateFor(caller: _receiver, secretId: "sec-1", title: "Prod API: acme", note: null);
+    final renamed = secrets.service.find(id: "sec-1");
+    expect((renamed?.title, renamed?.note), ("Prod API: acme", userNote));
+
+    final short = "n" * maxAgentSecretNoteLength;
+    await service.updateFor(caller: _receiver, secretId: "sec-1", title: null, note: (text: short));
+    expect(secrets.service.find(id: "sec-1")?.note, short);
   });
 
   test("a finished run shows as the secret's last use, and says the list changed", () async {

@@ -175,7 +175,8 @@ class SecretService({
   }
 
   /// What is wrong with [title] or [note] for the secret [id], null for a new
-  /// one, when the session [sessionId] picks them: as [secretLabelProblem],
+  /// one, when the session [sessionId] picks them: as [secretLabelProblem]
+  /// with an agent's note limit,
   /// or a name another secret of the same profile has, usable or locked, told
   /// apart by neither case, spacing nor an emoji's invisible parts.
   Future<SecretLabelProblem?> labelProblem({
@@ -184,7 +185,8 @@ class SecretService({
     required String? note,
     required String sessionId,
   }) async {
-    if (secretLabelProblem(name: title, note: note) case final problem?) return problem;
+    final problem = secretLabelProblem(name: title, note: note, maxNoteLength: maxAgentSecretNoteLength);
+    if (problem != null) return problem;
     String plain(String name) =>
         name.replaceAll(RegExp("[\u200D\uFE0F]"), "").trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
     final receivers = {

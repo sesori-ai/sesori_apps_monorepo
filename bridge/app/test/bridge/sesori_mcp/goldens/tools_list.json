@@ -2091,7 +2091,7 @@
                       },
                       "secret_note": {
                         "type": "string",
-                        "description": "secret only: an optional note kept with the secret, up to 1000 characters: where it comes from, what it may do, when to replace it. The user sees and can change it. Never any part of the value."
+                        "description": "secret only: an optional note kept with the secret: one short sentence on what it is for, up to 200 characters. Never permission rules, history or any part of the value. The user sees and can change it."
                       },
                       "secret_retention": {
                         "type": "string",
@@ -2321,7 +2321,7 @@
                       },
                       "secret_note": {
                         "type": "string",
-                        "description": "secret only: an optional note kept with the secret, up to 1000 characters: where it comes from, what it may do, when to replace it. The user sees and can change it. Never any part of the value."
+                        "description": "secret only: an optional note kept with the secret: one short sentence on what it is for, up to 200 characters. Never permission rules, history or any part of the value. The user sees and can change it."
                       },
                       "secret_retention": {
                         "type": "string",
@@ -2510,7 +2510,7 @@
                       },
                       "secret_note": {
                         "type": "string",
-                        "description": "secret only: an optional note kept with the secret, up to 1000 characters: where it comes from, what it may do, when to replace it. The user sees and can change it. Never any part of the value."
+                        "description": "secret only: an optional note kept with the secret: one short sentence on what it is for, up to 200 characters. Never permission rules, history or any part of the value. The user sees and can change it."
                       },
                       "secret_retention": {
                         "type": "string",
@@ -3392,7 +3392,7 @@
           },
           "note": {
             "type": "string",
-            "description": "an optional note kept with the secret, up to 1000 characters: where it comes from, what it may do, when to replace it. The user sees and can change it. Never any part of the value."
+            "description": "an optional note kept with the secret: one short sentence on what it is for, up to 200 characters. Never permission rules, history or any part of the value. The user sees and can change it."
           },
           "retention": {
             "type": "string",
@@ -3442,7 +3442,7 @@
           },
           "note": {
             "type": "string",
-            "description": "The new note, or none to take it away; leave it out to keep the old one. It is an optional note kept with the secret, up to 1000 characters: where it comes from, what it may do, when to replace it. The user sees and can change it. Never any part of the value."
+            "description": "The new note, or none to take it away; leave it out to keep the old one. It is an optional note kept with the secret: one short sentence on what it is for, up to 200 characters. Never permission rules, history or any part of the value. The user sees and can change it."
           }
         },
         "required": [

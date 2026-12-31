@@ -11,8 +11,8 @@ const String secretNameAdvice =
 
 /// What a secret's note is for, in every tool that takes one.
 const String secretNoteAdvice =
-    "an optional note kept with the secret, up to ${UpdateSecretRequest.maxNoteLength} characters: where it comes from, what it may "
-    "do, when to replace it. The user sees and can change it. Never any part of the value.";
+    "an optional note kept with the secret: one short sentence on what it is for, up to $maxAgentSecretNoteLength "
+    "characters. Never permission rules, history or any part of the value. The user sees and can change it.";
 
 /// Why a secret's name or note, given as [nameField] and [noteField], was
 /// refused.
@@ -28,6 +28,7 @@ String secretLabelProblemText({
     "Another secret already has the $nameField you gave. The user tells secrets apart by it when approving runs, so "
         "say what is different about this one. If the other secret is your own (list_secrets shows its id), you can "
         "instead rename that one first with update_secret.",
-  SecretLabelProblem.noteTooLong => "$noteField is longer than ${UpdateSecretRequest.maxNoteLength} characters.",
+  SecretLabelProblem.noteTooLong =>
+    "$noteField is longer than $maxAgentSecretNoteLength characters. Say in one short sentence what the secret is for.",
   SecretLabelProblem.hiddenCharactersInNote => SecretToolGroup.hiddenCharactersText(field: noteField),
 };

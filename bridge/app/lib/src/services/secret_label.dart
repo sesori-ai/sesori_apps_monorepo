@@ -18,6 +18,10 @@ enum SecretLabelProblem() {
 
 class const SecretLabelRefusedException({required final SecretLabelProblem problem}) implements Exception;
 
+/// The most characters of a note an agent writes: one short sentence. The user
+/// may write up to [UpdateSecretRequest.maxNoteLength].
+const int maxAgentSecretNoteLength = 200;
+
 /// Controls but tab and newline, bidi controls and zero-width characters.
 final RegExp _hiddenCharacters = RegExp(
   "[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]",
@@ -27,9 +31,9 @@ final RegExp _hiddenCharacters = RegExp(
 /// reading it on an approval card.
 bool hasHiddenCharacters({required String text}) => _hiddenCharacters.hasMatch(text);
 
-/// What is wrong with a secret's [name] or [note], each null when it isn't
-/// given; null when both are fine.
-SecretLabelProblem? secretLabelProblem({required String? name, required String? note}) {
+/// What is wrong with a secret's [name] or [note] of at most [maxNoteLength]
+/// characters, each null when it isn't given; null when both are fine.
+SecretLabelProblem? secretLabelProblem({required String? name, required String? note, required int maxNoteLength}) {
   if (name != null) {
     if (name.trim().isEmpty) return SecretLabelProblem.emptyName;
     if (name.length > UpdateSecretRequest.maxTitleLength) return SecretLabelProblem.nameTooLong;
@@ -38,7 +42,7 @@ SecretLabelProblem? secretLabelProblem({required String? name, required String? 
     }
   }
   if (note == null) return null;
-  if (note.length > UpdateSecretRequest.maxNoteLength) return SecretLabelProblem.noteTooLong;
+  if (note.length > maxNoteLength) return SecretLabelProblem.noteTooLong;
   if (UpdateSecretRequest.hiddenCharacters.hasMatch(note)) return SecretLabelProblem.hiddenCharactersInNote;
   return null;
 }
