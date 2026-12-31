@@ -430,12 +430,13 @@ class OpenCodeV2Repository({
     body: V2SwitchModelBody(model: _modelRef(model: model)),
   );
 
-  Future<void> sendPrompt({
+  /// Returns the id of the message OpenCode made of the prompt.
+  Future<String> sendPrompt({
     required String sessionId,
     required String? promptId,
     required List<PluginPromptPart> parts,
   }) async {
-    await _api.prompt(
+    final message = await _api.prompt(
       sessionId: sessionId,
       body: V2PromptBody(
         id: _promptMessageId(promptId: promptId),
@@ -447,6 +448,7 @@ class OpenCodeV2Repository({
         resume: null,
       ),
     );
+    return message.id;
   }
 
   Future<void> sendCommand({required String sessionId, required String command, required String arguments}) =>

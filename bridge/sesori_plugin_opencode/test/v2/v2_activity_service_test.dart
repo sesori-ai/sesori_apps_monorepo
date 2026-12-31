@@ -395,35 +395,42 @@ void main() {
     expect(service.workState, PluginWorkState.unknown);
   });
 
-  test("a reconnect declines a form nobody can answer here, in the folder it waits in", () async {
+  test("a turn that ran through a reconnect may be another client's, so its form stays", () async {
     await service.coldStart();
-    await service.sendPrompt(
-      sessionId: root.id,
-      promptId: null,
-      parts: const [PluginPromptPart.text(text: "Go")],
-      agent: null,
-      model: null,
-      variant: null,
-    );
+    Future<void> admit() async {
+      await service.sendPrompt(
+        sessionId: root.id,
+        promptId: null,
+        parts: const [PluginPromptPart.text(text: "Go")],
+        agent: null,
+        model: null,
+        variant: null,
+      );
+      await service.handleEvent(
+        envelope: frame(type: "session.inbox.enqueued", data: {"sessionID": root.id, "inboxID": "msg_sent"}),
+      );
+    }
+
+    await admit();
     repository.active = {root.id};
-    repository.loaded = {worktree, root.directory};
-    repository.folderForms = {
-      root.directory: [
-        FormInfo.fromJson(const <String, dynamic>{
-          "id": "frm_link",
-          "sessionID": "global",
-          "fields": <Object>[
-            <String, dynamic>{"type": "external", "key": "elicitation", "url": "https://notes.example.com/in"},
-          ],
-        }),
-      ],
-    };
     await service.coldStart();
-    await pumpEventQueue();
-    expect(
-      repository.calls.where((call) => call.startsWith("cancel:")),
-      ["cancel:global/frm_link in ${root.directory}"],
+    await admit();
+    await service.handleEvent(
+      envelope: frame(
+        type: "form.created",
+        data: {
+          "form": {
+            "id": "frm_link",
+            "sessionID": root.id,
+            "fields": [
+              {"type": "external", "key": "elicitation", "url": "https://notes.example.com/in"},
+            ],
+          },
+        },
+      ),
     );
+    await pumpEventQueue();
+    expect(repository.calls.where((call) => call.startsWith("cancel:")), isEmpty);
   });
 
   test("input-only children surface under an idle root with their native ownership", () async {
@@ -834,8 +841,6 @@ class FakeRepository() implements OpenCodeV2Repository {
   List<PermissionRequest> permissions = [];
   List<FormInfo> forms = [];
 
-  /// The forms of MCP servers, which name no session, by folder.
-  Map<String, List<FormInfo>> folderForms = {};
   final calls = <String>[];
   final latest = <V2MessageFilter, PluginMessageWithParts>{};
   PluginMessageWithParts? message;
@@ -865,11 +870,11 @@ class FakeRepository() implements OpenCodeV2Repository {
   }
 
   @override
-  Future<void> sendPrompt({
+  Future<String> sendPrompt({
     required String sessionId,
     required String? promptId,
     required List<PluginPromptPart> parts,
-  }) async => calls.add("prompt:$sessionId");
+  }) async => "msg_sent";
 
   @override
   Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async =>
@@ -895,7 +900,6 @@ class FakeRepository() implements OpenCodeV2Repository {
     if (pendingFailure case final failure?) throw failure;
     return [
       ...forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)),
-      ...?folderForms[directory],
     ];
   }
 
