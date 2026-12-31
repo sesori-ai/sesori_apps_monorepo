@@ -9,8 +9,8 @@ import "package:sesori_bridge/src/services/permission_auto_approval_service.dart
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
-import "package:sesori_shared/sesori_shared.dart" show PluginMetadata;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginOperationException;
+import "package:sesori_shared/sesori_shared.dart" show PluginMetadata;
 import "package:test/test.dart";
 
 import "../../helpers/sesori_roster_test_support.dart";
