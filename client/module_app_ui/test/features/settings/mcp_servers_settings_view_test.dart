@@ -313,8 +313,46 @@ void main() {
       verify(adding.cancel).called(1);
       addStates.add(const AddMcpServerEditing(failure: null));
       await tester.pumpAndSettle();
-      expect(find.byKey(_cancel), findsNothing);
       expect(find.descendant(of: find.byKey(_key), matching: find.text("made-up")), findsOneWidget);
+      verifyNever(adding.close);
+
+      await tapVisible(tester, key: _cancel);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_cancel), findsNothing, reason: "without a try it closes the sheet");
+      verify(adding.close).called(1);
+    });
+
+    testWidgets("nothing moves while it tries, also after a failed try", (tester) async {
+      await openSheet(tester);
+      await fill(tester);
+      await tester.ensureVisible(find.byKey(_cancel));
+      await tester.pumpAndSettle();
+      List<Rect> places() => [for (final key in [_address, _key, _add, _cancel]) tester.getRect(find.byKey(key))];
+      final sentence = find.byKey(const Key("add-mcp-server-problem-key"));
+      double opacityOf(Finder finder) => tester
+          .widget<AnimatedOpacity>(find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)).first)
+          .opacity;
+
+      final before = places();
+      addStates.add(const AddMcpServerTrying(attemptId: "a1"));
+      await pumpFrames(tester);
+      expect(places(), before);
+      expect(opacityOf(find.textContaining("Trying the server.")), 1);
+      expect(opacityOf(find.textContaining("kept safely")), 0);
+
+      addStates.add(
+        const AddMcpServerEditing(
+          failure: AddMcpServerRefused(problem: AddedMcpServerProblem.keyRefused, name: "Tickets"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final failed = places();
+      expect(opacityOf(sentence), 1);
+      await tester.tap(find.byKey(_add));
+      addStates.add(const AddMcpServerTrying(attemptId: "a2"));
+      await pumpFrames(tester);
+      expect(places(), failed);
+      expect(opacityOf(sentence), 0);
     });
 
     testWidgets("a failed try keeps the address, name and key, and a closed sheet drops them", (tester) async {

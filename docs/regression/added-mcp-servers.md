@@ -112,8 +112,9 @@ are separate: see [MCP management](mcp-management.md).
   server signed in to in the browser says that the computer deletes the sign-in.
 - A setup request for a server with a sign-in in the browser has no key field; "Allow and sign in" opens the page and
   allows the request once the sign-in worked.
-- While the computer tries the server, the sheet shows it and offers Cancel. Cancelling, or closing the sheet, stops
-  the try; Cancel keeps the fields.
+- While the computer tries the server or the user signs in, the add sheet says so where the line about the key was, and
+  nothing on it moves, also when the last try failed; only the hosts of a sign-in page elsewhere open above the button.
+  Cancel then stops the try and keeps the fields; without a try it closes the sheet, which stops a try too.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
 - A setup request is a row under "Waiting for your approval" with the tags "Setup" and "Sesori", its host, who it is for
   and whether it needs a key. The row has no Allow or Decline: a tap opens the request, a sheet on phones and narrow
