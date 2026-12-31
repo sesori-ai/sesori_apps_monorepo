@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 
+import "../../capabilities/server_connection/request_computer.dart";
 import "../../repositories/added_mcp_servers_repository.dart";
 import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/mcp_server_setup_outcome.dart";
@@ -12,6 +13,9 @@ import "mcp_server_setup_state.dart";
 class McpServerSetupCubit({
   required final InboxRepository _inbox,
   required final AddedMcpServersRepository _servers,
+
+  /// The computer the request came from: a typed key reaches no other.
+  required final OnlyComputer _computer,
   required final String _todoId,
 }) extends Cubit<McpServerSetupState> {
   /// Bumped by every answer and by Cancel, so only the running one lands.
@@ -22,7 +26,7 @@ class McpServerSetupCubit({
   /// Has the computer try the server, and add or change it when that worked.
   Future<void> allow({required String? note, required String? key}) => _answer(
     sending: const McpServerSetupTrying(),
-    send: () => _inbox.allowSetup(todoId: _todoId, note: note, key: key),
+    send: () => _inbox.allowSetup(computer: _computer, todoId: _todoId, note: note, key: key),
     failureOf: ({required outcome}) => switch (outcome) {
       McpServerSetupTryFailed(:final problem) => McpServerSetupRefused(problem: problem),
       McpServerSetupUnconfirmed() => const McpServerSetupAllowUnconfirmed(),
@@ -31,7 +35,7 @@ class McpServerSetupCubit({
 
   Future<void> decline({required String? note}) => _answer(
     sending: const McpServerSetupDeclining(),
-    send: () => _inbox.declineSetup(todoId: _todoId, note: note),
+    send: () => _inbox.declineSetup(computer: _computer, todoId: _todoId, note: note),
     failureOf: ({required outcome}) => const McpServerSetupDeclineFailed(),
   );
 
@@ -59,7 +63,7 @@ class McpServerSetupCubit({
     _attempt++;
     emit(const McpServerSetupEditing(failure: null));
     // The bridge runs the try under the request's id.
-    unawaited(_servers.cancelAdd(attemptId: _todoId));
+    unawaited(_servers.cancelAdd(computer: _computer, attemptId: _todoId));
   }
 
   @override

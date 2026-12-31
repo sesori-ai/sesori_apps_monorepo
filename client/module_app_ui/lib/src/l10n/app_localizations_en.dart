@@ -6321,12 +6321,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSetupNeedsKey => 'needs a key';
 
   @override
-  String get sesoriSetupOpen => 'Look and set up';
-
-  @override
-  String get sesoriSetupOpenChange => 'Look and change';
-
-  @override
   String sesoriSetupWhy(String why) {
     return 'Sesori: “$why”';
   }

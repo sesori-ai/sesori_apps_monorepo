@@ -566,8 +566,8 @@ typedef _RowContent = ({
   SesoriInboxPriority? priority,
   bool issueReport,
 
-  /// Whether it says it is an approval.
-  bool approval,
+  /// The tag that says it is an approval, or null.
+  ({IconData icon, String label})? approval,
   List<String> labels,
 });
 
@@ -578,15 +578,24 @@ _RowContent _openContent({required InboxOpenItem item, required AppLocalizations
   summary: _itemSummary(item: item, loc: loc),
   priority: _shownPriority(item: item),
   issueReport: item.isIssueReport,
-  approval: _isApproval(item: item),
+  approval: _approvalTag(item: item, loc: loc),
   labels: _itemTags(item: item, loc: loc),
 );
 
-/// Whether [item] is an approval an agent waits for.
-bool _isApproval({required InboxOpenItem item}) => switch (item) {
-  InboxOpenPage() => false,
-  InboxOpenTodo(:final todo) => todo.kind is SesoriInboxApproval,
-};
+/// The tag of an approval an agent waits for, or of Sesori's request to set
+/// up an MCP server; null for any other item.
+({IconData icon, String label})? _approvalTag({required InboxOpenItem item, required AppLocalizations loc}) =>
+    switch (item) {
+      InboxOpenTodo(todo: SesoriInboxTodo(kind: SesoriApprovalMcpServerSetup())) => (
+        icon: TablerRegular.plug,
+        label: loc.sesoriSetupTag,
+      ),
+      InboxOpenTodo(todo: SesoriInboxTodo(kind: SesoriInboxApproval())) => (
+        icon: TablerRegular.shield_check,
+        label: loc.sesoriApprovalTag,
+      ),
+      InboxOpenPage() || InboxOpenTodo() => null,
+    };
 
 /// A snoozed item says when it comes back instead of when it was filed.
 _RowContent _snoozedContent({required InboxOpenItem item, required AppLocalizations loc}) => (
@@ -598,7 +607,7 @@ _RowContent _snoozedContent({required InboxOpenItem item, required AppLocalizati
   summary: _itemSummary(item: item, loc: loc),
   priority: _shownPriority(item: item),
   issueReport: item.isIssueReport,
-  approval: false,
+  approval: null,
   labels: _itemTags(item: item, loc: loc),
 );
 
@@ -613,7 +622,7 @@ _RowContent _withSesoriContent({
   summary: outcome.detail,
   priority: null,
   issueReport: false,
-  approval: false,
+  approval: null,
   labels: switch (item) {
     InboxOpenPage(:final page) => _pageTags(page: page, loc: loc),
     InboxOpenTodo(:final todo) => [?_todoAgentTag(todo: todo, loc: loc)],
@@ -634,14 +643,15 @@ _RowContent? _doneContent({required InboxOpenItem item, required AppLocalization
     summary: _resultLine(result: result) ?? outcome.detail,
     priority: null,
     issueReport: false,
-    approval: false,
+    approval: null,
     labels: const [],
   );
 }
 
 String? _itemSummary({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
   InboxOpenPage(:final page) => _pageSummary(page: page.page, loc: loc),
-  InboxOpenTodo(:final todo) => _approvalCommand(todo: todo) ?? _todoSummary(todo: todo),
+  InboxOpenTodo(:final todo) =>
+    _approvalCommand(todo: todo) ?? _setupSummary(todo: todo, loc: loc) ?? _todoSummary(todo: todo),
 };
 
 List<String> _itemTags({required InboxOpenItem item, required AppLocalizations loc}) => switch (item) {
@@ -705,7 +715,7 @@ class const _InboxRow({
         state != null ||
         priority != null ||
         issueReport ||
-        approval ||
+        approval != null ||
         labels.isNotEmpty ||
         mark == InboxItemMark.changed ||
         mark == InboxItemMark.returned;
@@ -787,14 +797,14 @@ class const _InboxRow({
 
 /// The [time] when it has no room beside the title, the item's [state] and
 /// [priority], when there is one, the bug report chip for an [issueReport] or
-/// the Approval tag for an [approval], that it is back from a snooze, the other
+/// the tag of an [approval], that it is back from a snooze, the other
 /// [labels], then Updated in orange for one that changed since the user read it.
 class const _Tags({
   required final Widget? time,
   required final ({IconData? icon, String label})? state,
   required final SesoriInboxPriority? priority,
   required final bool issueReport,
-  required final bool approval,
+  required final ({IconData icon, String label})? approval,
   required final List<String> labels,
   required final InboxItemMark mark,
 }) extends StatelessWidget {
@@ -814,7 +824,7 @@ class const _Tags({
           label: context.loc.sesoriIssueReportTag,
           accent: context.prego.colors.textDonePrimary,
         ),
-      if (approval) PregoTag(icon: TablerRegular.shield_check, label: context.loc.sesoriApprovalTag, accent: null),
+      if (approval case (:final icon, :final label)) PregoTag(icon: icon, label: label, accent: null),
       if (mark == InboxItemMark.returned)
         PregoTag(
           key: const Key("sesori-inbox-returned-tag"),
@@ -878,7 +888,8 @@ List<String> _todoTags({required SesoriInboxTodo todo, required AppLocalizations
 ];
 
 /// Who filed, sent or waits on [todo]: a bug report's agent filed it (Sesori
-/// when it has none), a notification's agent sent it, and any other To-do's
+/// when it has none), a notification's agent sent it, Sesori asks to set up an
+/// MCP server, and any other To-do's
 /// agent waits on it. Null when no agent is named.
 String? _todoAgentTag({required SesoriInboxTodo todo, required AppLocalizations loc}) {
   final agent = todo.forAgent;
@@ -886,6 +897,7 @@ String? _todoAgentTag({required SesoriInboxTodo todo, required AppLocalizations 
     SesoriInboxIssueReport() =>
       agent == null ? loc.sesoriIssueReportFiledBySesori : loc.sesoriIssueReportFiledBy(agent.name),
     SesoriInboxTodoNotification() => agent == null ? null : loc.sesoriTodoFrom(agent.name),
+    SesoriApprovalMcpServerSetup() => loc.sesoriTalkSesori,
     SesoriInboxTodoOrdinary() ||
     SesoriInboxTodoMcpSignIn() ||
     SesoriInboxApproval() => agent == null ? null : loc.sesoriTodoFor(agent.name),
@@ -1307,7 +1319,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
                   // A bug report waits apart from the priorities of the user's work.
                   priority: issueReport == null ? todo.priority : null,
                   issueReport: issueReport != null,
-                  approval: false,
+                  approval: null,
                   labels: _todoTags(todo: todo, loc: loc),
                   mark: InboxItemMark.none,
                 ),

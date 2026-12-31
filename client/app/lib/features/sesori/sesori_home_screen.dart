@@ -941,6 +941,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   static McpServerSetupCubit _createMcpServerSetupCubit({required String todoId}) => McpServerSetupCubit(
     inbox: getIt<InboxRepository>(),
     servers: getIt<AddedMcpServersRepository>(),
+    computer: getIt<ConnectionService>().currentComputer,
     todoId: todoId,
   );
 

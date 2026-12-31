@@ -10432,13 +10432,13 @@ abstract class AppLocalizations {
   /// **'Denied'**
   String get sesoriApprovalOutcomeDenied;
 
-  /// Tag on the Inbox card of Sesori's request to set up an MCP server.
+  /// Tag on the Inbox row of Sesori's request to set up an MCP server.
   ///
   /// In en, this message translates to:
   /// **'Setup'**
   String get sesoriSetupTag;
 
-  /// Who may use the requested MCP server, in the middle of the card's line.
+  /// Who may use the requested MCP server, in the middle of the row's line.
   ///
   /// In en, this message translates to:
   /// **'for {agents}'**
@@ -10450,23 +10450,11 @@ abstract class AppLocalizations {
   /// **'for all agents'**
   String get sesoriSetupForAll;
 
-  /// End of the card's line when the user has to enter a key.
+  /// End of the row's line when the user has to enter a key.
   ///
   /// In en, this message translates to:
   /// **'needs a key'**
   String get sesoriSetupNeedsKey;
-
-  /// Button on the card that opens the request.
-  ///
-  /// In en, this message translates to:
-  /// **'Look and set up'**
-  String get sesoriSetupOpen;
-
-  /// Button on the card that opens a request to change a server's address.
-  ///
-  /// In en, this message translates to:
-  /// **'Look and change'**
-  String get sesoriSetupOpenChange;
 
   /// Why Sesori asks for the server, in its own words.
   ///

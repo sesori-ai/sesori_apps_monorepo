@@ -59,64 +59,26 @@ String _hostOf({required String address}) => switch (Uri.tryParse(address)) {
   _ => address,
 };
 
-/// An open setup request in the Inbox: what it is about in one line, and the
-/// button that opens it. It is answered only in full view.
-class const _SetupCard({
-  required final SesoriInboxTodo todo,
-  required final _SetupRequest request,
-  required final VoidCallback onOpen,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final loc = context.loc;
-    final agentNames = request.agentNames;
-    return _ApprovalCardFrame(
-      todo: todo,
-      onOpen: onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: PregoSpacing.lg,
-        children: [
-          Row(
-            spacing: PregoSpacing.sm,
-            children: [
-              Flexible(
-                child: PregoTag(icon: TablerRegular.plug, label: loc.sesoriSetupTag, accent: null),
-              ),
-              Text(
-                loc.sesoriTalkSesori,
-                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
-              ),
-            ],
-          ),
-          Text(
-            markdownLinePlainText(line: todo.title),
-            style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-          ),
-          Text(
-            [
-              _hostOf(address: request.address),
-              if (agentNames == null)
-                loc.sesoriSetupForAll
-              else if (agentNames.isNotEmpty)
-                loc.sesoriSetupFor(agentNames.join(", ")),
-              if (request.needsKey) loc.sesoriSetupNeedsKey,
-            ].join(" · "),
-            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-          ),
-          PregoButtonsSolid(
-            key: Key("sesori-setup-open-${todo.id}"),
-            label: request.replaced == null ? loc.sesoriSetupOpen : loc.sesoriSetupOpenChange,
-            hierarchy: PregoButtonsSolidHierarchy.primary,
-            size: PregoButtonsSolidSize.lg,
-            fullWidth: true,
-            onPressed: onOpen,
-          ),
-        ],
-      ),
-    );
-  }
+/// What a setup request's row says below its title; null when [todo] is none
+/// this app can answer.
+String? _setupSummary({required SesoriInboxTodo todo, required AppLocalizations loc}) {
+  final request = switch (todo.kind) {
+    final SesoriInboxApproval approval => _setupRequest(approval: approval),
+    SesoriInboxIssueReport() ||
+    SesoriInboxTodoOrdinary() ||
+    SesoriInboxTodoMcpSignIn() ||
+    SesoriInboxTodoNotification() => null,
+  };
+  if (request == null) return null;
+  final agentNames = request.agentNames;
+  return [
+    _hostOf(address: request.address),
+    if (agentNames == null)
+      loc.sesoriSetupForAll
+    else if (agentNames.isNotEmpty)
+      loc.sesoriSetupFor(agentNames.join(", ")),
+    if (request.needsKey) loc.sesoriSetupNeedsKey,
+  ].join(" · ");
 }
 
 /// A setup request in full: why Sesori asks, what would be added or changed,

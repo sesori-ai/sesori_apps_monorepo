@@ -238,31 +238,40 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
       attemptId: null,
     ),
     timeout: _answerTimeout,
+    computer: const ConnectedComputer(),
   );
 
   /// Allows the open MCP server setup request [todoId], with the [key] the
   /// server needs, if any: the computer tries the server first. Sent once; the
   /// key goes nowhere else.
   Future<McpServerSetupOutcome> allowSetup({
+    required OnlyComputer computer,
     required String todoId,
     required String? note,
     required String? key,
   }) => _answerSetup(
+    computer: computer,
     request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.approve, note: note, key: key),
     timeout: _setupTryTimeout,
   );
 
   /// Declines the open MCP server setup request [todoId].
-  Future<McpServerSetupOutcome> declineSetup({required String todoId, required String? note}) => _answerSetup(
+  Future<McpServerSetupOutcome> declineSetup({
+    required OnlyComputer computer,
+    required String todoId,
+    required String? note,
+  }) => _answerSetup(
+    computer: computer,
     request: AnswerApprovalRequest(todoId: todoId, decision: SesoriApprovalDecision.deny, note: note, key: null),
     timeout: _answerTimeout,
   );
 
   Future<McpServerSetupOutcome> _answerSetup({
+    required OnlyComputer computer,
     required AnswerApprovalRequest request,
     required Duration timeout,
   }) async {
-    switch (await _api.answerApproval(request: request, timeout: timeout)) {
+    switch (await _api.answerApproval(computer: computer, request: request, timeout: timeout)) {
       case SuccessResponse(data: TodoSettleAccepted()):
         return const McpServerSetupAnswered();
       case SuccessResponse(data: TodoSettleAlreadySettled()):
