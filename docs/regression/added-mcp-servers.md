@@ -40,7 +40,10 @@ are separate: see [MCP management](mcp-management.md).
   Of two requests filed at the same moment, only the later stays open.
 - `POST /todo/approval` answers it with `approve` or `deny`, an optional `note` and, for `approve`, the `key`. Allow
   tries the server and stores it in one step with closing the request. A failed try answers `tryFailed` with one of the
-  problems of adding, stores nothing, and the request stays open.
+  problems of adding, stores nothing, and the request stays open. Each Allow carries an
+  `attemptId` the app makes up; `/added-mcp-servers/add/cancel` with it stops that try alone, not one of another device; a changed
+  address then keeps the old address and key.
+  Declining or replacing the request stops all its tries.
 - One answer counts: a second one, one that comes after the request was replaced, or an Allow whose try was overtaken
   by a decline or a new request answers `alreadySettled` and stores nothing.
 - A request survives a bridge restart and can be answered afterwards.

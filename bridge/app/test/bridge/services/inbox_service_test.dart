@@ -4500,6 +4500,7 @@ class _NoSetupService() implements AddedMcpSetupService {
     required SesoriApprovalDecision decision,
     required String? note,
     required String? key,
+    required String? attemptId,
   }) async => null;
 
   @override

@@ -123,6 +123,7 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   readAt: (json['readAt'] as num?)?.toInt(),
   lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
+  returnedAt: (json['returnedAt'] as num?)?.toInt(),
   opening: $enumDecodeNullable(
     _$SesoriOpeningPageEnumMap,
     json['opening'],
@@ -155,6 +156,7 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) => <Stri
   'readAt': ?instance.readAt,
   'lastReadAt': ?instance.lastReadAt,
   'snoozedUntil': ?instance.snoozedUntil,
+  'returnedAt': ?instance.returnedAt,
   'opening': ?_$SesoriOpeningPageEnumMap[instance.opening],
   'handedOverAt': ?instance.handedOverAt,
   'result': ?instance.result,
@@ -271,6 +273,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   readAt: (json['readAt'] as num?)?.toInt(),
   lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
+  returnedAt: (json['returnedAt'] as num?)?.toInt(),
   handedOverAt: (json['handedOverAt'] as num?)?.toInt(),
   result: json['result'] as String?,
   kind: _todoKindFromJson(
@@ -292,6 +295,7 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) => <Stri
   'readAt': ?instance.readAt,
   'lastReadAt': ?instance.lastReadAt,
   'snoozedUntil': ?instance.snoozedUntil,
+  'returnedAt': ?instance.returnedAt,
   'handedOverAt': ?instance.handedOverAt,
   'result': ?instance.result,
 };
@@ -798,6 +802,7 @@ _AnswerApprovalRequest _$AnswerApprovalRequestFromJson(Map json) => _AnswerAppro
   ),
   note: json['note'] as String?,
   key: json['key'] as String?,
+  attemptId: json['attemptId'] as String?,
 );
 
 Map<String, dynamic> _$AnswerApprovalRequestToJson(
@@ -807,6 +812,7 @@ Map<String, dynamic> _$AnswerApprovalRequestToJson(
   'decision': _$SesoriApprovalDecisionEnumMap[instance.decision]!,
   'note': ?instance.note,
   'key': ?instance.key,
+  'attemptId': ?instance.attemptId,
 };
 
 const _$SesoriApprovalDecisionEnumMap = {

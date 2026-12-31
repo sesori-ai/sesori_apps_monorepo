@@ -32,6 +32,7 @@ class AnswerApprovalHandler({
             decision: body.decision,
             note: body.note,
             key: body.key,
+            attemptId: body.attemptId,
           ) ??
           await _inbox.answerApproval(todoId: body.todoId, decision: body.decision) ??
           (throw buildErrorResponse(request: request, status: 404, message: "Approval not found."));

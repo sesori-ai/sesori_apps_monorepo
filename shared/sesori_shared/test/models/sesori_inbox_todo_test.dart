@@ -225,6 +225,7 @@ void main() {
         decision: SesoriApprovalDecision.approve,
         note: null,
         key: "sk-FAKE",
+        attemptId: "try-1",
       );
       expect("$answer", isNot(contains("sk-FAKE")));
       expect(

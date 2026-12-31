@@ -36,9 +36,9 @@ class AddedMcpServerService({
     caseSensitive: false,
   );
 
-  /// What stops each running [add] or [change], with its attempt id. Two may
-  /// share an id: a setup request allowed again while its last try still runs.
-  final Map<Completer<Never>, String> _tries = {};
+  /// What stops each running [add] or [change], with its attempt id and the
+  /// To-do of the setup request it answers.
+  final Map<Completer<Never>, ({String? attemptId, String? todoId})> _tries = {};
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -72,14 +72,15 @@ class AddedMcpServerService({
   }
 
   /// Tries the server and stores it only when that worked. [cancelAdd] with
-  /// the same [attemptId] stops it, which throws [AddedMcpProblemKind.closed].
+  /// the same [attemptId], or [cancelSetup] of the [allowed] request, stops it,
+  /// which throws [AddedMcpProblemKind.closed].
   /// Then tells the profile's orchestrator and each agent chosen by name.
   ///
   /// [allowed] is the setup request the user allowed, settled in one step with
   /// storing the server. Throws [AddedMcpSetupClosedException] when it is no
   /// longer open. The orchestrator then hears the request's outcome instead.
   Future<AddedMcpServer> add({
-    required String attemptId,
+    required String? attemptId,
     required String profileId,
     required String name,
     required String address,
@@ -89,7 +90,7 @@ class AddedMcpServerService({
     required AddedMcpSetupAllowed? allowed,
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
-    _tries[cancelled] = attemptId;
+    _tries[cancelled] = (attemptId: attemptId, todoId: allowed?.todoId);
     final AddedMcpServer added;
     try {
       final validName = _validName(name: name);
@@ -126,14 +127,25 @@ class AddedMcpServerService({
     return added;
   }
 
-  /// Stops each add or change [attemptId], so nothing of it stays stored. Does
+  /// Stops the add or change [attemptId], so nothing of it stays stored. Does
   /// nothing when it has ended.
-  void cancelAdd({required String attemptId}) {
-    final cancelled = [
+  void cancelAdd({required String attemptId}) => _cancel(
+    tries: [
       for (final MapEntry(:key, :value) in _tries.entries)
-        if (value == attemptId) key,
-    ];
-    for (final stop in cancelled) {
+        if (value.attemptId == attemptId) key,
+    ],
+  );
+
+  /// Stops every try of the setup request [todoId], from whichever device.
+  void cancelSetup({required String todoId}) => _cancel(
+    tries: [
+      for (final MapEntry(:key, :value) in _tries.entries)
+        if (value.todoId == todoId) key,
+    ],
+  );
+
+  void _cancel({required List<Completer<Never>> tries}) {
+    for (final stop in tries) {
       _tries.remove(stop);
       stop.completeError(
         const AddedMcpException(
@@ -159,7 +171,7 @@ class AddedMcpServerService({
     required AddedMcpSetupAllowed? allowed,
   }) async {
     final cancelled = Completer<Never>()..future.ignore();
-    if (attemptId != null) _tries[cancelled] = attemptId;
+    _tries[cancelled] = (attemptId: attemptId, todoId: allowed?.todoId);
     final AddedMcpServer current;
     final String? validName;
     final Uri uri;
@@ -288,9 +300,7 @@ class AddedMcpServerService({
 
   /// Closes every connection. Later uses fail.
   Future<void> dispose() async {
-    for (final attemptId in _tries.values.toSet()) {
-      cancelAdd(attemptId: attemptId);
-    }
+    _cancel(tries: _tries.keys.toList());
     await _connections.dispose();
     await _changes.close();
   }

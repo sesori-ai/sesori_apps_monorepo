@@ -156,7 +156,8 @@ class AddedMcpSetupService({
   }
 
   /// The user's answer to the setup request [todoId], with their [note] and,
-  /// for an allowed one, the [key] they entered. Allowing tries the server and
+  /// for an allowed one, the [key] they entered and the [attemptId] that stops
+  /// this try alone. Allowing tries the server and
   /// stores it only when that worked; else the request stays open. Null when
   /// [todoId] is no setup request.
   Future<TodoSettleResult?> answerRequest({
@@ -164,6 +165,7 @@ class AddedMcpSetupService({
     required SesoriApprovalDecision decision,
     required String? note,
     required String? key,
+    required String? attemptId,
   }) async {
     final todo = await _inbox.approval(todoId: todoId);
     if (todo == null) return null;
@@ -185,6 +187,7 @@ class AddedMcpSetupService({
         setup: setup,
         note: trimmedNote,
         key: key?.trim() ?? "",
+        attemptId: attemptId,
       ),
       SesoriApprovalDecision.deny => await _decline(todo: todo, note: trimmedNote),
       SesoriApprovalDecision.alwaysAllow ||
@@ -235,7 +238,7 @@ class AddedMcpSetupService({
       replacedReason: AddedMcpSetupTextBuilder.replacedReason,
     );
     for (final id in replacedIds) {
-      _servers.cancelAdd(attemptId: id);
+      _servers.cancelSetup(todoId: id);
       _failedTries.remove(id);
     }
     unawaited(_inbox.announceApproval(todo: todo, pushTitle: todo.title));
@@ -248,7 +251,7 @@ class AddedMcpSetupService({
     }
     _failedTries.remove(todo.id);
     // The user may have allowed it on another device, which still tries.
-    _servers.cancelAdd(attemptId: todo.id);
+    _servers.cancelSetup(todoId: todo.id);
     return const TodoSettleAccepted();
   }
 
@@ -257,6 +260,7 @@ class AddedMcpSetupService({
     required SesoriApprovalMcpServerSetup setup,
     required String note,
     required String key,
+    required String? attemptId,
   }) async {
     _failedTries.remove(todo.id);
     final (:address, :signIn) = switch (setup.connection) {
@@ -277,7 +281,7 @@ class AddedMcpSetupService({
       switch (setup.replaces) {
         case null:
           await _servers.add(
-            attemptId: todo.id,
+            attemptId: attemptId,
             profileId: todo.profileId,
             name: setup.serverName,
             address: address,
@@ -295,7 +299,7 @@ class AddedMcpSetupService({
             return await _close(todo: todo, outdated: AddedMcpSetupOutdated.serverChanged);
           }
           await _servers.change(
-            attemptId: todo.id,
+            attemptId: attemptId,
             id: serverId,
             name: null,
             address: address,

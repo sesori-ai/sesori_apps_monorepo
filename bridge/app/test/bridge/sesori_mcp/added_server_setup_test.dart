@@ -336,12 +336,19 @@ void main() {
       String decision = "approve",
       String? note,
       String? key,
+      String? attemptId,
     }) async {
       final response = await AnswerApprovalHandler(inbox: inbox, setup: setup).routeForTest(
         makeRequest(
           "POST",
           "/todo/approval",
-          body: jsonEncode({"todoId": todo.id, "decision": decision, "note": ?note, "key": ?key}),
+          body: jsonEncode({
+            "todoId": todo.id,
+            "decision": decision,
+            "note": ?note,
+            "key": ?key,
+            "attemptId": ?attemptId,
+          }),
         ),
       );
       await pumpEventQueue();
@@ -459,6 +466,7 @@ void main() {
         decision: SesoriApprovalDecision.approve,
         note: null,
         key: key,
+        attemptId: "try-1",
       );
       expect("$body", isNot(contains(key)));
     });
@@ -544,28 +552,60 @@ void main() {
 
     test("a stop comes too late once the server is being stored", () async {
       final todo = await request(asked(signIn: "key"));
-      storage.onWrite = () => servers.cancelAdd(attemptId: todo.id);
-      expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
+      storage.onWrite = () => servers.cancelAdd(attemptId: "try-1");
+      expect(await answer(todo: todo, key: key, attemptId: "try-1"), const TodoSettleAccepted());
       expect(await servers.serversOf(profileId: "work"), hasLength(1));
       expect(storage.values, hasLength(1));
     });
 
-    test("allowed again while the last try still runs: Cancel stops both", () async {
+    test("allowed on two devices, a stop of one try leaves the other running", () async {
       final todo = await request(asked());
       final held = Completer<void>();
       stub.holdsList = held.future;
-      final answers = [answer(todo: todo), answer(todo: todo)];
+      final first = answer(todo: todo, attemptId: "try-1");
+      final second = answer(todo: todo, attemptId: "try-2");
       while (stub.count(rpcMethod: "tools/list") < 2) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
-      servers.cancelAdd(attemptId: todo.id);
-      expect(
-        await Future.wait(answers),
-        everyElement(const TodoSettleTryFailed(problem: AddedMcpServerProblem.cancelled)),
-      );
-      held.complete();
-      await pumpEventQueue();
+      servers.cancelAdd(attemptId: "try-1");
+      expect(await first, const TodoSettleTryFailed(problem: AddedMcpServerProblem.cancelled));
       expect((await waiting()).single.id, todo.id);
+      await expectNothingStored();
+      held.complete();
+      expect(await second, const TodoSettleAccepted());
+      expect((await stored()).name, "Posts");
+    });
+
+    test("asked again or declined, every running try of the request stops", () async {
+      Future<List<TodoSettleResult>> twoTries({required Todo todo, required Future<void> Function() end}) async {
+        final held = Completer<void>();
+        stub.holdsList = held.future;
+        final before = stub.count(rpcMethod: "tools/list");
+        final answers = [
+          for (final id in ["try-1", "try-2"]) answer(todo: todo, attemptId: id),
+        ];
+        while (stub.count(rpcMethod: "tools/list") < before + 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        await end();
+        final results = await Future.wait(answers);
+        held.complete();
+        return results;
+      }
+
+      final replaced = await request(asked());
+      expect(
+        await twoTries(todo: replaced, end: () => request(asked())),
+        everyElement(const TodoSettleAlreadySettled()),
+      );
+      final declined = (await waiting()).single;
+      expect(
+        await twoTries(
+          todo: declined,
+          end: () async => expect(await answer(todo: declined, decision: "deny"), const TodoSettleAccepted()),
+        ),
+        everyElement(const TodoSettleAlreadySettled()),
+      );
       await expectNothingStored();
     });
 
@@ -660,11 +700,11 @@ void main() {
         final todo = await request(move(address: moved.address, signIn: "key"));
         final held = Completer<void>();
         moved.holdsList = held.future;
-        final answering = answer(todo: todo, key: key);
+        final answering = answer(todo: todo, key: key, attemptId: "try-1");
         while (moved.count(rpcMethod: "tools/list") == 0) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
         }
-        servers.cancelAdd(attemptId: todo.id);
+        servers.cancelAdd(attemptId: "try-1");
         expect(await answering, const TodoSettleTryFailed(problem: AddedMcpServerProblem.cancelled));
         held.complete();
         await pumpEventQueue();

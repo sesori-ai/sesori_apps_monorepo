@@ -778,13 +778,17 @@ sealed class AnswerApprovalRequest with _$AnswerApprovalRequest {
     required String todoId,
     @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required SesoriApprovalDecision decision,
 
-    // Most answers have neither a note nor a key, and older apps omit both.
+    // Only an MCP server setup has these, and older apps omit them.
     /// The user's note to Sesori, for an MCP server setup.
     required String? note,
 
     /// The key an MCP server setup signs in with, sent to the server as
     /// `Authorization: Bearer <key>`.
     required String? key,
+
+    /// Made up by the app for each time an MCP server setup is allowed.
+    /// `POST /added-mcp-servers/add/cancel` with it stops that try alone.
+    required String? attemptId,
   }) = _AnswerApprovalRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);

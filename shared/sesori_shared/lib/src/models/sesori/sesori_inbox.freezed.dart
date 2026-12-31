@@ -5355,7 +5355,9 @@ mixin _$AnswerApprovalRequest {
  String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;/// The user's note to Sesori, for an MCP server setup.
  String? get note;/// The key an MCP server setup signs in with, sent to the server as
 /// `Authorization: Bearer <key>`.
- String? get key;
+ String? get key;/// Made up by the app for each time an MCP server setup is allowed.
+/// `POST /added-mcp-servers/add/cancel` with it stops that try alone.
+ String? get attemptId;
 
   /// Serializes this AnswerApprovalRequest to a JSON map.
   Map<String, dynamic> toJson();
@@ -5364,14 +5366,14 @@ mixin _$AnswerApprovalRequest {
 @override
 bool operator ==(Object other) {
   final _this = this as AnswerApprovalRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.key, _this.key) || other.key == _this.key));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AnswerApprovalRequest;
-  return Object.hash(runtimeType,_this.todoId,_this.decision,_this.note,_this.key);
+  return Object.hash(runtimeType,_this.todoId,_this.decision,_this.note,_this.key,_this.attemptId);
 }
 
 
@@ -5386,7 +5388,7 @@ int get hashCode {
 @JsonSerializable()
 
 class _AnswerApprovalRequest implements AnswerApprovalRequest {
-  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision, required this.note, required this.key});
+  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision, required this.note, required this.key, required this.attemptId});
   factory _AnswerApprovalRequest.fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
 
 @override final  String todoId;
@@ -5396,6 +5398,9 @@ class _AnswerApprovalRequest implements AnswerApprovalRequest {
 /// The key an MCP server setup signs in with, sent to the server as
 /// `Authorization: Bearer <key>`.
 @override final  String? key;
+/// Made up by the app for each time an MCP server setup is allowed.
+/// `POST /added-mcp-servers/add/cancel` with it stops that try alone.
+@override final  String? attemptId;
 
 
 @override
@@ -5405,13 +5410,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision)&&(identical(other.note, note) || other.note == note)&&(identical(other.key, key) || other.key == key));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision)&&(identical(other.note, note) || other.note == note)&&(identical(other.key, key) || other.key == key)&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,todoId,decision,note,key);
+    return Object.hash(runtimeType,todoId,decision,note,key,attemptId);
 }
 
 
