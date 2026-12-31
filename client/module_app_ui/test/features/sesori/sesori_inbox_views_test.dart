@@ -1476,7 +1476,7 @@ void main() {
     when(() => cubit.state).thenReturn(loaded(open: [changed]));
     await pumpDetail(tester, todo: changed);
 
-    final line = find.text("The To-do was updated.");
+    final line = find.text("This To-do was updated.");
     expect(tester.renderObject<RenderParagraph>(line).didExceedMaxLines, isFalse);
     expect(tester.getRect(line).left, greaterThanOrEqualTo(0));
     expect(tester.getRect(line).right, lessThanOrEqualTo(320));

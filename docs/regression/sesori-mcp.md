@@ -357,7 +357,7 @@ own, because there a session given one breaks the profile's own servers
   take up to 15 minutes). Once the target accepted the handoff: the source is retired as `retire_agent` does, except
   that its duties go to the target; each open work item is added to the target's list with its open subtasks only,
   and the target hears of it as of any Sesori change; a work item the target's list refuses stays on the source's
-  list. Sesori then gets a notice naming the moved duties and work. A failed send leaves the source's conversation, work
+  list. Sesori then gets a notice naming the moved duties, work and, in one line, the Inbox items that came to its own list. A failed send leaves the source's conversation, work
   and duties (its opening notice stays dropped), and Sesori gets a notice with the reason (the send's user-facing
   reason, else its error code); any other failure is logged and Sesori is told to check both agents. A restart during
   the merge fails the send the same way. A target paused, retired or moved to another profile while the summary is

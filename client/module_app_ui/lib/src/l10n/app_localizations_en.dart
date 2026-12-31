@@ -6515,7 +6515,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoUpdatedTag => 'Updated';
 
   @override
-  String get sesoriTodoAnsweredNoReply => 'The To-do was updated.';
+  String get sesoriTodoAnsweredNoReply => 'This To-do was updated.';
 
   @override
   String get sesoriTodoOutcomeDone => 'Done';

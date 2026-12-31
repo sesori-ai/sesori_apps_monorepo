@@ -3255,6 +3255,12 @@ void main() {
         notices.delivered.where((sent) => sent.sessionId == "orchestrator-a").map((sent) => sent.notice.summary),
         contains(contains("took over “The user answered “Launch”” from SEO")),
       );
+      if (tool == "merge_agent") {
+        expect(
+          notices.delivered.singleWhere((sent) => sent.notice.summary == "Merged SEO into Docs.").notice.guidance,
+          contains("These Inbox items are on your list now: The user answered “Launch” (id: ${answered.id})."),
+        );
+      }
       await work.completeItems(caller: sesori, agentId: null, itemIds: [answered.id], note: "Launched");
       expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemOpen>()));
     });

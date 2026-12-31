@@ -312,7 +312,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   Inbox tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link to a file's
   absolute path opens the file, as in `file-previews.md`; a link the app won't open answers with "This link can't be
   opened"), and the last refine request ("Refine · note" or "You asked
-  Sesori to refine this") with Sesori's reply, or "The To-do was updated." when it was changed without one.
+  Sesori to refine this") with Sesori's reply, or "This To-do was updated." when it was changed without one.
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
   field and not sent. While a send is in flight, its button spins and the others and the field are disabled.

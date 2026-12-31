@@ -4247,7 +4247,7 @@
   "@sesoriInboxReturnedTag": {"description": "Tag on an unread Inbox row whose snooze ended."},
   "sesoriTodoUpdatedTag": "Updated",
   "@sesoriTodoUpdatedTag": {"description": "Tag on an Inbox row Sesori changed since the user last read it."},
-  "sesoriTodoAnsweredNoReply": "The To-do was updated.",
+  "sesoriTodoAnsweredNoReply": "This To-do was updated.",
   "@sesoriTodoAnsweredNoReply": {"description": "Under the user's refine request, when the To-do was changed without a reply line. Sesori or the agent it is for changed it; the app doesn't know which."},
   "sesoriTodoOutcomeDone": "Done",
   "sesoriTodoOutcomeRejected": "Rejected",

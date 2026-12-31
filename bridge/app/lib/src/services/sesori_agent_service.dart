@@ -191,7 +191,14 @@ final class const SesoriAgentRetirement({
 
   /// The open items that stay on the retired agent's list.
   required final List<WorkItem> openWork,
-});
+}) {
+  /// Names [inboxItems] for the orchestrator, or null without any.
+  String? get inboxItemsLine {
+    if (inboxItems.isEmpty) return null;
+    final names = [for (final item in inboxItems) "${item.name} (id: ${item.id})"].join(", ");
+    return "These Inbox items are on your list now: $names.";
+  }
+}
 
 /// The page [SesoriAgentService.moveAgent] filed for the user's approval.
 final class const SesoriAgentMoveRequest({
@@ -1516,6 +1523,7 @@ class SesoriAgentService({
         "${target.name} has ${source.name}'s handoff summary and transcript, and ${source.name} is retired.",
         if (retirement.duties.isNotEmpty)
           "Its duties are $dutiesOwnerName now: ${[for (final duty in retirement.duties) duty.name].join(", ")}.",
+        ?retirement.inboxItemsLine,
         if (carried.isNotEmpty)
           "Its open work is on ${target.name}'s list now: ${[for (final item in carried) item.name].join(", ")}.",
         if (refused.isNotEmpty)

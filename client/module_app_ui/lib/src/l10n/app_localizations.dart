@@ -10783,7 +10783,7 @@ abstract class AppLocalizations {
   /// Under the user's refine request, when the To-do was changed without a reply line. Sesori or the agent it is for changed it; the app doesn't know which.
   ///
   /// In en, this message translates to:
-  /// **'The To-do was updated.'**
+  /// **'This To-do was updated.'**
   String get sesoriTodoAnsweredNoReply;
 
   /// No description provided for @sesoriTodoOutcomeDone.
