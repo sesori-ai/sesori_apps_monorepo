@@ -15,13 +15,14 @@ McpSignInCubit createDesktopMcpSignInCubit({required McpInventoryRequest invento
     );
 
 /// The desktop shell's [McpServerSetupCubitFactory], for a setup request.
-McpServerSetupCubit createDesktopMcpServerSetupCubit({required String todoId}) => McpServerSetupCubit(
-  inbox: getIt<InboxRepository>(),
-  servers: getIt<AddedMcpServersRepository>(),
-  signIns: getIt<AddedMcpSignInService>(),
-  computer: getIt<ConnectionService>().currentComputer,
-  todoId: todoId,
-);
+McpServerSetupCubit createDesktopMcpServerSetupCubit({required OnlyComputer computer, required String todoId}) =>
+    McpServerSetupCubit(
+      inbox: getIt<InboxRepository>(),
+      servers: getIt<AddedMcpServersRepository>(),
+      signIns: getIt<AddedMcpSignInService>(),
+      computer: computer,
+      todoId: todoId,
+    );
 
 /// The desktop shell's [IssueReportEditorOpener], for an agent's report To-do.
 Future<void> openDesktopIssueReportEditor({required BuildContext context, required IssueReportFromAgent origin}) =>

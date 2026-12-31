@@ -1262,7 +1262,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     if (todo.kind case final SesoriInboxApproval approval) {
       if (_setupRequest(approval: approval) case final request?) {
         return BlocProvider(
-          create: (_) => widget.createMcpServerSetupCubit(todoId: todo.id),
+          create: (_) => widget.createMcpServerSetupCubit(computer: _computer, todoId: todo.id),
           child: _SetupDetail(todo: todo, request: request, blocked: blocked, knownClosed: widget.knownClosed),
         );
       }

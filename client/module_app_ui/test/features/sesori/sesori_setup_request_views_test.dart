@@ -104,6 +104,7 @@ void main() {
 
   setUp(() {
     inboxCubit = _MockInboxCubit();
+    when(() => inboxCubit.computer).thenReturn(_computer);
     inbox = _MockInbox();
     servers = _MockServers();
     signIns = _MockSignIns();
@@ -157,14 +158,14 @@ void main() {
                     context: context,
                     todo: todo,
                     openExternalLink: ({required url, required mode}) async => true,
-                    createFilePreviewCubit: ({required reference}) => throw UnimplementedError(),
+                    createFilePreviewCubit: ({required reference, required computer}) => throw UnimplementedError(),
                     knownClosed: false,
                     createMcpSignInCubit: ({required inventory, required serverKey}) => throw UnimplementedError(),
-                    createMcpServerSetupCubit: ({required todoId}) => McpServerSetupCubit(
+                    createMcpServerSetupCubit: ({required computer, required todoId}) => McpServerSetupCubit(
                       inbox: inbox,
                       servers: servers,
                       signIns: signIns,
-                      computer: _computer,
+                      computer: computer,
                       todoId: todoId,
                     ),
                     openIssueReportEditor: ({required context, required origin}) async {},

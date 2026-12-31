@@ -1,7 +1,11 @@
 part of "sesori_inbox_views.dart";
 
 /// Makes the cubit that answers the setup request To-do `todoId`.
-typedef McpServerSetupCubitFactory = McpServerSetupCubit Function({required String todoId});
+typedef McpServerSetupCubitFactory = McpServerSetupCubit Function({
+  /// The computer the request is from.
+  required OnlyComputer computer,
+  required String todoId,
+});
 
 /// A setup request this app can show in full and answer.
 typedef _SetupRequest = ({

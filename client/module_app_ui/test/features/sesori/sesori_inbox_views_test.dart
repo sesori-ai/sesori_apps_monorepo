@@ -247,7 +247,7 @@ FilePreviewCubit _noPreview({required FileReference reference, required OnlyComp
     throw UnimplementedError();
 McpSignInCubit _noMcp({required McpInventoryRequest inventory, required String serverKey}) =>
     throw UnimplementedError();
-McpServerSetupCubit _noSetup({required String todoId}) => throw UnimplementedError();
+McpServerSetupCubit _noSetup({required OnlyComputer computer, required String todoId}) => throw UnimplementedError();
 void _noSender({required SesoriInboxAgentTag? agent}) {}
 
 Future<void> _noIssueReport({required BuildContext context, required IssueReportFromAgent origin}) async {}
