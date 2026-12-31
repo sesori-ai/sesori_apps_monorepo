@@ -35,4 +35,5 @@ const _$CodexFileChangeItemTypeEnumMap = {
 _CodexFileChangeEntryDto _$CodexFileChangeEntryDtoFromJson(Map json) => _CodexFileChangeEntryDto(
   path: _stringOrNull(json['path']),
   diff: _stringOrNull(json['diff']),
+  movePath: _movePathFromKind(json['kind']),
 );

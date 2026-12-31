@@ -3,6 +3,8 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show dropOnError;
 
+import "api/models/codex_correlatable_item_event_dto.dart";
+import "api/models/codex_file_change_dto.dart";
 import "api/models/codex_mcp_elicitation_dto.dart";
 import "api/models/codex_pending_input.dart";
 import "api/models/codex_server_request_resolved_dto.dart";
@@ -26,7 +28,7 @@ import "repositories/mappers/codex_question_mapper.dart";
 /// `_isMcpToolApproval` because that wire method also carries genuine forms.
 const Set<String> _permissionMethods = {
   "item/commandExecution/requestApproval",
-  "item/fileChange/requestApproval",
+  _fileChangeMethod,
   "item/permissions/requestApproval",
 };
 
@@ -39,6 +41,9 @@ const Set<String> _questionMethods = {
   "item/tool/requestUserInput",
   "mcpServer/elicitation/request",
 };
+
+/// Asks for a file change that its `item/started` already announced.
+const String _fileChangeMethod = "item/fileChange/requestApproval";
 
 /// The v2 permissions-escalation method. Its response is **not** a decision —
 /// it is `{permissions: GrantedPermissionProfile, scope: turn|session}`.
@@ -226,6 +231,10 @@ class ApprovalRegistry({
   required super.idGenerator,
 }) extends PendingPermissionRegistry<CodexPendingInput, _PendingCodexInput> {
   final Map<String, String> _nativeTurnIdByPendingId = {};
+
+  /// The file changes that have not ended, by thread and item id: an approval
+  /// request carries only the ids.
+  final Map<(String threadId, String itemId), List<CodexFileChangeEntryDto>> _fileChanges = {};
 
   this
     : super(
@@ -510,6 +519,18 @@ class ApprovalRegistry({
   Future<void> dispose() async {
     await super.dispose();
     _nativeTurnIdByPendingId.clear();
+    _fileChanges.clear();
+  }
+
+  /// Notes the files of [change] for the approval request that may follow it.
+  void followFileChange({required CodexFileChangeEventDto change}) {
+    final key = (change.threadId, change.itemId);
+    switch (change.lifecycle) {
+      case CodexCorrelatableItemLifecycle.started:
+        _fileChanges[key] = change.changes;
+      case CodexCorrelatableItemLifecycle.completed:
+        _fileChanges.remove(key);
+    }
   }
 
   Set<String> _pendingIdsForSession({required String sessionId}) => {
@@ -598,13 +619,20 @@ class ApprovalRegistry({
   /// directory when codex sends one) ahead of codex's reason: the user must
   /// see what they are approving. The command goes in an indented Markdown
   /// code block so the client renders it verbatim, line breaks included, and
-  /// its first line still summarises the request in single-line surfaces.
+  /// its first line still summarises the request in single-line surfaces. A file
+  /// change shows its files the same way.
   String _permissionDescriptionFor({required _PendingApproval entry}) {
     final reason = switch (entry.params["reason"]) {
       null => null,
       final String reason => reason,
       _ => throw const FormatException("Codex approval reason is not a string"),
     };
+    if (entry.method == _fileChangeMethod) {
+      return [
+        _changedFiles(params: entry.params),
+        if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
+      ].join("\n\n");
+    }
     final command = entry.params["command"];
     if (command is! String || command.trim().isEmpty) {
       return markdownCodeBlock(
@@ -623,6 +651,24 @@ class ApprovalRegistry({
   /// end the code span.
   static String _oneLine({required String text}) =>
       visibleText(text: text).replaceAll("\n", "⟨U+000A⟩").replaceAll("\t", "⟨U+0009⟩");
+
+  /// Every file the change of [params] touches, one per line. Says so when
+  /// Codex didn't name them all.
+  String _changedFiles({required Map<String, dynamic> params}) {
+    final changes = switch (params) {
+      {"threadId": final String threadId, "itemId": final String itemId} => _fileChanges[(threadId, itemId)],
+      _ => null,
+    };
+    final files = [
+      for (final CodexFileChangeEntryDto(:path, :movePath) in changes ?? const <CodexFileChangeEntryDto>[])
+        if (path != null && path.isNotEmpty)
+          movePath == null ? _oneLine(text: path) : "${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
+    ];
+    final named = markdownCodeBlock(text: files.join("\n"));
+    if (files.isNotEmpty && files.length == changes?.length) return named;
+    const unknown = "Codex didn't say which files it wants to change";
+    return files.isEmpty ? unknown : "$unknown\n\nFiles it named:\n\n$named";
+  }
 
   /// Wraps [text] in a Markdown code span whose backtick fence is longer than
   /// any backtick run inside it, so the text renders literally.
@@ -701,7 +747,7 @@ class ApprovalRegistry({
 
   String _toolHintFor({required String method}) {
     return switch (method) {
-      "item/fileChange/requestApproval" => "patch",
+      _fileChangeMethod => "patch",
       "item/commandExecution/requestApproval" => "exec",
       "item/permissions/requestApproval" => "permissions",
       _ => method,
@@ -709,9 +755,7 @@ class ApprovalRegistry({
   }
 
   String _descriptionFallback({required String method, required Map<String, dynamic> params}) {
-    // Reached only without a command or reason. File-change approvals carry
-    // their touched files / diff on the correlated `item/*` notification, not
-    // on the approval request itself.
+    // Reached only without a command or reason.
     final message = params["message"];
     if (message is String && message.isNotEmpty) return message;
     return method;
