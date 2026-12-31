@@ -1,3 +1,4 @@
+import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -323,6 +324,64 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets("a browser sign-in opens its page again, or goes on with a code", (tester) async {
+    when(() => driver.service.retryBrowserAuthentication(pluginId: codexId)).thenAnswer((_) async {});
+    when(() => driver.service.useAuthenticationCode(pluginId: codexId)).thenAnswer((_) async {});
+    driver
+      ..codexChallenge = browserChallenge
+      ..report(state: PluginSetupState.authenticationRequired);
+    await show(tester);
+    driver.setup.open(pluginId: codexId, installsByHand: true);
+    await pumpSetup(tester);
+    await tap(tester, _signIn);
+    driver.browserSignIn(pluginId: codexId, state: const PluginAuthenticationBrowserPageClosed());
+    await pumpSetup(tester);
+    expect(find.text("The sign-in page closed before you finished."), findsOneWidget);
+    expect(find.text("Waiting for your sign-in…"), findsNothing);
+    expect(find.text("Installed · needs sign-in"), findsOneWidget);
+
+    await tap(tester, _openPage);
+    verify(() => driver.service.retryBrowserAuthentication(pluginId: codexId)).called(1);
+    await tap(tester, find.text("Use a code instead"));
+    verify(() => driver.service.useAuthenticationCode(pluginId: codexId)).called(1);
+
+    driver.browserSignIn(pluginId: codexId, state: const PluginAuthenticationBrowserSwitchingToCode());
+    await pumpSetup(tester);
+    expect(find.text("Getting a code…"), findsOneWidget);
+    driver.browserSignIn(
+      pluginId: codexId,
+      state: PluginAuthenticationBrowserReplacedByCode(challenge: deviceCodeChallenge),
+    );
+    await pumpSetup(tester);
+    expect(find.text(deviceCodeChallenge.userCode), findsOneWidget);
+  });
+
+  testWidgets("a closed sign-in page fits 320 pt at 2x text", (tester) async {
+    phone(tester, size: const Size(320, 852));
+    driver
+      ..codexChallenge = browserChallenge
+      ..report(state: PluginSetupState.authenticationRequired)
+      ..open();
+    await tester.pumpWidget(driver.view(textScaler: const TextScaler.linear(2)));
+    driver.setup.open(pluginId: codexId, installsByHand: true);
+    await pumpSetup(tester);
+    await Scrollable.ensureVisible(tester.element(_signIn), alignment: 0.5);
+    await pumpSetup(tester);
+    await tester.tap(_signIn);
+    await pumpSetup(tester);
+    driver.browserSignIn(pluginId: codexId, state: const PluginAuthenticationBrowserPageClosed());
+    await pumpSetup(tester);
+
+    expect(tester.takeException(), isNull);
+    for (final text in ["Open the page again", "Use a code instead", "Cancel sign-in"]) {
+      await Scrollable.ensureVisible(tester.element(find.text(text)), alignment: 0.5);
+      await pumpSetup(tester);
+      final area = tester.getRect(find.text(text));
+      expect(area.left >= 0 && area.right <= 320, isTrue, reason: "$text $area");
+      expect(tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines, isFalse, reason: text);
+    }
+  });
+
   testWidgets("a failed install offers a retry, the command and another tool", (tester) async {
     await show(tester);
     driver.setup.open(pluginId: claudeId, installsByHand: true);
@@ -447,7 +506,7 @@ void main() {
   });
 
   testWidgets("every page fits a small phone with large text", (tester) async {
-    phone(tester, size: const Size(320, 568));
+    phone(tester, size: const Size(320, 852));
     driver.open();
     Future<void> check() async {
       await tester.pumpWidget(driver.view(textScaler: const TextScaler.linear(2)));

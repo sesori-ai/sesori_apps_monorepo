@@ -560,6 +560,104 @@ void main() {
       });
     });
 
+    group("an open browser sign-in", () {
+      final browserChallenge = PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://provider.example/authorize"),
+        expectedCallbackUri: Uri.parse("http://127.0.0.1:1455/auth/callback"),
+      );
+      late _FakePluginRepository repository;
+      late _MockPluginAuthenticationBrowserService browserService;
+      late PluginManagementService service;
+      late List<Completer<PluginAuthenticationBrowserFlowResult>> pages;
+      late List<PluginAuthenticationTerminalUpdate> terminals;
+
+      setUp(() async {
+        repository = _FakePluginRepository()
+          ..queueLoad(_supported(_response(token: "initial")))
+          ..queueAuthenticationStart(PluginAuthenticationStartResult.challenge(challenge: browserChallenge));
+        pages = [];
+        browserService = _MockPluginAuthenticationBrowserService();
+        when(() => browserService.cancel(owner: any(named: "owner"))).thenAnswer((_) async => null);
+        when(() => browserService.reopen(owner: any(named: "owner"))).thenAnswer((_) async {});
+        when(
+          () => browserService.authenticate(
+            owner: any(named: "owner"),
+            challenge: any(named: "challenge"),
+            isLocalBridge: any(named: "isLocalBridge"),
+            reuseActiveListener: false,
+            onPhase: any(named: "onPhase"),
+            onDetachedFailure: any(named: "onDetachedFailure"),
+          ),
+        ).thenAnswer((invocation) {
+          (invocation.namedArguments[#onPhase] as void Function(PluginAuthenticationBrowserPhase))(
+            PluginAuthenticationBrowserPhase.waiting,
+          );
+          final page = Completer<PluginAuthenticationBrowserFlowResult>();
+          pages.add(page);
+          return page.future;
+        });
+        service = PluginManagementService(
+          pluginRepository: repository,
+          connectionService: _FakeConnectionService(initialStatus: _connected),
+          productAnalyticsService: analytics,
+          authenticationBrowserService: browserService,
+          activeBridgeLocality: const _RemoteBridgeLocality(),
+        );
+        addTearDown(service.onDispose);
+        terminals = [];
+        service.authenticationTerminal.listen(terminals.add);
+        await _waitFor(() => service.snapshots.hasValue);
+        await service.startAuthentication(
+          pluginId: "one",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
+      });
+
+      test("stays open when the page is closed, and opens it again", () async {
+        pages.single.complete(const PluginAuthenticationBrowserFlowCancelled());
+        await _waitFor(
+          () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserPageClosed,
+        );
+        expect(repository.authenticationCancelCalls, isZero);
+        expect(terminals, isEmpty);
+
+        unawaited(service.retryBrowserAuthentication(pluginId: "one"));
+        await _pump();
+
+        expect(pages, hasLength(2));
+        expect(service.authenticationBrowserStates.value["one"], isA<PluginAuthenticationBrowserWaiting>());
+      });
+
+      test("shows a page that got lost again without starting over", () async {
+        await service.retryBrowserAuthentication(pluginId: "one");
+
+        verify(() => browserService.reopen(owner: any(named: "owner"))).called(1);
+        expect(pages, hasLength(1));
+      });
+
+      test("goes on with a code when the user asks for it", () async {
+        final codeChallenge = PluginAuthenticationDeviceCodeChallenge(
+          verificationUri: Uri.parse("https://provider.example/device"),
+          userCode: "ABCD-EFGH",
+        );
+        repository.useCodeResult = Future.value(PluginAuthenticationStartResult.challenge(challenge: codeChallenge));
+
+        await service.useAuthenticationCode(pluginId: "one");
+        // The page left behind says nothing any more.
+        pages.single.complete(const PluginAuthenticationBrowserFlowCancelled());
+        await _pump();
+
+        expect(service.authenticationChallenges.value["one"], codeChallenge);
+        expect(
+          service.authenticationBrowserStates.value["one"],
+          isA<PluginAuthenticationBrowserReplacedByCode>(),
+        );
+        expect(repository.authenticationCancelCalls, isZero);
+        expect(terminals, isEmpty);
+      });
+    });
+
     test("fatal browser failure is retained diagnostically and cancels before a fresh challenge", () async {
       final failure = PluginAuthenticationBrowserFlowFailed(
         innerError: TimeoutException("synthetic native browser timeout"),
@@ -851,83 +949,78 @@ void main() {
       expect(terminals, hasLength(1));
     });
 
-    for (final browserResult in <PluginAuthenticationBrowserFlowResult>[
-      const PluginAuthenticationBrowserFlowCancelled(),
-      PluginAuthenticationBrowserFlowFailed(
-        innerError: TimeoutException("synthetic timeout"),
-        stackTrace: StackTrace.current,
-        retryableWithActiveListener: false,
-      ),
-    ]) {
-      test("$browserResult reissues cancellation only after same-bridge reconnect verification", () async {
-        final browser = Completer<PluginAuthenticationBrowserFlowResult>();
-        final challenge = PluginAuthenticationBrowserChallenge(
-          authorizationUri: Uri.parse("https://provider.example/authorize"),
-          expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
+    test("a fatal browser failure reissues cancellation only after same-bridge reconnect verification", () async {
+      final browser = Completer<PluginAuthenticationBrowserFlowResult>();
+      final challenge = PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://provider.example/authorize"),
+        expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
+      );
+      final repository = _FakePluginRepository()
+        ..queueLoad(_supported(_response(token: "initial")))
+        ..queueAuthenticationStart(PluginAuthenticationStartResult.challenge(challenge: challenge))
+        ..queueAuthenticationCancel(const PluginAuthenticationCancelResult.success());
+      final connection = _FakeConnectionService(initialStatus: _connected);
+      final browserService = _MockPluginAuthenticationBrowserService();
+      when(() => browserService.cancel(owner: any(named: "owner"))).thenAnswer((_) async => null);
+      when(
+        () => browserService.authenticate(
+          owner: any(named: "owner"),
+          challenge: any(named: "challenge"),
+          isLocalBridge: any(named: "isLocalBridge"),
+          reuseActiveListener: any(named: "reuseActiveListener"),
+          onPhase: any(named: "onPhase"),
+          onDetachedFailure: any(named: "onDetachedFailure"),
+        ),
+      ).thenAnswer((invocation) {
+        (invocation.namedArguments[#onPhase] as void Function(PluginAuthenticationBrowserPhase))(
+          PluginAuthenticationBrowserPhase.opening,
         );
-        final repository = _FakePluginRepository()
-          ..queueLoad(_supported(_response(token: "initial")))
-          ..queueAuthenticationStart(PluginAuthenticationStartResult.challenge(challenge: challenge))
-          ..queueAuthenticationCancel(const PluginAuthenticationCancelResult.success());
-        final connection = _FakeConnectionService(initialStatus: _connected);
-        final browserService = _MockPluginAuthenticationBrowserService();
-        when(() => browserService.cancel(owner: any(named: "owner"))).thenAnswer((_) async => null);
-        when(
-          () => browserService.authenticate(
-            owner: any(named: "owner"),
-            challenge: any(named: "challenge"),
-            isLocalBridge: any(named: "isLocalBridge"),
-            reuseActiveListener: any(named: "reuseActiveListener"),
-            onPhase: any(named: "onPhase"),
-            onDetachedFailure: any(named: "onDetachedFailure"),
-          ),
-        ).thenAnswer((invocation) {
-          (invocation.namedArguments[#onPhase] as void Function(PluginAuthenticationBrowserPhase))(
-            PluginAuthenticationBrowserPhase.opening,
-          );
-          return browser.future;
-        });
-        final service = PluginManagementService(
-          pluginRepository: repository,
-          connectionService: connection,
-          productAnalyticsService: analytics,
-          authenticationBrowserService: browserService,
-          activeBridgeLocality: const _RemoteBridgeLocality(),
-        );
-        addTearDown(service.onDispose);
-        await _waitFor(() => service.snapshots.hasValue);
-        await service.startAuthentication(
-          pluginId: "one",
-          target: const PluginAuthenticationTarget.computer(),
-          computer: const OnlyComputer(bridgeId: "bridge"),
-        );
-
-        connection.emitStatus(const ConnectionDisconnected());
-        browser.complete(browserResult);
-        await _pump();
-        expect(repository.authenticationCancelCalls, isZero);
-
-        repository.queueLoad(
-          _supported(
-            _response(token: "reconnected").copyWith(
-              plugins: [
-                _conflict([]).current.copyWith(authenticationState: PluginAuthenticationState.inProgress),
-              ],
-            ),
-          ),
-        );
-        connection.emitStatus(_connected);
-        await _waitFor(() => repository.authenticationCancelCalls == 1);
-
-        expect(service.authenticationChallenges.value["one"], same(challenge));
-        expect(
-          service.authenticationBrowserStates.value["one"],
-          browserResult is PluginAuthenticationBrowserFlowFailed
-              ? isA<PluginAuthenticationBrowserFatalFailure>()
-              : isA<PluginAuthenticationBrowserCancelling>(),
-        );
+        return browser.future;
       });
-    }
+      final service = PluginManagementService(
+        pluginRepository: repository,
+        connectionService: connection,
+        productAnalyticsService: analytics,
+        authenticationBrowserService: browserService,
+        activeBridgeLocality: const _RemoteBridgeLocality(),
+      );
+      addTearDown(service.onDispose);
+      await _waitFor(() => service.snapshots.hasValue);
+      await service.startAuthentication(
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: const OnlyComputer(bridgeId: "bridge"),
+      );
+
+      connection.emitStatus(const ConnectionDisconnected());
+      browser.complete(
+        PluginAuthenticationBrowserFlowFailed(
+          innerError: TimeoutException("synthetic timeout"),
+          stackTrace: StackTrace.current,
+          retryableWithActiveListener: false,
+        ),
+      );
+      await _pump();
+      expect(repository.authenticationCancelCalls, isZero);
+
+      repository.queueLoad(
+        _supported(
+          _response(token: "reconnected").copyWith(
+            plugins: [
+              _conflict([]).current.copyWith(authenticationState: PluginAuthenticationState.inProgress),
+            ],
+          ),
+        ),
+      );
+      connection.emitStatus(_connected);
+      await _waitFor(() => repository.authenticationCancelCalls == 1);
+
+      expect(service.authenticationChallenges.value["one"], same(challenge));
+      expect(
+        service.authenticationBrowserStates.value["one"],
+        isA<PluginAuthenticationBrowserFatalFailure>(),
+      );
+    });
 
     for (final cancelResult in <PluginAuthenticationCancelResult>[
       PluginAuthenticationCancelResult.failed(
@@ -979,6 +1072,10 @@ void main() {
           target: const PluginAuthenticationTarget.computer(),
           computer: const OnlyComputer(bridgeId: "bridge"),
         );
+        await _waitFor(
+          () => service.authenticationBrowserStates.value["one"] is PluginAuthenticationBrowserPageClosed,
+        );
+        await service.useAuthenticationCode(pluginId: "one");
         await _waitFor(() => repository.authenticationCancelCalls == 1);
         await _pump();
 

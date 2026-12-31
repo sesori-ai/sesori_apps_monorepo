@@ -267,7 +267,7 @@ void main() {
     authenticationBrowserStates.add({"codex": const PluginAuthenticationBrowserSwitchingToCode()});
     expect(
       (cubit.state as PluginManagementReady).authentication,
-      PluginAuthenticationPresentationState.browserOpening(pluginId: "codex", challenge: browserChallenge),
+      PluginAuthenticationPresentationState.browserSwitchingToCode(pluginId: "codex", challenge: browserChallenge),
     );
     authenticationBrowserStates.add({"codex": PluginAuthenticationBrowserReplacedByCode(challenge: codeChallenge)});
     expect(

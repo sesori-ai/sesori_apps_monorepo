@@ -118,6 +118,9 @@ enum PluginAuthenticationCodeRetryReason() {
 enum PluginAuthenticationBrowserRetryReason() {
   launchFailed,
   busy,
+
+  /// The page was closed before it came back.
+  pageClosed,
 }
 
 @Freezed()
@@ -132,6 +135,10 @@ sealed class PluginAuthenticationPresentationState with _$PluginAuthenticationPr
     required String pluginId,
     required PluginAuthenticationBrowserChallenge challenge,
   }) = PluginAuthenticationPresentationBrowserOpening;
+  const factory browserSwitchingToCode({
+    required String pluginId,
+    required PluginAuthenticationBrowserChallenge challenge,
+  }) = PluginAuthenticationPresentationBrowserSwitchingToCode;
   const factory browserWaiting({
     required String pluginId,
     required PluginAuthenticationBrowserChallenge challenge,
@@ -233,6 +240,7 @@ extension PluginManagementReadyActions on PluginManagementReady {
     PluginAuthenticationPresentationStarting(:final pluginId) ||
     PluginAuthenticationPresentationChallenge(:final pluginId) ||
     PluginAuthenticationPresentationBrowserOpening(:final pluginId) ||
+    PluginAuthenticationPresentationBrowserSwitchingToCode(:final pluginId) ||
     PluginAuthenticationPresentationBrowserWaiting(:final pluginId) ||
     PluginAuthenticationPresentationBrowserFinalizing(:final pluginId) ||
     PluginAuthenticationPresentationBrowserLaunchFailedState(:final pluginId) ||

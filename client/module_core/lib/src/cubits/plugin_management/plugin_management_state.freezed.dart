@@ -1533,6 +1533,76 @@ as PluginAuthenticationBrowserChallenge,
 /// @nodoc
 
 
+class PluginAuthenticationPresentationBrowserSwitchingToCode implements PluginAuthenticationPresentationState {
+  const PluginAuthenticationPresentationBrowserSwitchingToCode({required this.pluginId, required this.challenge});
+  
+
+ final  String pluginId;
+ final  PluginAuthenticationBrowserChallenge challenge;
+
+/// Create a copy of PluginAuthenticationPresentationState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWith<PluginAuthenticationPresentationBrowserSwitchingToCode> get copyWith => _$PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWithImpl<PluginAuthenticationPresentationBrowserSwitchingToCode>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginAuthenticationPresentationBrowserSwitchingToCode&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.challenge, challenge) || other.challenge == challenge));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId,challenge);
+}
+
+@override
+String toString() {
+    return 'PluginAuthenticationPresentationState.browserSwitchingToCode(pluginId: $pluginId, challenge: $challenge)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWith<$Res> implements $PluginAuthenticationPresentationStateCopyWith<$Res> {
+  factory $PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWith(PluginAuthenticationPresentationBrowserSwitchingToCode value, $Res Function(PluginAuthenticationPresentationBrowserSwitchingToCode) _then) = _$PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId, PluginAuthenticationBrowserChallenge challenge
+});
+
+
+
+
+}
+/// @nodoc
+class _$PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWithImpl<$Res>
+    implements $PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWith<$Res> {
+  _$PluginAuthenticationPresentationBrowserSwitchingToCodeCopyWithImpl(this._self, this._then);
+
+  final PluginAuthenticationPresentationBrowserSwitchingToCode _self;
+  final $Res Function(PluginAuthenticationPresentationBrowserSwitchingToCode) _then;
+
+/// Create a copy of PluginAuthenticationPresentationState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? challenge = null,}) {
+  return _then(PluginAuthenticationPresentationBrowserSwitchingToCode(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,challenge: null == challenge ? _self.challenge : challenge // ignore: cast_nullable_to_non_nullable
+as PluginAuthenticationBrowserChallenge,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class PluginAuthenticationPresentationBrowserWaiting implements PluginAuthenticationPresentationState {
   const PluginAuthenticationPresentationBrowserWaiting({required this.pluginId, required this.challenge});
   

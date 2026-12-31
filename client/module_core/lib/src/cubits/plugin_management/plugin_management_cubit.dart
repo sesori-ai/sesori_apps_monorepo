@@ -148,9 +148,7 @@ class PluginManagementCubit({
     if (challenge == null) return;
     switch (challenge.challenge) {
       case PluginAuthenticationBrowserChallenge():
-        if (current.authentication is PluginAuthenticationPresentationBrowserLaunchFailedState) {
-          await _service.retryBrowserAuthentication(pluginId: challenge.pluginId);
-        }
+        await _service.retryBrowserAuthentication(pluginId: challenge.pluginId);
       case PluginAuthenticationDeviceCodeChallenge(verificationUri: final uri) ||
           PluginAuthenticationPastedCodeChallenge(authorizationUri: final uri):
         final generation = _authenticationGeneration;
@@ -187,6 +185,16 @@ class PluginManagementCubit({
       case PluginAuthenticationUnsupportedChallenge():
         return;
     }
+  }
+
+  /// Goes on with the harness's way with a code instead of the open browser
+  /// sign-in.
+  Future<void> useAuthenticationCode() async {
+    final current = state;
+    if (isClosed || current is! PluginManagementReady) return;
+    final data = _authenticationChallengeData(current.authentication);
+    if (data == null || data.challenge is! PluginAuthenticationBrowserChallenge) return;
+    await _service.useAuthenticationCode(pluginId: data.pluginId);
   }
 
   /// Submits the code the user pasted for a pasted-code challenge. Invalid or
@@ -693,6 +701,7 @@ class PluginManagementCubit({
             PluginAuthenticationPresentationStarting() ||
             PluginAuthenticationPresentationChallenge() ||
             PluginAuthenticationPresentationBrowserOpening() ||
+            PluginAuthenticationPresentationBrowserSwitchingToCode() ||
             PluginAuthenticationPresentationBrowserWaiting() ||
             PluginAuthenticationPresentationBrowserFinalizing() ||
             PluginAuthenticationPresentationBrowserLaunchFailedState() ||
@@ -747,6 +756,7 @@ class PluginManagementCubit({
       PluginAuthenticationPresentationStarting(:final pluginId) ||
       PluginAuthenticationPresentationChallenge(:final pluginId) ||
       PluginAuthenticationPresentationBrowserOpening(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode(:final pluginId) ||
       PluginAuthenticationPresentationBrowserWaiting(:final pluginId) ||
       PluginAuthenticationPresentationBrowserFinalizing(:final pluginId) ||
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final pluginId) ||
@@ -844,6 +854,7 @@ class PluginManagementCubit({
     challenge: challenge.challenge,
   ),
   PluginAuthenticationPresentationBrowserOpening(:final pluginId, :final challenge) ||
+  PluginAuthenticationPresentationBrowserSwitchingToCode(:final pluginId, :final challenge) ||
   PluginAuthenticationPresentationBrowserWaiting(:final pluginId, :final challenge) ||
   PluginAuthenticationPresentationBrowserFinalizing(:final pluginId, :final challenge) => (
     pluginId: pluginId,
@@ -873,8 +884,11 @@ PluginAuthenticationPresentationState _browserPresentation({
   required PluginAuthenticationBrowserChallenge challenge,
   required PluginAuthenticationBrowserState? browserState,
 }) => switch (browserState) {
-  PluginAuthenticationBrowserOpening() ||
-  PluginAuthenticationBrowserSwitchingToCode() => PluginAuthenticationPresentationState.browserOpening(
+  PluginAuthenticationBrowserOpening() => PluginAuthenticationPresentationState.browserOpening(
+    pluginId: pluginId,
+    challenge: challenge,
+  ),
+  PluginAuthenticationBrowserSwitchingToCode() => PluginAuthenticationPresentationState.browserSwitchingToCode(
     pluginId: pluginId,
     challenge: challenge,
   ),
@@ -899,6 +913,11 @@ PluginAuthenticationPresentationState _browserPresentation({
   ),
   PluginAuthenticationBrowserBlocked() => PluginAuthenticationPresentationState.browserLaunchFailed(
     reason: PluginAuthenticationBrowserRetryReason.busy,
+    pluginId: pluginId,
+    challenge: challenge,
+  ),
+  PluginAuthenticationBrowserPageClosed() => PluginAuthenticationPresentationState.browserLaunchFailed(
+    reason: PluginAuthenticationBrowserRetryReason.pageClosed,
     pluginId: pluginId,
     challenge: challenge,
   ),

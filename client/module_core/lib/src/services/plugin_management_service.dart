@@ -46,6 +46,9 @@ final class const PluginAuthenticationBrowserBlocked() extends PluginAuthenticat
 
 final class const PluginAuthenticationBrowserWaiting() extends PluginAuthenticationBrowserState;
 
+/// The user closed the page before it came back. The sign-in still waits.
+final class const PluginAuthenticationBrowserPageClosed() extends PluginAuthenticationBrowserState;
+
 final class const PluginAuthenticationBrowserFinalizing() extends PluginAuthenticationBrowserState;
 
 /// The browser way can't go on; the computer is asked for the harness's way with a code.
@@ -355,13 +358,52 @@ class PluginManagementService({
   Future<int?> countAccountSessions({required String pluginId, required String accountId}) =>
       _pluginRepository.countAccountSessions(pluginId: pluginId, accountId: accountId);
 
+  /// Shows the sign-in page again after it could not open, was closed, or got
+  /// lost in the user's browser.
   Future<void> retryBrowserAuthentication({required String pluginId}) async {
-    final state = _authenticationBrowserStates.value[pluginId];
-    if (state is! PluginAuthenticationBrowserRetryableFailure && state is! PluginAuthenticationBrowserBlocked) return;
-    await _beginBrowserAuthentication(
-      pluginId: pluginId,
-      reuseActiveListener: state is PluginAuthenticationBrowserRetryableFailure,
-    );
+    switch (_authenticationBrowserStates.value[pluginId]) {
+      case PluginAuthenticationBrowserRetryableFailure():
+        await _beginBrowserAuthentication(pluginId: pluginId, reuseActiveListener: true);
+      case PluginAuthenticationBrowserBlocked() || PluginAuthenticationBrowserPageClosed():
+        await _beginBrowserAuthentication(pluginId: pluginId, reuseActiveListener: false);
+      case PluginAuthenticationBrowserWaiting():
+        final active = _activeAuthenticationBrowser;
+        if (active != null && active.pluginId == pluginId) {
+          await _authenticationBrowserService.reopen(owner: active.owner);
+        }
+      case PluginAuthenticationBrowserOpening() ||
+          PluginAuthenticationBrowserFinalizing() ||
+          PluginAuthenticationBrowserSwitchingToCode() ||
+          PluginAuthenticationBrowserReplacedByCode() ||
+          PluginAuthenticationBrowserCancelling() ||
+          PluginAuthenticationBrowserCancellingUncertain() ||
+          PluginAuthenticationBrowserFatalFailure() ||
+          null:
+        return;
+    }
+  }
+
+  /// Leaves the browser sign-in for the harness's way with a code. A return
+  /// that is already on its way to the computer goes first.
+  Future<void> useAuthenticationCode({required String pluginId}) async {
+    switch (_authenticationBrowserStates.value[pluginId]) {
+      case PluginAuthenticationBrowserOpening() ||
+          PluginAuthenticationBrowserWaiting() ||
+          PluginAuthenticationBrowserPageClosed() ||
+          PluginAuthenticationBrowserBlocked() ||
+          PluginAuthenticationBrowserRetryableFailure():
+        if (await _switchToCode(pluginId: pluginId)) return;
+        if (_disposed || !_selfStartedAuthentications.contains(pluginId)) return;
+        await _completeAuthenticationCancellation(pluginId: pluginId);
+      case PluginAuthenticationBrowserFinalizing() ||
+          PluginAuthenticationBrowserSwitchingToCode() ||
+          PluginAuthenticationBrowserReplacedByCode() ||
+          PluginAuthenticationBrowserCancelling() ||
+          PluginAuthenticationBrowserCancellingUncertain() ||
+          PluginAuthenticationBrowserFatalFailure() ||
+          null:
+        return;
+    }
   }
 
   void _runBrowserAuthentication({required String pluginId, required bool reuseActiveListener}) {
@@ -461,9 +503,8 @@ class PluginManagementService({
       case PluginAuthenticationBrowserFlowCancelled():
         _publishAuthenticationBrowserState(
           pluginId: pluginId,
-          browserState: const PluginAuthenticationBrowserCancelling(),
+          browserState: const PluginAuthenticationBrowserPageClosed(),
         );
-        _runAuthenticationCancellation(pluginId: pluginId);
       case final PluginAuthenticationBrowserFlowFailed failure when failure.retryableWithActiveListener:
         _recordBrowserFailure(failure: failure);
         _publishAuthenticationBrowserState(
@@ -814,6 +855,7 @@ class PluginManagementService({
         PluginAuthenticationBrowserCancellingUncertain() => true,
         PluginAuthenticationBrowserOpening() ||
         PluginAuthenticationBrowserWaiting() ||
+        PluginAuthenticationBrowserPageClosed() ||
         PluginAuthenticationBrowserFinalizing() ||
         PluginAuthenticationBrowserSwitchingToCode() ||
         PluginAuthenticationBrowserReplacedByCode() ||

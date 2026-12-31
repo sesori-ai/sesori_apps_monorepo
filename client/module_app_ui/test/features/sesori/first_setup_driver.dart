@@ -32,6 +32,10 @@ final pastedCodeChallenge = PluginAuthenticationPastedCodeChallenge(
   authorizationUri: Uri.parse("https://claude.ai/oauth/authorize"),
 );
 
+final browserChallenge = PluginAuthenticationBrowserChallenge(
+  authorizationUri: Uri.parse("https://auth.openai.com/oauth/authorize"),
+  expectedCallbackUri: Uri.parse("http://127.0.0.1:1455/auth/callback"),
+);
 final deviceCodeChallenge = PluginAuthenticationDeviceCodeChallenge(
   verificationUri: Uri.parse("https://auth.openai.com/codex/device"),
   userCode: "KXTR-7Q2M",
@@ -94,7 +98,7 @@ class FirstSetupDriver({
         computer: any(named: "computer"),
       ),
     ).thenAnswer((call) async {
-      final challenge = call.namedArguments[#pluginId] == claudeId ? pastedCodeChallenge : deviceCodeChallenge;
+      final challenge = call.namedArguments[#pluginId] == claudeId ? pastedCodeChallenge : codexChallenge;
       if (call.namedArguments[#pluginId] case final String pluginId) _challenges.add({pluginId: challenge});
       return PluginAuthenticationStartResult.challenge(challenge: challenge);
     });
@@ -125,6 +129,9 @@ class FirstSetupDriver({
   /// else.
   late SesoriFirstSetupCubit setup;
   late PluginManagementCubit management;
+
+  /// What a new Codex sign-in starts with.
+  PluginAuthenticationChallenge codexChallenge = deviceCodeChallenge;
 
   List<SesoriEligibleHarness> harnesses = const [];
   final List<String> uses = [];
@@ -195,6 +202,10 @@ class FirstSetupDriver({
     );
     _computer.add(SesoriComputerState.notSetUp(bridgeId: "studio", eligibleHarnesses: harnesses));
   }
+
+  /// The open browser sign-in goes on as [state] says.
+  void browserSignIn({required String pluginId, required PluginAuthenticationBrowserState state}) =>
+      _browserStates.add({pluginId: state});
 
   /// The sign-in ends as [progress] says.
   void endSignIn({required String pluginId, required PluginAuthenticationProgress progress}) {

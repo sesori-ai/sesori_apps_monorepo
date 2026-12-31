@@ -154,6 +154,7 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationIdle() ||
       PluginAuthenticationPresentationChallenge() ||
       PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode() ||
       PluginAuthenticationPresentationBrowserWaiting() ||
       PluginAuthenticationPresentationBrowserFinalizing() ||
       PluginAuthenticationPresentationBrowserLaunchFailedState() ||
@@ -173,6 +174,7 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationStarting() ||
       PluginAuthenticationPresentationChallenge() ||
       PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode() ||
       PluginAuthenticationPresentationBrowserWaiting() ||
       PluginAuthenticationPresentationBrowserFinalizing() ||
       PluginAuthenticationPresentationBrowserLaunchFailedState() ||
@@ -192,6 +194,7 @@ class const _HarnessControlCard({
       PluginAuthenticationPresentationStarting() ||
       PluginAuthenticationPresentationChallenge() ||
       PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode() ||
       PluginAuthenticationPresentationBrowserWaiting() ||
       PluginAuthenticationPresentationBrowserFinalizing() ||
       PluginAuthenticationPresentationBrowserLaunchFailedState() ||

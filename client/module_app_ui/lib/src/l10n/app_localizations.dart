@@ -2155,7 +2155,7 @@ abstract class AppLocalizations {
   /// No description provided for @harnessAuthenticationBrowserInstructions.
   ///
   /// In en, this message translates to:
-  /// **'Only continue if you started this login. Verify the provider\'s website address before signing in. Sesori will return automatically when authorization finishes.'**
+  /// **'Only continue if you started this login. Verify the provider\'s website address before signing in.'**
   String get harnessAuthenticationBrowserInstructions;
 
   /// No description provided for @harnessAuthenticationPreparing.
@@ -2337,6 +2337,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The secure website could not be opened. Try again.'**
   String get harnessAuthenticationBrowserFailed;
+
+  /// No description provided for @harnessAuthenticationPageClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in page closed before you finished.'**
+  String get harnessAuthenticationPageClosed;
+
+  /// No description provided for @harnessAuthenticationOpenPageAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the sign-in page again'**
+  String get harnessAuthenticationOpenPageAgain;
+
+  /// No description provided for @harnessAuthenticationUseCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a code instead'**
+  String get harnessAuthenticationUseCode;
+
+  /// No description provided for @harnessAuthenticationGettingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting a code…'**
+  String get harnessAuthenticationGettingCode;
 
   /// No description provided for @harnessAuthenticationRequestFailed.
   ///
