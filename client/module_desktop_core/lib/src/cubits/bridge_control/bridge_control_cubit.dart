@@ -121,6 +121,10 @@ class BridgeControlCubit._create({
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
   bool _quitAfterActivity = false;
+
+  // Another bridge on this computer is being ended because the user turned the
+  // bridge off, or it could not be ended. The supervised one is off by then.
+  bool _otherBridgeRuns = false;
   bool _launchAtLoginEnabled = false;
   bool _initialized = false;
 
@@ -243,6 +247,7 @@ class BridgeControlCubit._create({
 
   void _onLogoutStatus(DesktopLogoutStatus status) {
     _logoutStatus = status;
+    if (status.locksBridgeControls) _otherBridgeRuns = false;
     _rebuildMenu();
     if (!status.locksBridgeControls && _activity == BridgeControlActivity.idle && _quitAfterActivity) {
       _quitAfterActivity = false;
@@ -290,7 +295,7 @@ class BridgeControlCubit._create({
 
   Future<void> toggleBridge() {
     final BridgeProcessDesiredState target = _toggleTarget(
-      processState: _processService.state,
+      processState: _presentedProcessState,
       desiredState: _processService.desiredState,
     );
     return _setBridgeDesiredState(target: target);
@@ -301,6 +306,7 @@ class BridgeControlCubit._create({
   Future<void> startBridge() => _setBridgeDesiredState(target: BridgeProcessDesiredState.on);
 
   /// An explicit Stop must not become Start if the helper exits before dispatch.
+  /// Another bridge that runs on this computer instead is ended too.
   Future<void> stopBridge() => _setBridgeDesiredState(target: BridgeProcessDesiredState.off);
 
   /// Recovers both desktop connection owners through their Layer-3 services.
@@ -318,9 +324,14 @@ class BridgeControlCubit._create({
     if (_controlsLocked) {
       return;
     }
+    _otherBridgeRuns = target == BridgeProcessDesiredState.off && _presentedProcessState is BridgeProcessContention;
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
+      if (_otherBridgeRuns) {
+        _otherBridgeRuns = !await _takeoverOrchestrator.stopOther();
+        return;
+      }
       await _instanceService.writeBridgeDesiredState(state: target);
       await switch (target) {
         BridgeProcessDesiredState.on => _processService.start(),
@@ -360,6 +371,7 @@ class BridgeControlCubit._create({
     if (_controlsLocked || !_canTakeOver) {
       return;
     }
+    _otherBridgeRuns = false;
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
@@ -478,15 +490,22 @@ class BridgeControlCubit._create({
     }
   }
 
+  /// The supervised bridge's state, or [BridgeProcessContention] while another
+  /// one that should be off still runs, whatever the helper that ends it does.
+  BridgeProcessState get _presentedProcessState =>
+      _otherBridgeRuns ? const BridgeProcessContention() : _processService.state;
+
   void _rebuildMenu({bool syncTray = true}) {
     if (isClosed) {
       return;
     }
-    final BridgeProcessState processState = _processService.state;
+    final BridgeProcessState processState = _presentedProcessState;
     final BridgeProcessDesiredState desiredState = _processService.desiredState;
     final BridgeControlStatus controlStatus = _statusTracker.status;
     final BridgeControlActivity activity = _presentationActivity;
-    final statusText = _statusText(processState: processState, status: controlStatus);
+    final _StatusText statusText = _otherBridgeRuns && activity == BridgeControlActivity.toggling
+        ? (label: "Stopping", detail: null)
+        : _statusText(processState: processState, status: controlStatus);
     final BridgeControlState nextState = BridgeControlState(
       trayAvailability: _trayAvailability,
       activity: activity,
@@ -519,6 +538,10 @@ class BridgeControlCubit._create({
     required BridgeProcessState processState,
     required BridgeProcessDesiredState desiredState,
   }) {
+    // Off then ends the other bridge.
+    if (processState is BridgeProcessContention) {
+      return BridgeProcessDesiredState.off;
+    }
     if ((processState is BridgeProcessStopped || processState is BridgeProcessStartFailed) &&
         desiredState == BridgeProcessDesiredState.on) {
       return BridgeProcessDesiredState.on;

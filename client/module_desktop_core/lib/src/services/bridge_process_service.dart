@@ -108,7 +108,7 @@ class BridgeProcessService.forTesting({
         .distinct()
         .listen((connected) => _onHelperConnectionChanged(connected: connected));
     _noOtherBridgeSubscription = _statusTracker.statusStream
-        .map((status) => _foundNoOtherBridge(startup: status.startup))
+        .map((status) => foundNoOtherBridge(startup: status.startup))
         .distinct()
         .where((found) => found)
         .listen((_) => _onNoOtherBridge());
@@ -789,7 +789,7 @@ class BridgeProcessService.forTesting({
 
   /// Whether a helper in [startup] is past its check for another bridge. Before
   /// that check it only waits for this app's token; the server comes after it.
-  static bool _foundNoOtherBridge({required ControlStartupState startup}) => switch (startup) {
+  static bool foundNoOtherBridge({required ControlStartupState startup}) => switch (startup) {
     ControlStartupState.waitingForServer || ControlStartupState.ready => true,
     ControlStartupState.unknown ||
     ControlStartupState.starting ||

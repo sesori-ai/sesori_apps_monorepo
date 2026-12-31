@@ -213,6 +213,67 @@ void main() {
     verifyNever(() => processService.start());
   });
 
+  group("stopping the other bridge", () {
+    late List<String> order;
+    setUp(() {
+      order = [];
+      when(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off)).thenAnswer((_) async {
+        order.add("persist off");
+      });
+      when(() => processService.start()).thenAnswer((_) async => order.add("start"));
+      when(() => processService.stop()).thenAnswer((_) async => order.add("stop"));
+    });
+    void helperSays({required ControlStartupState startup}) => statusTracker.applyStatus(
+      status: ControlStatus(
+        startup: startup,
+        relay: ControlRelayConnectionState.disconnected,
+        unhealthyPlugins: const [],
+      ),
+    );
+
+    test("replaces it and stops this one before it goes online", () async {
+      final operation = orchestrator.stopOther();
+      await pumpEventQueue(times: 2);
+      statusTracker.markHelperConnected();
+      promptTracker.addPrompt(
+        prompt: const ControlPromptRequest(id: "replace-1", message: "replace"),
+      );
+      await pumpEventQueue(times: 2);
+      expect(order, ["persist off", "start"]);
+
+      helperSays(startup: ControlStartupState.waitingForServer);
+      expect(await operation, isTrue);
+      expect(order, ["persist off", "start", "stop"]);
+      expect(commandService.answeredPrompts.map((prompt) => prompt.id), ["replace-1"]);
+      verifyNever(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.on));
+
+      promptTracker.addPrompt(
+        prompt: const ControlPromptRequest(id: "later", message: "replace"),
+      );
+      await pumpEventQueue(times: 2);
+      expect(commandService.declinedPromptIds, ["later"], reason: "only the stop itself may end a bridge");
+    });
+
+    test("one that survives is reported, and this one stays off", () async {
+      final operation = orchestrator.stopOther();
+      await pumpEventQueue(times: 2);
+      processStates.add(const BridgeProcessContention());
+      expect(await operation, isFalse);
+      expect(order, ["persist off", "start", "stop"]);
+    });
+
+    test("a start that says nothing counts as not stopped", () async {
+      expect(await orchestrator.stopOther(), isFalse);
+      expect(order.last, "stop");
+    });
+
+    test("a start that fails still leaves this one off", () async {
+      when(() => processService.start()).thenThrow(StateError("no executable"));
+      await expectLater(orchestrator.stopOther(), throwsStateError);
+      expect(order, ["persist off", "stop"]);
+    });
+  });
+
   test("surfaces a respawn failure after persisting On and stopping", () async {
     final StateError failure = StateError("helper could not start");
     when(() => processService.start()).thenThrow(failure);

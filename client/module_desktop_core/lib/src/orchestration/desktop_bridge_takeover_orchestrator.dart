@@ -94,46 +94,75 @@ class DesktopBridgeTakeoverOrchestrator.forTesting({
     if (_logoutInProgress) {
       return;
     }
+    await _startReplacing(settled: _statusTracker.registrationEvents);
+  }
+
+  /// Ends another bridge that runs on this computer and leaves the supervised
+  /// one off, also after an app restart. Returns whether the other one is gone.
+  ///
+  /// Only a starting helper looks for other bridges and can end them, so one is
+  /// started and stopped again as soon as it is past that point.
+  Future<bool> stopOther() async {
+    if (_logoutInProgress) {
+      return false;
+    }
+    await _instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off);
+    if (_logoutInProgress) {
+      return false;
+    }
+    final Stream<void> gone = _statusTracker.statusStream
+        .skip(1)
+        .where((status) => BridgeProcessService.foundNoOtherBridge(startup: status.startup));
+    try {
+      return await _startReplacing(settled: gone);
+    } finally {
+      await _processService.stop();
+    }
+  }
+
+  /// Starts a helper that may replace another bridge, until [settled] emits.
+  /// Returns whether it did, rather than the start ending some other way.
+  Future<bool> _startReplacing({required Stream<void> settled}) async {
     // Prompts belong to a helper connection. Clear any prompt left by the
     // displaced helper before accepting any so takeover can never answer an
     // old replacement request.
     _promptTracker.clear();
 
-    final Completer<void> startupSettled = Completer<void>();
-    void settleStartup() {
+    final Completer<bool> startupSettled = Completer<bool>();
+    void settleStartup({required bool reached}) {
       if (!startupSettled.isCompleted) {
-        startupSettled.complete();
+        startupSettled.complete(reached);
       }
     }
 
     final CompositeSubscription subscriptions = CompositeSubscription();
-    _statusTracker.registrationEvents.listen((_) => settleStartup()).addTo(subscriptions);
+    settled.listen((_) => settleStartup(reached: true)).addTo(subscriptions);
     _logoutTracker.statuses
         .where((status) => status.locksBridgeControls)
-        .listen((_) => settleStartup())
+        .listen((_) => settleStartup(reached: false))
         .addTo(subscriptions);
 
     _acceptsReplacement = true;
     try {
-      // Ignore the replayed pre-takeover snapshot. Only states emitted after
+      // Ignore the replayed snapshot from before. Only states emitted after
       // this subscription belong to the fresh start and may settle its window.
       _processService.states
           .skip(1)
           .listen((state) {
             if (_isTerminalBeforeRegistration(state: state)) {
-              settleStartup();
+              settleStartup(reached: false);
             }
           })
           .addTo(subscriptions);
-      final Future<void> startOperation = _processService.start();
-      await startOperation;
+      await _processService.start();
       try {
-        await startupSettled.future.timeout(_startupObservationTimeout);
+        return await startupSettled.future.timeout(_startupObservationTimeout);
       } on TimeoutException catch (error, stackTrace) {
         // The helper owns its own bounded prompt timeout and retry policy. The
         // GUI only needs to stop approving prompts once this observation window
         // ends; the process service remains the lifecycle authority.
-        logw("Desktop bridge takeover did not reach registration before the observation deadline", error, stackTrace);
+        logw("The desktop bridge did not settle before the observation deadline", error, stackTrace);
+        return false;
       }
     } finally {
       _acceptsReplacement = false;
