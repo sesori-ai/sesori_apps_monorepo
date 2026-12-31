@@ -25,8 +25,6 @@ import "pending_page_state.dart";
 /// [PageDraftRepository] until the page settles, so closing and reopening
 /// keeps them. Secrets the user typed stay only in this cubit's state while
 /// the page is open, and leave it once the page settles or closes.
-/// keeps them. Secrets the user typed stay only in this cubit while the page
-/// is open, and leave it once the page settles.
 ///
 /// While the app is on another computer than the page's, the page shows as
 /// missing. It comes back as it was on its own computer.
