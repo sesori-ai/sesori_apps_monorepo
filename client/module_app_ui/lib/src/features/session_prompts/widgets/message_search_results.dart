@@ -1,0 +1,213 @@
+import "dart:math" as math;
+
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show SessionSearchAuthor, SessionSearchMatch;
+import "package:theme_prego/module_prego.dart";
+
+import "../../../extensions/build_context_x.dart";
+import "prompt_day_header.dart";
+import "prompt_pages_list.dart";
+
+const double _kLoadAhead = 600;
+
+typedef _Day = ({DateTime? day, List<SessionSearchMatch> matches});
+
+/// The messages a search found, newest first, under their days.
+class const MessageSearchResults({
+  super.key,
+  required final MessageSearchFound found,
+
+  /// The message a tap is opening, whose row shows a spinner.
+  required final String? loadingMessageId,
+
+  /// Caps the rows' width, centred; null spans the pane.
+  required final double? maxWidth,
+  required final void Function({required SessionSearchMatch match}) onTap,
+  required final VoidCallback onLoadOlder,
+}) extends StatelessWidget {
+  static List<_Day> _daysOf({required List<SessionSearchMatch> matches}) {
+    final days = <_Day>[];
+    for (final match in matches) {
+      final day = switch (match.createdAt) {
+        final createdAt? => DateUtils.dateOnly(DateTime.fromMillisecondsSinceEpoch(createdAt)),
+        null => null,
+      };
+      if (days.lastOrNull case final last? when last.day == day) {
+        last.matches.add(match);
+      } else {
+        days.add((day: day, matches: [match]));
+      }
+    }
+    return days;
+  }
+
+  bool _onScroll(ScrollMetrics metrics) {
+    // A failed page waits for its button, or it would be asked for in a loop.
+    if (found.older == MessageSearchOlder.more && metrics.extentAfter < _kLoadAhead) onLoadOlder();
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final padding = MediaQuery.paddingOf(context);
+    final count = Text(
+      loc.transcriptPromptsAllMatches(found.total),
+      textAlign: TextAlign.center,
+      style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+    );
+    if (found.matches.isEmpty) return Center(child: count);
+    final days = _daysOf(matches: found.matches);
+    final hasTimes = days.any((day) => day.day != null);
+    final headerExtent = promptDayHeaderExtent(textScaler: MediaQuery.textScalerOf(context));
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = this.maxWidth;
+        final inset = maxWidth == null ? 0.0 : math.max(0.0, (constraints.maxWidth - maxWidth) / 2);
+        Widget rows({required List<SessionSearchMatch> matches}) => SliverList.builder(
+          itemCount: matches.length,
+          itemBuilder: (context, index) => _ResultRow(
+            key: ValueKey(matches[index].messageId),
+            match: matches[index],
+            isLoading: matches[index].messageId == loadingMessageId,
+            onTap: () => onTap(match: matches[index]),
+          ),
+        );
+
+        // The metrics also tell of a first page too short to scroll.
+        return NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) => _onScroll(notification.metrics),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (notification) => _onScroll(notification.metrics),
+            child: CustomScrollView(
+              slivers: [
+                for (final (:day, :matches) in days)
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    sliver: hasTimes
+                        ? SliverMainAxisGroup(
+                            slivers: [
+                              SliverPersistentHeader(
+                                pinned: true,
+                                delegate: PromptDayHeaderDelegate(
+                                  label: day == null ? loc.transcriptPromptsNoDate : context.formatDayLabel(day: day),
+                                  extent: headerExtent,
+                                  shown: 1,
+                                ),
+                              ),
+                              rows(matches: matches),
+                            ],
+                          )
+                        : rows(matches: matches),
+                  ),
+                SliverToBoxAdapter(
+                  child: Container(
+                    constraints: BoxConstraints(minHeight: kMinInteractiveDimension + padding.bottom),
+                    padding: EdgeInsetsDirectional.only(top: PregoSpacing.md, bottom: PregoSpacing.md + padding.bottom),
+                    alignment: Alignment.center,
+                    child: switch (found.older) {
+                      MessageSearchOlder.end => count,
+                      MessageSearchOlder.more ||
+                      MessageSearchOlder.loading => PromptListEdge(isFailed: false, onRetry: onLoadOlder),
+                      MessageSearchOlder.failed => PromptListEdge(isFailed: true, onRetry: onLoadOlder),
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One found message: who wrote it and when, over the words around the match.
+class const _ResultRow({
+  super.key,
+  required final SessionSearchMatch match,
+  required final bool isLoading,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final colors = prego.colors;
+    final author = switch (match.author) {
+      SessionSearchAuthor.user => loc.transcriptSearchAuthorYou,
+      SessionSearchAuthor.sesori => loc.settingsAppName,
+      SessionSearchAuthor.unknown => null,
+    };
+    final time = switch (match.createdAt) {
+      final createdAt? => context.formatTimeOfDay(createdAt),
+      null => null,
+    };
+    final excerpt = match.excerpt;
+    // The row is a control: a page drag selects around it, never its text.
+    return SelectionContainer.disabled(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: [?author, "${excerpt.before}${excerpt.match}${excerpt.after}", ?time].join(", "),
+        value: isLoading ? loc.transcriptPromptsLoading : null,
+        liveRegion: isLoading,
+        hint: loc.transcriptStickyPromptJumpHint,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: PregoSpacing.xxs,
+              children: [
+                Row(
+                  spacing: PregoSpacing.lg,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        author ?? "",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textSm.medium.copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+                    if (isLoading)
+                      const SizedBox.square(dimension: PregoIconSize.sm, child: PregoActivityIndicator(color: null)),
+                    if (time != null)
+                      Text(time, style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary)),
+                  ],
+                ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: excerpt.before),
+                      TextSpan(
+                        text: excerpt.match,
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          backgroundColor: colors.bgBrandSecondary,
+                        ),
+                      ),
+                      TextSpan(text: excerpt.after),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -473,6 +473,41 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Up to [limit] of the session's prompts at [position]. A bridge that
+  /// predates the route answers 404.
+  Future<ApiResponse<SessionPromptPageResponse>> getPromptPage({
+    required String sessionId,
+    required SessionPromptPagePosition position,
+    required int limit,
+  }) {
+    return _client.post(
+      "/session/prompts/page",
+      fromJson: SessionPromptPageResponse.fromJson,
+      body: SessionPromptPageRequest(sessionId: sessionId, limit: limit, position: position),
+      computer: const ConnectedComputer(),
+    );
+  }
+
+  /// Up to [limit] messages by [author], or by either side when null, that hold
+  /// [query], newest first and older than [before]. A bridge that predates the
+  /// route answers 404. Neither the query nor the answer enters an error report.
+  Future<ApiResponse<SessionSearchResponse>> searchSession({
+    required String sessionId,
+    required String query,
+    required SessionSearchAuthor? author,
+    required int limit,
+    required int? before,
+  }) {
+    return _client.postDecodedInBackground(
+      path: "/session/search",
+      fromJson: SessionSearchResponse.fromJson,
+      body: SessionSearchRequest(sessionId: sessionId, query: query, author: author, limit: limit, before: before),
+      sensitiveResponse: true,
+      timeout: RelayHttpApiClient.defaultRequestTimeout,
+      computer: const ConnectedComputer(),
+    );
+  }
+
   /// Stops a session with the given sub-agent scope. Typed 409 bodies surface
   /// as their exact refusal/rejection; malformed or unknown bodies stay errors.
   Future<ApiResponse<SessionAbortResponse>> abortSession({

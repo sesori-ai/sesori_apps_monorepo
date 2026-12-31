@@ -14,6 +14,7 @@ import "../../extensions/build_context_x.dart";
 import "../../widgets/list_search_field.dart";
 import "../session_detail/session_detail_presentation_scope.dart";
 import "widgets/prompt_day_header.dart";
+import "widgets/prompt_list_error.dart";
 import "widgets/prompt_spine_row.dart";
 
 const double _kHeaderHeight = 52;
@@ -596,7 +597,7 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
                       child: AnimatedSwitcher(
                         duration: _kFilterDuration,
                         child: switch (_farTapError) {
-                          final error? => _FarTapError(key: ValueKey(error), message: error),
+                          final error? => PromptListError(key: ValueKey(error), message: error),
                           null => const SizedBox.shrink(),
                         },
                       ),
@@ -827,38 +828,6 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Why a far tap could not move to its prompt, announced as it shows. Taps and
-/// drags pass through it to the rows beneath.
-class const _FarTapError({super.key, required final String message}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final colors = prego.colors;
-    return IgnorePointer(
-      child: Center(
-        child: Semantics(
-          liveRegion: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.bgSecondary,
-              border: Border.all(color: colors.borderSecondary),
-              borderRadius: BorderRadius.circular(PregoRadius.lg),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.md),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: prego.textTheme.textSm.regular.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

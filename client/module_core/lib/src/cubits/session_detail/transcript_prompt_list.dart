@@ -106,6 +106,24 @@ final class const TranscriptPromptList({
 /// transcript renders. One oldest-first pass sets both the order and the
 /// numbers, so nothing is reordered afterwards.
 class const TranscriptPromptListBuilder() {
+  /// Lists [entries] alone, a gapless stretch of the bridge's prompt index
+  /// that no transcript has loaded.
+  TranscriptPromptList ofIndex({required List<SessionPromptIndexEntry> entries}) => build(
+    messages: const [],
+    turns: const TranscriptTurnBuilder().build(
+      messages: const [],
+      hasOlderMessages: true,
+      turnEndMessageIds: const {},
+    ),
+    userMessagesBefore: null,
+    promptBefore: null,
+    index: entries,
+    olderMessagesCursor: switch (entries.lastOrNull) {
+      SessionPromptIndexEntry(:final seq) => seq + 1,
+      null => null,
+    },
+  );
+
   TranscriptPromptList build({
     required List<MessageWithParts> messages,
 

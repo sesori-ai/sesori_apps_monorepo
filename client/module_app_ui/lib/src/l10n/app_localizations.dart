@@ -4312,6 +4312,30 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get transcriptPromptsSearchRetry;
 
+  /// Tooltip of the calendar button on the screen listing the user's own prompts in Sesori's chat, and the title of the sheet it opens to pick a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to a date'**
+  String get transcriptPromptsGoToDate;
+
+  /// Button of the sheet that picks a day, which moves the list of prompts to that day.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get transcriptPromptsGo;
+
+  /// Shown when the list of the user's own prompts, or the part of it at a picked day, could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your prompts. Check your connection and try again.'**
+  String get transcriptPromptsLoadFailed;
+
+  /// Names the user as the author of a message a search of Sesori's chat found.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get transcriptSearchAuthorYou;
+
   /// Day header of the Prompts screen over prompts whose send time is unknown.
   ///
   /// In en, this message translates to:

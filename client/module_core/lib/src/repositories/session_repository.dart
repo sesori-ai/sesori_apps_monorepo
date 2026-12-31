@@ -19,8 +19,10 @@ import "models/session_messages_through_result.dart";
 import "models/session_options_repository_result.dart";
 import "models/session_process_start_result.dart";
 import "models/session_prompt_index_result.dart";
+import "models/session_prompt_page_result.dart";
 import "models/session_prompt_search_result.dart";
 import "models/session_rewind_result.dart";
+import "models/session_search_result.dart";
 import "models/tool_output_result.dart";
 
 /// A message the bridge accepted: its session and the prompt id it was sent
@@ -219,6 +221,57 @@ class SessionRepository({
     return switch (response) {
       SuccessResponse(:final data) => SessionPromptSearchAvailable(matches: data.matches),
       ErrorResponse(:final error) => SessionPromptSearchFailure(error: error),
+    };
+  }
+
+  /// Up to [limit] of the session's prompts at [position].
+  Future<SessionPromptPageResult> getPromptPage({
+    required String sessionId,
+    required SessionPromptPagePosition position,
+    required int limit,
+  }) async {
+    final response = await _api.getPromptPage(sessionId: sessionId, position: position, limit: limit);
+    return switch (response) {
+      SuccessResponse(:final data) => SessionPromptPageAvailable(
+        entries: data.entries,
+        olderCursor: data.olderCursor,
+        newerCursor: data.newerCursor,
+        total: data.total,
+      ),
+      // COMPATIBILITY 2026-12-31 (v2.0.3): a bridge without the
+      // /session/prompts/page route answers with the router's route-not-found
+      // 404. Remove once no supported bridge predates it.
+      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionPromptPageUnsupported(),
+      ErrorResponse(:final error) => SessionPromptPageFailure(error: error),
+    };
+  }
+
+  /// Up to [limit] messages by [author], or by either side when null, that hold
+  /// [query], newest first and older than [before].
+  Future<SessionSearchResult> searchSession({
+    required String sessionId,
+    required String query,
+    required SessionSearchAuthor? author,
+    required int limit,
+    required int? before,
+  }) async {
+    final response = await _api.searchSession(
+      sessionId: sessionId,
+      query: query,
+      author: author,
+      limit: limit,
+      before: before,
+    );
+    return switch (response) {
+      SuccessResponse(data: SessionSearchResults(:final matches, :final nextCursor, :final total)) =>
+        SessionSearchAvailable(matches: matches, nextCursor: nextCursor, total: total),
+      SuccessResponse(data: SessionSearchNotIndexed() || SessionSearchUnknown()) =>
+        const SessionSearchNotIndexedResult(),
+      // COMPATIBILITY 2026-12-31 (v2.0.3): a bridge without the
+      // /session/search route answers with the router's route-not-found 404.
+      // Remove once no supported bridge predates it.
+      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionSearchNotIndexedResult(),
+      ErrorResponse(:final error) => SessionSearchFailure(error: error),
     };
   }
 

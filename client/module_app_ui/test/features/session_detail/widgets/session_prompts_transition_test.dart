@@ -9,6 +9,7 @@ import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_prompts/chat_prompts_view.dart";
 import "package:sesori_app_ui/src/features/session_prompts/session_prompts_view.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
@@ -31,7 +32,11 @@ class _StubConnectionOverlayCubit() extends Cubit<ConnectionOverlayState> implem
 /// The session page without a composer: these tests cover the Prompts
 /// screen's transition over the transcript, which the phone and desktop
 /// shells share.
-Widget _buildApp({required SessionDetailCubit cubit}) {
+Widget _buildApp({
+  required SessionDetailCubit cubit,
+  SessionDetailPageChrome? pageChrome,
+  SessionRepository? sessionRepository,
+}) {
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -44,7 +49,7 @@ Widget _buildApp({required SessionDetailCubit cubit}) {
             openBridgeSettings: () {},
             openSideChat: null,
             messageImageRepository: _MockMessageImageRepository.new,
-            sessionRepository: _MockSessionRepository.new,
+            sessionRepository: () => sessionRepository ?? _MockSessionRepository(),
             createPendingPageCubit: ({required requestId, required sessionId}) =>
                 throw StateError("Unused fixture page"),
             createPendingFormCubit: ({required requestId, required sessionId}) =>
@@ -62,7 +67,7 @@ Widget _buildApp({required SessionDetailCubit cubit}) {
               readOnly: false,
               banner: null,
               onBack: context.pop,
-              pageChrome: null,
+              pageChrome: pageChrome,
               menuEntriesBuilder: null,
               bottomControlsBuilder: null,
             ),
@@ -799,6 +804,76 @@ void main() {
           );
         });
       });
+    });
+  });
+
+  group("Sesori's own chat", () {
+    late _MockSessionRepository repository;
+    final chrome = SessionDetailPageChrome(
+      headerBuilder:
+          ({
+            required context,
+            required title,
+            required isBusy,
+            required session,
+            required onShowPrompts,
+          }) => TextButton(
+            onPressed: () => onShowPrompts?.call(origin: Offset.zero),
+            child: const Text("Open prompts"),
+          ),
+      columnWidths: const SessionDetailColumnWidths(transcript: 760, composer: 680),
+      isSesoriChat: true,
+    );
+
+    setUp(() {
+      repository = _MockSessionRepository();
+      when(() => cubit.state).thenReturn(_loadedState(messages: const []));
+    });
+
+    void answerPage(SessionPromptPageResult result) => when(
+      () => repository.getPromptPage(
+        sessionId: "session-1",
+        position: const SessionPromptPagePosition.newest(),
+        limit: PromptPagesCubit.pageSize,
+      ),
+    ).thenAnswer((_) async => result);
+
+    Future<void> openPrompts(WidgetTester tester) async {
+      await tester.pumpWidget(_buildApp(cubit: cubit, pageChrome: chrome, sessionRepository: repository));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Open prompts"));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("pages its prompts and never asks for all of them", (tester) async {
+      answerPage(
+        const SessionPromptPageAvailable(
+          entries: [
+            SessionPromptIndexEntry.opener(
+              messageId: "far",
+              seq: 7,
+              number: 7,
+              createdAt: null,
+              preview: "Only the bridge knows this one",
+              invocation: null,
+            ),
+          ],
+          olderCursor: null,
+          newerCursor: null,
+          total: 1,
+        ),
+      );
+      await openPrompts(tester);
+      expect(find.byType(ChatPromptsView), findsOneWidget);
+      expect(find.text("Only the bridge knows this one"), findsOneWidget);
+      verifyNever(() => cubit.setPromptsOpen(isOpen: true));
+    });
+
+    testWidgets("lists all of them on a bridge without pages", (tester) async {
+      answerPage(const SessionPromptPageUnsupported());
+      await openPrompts(tester);
+      expect(find.byType(SessionPromptsView), findsOneWidget);
+      verify(() => cubit.setPromptsOpen(isOpen: true)).called(1);
     });
   });
 }
