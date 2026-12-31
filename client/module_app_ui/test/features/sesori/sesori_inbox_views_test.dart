@@ -30,8 +30,6 @@ class _MockInboxRepository() extends Mock implements InboxRepository;
 
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
-class _MockSectionsStore() extends Mock implements InboxSectionsStore;
-
 class _MockNoteDrafts() extends Mock implements TodoNoteDraftRepository;
 
 /// The real Inbox, which shows what [spy] says, and keeps notes and sends there.
@@ -44,7 +42,6 @@ class _InboxCubit({
   this
     : super(
         productAnalyticsService: _MockProductAnalyticsService(),
-        sectionsStore: _MockSectionsStore(),
         noteDrafts: _MockNoteDrafts(),
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
