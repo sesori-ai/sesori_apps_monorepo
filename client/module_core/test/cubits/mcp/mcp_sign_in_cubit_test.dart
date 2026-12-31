@@ -7,6 +7,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/test_helpers.dart";
+
 class _MockAuthentication() extends Mock implements McpAuthenticationService;
 
 class _MockSessions() extends Mock implements SessionRepository;
@@ -39,11 +41,24 @@ McpAuthenticationState _challenge({McpAuthenticationAttempt? attempt}) => McpAut
   expectedCallbackUrl: "http://localhost/callback",
 );
 
+ConnectionStatus _connectedTo({required String bridgeId}) => ConnectionStatus.connected(
+  config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: bridgeId),
+  health: const HealthResponse(
+    healthy: true,
+    version: "2.0.0",
+    filesystemAccessDegraded: false,
+    bridgeKind: BridgeKind.cli,
+  ),
+);
+
 Future<void> _pump() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockAuthentication authentication;
   late _MockSessions sessions;
+  late MockConnectionService connection;
   late BehaviorSubject<McpAuthenticationClientState> states;
   late SessionProcessStartResult sessionResult;
   late McpAuthenticationClientState Function() afterStart;
@@ -56,6 +71,8 @@ void main() {
   setUp(() {
     authentication = _MockAuthentication();
     sessions = _MockSessions();
+    connection = MockConnectionService();
+    when(() => connection.currentStatus).thenReturn(_connectedTo(bridgeId: "bridge-a"));
     states = BehaviorSubject.seeded(_observed(const McpAuthenticationIdle()));
     sessionResult = const SessionProcessStartReady();
     afterStart = () => _observed(McpAuthenticationStarting(attempt: _attempt()));
@@ -67,7 +84,12 @@ void main() {
     });
     when(() => authentication.openBrowser()).thenAnswer((_) async {});
     when(() => authentication.cancel()).thenAnswer((_) async {});
-    when(() => sessions.startSessionProcess(sessionId: any(named: "sessionId"))).thenAnswer((_) async => sessionResult);
+    when(
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
+    ).thenAnswer((_) async => sessionResult);
   });
 
   tearDown(() async {
@@ -80,7 +102,11 @@ void main() {
   Future<McpSignInCubit> build() async {
     final cubit = McpSignInCubit(
       authentication: authentication,
-      signIns: McpSignInService(authentication: authentication, sessions: sessions),
+      signIns: McpSignInService(
+        connectionService: connection,
+        authentication: authentication,
+        sessions: sessions,
+      ),
       inventory: _inventory,
       serverKey: "acme-issues",
     );
@@ -91,7 +117,12 @@ void main() {
 
   test("starts the session, then the sign-in of this server", () async {
     final cubit = await build();
-    verify(() => sessions.startSessionProcess(sessionId: "session-1")).called(1);
+    verify(
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+      ),
+    ).called(1);
     final request =
         verify(() => authentication.start(request: captureAny(named: "request"))).captured.single
             as McpAuthenticationStartRequest;
@@ -229,7 +260,12 @@ void main() {
   test("takes over a running sign-in of this server without starting another", () async {
     states.add(_observed(_challenge(), browser: const McpAuthenticationBrowserWaiting()));
     final cubit = await build();
-    verifyNever(() => sessions.startSessionProcess(sessionId: any(named: "sessionId")));
+    verifyNever(
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
+    );
     verifyNever(() => authentication.start(request: any(named: "request")));
     expect(cubit.state, isA<McpSignInApproving>().having((s) => s.browser, "browser", McpSignInBrowser.open));
   });
@@ -238,6 +274,23 @@ void main() {
     sessionResult = const SessionProcessStartRefused(message: " The agent is paused. ");
     final cubit = await build();
     expect(cubit.state, isA<McpSignInSessionRefused>().having((s) => s.message, "message", "The agent is paused."));
+    verifyNever(() => authentication.start(request: any(named: "request")));
+  });
+
+  test("the app moving to another computer meanwhile starts no sign-in there and says so", () async {
+    when(
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
+    ).thenAnswer((_) async {
+      when(() => connection.currentStatus).thenReturn(_connectedTo(bridgeId: "bridge-b"));
+      return const SessionProcessStartReady();
+    });
+
+    final cubit = await build();
+
+    expect(cubit.state, const McpSignInFailed(problem: McpSignInProblem.computerLeft));
     verifyNever(() => authentication.start(request: any(named: "request")));
   });
 
@@ -270,7 +323,12 @@ void main() {
 
   test("Cancel before the start answered stops the sign-in it started, and only that one", () async {
     final session = Completer<SessionProcessStartResult>();
-    when(() => sessions.startSessionProcess(sessionId: any(named: "sessionId"))).thenAnswer((_) => session.future);
+    when(
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
+    ).thenAnswer((_) => session.future);
     final cubit = await build();
     await cubit.cancel();
     verifyNever(() => authentication.cancel());

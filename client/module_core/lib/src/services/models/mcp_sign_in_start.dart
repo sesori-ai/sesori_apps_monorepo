@@ -9,6 +9,9 @@ sealed class const McpSignInStart();
 /// [message] is the computer's reason, when it gave one.
 final class const McpSignInSessionNotStarted({required final String? message}) extends McpSignInStart;
 
+/// The app moved to another computer before the sign-in started.
+final class const McpSignInComputerLeft() extends McpSignInStart;
+
 /// The sign-in's start answered, or one already running is taken over. Its
 /// attempt is the one on [target] for [pluginId], other than [endedAttemptId],
 /// which ended before this sign-in began.

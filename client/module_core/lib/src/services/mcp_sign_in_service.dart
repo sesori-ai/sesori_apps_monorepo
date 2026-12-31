@@ -1,6 +1,8 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../repositories/models/session_process_start_result.dart";
 import "../repositories/session_repository.dart";
 import "mcp_authentication_service.dart";
@@ -14,8 +16,13 @@ import "models/mcp_sign_in_start.dart";
 class McpSignInService({
   required final McpAuthenticationService _authentication,
   required final SessionRepository _sessions,
+  required final ConnectionService _connectionService,
 }) {
-  Future<McpSignInStart> signIn({required McpInventoryRequest inventory, required String serverKey}) async {
+  Future<McpSignInStart> signIn({
+    required McpInventoryRequest inventory,
+    required String serverKey,
+  }) async {
+    final computer = _connectionService.currentComputer;
     final target = McpServerTarget(scope: inventory.scope, serverKey: serverKey);
     final observed = switch (_authentication.currentState.observation) {
       McpAuthenticationObserved(:final state) => state,
@@ -35,9 +42,13 @@ class McpSignInService({
       return McpSignInTracking(pluginId: inventory.pluginId, target: target, endedAttemptId: null);
     }
     final session = switch (inventory.scope) {
-      McpSessionScope(:final sessionId) => await _sessions.startSessionProcess(sessionId: sessionId),
+      McpSessionScope(:final sessionId) => await _sessions.startSessionProcess(
+        computer: computer,
+        sessionId: sessionId,
+      ),
       McpHarnessScope() || McpProjectScope() => const SessionProcessStartReady(),
     };
+    if (_connectionService.currentComputer.bridgeId != computer.bridgeId) return const McpSignInComputerLeft();
     switch (session) {
       case SessionProcessStartReady():
         break;

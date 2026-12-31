@@ -90,6 +90,7 @@ void main() {
   late _Locality locality;
   late _Management manager;
   late McpAuthenticationService service;
+  late _Connection connection;
   late BehaviorSubject<ConnectionStatus> statuses;
   late BehaviorSubject<PluginManagementLoadResult> management;
   late StreamController<SseEvent> events;
@@ -128,7 +129,7 @@ void main() {
     locality = _Locality(local: true);
     repository = _Repository();
     browser = _Browser();
-    final connection = _Connection();
+    connection = _Connection();
     manager = _Management();
     statuses = BehaviorSubject.seeded(_connected);
     management = BehaviorSubject.seeded(_management(bridgeId: "bridge-a"));
@@ -228,11 +229,14 @@ void main() {
   test("a sheet follows its sign-in when the start answers before any read shows it", () async {
     final sessions = _Sessions();
     when(
-      () => sessions.startSessionProcess(sessionId: any(named: "sessionId")),
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
     ).thenAnswer((_) async => const SessionProcessStartReady());
     final sheet = McpSignInCubit(
       authentication: service,
-      signIns: McpSignInService(authentication: service, sessions: sessions),
+      signIns: McpSignInService(connectionService: connection, authentication: service, sessions: sessions),
       inventory: McpInventoryRequest(pluginId: _attempt.pluginId, scope: _target.scope),
       serverKey: _target.serverKey,
     );
@@ -250,13 +254,16 @@ void main() {
   test("a sheet ends with Try again when the computer forgot the sign-in before any read showed it", () {
     final sessions = _Sessions();
     when(
-      () => sessions.startSessionProcess(sessionId: any(named: "sessionId")),
+      () => sessions.startSessionProcess(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
     ).thenAnswer((_) async => const SessionProcessStartReady());
     fakeAsync((async) {
       start = Completer();
       final sheet = McpSignInCubit(
         authentication: service,
-        signIns: McpSignInService(authentication: service, sessions: sessions),
+        signIns: McpSignInService(connectionService: connection, authentication: service, sessions: sessions),
         inventory: McpInventoryRequest(pluginId: _attempt.pluginId, scope: _target.scope),
         serverKey: _target.serverKey,
       );
@@ -642,7 +649,7 @@ void main() {
     test("a sheet neither follows nor cancels another attempt on its server", () async {
       final sheet = McpSignInCubit(
         authentication: service,
-        signIns: McpSignInService(authentication: service, sessions: _Sessions()),
+        signIns: McpSignInService(connectionService: connection, authentication: service, sessions: _Sessions()),
         inventory: McpInventoryRequest(pluginId: _attempt.pluginId, scope: _target.scope),
         serverKey: _target.serverKey,
       );

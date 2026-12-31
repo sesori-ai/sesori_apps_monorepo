@@ -917,8 +917,16 @@ void main() {
   group("startSessionProcess", () {
     Future<SessionProcessStartResult> startFor({required ApiResponse<StartSessionProcessResponse> response}) {
       final api = MockSessionApi();
-      when(() => api.startSessionProcess(sessionId: "s1")).thenAnswer((_) async => response);
-      return SessionRepository(api: api).startSessionProcess(sessionId: "s1");
+      when(
+        () => api.startSessionProcess(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+        ),
+      ).thenAnswer((_) async => response);
+      return SessionRepository(api: api).startSessionProcess(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+      );
     }
 
     test("a started session is ready, a refusal keeps its reason, and an error fails", () async {

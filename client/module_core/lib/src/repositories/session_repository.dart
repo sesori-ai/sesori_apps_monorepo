@@ -243,8 +243,11 @@ class SessionRepository({
 
   /// Starts [sessionId]'s harness process without running a turn, so reads
   /// that need the session live, such as its MCP servers, answer.
-  Future<SessionProcessStartResult> startSessionProcess({required String sessionId}) async {
-    final response = await _api.startSessionProcess(sessionId: sessionId);
+  Future<SessionProcessStartResult> startSessionProcess({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) async {
+    final response = await _api.startSessionProcess(computer: computer, sessionId: sessionId);
     return switch (response) {
       SuccessResponse(data: StartSessionProcessStarted() || StartSessionProcessUnknown()) =>
         const SessionProcessStartReady(),

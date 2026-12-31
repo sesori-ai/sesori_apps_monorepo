@@ -47,6 +47,9 @@ enum McpSignInProblem() {
   /// The agent's session did not start.
   sessionNotStarted,
 
+  /// The app moved to another computer before the sign-in started.
+  computerLeft,
+
   /// Another sign-in is running on the computer.
   otherSignInRunning,
 

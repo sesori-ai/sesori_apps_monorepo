@@ -1291,6 +1291,13 @@ extension GetItInjectableX on _i174.GetIt {
         pageId: pageId,
       ),
     );
+    gh.lazySingleton<_i211.McpSignInService>(
+      () => _i211.McpSignInService(
+        authentication: gh<_i586.McpAuthenticationService>(),
+        sessions: gh<_i7.SessionRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+    );
     gh.lazySingleton<_i886.InboxItemOpenService>(
       () => _i886.InboxItemOpenService(
         profileService: gh<_i831.SesoriProfileService>(),
@@ -1308,12 +1315,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i211.McpSignInService>(
-      () => _i211.McpSignInService(
-        authentication: gh<_i586.McpAuthenticationService>(),
-        sessions: gh<_i7.SessionRepository>(),
-      ),
     );
     gh.lazySingleton<_i489.SesoriAiWriteService>(
       () => _i489.SesoriAiWriteService(

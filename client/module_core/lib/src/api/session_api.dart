@@ -469,12 +469,15 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   }
 
   /// Starts the session's harness process without running a turn.
-  Future<ApiResponse<StartSessionProcessResponse>> startSessionProcess({required String sessionId}) {
+  Future<ApiResponse<StartSessionProcessResponse>> startSessionProcess({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
     return _client.post(
       "/session/process/start",
       fromJson: StartSessionProcessResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 

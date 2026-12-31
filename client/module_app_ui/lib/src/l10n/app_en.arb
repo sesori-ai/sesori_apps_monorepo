@@ -4007,6 +4007,8 @@
   "@mcpSignInFailed": {"description": "Title of the sign-in sheet when the sign-in failed.", "placeholders": {"server": {"type": "String", "example": "linear"}}},
   "mcpSignInProblemSessionNotStarted": "{agent}'s session didn't start on your computer.",
   "@mcpSignInProblemSessionNotStarted": {"description": "Why the sign-in failed.", "placeholders": {"agent": {"type": "String", "example": "Issue triager"}}},
+  "mcpSignInProblemComputerLeft": "Couldn't reach your computer. Try again.",
+  "@mcpSignInProblemComputerLeft": {"description": "Why the sign-in failed: the app moved to another computer before it started."},
   "mcpSignInProblemOtherSignIn": "Another sign-in is running on your computer. Finish or cancel it, then try again.",
   "@mcpSignInProblemOtherSignIn": {"description": "Why the sign-in failed."},
   "mcpSignInProblemServerNotFound": "{agent}'s session has no server called {server}.",

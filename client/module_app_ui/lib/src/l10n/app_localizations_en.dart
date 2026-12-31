@@ -6042,6 +6042,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get mcpSignInProblemComputerLeft => 'Couldn\'t reach your computer. Try again.';
+
+  @override
   String get mcpSignInProblemOtherSignIn =>
       'Another sign-in is running on your computer. Finish or cancel it, then try again.';
 

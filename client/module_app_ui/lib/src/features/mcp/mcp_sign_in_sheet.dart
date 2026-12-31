@@ -497,6 +497,7 @@ class const _Outcome({
 String _problemMessage({required McpSignInProblem problem, required _Names names, required AppLocalizations loc}) =>
     switch (problem) {
       McpSignInProblem.sessionNotStarted => loc.mcpSignInProblemSessionNotStarted(names.agent),
+      McpSignInProblem.computerLeft => loc.mcpSignInProblemComputerLeft,
       McpSignInProblem.otherSignInRunning => loc.mcpSignInProblemOtherSignIn,
       McpSignInProblem.serverNotFound => loc.mcpSignInProblemServerNotFound(names.agent, names.server),
       McpSignInProblem.notSupported => loc.mcpSignInProblemNotSupported(names.harness, names.server),

@@ -110,6 +110,8 @@ class McpSignInCubit({
         emit(McpSignInSessionRefused(message: message));
       case McpSignInSessionNotStarted():
         emit(const McpSignInFailed(problem: McpSignInProblem.sessionNotStarted));
+      case McpSignInComputerLeft():
+        emit(const McpSignInFailed(problem: McpSignInProblem.computerLeft));
       case McpSignInTracking():
         _tracking = start;
         _observedAtStart = _authentication.currentState.observation;

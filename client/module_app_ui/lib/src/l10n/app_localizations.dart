@@ -10000,6 +10000,12 @@ abstract class AppLocalizations {
   /// **'{agent}\'s session didn\'t start on your computer.'**
   String mcpSignInProblemSessionNotStarted(String agent);
 
+  /// Why the sign-in failed: the app moved to another computer before it started.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your computer. Try again.'**
+  String get mcpSignInProblemComputerLeft;
+
   /// Why the sign-in failed.
   ///
   /// In en, this message translates to:
