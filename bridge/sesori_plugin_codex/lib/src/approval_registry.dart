@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show dropOnError;
@@ -620,7 +621,8 @@ class ApprovalRegistry({
   /// see what they are approving. The command goes in an indented Markdown
   /// code block so the client renders it verbatim, line breaks included, and
   /// its first line still summarises the request in single-line surfaces. A file
-  /// change shows its files the same way.
+  /// change shows its files the same way, and a request for more access what it
+  /// asks for.
   String _permissionDescriptionFor({required _PendingApproval entry}) {
     final reason = switch (entry.params["reason"]) {
       null => null,
@@ -631,6 +633,14 @@ class ApprovalRegistry({
       return [
         _changedFiles(params: entry.params),
         if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
+      ].join("\n\n");
+    }
+    if (entry.method == _permissionsRequestMethod) {
+      return [
+        _requestedAccess(requested: entry.params["permissions"]),
+        if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
+        // Matches the scopes that _permissionResponse answers with.
+        "This lasts until Codex finishes its answer. Always approve keeps it for this chat.",
       ].join("\n\n");
     }
     final command = entry.params["command"];
@@ -668,6 +678,67 @@ class ApprovalRegistry({
     if (files.isNotEmpty && files.length == changes?.length) return named;
     const unknown = "Codex didn't say which files it wants to change";
     return files.isEmpty ? unknown : "$unknown\n\nFiles it named:\n\n$named";
+  }
+
+  /// What an access request asks for: a sentence, then every folder and file as
+  /// a code block. An entry without a wording is shown as Codex sent it.
+  static String _requestedAccess({required Object? requested}) {
+    final (:network, :fileSystem) = switch (requested) {
+      final Map<String, dynamic> profile => (network: profile["network"], fileSystem: profile["fileSystem"]),
+      _ => (network: null, fileSystem: null),
+    };
+    final internet = network is Map<String, dynamic> && network["enabled"] == true;
+    final read = <String>[];
+    final write = <String>[];
+    final other = <String>[];
+    if (fileSystem is Map<String, dynamic>) {
+      // `read` and `write` repeat the plain paths of `entries`.
+      final entries = switch (fileSystem["entries"]) {
+        final List<dynamic> entries => entries,
+        _ => [
+          for (final access in const ["read", "write"])
+            if (fileSystem[access] case final List<dynamic> paths)
+              for (final path in paths)
+                {
+                  "path": {"type": "path", "path": path},
+                  "access": access,
+                },
+        ],
+      };
+      for (final entry in entries) {
+        switch (entry) {
+          case {"access": "read", "path": {"type": "path", "path": final String path}}:
+            read.add(path);
+          case {"access": "write", "path": {"type": "path", "path": final String path}}:
+            write.add(path);
+          default:
+            other.add(jsonEncode(entry));
+        }
+      }
+    }
+    String places({required List<String> paths}) =>
+        paths.length == 1 ? _markdownCodeSpan(text: _oneLine(text: paths.single)) : "${paths.length} places";
+    final wishes = [
+      if (internet) "access to the internet",
+      if (read.isNotEmpty) "to read ${places(paths: read)}",
+      if (write.isNotEmpty) "to write in ${places(paths: write)}",
+      if (other.isNotEmpty) "more access",
+    ];
+    if (wishes.isEmpty) return "Codex didn't say which access it wants";
+    final last = wishes.removeLast();
+    return [
+      "Codex wants ${wishes.isEmpty ? last : "${wishes.join(", ")} and $last"}",
+      if (read.isNotEmpty || write.isNotEmpty || other.isNotEmpty)
+        markdownCodeBlock(
+          text: [
+            if (internet) "Internet",
+            for (final path in read) "Read: ${_oneLine(text: path)}",
+            // Codex lets what it may write be read too.
+            for (final path in write) "Read and write: ${_oneLine(text: path)}",
+            ...other,
+          ].join("\n"),
+        ),
+    ].join("\n\n");
   }
 
   /// Wraps [text] in a Markdown code span whose backtick fence is longer than

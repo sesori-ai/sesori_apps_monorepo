@@ -98,6 +98,10 @@ reaches the backend so the turn continues.
   move as `old → new`, then Codex's reason; when Codex named no files it says
   "Codex didn't say which files it wants to change", and lists the ones it did
   name under "Files it named:". Failure signal: an internal method name on the card.
+- A Codex request for more access says what it wants (the internet, reading or
+  writing), lists every folder and file, and says how long Allow and Always
+  approve last. When Codex asked for nothing the card says "Codex didn't say which
+  access it wants". Failure signal: an internal method name on the card.
 - MCP typed form requests use one shared overlay on both shells. Numeric typing
   remains raw until submission; optional omission stays distinct from false, zero
   and empty text. Validation retains drafts and focus, while closing sends no reply.

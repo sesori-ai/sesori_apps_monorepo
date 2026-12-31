@@ -484,6 +484,90 @@ void main() {
 
     // --- v2 permissions escalation (decision-less; grants a profile) ---
 
+    test("a request for more access names all of it", () async {
+      const lasts = "This lasts until Codex finishes its answer. Always approve keeps it for this chat.";
+      Future<String> ask({required Map<String, Object?> permissions, required String? reason}) async {
+        requests.add(
+          CodexServerRequest(
+            id: 109,
+            method: "item/permissions/requestApproval",
+            params: {
+              "threadId": "t-1",
+              "turnId": "turn-1",
+              "itemId": "i-1",
+              "startedAtMs": 0,
+              "cwd": "/repo",
+              "permissions": permissions,
+              "reason": reason,
+            },
+          ),
+        );
+        await pump();
+        return (emitted.last as BridgeSsePermissionAsked).description;
+      }
+
+      Map<String, Object?> entry({required String access, required String path}) => {
+        "path": {"type": "path", "path": path},
+        "access": access,
+      };
+
+      const internet = {"enabled": true};
+      expect(
+        await ask(permissions: const {"network": internet, "fileSystem": null}, reason: "fetch *it*"),
+        "Codex wants access to the internet\n\nfetch \\*it\\*\n\n$lasts",
+      );
+      expect(
+        await ask(
+          permissions: {
+            "fileSystem": {
+              "write": ["/other_a_"],
+              "entries": [entry(access: "write", path: "/other_a_")],
+            },
+          },
+          reason: null,
+        ),
+        "Codex wants to write in `/other_a_`\n\n    Read and write: /other_a_\n\n$lasts",
+      );
+      // Without entries, the older fields count.
+      expect(
+        await ask(
+          permissions: const {
+            "network": internet,
+            "fileSystem": {
+              "read": ["/a", "/b\u202e"],
+              "write": ["/c"],
+            },
+          },
+          reason: null,
+        ),
+        "Codex wants access to the internet, to read 2 places and to write in `/c`\n\n"
+        "    Internet\n    Read: /a\n    Read: /b⟨U+202E⟩\n    Read and write: /c\n\n$lasts",
+      );
+      expect(
+        await ask(
+          permissions: const {
+            "fileSystem": {
+              "entries": [
+                {
+                  "path": {
+                    "type": "special",
+                    "value": {"kind": "root"},
+                  },
+                  "access": "write",
+                },
+              ],
+            },
+          },
+          reason: null,
+        ),
+        'Codex wants more access\n\n    {"path":{"type":"special","value":{"kind":"root"}},"access":"write"}\n\n$lasts',
+      );
+      expect(
+        await ask(permissions: const {"network": null, "fileSystem": null}, reason: null),
+        "Codex didn't say which access it wants\n\n$lasts",
+      );
+    });
+
     test(
       "item/permissions/requestApproval grants the requested profile on approve",
       () async {
