@@ -7,6 +7,10 @@ enum LoginFailedReason() {
   passwordRequired,
   appleIdTokenMissing,
 
+  /// The email and password belong to no account together.
+  emailPasswordMismatch,
+  tooManyTries,
+
   /// The request never got an answer from the sign-in server.
   serverUnreachable,
   unknown,

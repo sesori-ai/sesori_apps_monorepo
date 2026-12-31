@@ -157,6 +157,19 @@ void main() {
     expect(find.text("Please try again."), findsOneWidget);
   });
 
+  for (final (reason, message) in const [
+    (LoginFailedReason.emailPasswordMismatch, "That email and password don't match."),
+    (LoginFailedReason.tooManyTries, "Too many tries. Wait a minute and try again."),
+  ]) {
+    testWidgets("says ${reason.name} in its own words", (tester) async {
+      _stubState(cubit, LoginState.failed(reason: reason));
+      await pumpForm(tester);
+
+      expect(find.text("Sign-in failed"), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
   testWidgets("disables the fields while authenticating", (tester) async {
     _stubState(cubit, const LoginState.authenticating());
     await pumpForm(tester);

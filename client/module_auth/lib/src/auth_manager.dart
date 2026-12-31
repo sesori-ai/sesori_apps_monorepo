@@ -17,6 +17,7 @@ import "interfaces/oauth_flow_provider.dart";
 import "key_directory_service.dart";
 import "models/auth_login_result.dart";
 import "models/auth_state.dart";
+import "models/email_login_errors.dart";
 import "models/oauth_flow_errors.dart";
 import "models/oauth_handoff.dart";
 import "models/saved_oauth_flow.dart";
@@ -748,7 +749,10 @@ class AuthManager(
     ).timeout(_defaultRequestTimeout);
 
     if (response.statusCode == 401) {
-      throw Exception("Invalid email or password");
+      throw const EmailLoginMismatch();
+    }
+    if (response.statusCode == 429) {
+      throw const EmailLoginTooManyTries();
     }
     _ensureSuccess(response, context: "Email/password login failed");
 

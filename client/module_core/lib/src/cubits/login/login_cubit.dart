@@ -213,11 +213,12 @@ class LoginCubit({
     }
   }
 
-  /// Why a sign-in request failed: whether the server never answered, or
-  /// anything else.
+  /// Why a sign-in request failed, as far as the user can do something about it.
   LoginFailedReason _requestFailureReason({required Object error}) => switch (error) {
     // package:http wraps a lost connection, but not one lost during the TLS handshake.
     ClientException() || TlsException() || TimeoutException() => LoginFailedReason.serverUnreachable,
+    EmailLoginMismatch() => LoginFailedReason.emailPasswordMismatch,
+    EmailLoginTooManyTries() => LoginFailedReason.tooManyTries,
     _ => LoginFailedReason.unknown,
   };
 

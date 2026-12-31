@@ -22,6 +22,7 @@ export "src/interfaces/oauth_flow_provider.dart";
 export "src/models/auth_login_result.dart";
 export "src/models/auth_secret_key.dart";
 export "src/models/auth_state.dart";
+export "src/models/email_login_errors.dart";
 export "src/models/oauth_flow_errors.dart";
 export "src/models/oauth_handoff.dart";
 export "src/models/saved_oauth_flow.dart";
