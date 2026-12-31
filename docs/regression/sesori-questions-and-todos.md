@@ -76,7 +76,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   Questions, To-dos, Approvals, Bug reports), agent (Everyone, Sesori, then the agents the loaded items name) and
   priority (All, Urgent, High, Normal, Whenever), one each: a sheet on the phone, a popover on desktop. Nothing changes
   until its button, which says how many items of the list shown are left ("Show 4 items", or "Show items" while Done has
-  older ones to load); closing it any other way keeps the filter as it was, and Clear there only resets the choices.
+  older ones to load); closing it any other way keeps the filter as it was. Clear there only resets the
+  choices and leaves it open; it is grey and off until something is chosen, then full strength, one fading into the other.
 - The choices narrow all four lists together, and their counts, but never the badge. An item without an agent is
   Sesori's, and a bug report counts as Normal, as its row shows no priority. The button then has a blue number, and a
   row of chips grows in under the filters: a tap on one removes that choice, Clear removes all. An agent whose items are

@@ -193,13 +193,21 @@ class _FilterChoicesState() extends State<_FilterChoices> {
     );
 
     final size = widget.dense ? PregoButtonsSolidSize.sm : PregoButtonsSolidSize.lg;
-    final clear = PregoButtonsSolid(
+    final canClear = _chosen.activeCount > 0;
+    final clear = AnimatedSwitcher(
       key: const Key("sesori-inbox-item-filter-reset"),
-      label: loc.sesoriInboxItemFilterClear,
-      hierarchy: PregoButtonsSolidHierarchy.tertiary,
-      size: size,
-      fullWidth: true,
-      onPressed: () => setState(() => _chosen = InboxItemFilter.none),
+      duration: _duration(context: context),
+      layoutBuilder: (current, previous) => Stack(fit: StackFit.passthrough, children: [...previous, ?current]),
+      child: PregoButtonsSolid(
+        key: ValueKey(canClear),
+        label: loc.sesoriInboxItemFilterClear,
+        // Its own grey looks the same as when it is off.
+        labelColor: prego.colors.textPrimary,
+        hierarchy: PregoButtonsSolidHierarchy.tertiary,
+        size: size,
+        fullWidth: true,
+        onPressed: canClear ? () => setState(() => _chosen = InboxItemFilter.none) : null,
+      ),
     );
     final show = PregoButtonsSolid(
       key: const Key("sesori-inbox-item-filter-show"),
@@ -209,6 +217,7 @@ class _FilterChoicesState() extends State<_FilterChoices> {
       hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
       size: size,
       fullWidth: true,
+      labelWraps: true,
       onPressed: () {
         context.read<InboxCubit>().filterItems(itemFilter: _chosen);
         widget.onDone();
@@ -247,22 +256,8 @@ class _FilterChoicesState() extends State<_FilterChoices> {
           chosen: _chosen.priority,
           choose: (priority) => _chosen.copyWith(priority: priority),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            // Room for "Show 120 items" at each size, grown as the labels are.
-            const labelSize = 16.0;
-            final growth = MediaQuery.textScalerOf(context).scale(labelSize) / labelSize;
-            if (constraints.maxWidth >= (widget.dense ? 254 : 313) * growth) {
-              return PregoSheetActions(secondary: clear, primary: show);
-            }
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: PregoSpacing.md,
-              children: [show, clear],
-            );
-          },
-        ),
+        // Room for "Show 120 items" at each size.
+        PregoSheetActions(secondary: clear, primary: show, minWidthForRow: widget.dense ? 254 : 313),
       ],
     );
   }
