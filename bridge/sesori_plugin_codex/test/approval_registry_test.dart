@@ -151,7 +151,7 @@ void main() {
         final event = emitted.single as BridgeSsePermissionAsked;
         expect(event.tool, equals("patch"));
         expect(event.sessionID, equals("t-2"));
-        expect(event.description, equals("write foo.dart"));
+        expect(event.description, equals("    write foo.dart"));
       },
     );
 
@@ -719,7 +719,7 @@ void main() {
 
         final asked = emitted.single as BridgeSsePermissionAsked;
         expect(asked.sessionID, equals("t-3"));
-        expect(asked.description, equals("Allow Calendar to create an event?"));
+        expect(asked.description, equals("    Allow Calendar to create an event?"));
         expect(asked.allowAlways, isTrue);
         expect(registry.pendingPermissionsForSession(sessionId: "t-3"), hasLength(1));
         expect(registry.pendingPermissionsForSession(sessionId: "t-3").single.allowAlways, isTrue);

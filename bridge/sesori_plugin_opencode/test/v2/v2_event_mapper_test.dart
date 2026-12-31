@@ -446,7 +446,7 @@ void main() {
                 )
                 .single
             as BridgeSsePermissionAsked;
-    expect(permission.description, "Approve fixture");
+    expect(permission.description, "    Approve fixture");
     expect(permission.allowAlways, isTrue);
     expect(permission.sessionID, "child");
     expect(permission.displaySessionId, "root");

@@ -171,7 +171,7 @@ class SseEventMapper({final AssistantMessageMapper _assistantMessageMapper = con
         sessionID: sessionID,
         displaySessionId: displaySessionId,
         tool: permission,
-        description: patterns.join(", "),
+        description: markdownCodeBlock(text: patterns.join(", ")),
         allowAlways: true,
       ),
       SsePermissionReplied(:final requestID, :final sessionID, :final reply) => BridgeSsePermissionReplied(

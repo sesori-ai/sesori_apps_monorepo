@@ -59,7 +59,12 @@ reaches the backend so the turn continues.
   copyable Markdown description, then full-width stacked **Allow**, optional
   **Always approve**, and **Don’t allow** actions. **Allow** means once only.
   Code blocks in the description wrap rather than side-scroll, so no part of
-  an approved command sits off-screen. A Codex command approval shows the
+  an approved command sits off-screen. What a harness asks to run or change is
+  such a block (OpenCode, Codex, Antigravity and the ACP harnesses), so it shows
+  character for character and never as formatting. Hidden characters, such as
+  zero-width and text direction marks, are written out as `⟨U+202E⟩`. Failure
+  signal: `*`, `_` or a backtick missing from a command. The needs-you card shows
+  the first line and ends in "…" when more follows. A Codex command approval shows the
   exact command verbatim in such a block, then its working directory when
   sent, then Codex's reason; the needs-you card and push lead with the command's
   first line. The push body is plain text, without code-block indentation,

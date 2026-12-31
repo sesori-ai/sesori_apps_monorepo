@@ -312,9 +312,10 @@ class AcpApprovalRegistry({
 
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
+    final subject = _str(toolCall["title"]) ?? _str(toolCall["toolCallId"]);
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: _str(toolCall["title"]) ?? _str(toolCall["toolCallId"]) ?? "permission requested",
+      description: subject == null ? "permission requested" : markdownCodeBlock(text: subject),
     );
   }
 

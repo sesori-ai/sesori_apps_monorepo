@@ -607,11 +607,13 @@ class ApprovalRegistry({
     };
     final command = entry.params["command"];
     if (command is! String || command.trim().isEmpty) {
-      return reason ?? _descriptionFallback(method: entry.method, params: entry.params);
+      return markdownCodeBlock(
+        text: reason ?? _descriptionFallback(method: entry.method, params: entry.params),
+      );
     }
     final cwd = entry.params["cwd"];
     return [
-      command.split("\n").map((line) => "    $line").join("\n"),
+      markdownCodeBlock(text: command),
       if (cwd is String && cwd.isNotEmpty) "Working directory: ${_markdownCodeSpan(text: cwd)}",
       if (reason != null && reason.isNotEmpty) reason,
     ].join("\n\n");

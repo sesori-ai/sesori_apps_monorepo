@@ -173,19 +173,22 @@ class const V2ModelMapper({required final String _pluginId}) {
     source: PluginCommandSource.skill,
   );
 
-  PluginPendingPermission mapPermission({required PermissionRequest permission, required String? displaySessionId}) =>
-      PluginPendingPermission(
-        id: permission.id,
-        sessionID: permission.sessionID,
-        displaySessionId: displaySessionId,
-        tool: permission.action,
-        description:
-            permission.message ?? (permission.resources.isEmpty ? permission.action : permission.resources.join(", ")),
-        // OpenCode answers "always" as "once" when the request has nothing to
-        // save (no savable site, or a managed save policy cleared `save`), and
-        // its Desktop app hides the option then; mirror that.
-        allowAlways: permission.save?.isNotEmpty ?? false,
-      );
+  PluginPendingPermission mapPermission({
+    required PermissionRequest permission,
+    required String? displaySessionId,
+  }) => PluginPendingPermission(
+    id: permission.id,
+    sessionID: permission.sessionID,
+    displaySessionId: displaySessionId,
+    tool: permission.action,
+    description: markdownCodeBlock(
+      text: permission.message ?? (permission.resources.isEmpty ? permission.action : permission.resources.join(", ")),
+    ),
+    // OpenCode answers "always" as "once" when the request has nothing to
+    // save (no savable site, or a managed save policy cleared `save`), and
+    // its Desktop app hides the option then; mirror that.
+    allowAlways: permission.save?.isNotEmpty ?? false,
+  );
 
   /// Shared field ordering for display and the future answer mapper. Conditions
   /// remain a native-only capability; hidden/external fields are not rendered.

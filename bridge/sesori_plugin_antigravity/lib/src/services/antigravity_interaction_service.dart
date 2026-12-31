@@ -96,7 +96,7 @@ class AntigravityInteractionService({
         AntigravityPermissionToolKind.fetch ||
         AntigravityPermissionToolKind.other => kind.name,
       },
-      description: input.toolCall.title,
+      description: markdownCodeBlock(text: input.toolCall.title),
       allowOptionId: allows.single.optionId,
       rejectOptionId: rejects.singleOrNull?.optionId,
     );

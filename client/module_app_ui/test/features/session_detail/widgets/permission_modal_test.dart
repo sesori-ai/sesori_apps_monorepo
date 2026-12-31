@@ -252,6 +252,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("shows a command block character for character", (tester) async {
+    const command =
+        "echo *a* _b_ `c` ~~d~~ [x](y) <b> &amp; \\* https://example.com\n"
+        "```\n"
+        "\n"
+        "# e\n"
+        "\tif | f |⟨U+202E⟩\n"
+        "~~~";
+    final router = _createRouter(
+      permission: _permission.copyWith(description: command.split("\n").map((line) => "    $line").join("\n")),
+      capture: _ReplyCapture(),
+    );
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+
+    expect(find.byWidgetPredicate((widget) => widget is SelectableText && widget.data == command), findsOneWidget);
+  });
+
   testWidgets("tints a diff block's removed and added lines, and their changed words more strongly", (tester) async {
     final router = _createRouter(
       permission: _permission.copyWith(
