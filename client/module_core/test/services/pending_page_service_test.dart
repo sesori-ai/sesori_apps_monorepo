@@ -234,16 +234,29 @@ void main() {
   });
 
   test("a confirmed dismiss rejects under the page's own session and reports it", () async {
-    when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(null));
-    await service.dismiss(page: page);
+    when(
+      () => repository.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: page.id,
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(null));
+    await service.dismiss(computer: const OnlyComputer(bridgeId: null), page: page);
     expect(reported().single.parameters, {"outcome": "dismissed", "question_count": "2_5", "has_images": "true"});
   });
 
   test("a failed dismiss throws and reports nothing", () async {
-    when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
-    await expectLater(service.dismiss(page: page), throwsA(isA<ApiError>()));
+    when(
+      () => repository.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: page.id,
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    await expectLater(
+      service.dismiss(computer: const OnlyComputer(bridgeId: null), page: page),
+      throwsA(isA<ApiError>()),
+    );
     expectNothingReported();
   });
 

@@ -30,6 +30,18 @@ const _todo = SesoriInboxTodo(
   result: null,
 );
 
+SesoriInbox _inboxWith({required List<SesoriInboxTodo> todos}) => SesoriInbox(
+  pages: const [],
+  todos: todos,
+  settledPageCount: 0,
+  settledTodoCount: 0,
+  olderPages: null,
+  olderTodos: null,
+  unread: todos.length,
+  handedOverPages: null,
+  handedOverTodos: null,
+);
+
 /// What is on screen can still be acted on while the app moves to another
 /// computer: it reaches its own computer or none.
 void main() {
@@ -44,25 +56,13 @@ void main() {
 
   group("To-dos", () {
     late InboxCubit inbox;
+    late BehaviorSubject<SesoriComputerState> shown;
     late TodoNoteDraftRepository notes;
 
     setUp(() async {
-      computers.answers["GET /inbox"] = () => (
-        status: 200,
-        body: const SesoriInbox(
-          pages: [],
-          todos: [_todo],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
-          unread: 1,
-          handedOverPages: null,
-          handedOverTodos: null,
-        ).toJson(),
-      );
+      computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: const [_todo]).toJson());
       final profiles = MockSesoriProfileService();
-      final shown = BehaviorSubject<SesoriComputerState>.seeded(
+      shown = BehaviorSubject<SesoriComputerState>.seeded(
         const SesoriComputerState.ready(
           bridgeId: "a",
           sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
@@ -111,6 +111,25 @@ void main() {
       ("read", () => inbox.markTodoRead(todoId: "dns")),
     ]) {
       test("$name is not sent to another computer, and the note stays", () async {
+        await act();
+        await pumpEventQueue();
+
+        expect(computers.changes, {"a": isEmpty, "b": isEmpty});
+        expect(notes.get(todoId: "dns"), "done it");
+      });
+
+      test("$name is not sent there once its lists show either", () async {
+        computers.answers["GET /inbox"] = () => (status: 200, body: _inboxWith(todos: const []).toJson());
+        shown.add(
+          const SesoriComputerState.ready(
+            bridgeId: "b",
+            sesori: SesoriState(profiles: [mainProfile], eligibleHarnesses: []),
+            openProfile: mainProfile,
+          ),
+        );
+        await pumpEventQueue();
+        expect(inbox.state, isA<InboxLoaded>().having((state) => state.openTodos, "To-dos", isEmpty));
+
         await act();
         await pumpEventQueue();
 

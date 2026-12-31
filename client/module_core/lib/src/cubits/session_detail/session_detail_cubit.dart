@@ -2789,7 +2789,11 @@ class SessionDetailCubit(
     if (_unsettledRemovals.containsKey(promptId) || !_cancellingBridgePromptIds.add(promptId)) return;
     _showRemovingBridgePrompts();
     try {
-      final result = await _sessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: promptId);
+      final result = await _sessionRepository.cancelQueuedPrompt(
+        computer: computer,
+        sessionId: _sessionId,
+        promptId: promptId,
+      );
       if (isClosed) return;
       if (result case ErrorResponse(:final error)) {
         logw("Queued prompt cancellation was not confirmed for $_sessionId/$promptId", error);
@@ -4408,7 +4412,7 @@ class SessionDetailCubit(
   Future<QueuedPromptTakeBack> _removeFromBridgeQueue({required RestoredSubmission copy}) {
     _cancellingBridgePromptIds.add(copy.submission.promptId);
     _showRemovingBridgePrompts();
-    return _takeBackService.takeBack(sessionId: _sessionId, copy: copy);
+    return _takeBackService.takeBack(computer: computer, sessionId: _sessionId, copy: copy);
   }
 
   /// Keeps [copy], whose prompt the bridge may have removed, as this app's own
@@ -5048,7 +5052,12 @@ class SessionDetailCubit(
       archivedAction: "reply to a question",
       failureAction: "reply to question",
       resolve: _onQuestionResolved,
-      submit: () => _sessionRepository.replyToQuestion(requestId: requestId, sessionId: sessionId, answers: answers),
+      submit: () => _sessionRepository.replyToQuestion(
+        computer: computer,
+        requestId: requestId,
+        sessionId: sessionId,
+        answers: answers,
+      ),
       reportSuccess: () {
         if (reportQuestionOutcome) _reportProductEvent(event: const ProductAnalyticsEvent.sessionQuestionAnswered());
       },
@@ -5072,7 +5081,8 @@ class SessionDetailCubit(
       archivedAction: "reject a question",
       failureAction: "reject question",
       resolve: _onQuestionResolved,
-      submit: () => _sessionRepository.rejectQuestion(requestId: requestId, sessionId: ownerSessionId),
+      submit: () =>
+          _sessionRepository.rejectQuestion(computer: computer, requestId: requestId, sessionId: ownerSessionId),
       reportSuccess: () {
         if (reportQuestionOutcome) _reportProductEvent(event: const ProductAnalyticsEvent.sessionQuestionRejected());
       },
@@ -5090,7 +5100,12 @@ class SessionDetailCubit(
     archivedAction: "reply to a permission",
     failureAction: "reply to permission",
     resolve: _onPermissionResolved,
-    submit: () => _permissionRepository.replyToPermission(requestId: requestId, sessionId: sessionId, reply: reply),
+    submit: () => _permissionRepository.replyToPermission(
+      computer: computer,
+      requestId: requestId,
+      sessionId: sessionId,
+      reply: reply,
+    ),
     reportSuccess: () => _reportProductEvent(
       event: ProductAnalyticsEvent.sessionPermissionAnswered(decision: _analyticsPermissionDecision(reply: reply)),
     ),
@@ -5108,6 +5123,7 @@ class SessionDetailCubit(
   }) async {
     if (_refuseWhenInteractionBlocked(action: archivedAction)) return false;
     if (checkArchived && _refuseWhenArchived(action: archivedAction)) return false;
+    final asked = state;
     resolve(requestId);
     final notificationCanceller = _notificationCanceller;
     if (notificationCanceller != null) {
@@ -5123,9 +5139,29 @@ class SessionDetailCubit(
       // A sub-agent's request belongs to the turn of the session on screen;
       // sub-agent sessions never hold points, so the failure counts here.
       unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
+      _putBackRequest(requestId: requestId, asked: asked);
       await _loadMessages(isReload: true);
       return false;
     }
+  }
+
+  /// Shows [requestId] again as it was [asked], for a reply that failed: the
+  /// reload can fail too, as it does on another computer than the chat's.
+  void _putBackRequest({required String requestId, required SessionDetailState asked}) {
+    final current = state;
+    if (isClosed || current is! SessionDetailLoaded || asked is! SessionDetailLoaded) return;
+    emit(
+      current.copyWith(
+        pendingQuestions: [
+          ...asked.pendingQuestions.where((question) => question.id == requestId),
+          ...current.pendingQuestions.where((question) => question.id != requestId),
+        ],
+        pendingPermissions: [
+          ...asked.pendingPermissions.where((permission) => permission.requestID == requestId),
+          ...current.pendingPermissions.where((permission) => permission.requestID != requestId),
+        ],
+      ),
+    );
   }
 
   AnalyticsPermissionDecision _analyticsPermissionDecision({required PermissionReply reply}) => switch (reply) {

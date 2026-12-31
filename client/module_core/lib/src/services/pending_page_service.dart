@@ -62,8 +62,8 @@ class PendingPageService({
 
   /// Dismisses through the question pipeline's reject, which the bridge
   /// settles as a dismissed page. Throws the [ApiError] when the request fails.
-  Future<void> dismiss({required PendingPage page}) async {
-    switch (await _repository.rejectQuestion(requestId: page.id, sessionId: page.sessionId)) {
+  Future<void> dismiss({required OnlyComputer computer, required PendingPage page}) async {
+    switch (await _repository.rejectQuestion(computer: computer, requestId: page.id, sessionId: page.sessionId)) {
       case SuccessResponse():
         _report(outcome: AnalyticsQuestionPageOutcome.dismissed, page: page);
       case ErrorResponse(:final error):

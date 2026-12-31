@@ -1,6 +1,7 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/permission_api.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/repositories/permission_repository.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -11,7 +12,10 @@ void main() {
   late _MockPermissionApi api;
   late PermissionRepository repository;
 
-  setUpAll(() => registerFallbackValue(PermissionReply.once));
+  setUpAll(() {
+    registerFallbackValue(PermissionReply.once);
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
+  });
 
   setUp(() {
     api = _MockPermissionApi();
@@ -20,14 +24,19 @@ void main() {
 
   void stubReply(ApiResponse<void> response) => when(
     () => api.replyToPermission(
+      computer: any(named: "computer"),
       requestId: any(named: "requestId"),
       sessionId: any(named: "sessionId"),
       reply: any(named: "reply"),
     ),
   ).thenAnswer((_) async => response);
 
-  Future<ApiResponse<void>> reply() =>
-      repository.replyToPermission(requestId: "perm-1", sessionId: "session-1", reply: PermissionReply.once);
+  Future<ApiResponse<void>> reply() => repository.replyToPermission(
+    computer: const OnlyComputer(bridgeId: null),
+    requestId: "perm-1",
+    sessionId: "session-1",
+    reply: PermissionReply.once,
+  );
 
   test("a 409 is an answered request the bridge could not apply, not a failure", () async {
     stubReply(

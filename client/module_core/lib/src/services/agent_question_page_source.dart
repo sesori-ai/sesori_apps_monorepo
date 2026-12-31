@@ -130,7 +130,7 @@ class AgentQuestionPageSource({
 
   @override
   Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
-    await _service.dismiss(page: page);
+    await _service.dismiss(computer: computer, page: page);
     return const PageSubmitResult.accepted();
   }
 }

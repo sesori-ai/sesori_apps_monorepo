@@ -3034,8 +3034,13 @@ void main() {
     });
 
     test("confirmed cancellation removes the entry without a failure notice", () async {
-      when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-          .thenAnswer((_) async => ApiResponse.success(null));
+      when(
+        () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          promptId: "prm_1",
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(null));
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
       final notices = <SessionDetailNotice>[];
       final subscription = cubit.noticeStream.listen(notices.add);
@@ -3051,8 +3056,13 @@ void main() {
       test("Remove shows at once, and an unconfirmed one brings a ${waiting.name} message back", () async {
         final prompt = _queuedPrompt.copyWith(dispatchState: waiting);
         final response = Completer<ApiResponse<void>>();
-        when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-            .thenAnswer((_) => response.future);
+        when(
+          () => mockSessionRepository.cancelQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).thenAnswer((_) => response.future);
         final cubit = await createLoadedCubit(snapshotQueue: [prompt]);
         final notices = <SessionDetailNotice>[];
         final subscription = cubit.noticeStream.listen(notices.add);
@@ -3093,7 +3103,13 @@ void main() {
     test("repeated cancellation taps share one request without a false warning", () async {
       final response = Completer<ApiResponse<void>>();
       var requests = 0;
-      when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1")).thenAnswer((_) {
+      when(
+        () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          promptId: "prm_1",
+        ),
+      ).thenAnswer((_) {
         requests++;
         return requests == 1
             ? response.future
@@ -3115,8 +3131,13 @@ void main() {
 
     for (final removed in [false, true]) {
       test("refused cancellation follows a later ${removed ? 'removal' : 'dispatch'} queue event", () async {
-        when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-            .thenAnswer((_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)));
+        when(
+          () => mockSessionRepository.cancelQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)));
         final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
         await cubit.cancelBridgeQueuedPrompt(promptId: "prm_1");
         expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, const [_queuedPrompt]);
@@ -3134,15 +3155,32 @@ void main() {
 
     test("cancellation can be retried after a thrown repository failure", () async {
       final error = StateError("repository failure");
-      when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1")).thenThrow(error);
+      when(
+        () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          promptId: "prm_1",
+        ),
+      ).thenThrow(error);
       final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
       await expectLater(cubit.cancelBridgeQueuedPrompt(promptId: "prm_1"), throwsA(same(error)));
       expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, const [_queuedPrompt]);
-      when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-          .thenAnswer((_) async => ApiResponse.success(null));
+      when(
+        () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          promptId: "prm_1",
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(null));
       await cubit.cancelBridgeQueuedPrompt(promptId: "prm_1");
       expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, isEmpty);
-      verify(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1")).called(2);
+      verify(
+        () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
+          sessionId: _sessionId,
+          promptId: "prm_1",
+        ),
+      ).called(2);
     });
 
     test("failed cancellation preserves the row, reports failure, and allows retry", () async {
@@ -3151,8 +3189,13 @@ void main() {
         ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null),
         ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null),
       ]) {
-        when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-            .thenAnswer((_) async => ApiResponse.error(error));
+        when(
+          () => mockSessionRepository.cancelQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).thenAnswer((_) async => ApiResponse.error(error));
         final cubit = await createLoadedCubit(snapshotQueue: const [_queuedPrompt]);
         final notices = <SessionDetailNotice>[];
         final subscription = cubit.noticeStream.listen(notices.add);
@@ -3162,8 +3205,13 @@ void main() {
         expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, const [_queuedPrompt]);
         expect(notices.single, isA<SessionDetailQueueCancellationFailed>());
         verifyNever(() => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId));
-        when(() => mockSessionRepository.cancelQueuedPrompt(sessionId: _sessionId, promptId: "prm_1"))
-            .thenAnswer((_) async => ApiResponse.success(null));
+        when(
+          () => mockSessionRepository.cancelQueuedPrompt(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+            promptId: "prm_1",
+          ),
+        ).thenAnswer((_) async => ApiResponse.success(null));
         await cubit.cancelBridgeQueuedPrompt(promptId: "prm_1");
         expect((cubit.state as SessionDetailLoaded).bridgeQueuedPrompts, isEmpty);
       }
@@ -3300,6 +3348,7 @@ void main() {
       ).thenAnswer((_) => sendCompleter.future);
       when(
         () => mockSessionRepository.cancelQueuedPrompt(
+          computer: any(named: "computer"),
           sessionId: _sessionId,
           promptId: any(named: "promptId"),
         ),

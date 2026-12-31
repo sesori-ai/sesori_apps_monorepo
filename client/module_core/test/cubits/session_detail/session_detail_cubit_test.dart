@@ -132,6 +132,7 @@ void main() {
 
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -1151,7 +1152,13 @@ void main() {
           cubit.removeShownFailedSend();
           expect(_failedOf(state: cubit.state as SessionDetailLoaded), isNull);
           await cubit.cancelBridgeQueuedPrompt(promptId: "remote-prompt");
-          verifyNever(() => mockSessionRepository.cancelQueuedPrompt(sessionId: sessionId, promptId: "remote-prompt"));
+          verifyNever(
+            () => mockSessionRepository.cancelQueuedPrompt(
+              computer: any(named: "computer"),
+              sessionId: sessionId,
+              promptId: "remote-prompt",
+            ),
+          );
         }
         clearInteractions(mockSessionRepository);
         clearInteractions(mockPermissionRepository);
@@ -1179,6 +1186,7 @@ void main() {
         );
         verifyNever(
           () => mockPermissionRepository.replyToPermission(
+            computer: any(named: "computer"),
             requestId: any(named: "requestId"),
             sessionId: any(named: "sessionId"),
             reply: any(named: "reply"),
@@ -1187,6 +1195,7 @@ void main() {
         expect(await cubit.rejectQuestion("question"), isFalse);
         verifyNever(
           () => mockSessionRepository.rejectQuestion(
+            computer: any(named: "computer"),
             requestId: any(named: "requestId"),
             sessionId: any(named: "sessionId"),
           ),
@@ -3190,6 +3199,7 @@ void main() {
       verify: (_) {
         verify(
           () => mockSourceRepository.replyToQuestion(
+            computer: any(named: "computer"),
             requestId: "question-1",
             sessionId: sessionId,
             answers: const [
@@ -3221,7 +3231,13 @@ void main() {
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions, "pendingQuestions", isEmpty),
       ],
       verify: (_) {
-        verify(() => mockSourceRepository.rejectQuestion(requestId: "question-1", sessionId: sessionId)).called(1);
+        verify(
+          () => mockSourceRepository.rejectQuestion(
+            computer: any(named: "computer"),
+            requestId: "question-1",
+            sessionId: sessionId,
+          ),
+        ).called(1);
         verify(
           () => mockNotificationCanceller.cancelForSession(sessionId: sessionId),
         ).called(1);
@@ -5468,6 +5484,7 @@ void _stubAllDefaults(
   ).thenAnswer((_) async => ApiResponse.success(false));
   when(
     () => sourceRepository.replyToQuestion(
+      computer: any(named: "computer"),
       requestId: any(named: "requestId"),
       sessionId: any(named: "sessionId"),
       answers: any(named: "answers"),
@@ -5475,6 +5492,7 @@ void _stubAllDefaults(
   ).thenAnswer((_) async => ApiResponse<void>.success(null));
   when(
     () => sourceRepository.rejectQuestion(
+      computer: any(named: "computer"),
       requestId: any(named: "requestId"),
       sessionId: any(named: "sessionId"),
     ),

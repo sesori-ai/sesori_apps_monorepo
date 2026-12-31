@@ -1,6 +1,7 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
+import "../capabilities/server_connection/request_computer.dart";
 import "../foundation/models/composer/restored_submission.dart";
 import "../logging/logging.dart";
 import "../repositories/composer_draft_repository.dart";
@@ -30,9 +31,13 @@ class QueuedPromptTakeBackService({
 }) {
   /// Asks the bridge to drop [copy]'s prompt, and keeps [copy] on the device
   /// unless the answer is clear.
-  Future<QueuedPromptTakeBack> takeBack({required String sessionId, required RestoredSubmission copy}) async {
+  Future<QueuedPromptTakeBack> takeBack({
+    required OnlyComputer computer,
+    required String sessionId,
+    required RestoredSubmission copy,
+  }) async {
     final promptId = copy.submission.promptId;
-    switch (await _sessionRepository.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId)) {
+    switch (await _sessionRepository.cancelQueuedPrompt(computer: computer, sessionId: sessionId, promptId: promptId)) {
       case SuccessResponse():
         return QueuedPromptTakeBack.removed;
       case ErrorResponse(error: NonSuccessCodeError(errorCode: 404)):
