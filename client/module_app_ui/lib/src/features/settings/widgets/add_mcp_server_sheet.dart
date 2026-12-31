@@ -302,7 +302,16 @@ _Problem _problemOf({required AppLocalizations loc, required AddMcpServerFailure
       AddedMcpServerProblem.serverError ||
       AddedMcpServerProblem.tooLarge ||
       AddedMcpServerProblem.compressed => _Part.address,
-      AddedMcpServerProblem.cancelled || AddedMcpServerProblem.unknown => _Part.wholeSheet,
+      AddedMcpServerProblem.cancelled ||
+      AddedMcpServerProblem.browserSignInUnavailable ||
+      AddedMcpServerProblem.signInAddressRefused ||
+      AddedMcpServerProblem.signInDeclined ||
+      AddedMcpServerProblem.signInExpired ||
+      AddedMcpServerProblem.signInReturnRefused ||
+      AddedMcpServerProblem.signInRefused ||
+      AddedMcpServerProblem.signInTooLong ||
+      AddedMcpServerProblem.serverChanged ||
+      AddedMcpServerProblem.unknown => _Part.wholeSheet,
     },
     text: addedMcpServerProblemText(loc: loc, problem: problem, name: name),
   ),

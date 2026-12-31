@@ -29,6 +29,15 @@ String addedMcpServerProblemText({
   AddedMcpServerProblem.tooLarge => loc.settingsMcpServersTooLarge,
   AddedMcpServerProblem.compressed => loc.settingsMcpServersCompressed,
   AddedMcpServerProblem.cancelled => loc.settingsMcpServersStopped,
+  // Only a sign-in in the browser answers these, which the app has not yet.
+  AddedMcpServerProblem.browserSignInUnavailable ||
+  AddedMcpServerProblem.signInAddressRefused ||
+  AddedMcpServerProblem.signInDeclined ||
+  AddedMcpServerProblem.signInExpired ||
+  AddedMcpServerProblem.signInReturnRefused ||
+  AddedMcpServerProblem.signInRefused ||
+  AddedMcpServerProblem.signInTooLong ||
+  AddedMcpServerProblem.serverChanged ||
   AddedMcpServerProblem.unknown => loc.settingsMcpServersNotAdded,
 };
 

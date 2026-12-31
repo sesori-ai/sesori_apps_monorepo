@@ -50,7 +50,9 @@ _SetupRequest? _setupRequest({required SesoriInboxApproval approval}) {
 ({String address, bool hasKey})? _webConnection({required McpServerSetupConnection connection}) => switch (connection) {
   McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.key) => (address: address, hasKey: true),
   McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.none) => (address: address, hasKey: false),
-  McpServerSetupWeb(signIn: AddedMcpServerSignIn.unknown) || McpServerSetupConnectionUnknown() => null,
+  // This app can't sign in in the browser yet.
+  McpServerSetupWeb(signIn: AddedMcpServerSignIn.browser || AddedMcpServerSignIn.unknown) ||
+  McpServerSetupConnectionUnknown() => null,
 };
 
 /// The host of [address], with its port when it names one.
@@ -474,6 +476,14 @@ String _setupProblemText({
             AddedMcpServerProblem.tooLarge ||
             AddedMcpServerProblem.compressed ||
             AddedMcpServerProblem.cancelled ||
+            AddedMcpServerProblem.browserSignInUnavailable ||
+            AddedMcpServerProblem.signInAddressRefused ||
+            AddedMcpServerProblem.signInDeclined ||
+            AddedMcpServerProblem.signInExpired ||
+            AddedMcpServerProblem.signInReturnRefused ||
+            AddedMcpServerProblem.signInRefused ||
+            AddedMcpServerProblem.signInTooLong ||
+            AddedMcpServerProblem.serverChanged ||
             AddedMcpServerProblem.unknown:
           final text = addedMcpServerProblemText(loc: loc, problem: problem, name: name);
           return isChange ? loc.sesoriSetupOldAddressStays(text) : text;

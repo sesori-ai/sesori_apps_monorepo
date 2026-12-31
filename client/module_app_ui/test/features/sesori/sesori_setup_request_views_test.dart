@@ -57,6 +57,7 @@ SesoriInboxTodo _setup({
   snoozedUntil: null,
   handedOverAt: null,
   returnedAt: null,
+  notificationId: null,
   result: null,
 );
 
@@ -546,6 +547,15 @@ void main() {
   for (final (name, todo) in [
     ("connection", _setup(connection: const McpServerSetupConnection.unknown())),
     ("access", _setup(access: const McpServerSetupAccess.unknown())),
+    (
+      "sign-in",
+      _setup(
+        connection: const McpServerSetupConnection.web(
+          address: "https://mcp.typefully.com/mcp",
+          signIn: AddedMcpServerSignIn.browser,
+        ),
+      ),
+    ),
   ]) {
     testWidgets("a request with an unknown $name can't be answered here", (tester) async {
       await pumpInbox(tester, todo: todo);
