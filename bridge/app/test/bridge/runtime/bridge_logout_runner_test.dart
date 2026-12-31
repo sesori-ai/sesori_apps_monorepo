@@ -9,6 +9,7 @@ import 'package:sesori_bridge/src/server/repositories/bridge_instance_repository
 import 'package:sesori_bridge/src/server/repositories/terminal_prompt_repository.dart';
 import 'package:sesori_bridge/src/server/services/bridge_instance_service.dart';
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart';
+import 'package:sesori_shared/sesori_shared.dart' show OtherBridgesExitCode;
 import 'package:test/test.dart';
 
 void main() {
@@ -249,6 +250,10 @@ class _FakeBridgeInstanceRepository() implements BridgeInstanceRepository {
 class _FakeBridgeInstanceService() implements BridgeInstanceService {
   List<ProcessIdentity> terminatedBridges = <ProcessIdentity>[];
   final List<List<ProcessIdentity>> terminateRequests = <List<ProcessIdentity>>[];
+
+  @override
+  Future<OtherBridgesExitCode> checkOtherBridges({required int currentPid, required bool end}) async =>
+      throw UnimplementedError('not used here');
 
   @override
   Future<BridgeInstanceResolution> enforceSingleLiveBridge({required int currentPid}) async {

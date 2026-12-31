@@ -58,7 +58,7 @@ import 'package:sesori_bridge/src/updater/updater_composition.dart';
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart';
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart'
     show BridgePluginDescriptor, Console, Log, LogLevel, PluginConfig, PluginConfigException, ProcessUser, ServerClock;
-import 'package:sesori_shared/sesori_shared.dart' show BridgeKind;
+import 'package:sesori_shared/sesori_shared.dart' show BridgeKind, otherBridgesCommand, otherBridgesEndFlag;
 
 const String _defaultRelayURL = 'wss://relay.sesori.com';
 const String _defaultAuthURL = 'https://api.sesori.com';
@@ -736,6 +736,61 @@ class SecretStoreProbeCommand() extends cli.Command<void> {
   }
 }
 
+/// Run by the desktop app while its own bridge is off. It only looks at the
+/// processes of this computer's user: it starts nothing and opens neither the
+/// data directory nor a connection. The exit code is the answer.
+class OtherBridgesCommand() extends cli.Command<void> {
+  @override
+  final name = otherBridgesCommand;
+
+  @override
+  final description = 'Internal: tell whether other bridges run on this computer';
+
+  @override
+  bool get hidden => true;
+
+  this {
+    argParser.addFlag(otherBridgesEndFlag, negatable: false, help: 'End them first');
+  }
+
+  @override
+  Future<void> run() async {
+    final results = argResults ?? usageException('Unable to read command arguments.');
+    if (results.rest.isNotEmpty) usageException('Unexpected arguments: ${results.rest.join(' ')}');
+    final processRunner = ProcessRunner();
+    final systemProcessApi = SystemProcessApi(
+      processRunner: processRunner,
+      clock: const ServerClock(),
+      isWindows: Platform.isWindows,
+    );
+    final currentUser = ProcessUser.fromRawUser(
+      Platform.environment['USER'] ?? Platform.environment['USERNAME'],
+    );
+    final result = await BridgeInstanceService(
+      bridgeInstanceRepository: BridgeInstanceRepository(
+        processIdLookupApi: ProcessIdLookupApi.forPlatform(
+          isWindows: Platform.isWindows,
+          processRunner: processRunner,
+        ),
+        processApi: systemProcessApi,
+        currentUser: currentUser,
+      ),
+      // Never asked: the app passes the user's choice.
+      replacePrompt: TerminalPromptRepository(
+        api: TerminalPromptApi(stdin: stdin, stdout: stdout),
+      ),
+      processRepository: ProcessRepository(
+        api: systemProcessApi,
+        windowsJobObjectApi: WindowsJobObjectApi(),
+        currentUser: currentUser,
+      ),
+      clock: const ServerClock(),
+    ).checkOtherBridges(currentPid: pid, end: results.flag(otherBridgesEndFlag));
+    stdout.writeln('Other bridges: ${result.name}');
+    exit(result.code);
+  }
+}
+
 /// Where an uncaught error leaves its crash record for the desktop supervisor.
 final BridgeCrashRecordStorage _crashRecordStorage = BridgeCrashRecordStorage();
 
@@ -760,7 +815,8 @@ Future<void> _runCli({required List<String> args}) async {
     ..addCommand(LogoutCommand())
     ..addCommand(ConfigCommand())
     ..addCommand(UpdateCommand())
-    ..addCommand(SecretStoreProbeCommand());
+    ..addCommand(SecretStoreProbeCommand())
+    ..addCommand(OtherBridgesCommand());
 
   try {
     await runner.run(effectiveCliArgs(args: args));

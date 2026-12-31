@@ -6,7 +6,7 @@ import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show BridgeSupervisedExitCode, ControlStartupState, bridgeDataFromNewerVersionMessage;
+    show BridgeSupervisedExitCode, ControlStartupState, OtherBridgesExitCode, bridgeDataFromNewerVersionMessage;
 
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/control_channel_server.dart";
@@ -108,7 +108,7 @@ class BridgeProcessService.forTesting({
         .distinct()
         .listen((connected) => _onHelperConnectionChanged(connected: connected));
     _noOtherBridgeSubscription = _statusTracker.statusStream
-        .map((status) => foundNoOtherBridge(startup: status.startup))
+        .map((status) => _foundNoOtherBridge(startup: status.startup))
         .distinct()
         .where((found) => found)
         .listen((_) => _onNoOtherBridge());
@@ -199,6 +199,12 @@ class BridgeProcessService.forTesting({
     _beginManualAction(desiredState: BridgeProcessDesiredState.off);
     return _requestStop(requestShutdown: true);
   }
+
+  /// Whether other bridges run on this computer and, only with [end], ends
+  /// them first. Null when that can't be told. Only while this one is off, as
+  /// it would count as another.
+  Future<OtherBridgesExitCode?> checkOtherBridges({required bool end}) =>
+      _repository.checkOtherBridges(executable: _executablePathResolver.resolve(), end: end);
 
   /// Claims the helper stop for the coordinated logout sequence.
   ///
@@ -789,7 +795,7 @@ class BridgeProcessService.forTesting({
 
   /// Whether a helper in [startup] is past its check for another bridge. Before
   /// that check it only waits for this app's token; the server comes after it.
-  static bool foundNoOtherBridge({required ControlStartupState startup}) => switch (startup) {
+  static bool _foundNoOtherBridge({required ControlStartupState startup}) => switch (startup) {
     ControlStartupState.waitingForServer || ControlStartupState.ready => true,
     ControlStartupState.unknown ||
     ControlStartupState.starting ||

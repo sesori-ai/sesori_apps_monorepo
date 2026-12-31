@@ -162,6 +162,7 @@ export "src/notifications/session_notification_id.dart";
 export "src/platform/full_disk_access_steps.dart";
 export "src/protocol/bridge_crash_record.dart";
 export "src/protocol/bridge_supervised_exit_code.dart";
+export "src/protocol/other_bridges_exit_code.dart";
 export "src/protocol/close_codes.dart";
 export "src/protocol/constants.dart";
 export "src/protocol/control_message.dart";

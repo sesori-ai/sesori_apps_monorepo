@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -40,6 +41,41 @@ void main() {
 
       expect(await repository.resolveEnvironment(), const <String, String>{"PATH": "/user/bin"});
       expect(processApi.resolveEnvironmentCalls, 1);
+    });
+
+    for (final (exitCode, result) in const [
+      (90, OtherBridgesExitCode.none),
+      (91, OtherBridgesExitCode.running),
+      (92, OtherBridgesExitCode.survived),
+      (0, null),
+      // An older bridge doesn't know the command.
+      (1, null),
+      (88, null),
+    ]) {
+      test("reads exit code $exitCode of the check for other bridges as $result", () async {
+        fixture.exitCode.complete(exitCode);
+        expect(await repository.checkOtherBridges(executable: "/tmp/bridge", end: false), result);
+        expect(processApi.spawnedArguments, ["other-bridges"]);
+        expect(repository.isRunning, isFalse, reason: "it is no bridge");
+      });
+    }
+
+    test("passes on that other bridges are to be ended", () async {
+      fixture.exitCode.complete(90);
+      await repository.checkOtherBridges(executable: "/tmp/bridge", end: true);
+      expect(processApi.spawnedArguments, ["other-bridges", "--end"]);
+    });
+
+    test("gives up on a check for other bridges that hangs", () {
+      fakeAsync((async) {
+        OtherBridgesExitCode? result = OtherBridgesExitCode.none;
+        unawaited(
+          repository.checkOtherBridges(executable: "/tmp/bridge", end: true).then((value) => result = value),
+        );
+        async.elapse(BridgeProcessRepository.otherBridgesTimeout);
+        expect(result, isNull);
+        expect(processApi.gracefulSignalPids, [123]);
+      });
     });
 
     test("spawn hands off raw stdio and emits an unexpected exit", () async {
@@ -283,6 +319,7 @@ class _FakeBridgeProcessApi({required final BridgeProcessApiHandle handle}) impl
   final List<int> gracefulSignalPids = <int>[];
   Map<String, String> environment = const <String, String>{};
   int resolveEnvironmentCalls = 0;
+  List<String>? spawnedArguments;
   final List<int> killedTreePids = <int>[];
   bool gracefulSignalResult = true;
   void Function()? onGracefulSignal;
@@ -305,7 +342,10 @@ class _FakeBridgeProcessApi({required final BridgeProcessApiHandle handle}) impl
     required List<String> arguments,
     required String? workingDirectory,
     required Map<String, String>? environment,
-  }) async => handle;
+  }) async {
+    spawnedArguments = arguments;
+    return handle;
+  }
 
   @override
   bool sendGracefulTreeSignal({required int pid}) {

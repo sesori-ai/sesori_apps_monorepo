@@ -365,58 +365,147 @@ void main() {
       );
     });
 
-    group("Turn Bridge Off while another bridge runs here", () {
-      setUp(() async {
-        processService.emit(state: const BridgeProcessContention(), desiredState: BridgeProcessDesiredState.on);
-        await cubit.initialize();
-        expect(_command(menu: systemTray.menus.last, command: SystemTrayCommand.toggleBridge).label, "Turn Bridge Off");
-        systemTray.emit(command: SystemTrayCommand.toggleBridge);
+    group("Turn Bridge Off", () {
+      late List<_ManualTimer> looks;
+
+      Future<void> turnOff() async {
+        await runZoned(
+          cubit.stopBridge,
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) {
+              if (duration != BridgeControlCubit.otherBridgeLookDelay) {
+                return parent.createTimer(zone, duration, callback);
+              }
+              final timer = _ManualTimer(callback: callback);
+              looks.add(timer);
+              return timer;
+            },
+          ),
+        );
         await pumpEventQueue();
-        expect(takeoverOrchestrator.stopOtherCalls, 1);
-      });
+      }
 
-      test("ends that one and shows Off, not the helper that ends it", () async {
-        for (final state in const [BridgeProcessStarting(), BridgeProcessRunning(pid: 7)]) {
-          processService.emit(state: state, desiredState: BridgeProcessDesiredState.on);
-          await pumpEventQueue();
-          expect(cubit.state.statusLabel, "Stopping");
-          expect(cubit.state.processState, isA<BridgeProcessContention>());
-        }
-        processService.emit(state: const BridgeProcessStopped(), desiredState: BridgeProcessDesiredState.off);
-        takeoverOrchestrator.stopOtherGate.complete(true);
-        await pumpEventQueue();
-        expect(cubit.state.statusLabel, "Off");
-        expect(cubit.state.canTakeOver, isFalse);
-        expect(cubit.state.toggleTarget, BridgeProcessDesiredState.on);
-      });
+      setUp(() => looks = []);
 
-      for (final fails in [false, true]) {
-        test("says that it still runs when it could not be ended: ${fails ? "error" : "survived"}", () async {
-          processService.emit(state: const BridgeProcessStopped(), desiredState: BridgeProcessDesiredState.off);
-          fails
-              ? takeoverOrchestrator.stopOtherGate.completeError(StateError("failed"))
-              : takeoverOrchestrator.stopOtherGate.complete(false);
-          await pumpEventQueue();
-          expect(cubit.state.statusLabel, "Another bridge is running");
-          expect(cubit.state.otherBridgeSurvived, isTrue);
-          expect(cubit.state.activity, BridgeControlActivity.idle);
-          expect(cubit.state.canTakeOver, isTrue);
+      group("while another bridge runs here", () {
+        setUp(() async {
+          processService.emit(state: const BridgeProcessContention(), desiredState: BridgeProcessDesiredState.on);
+          await cubit.initialize();
+        });
 
-          // Off again tries again, and Take over ends the notice.
-          expect(cubit.state.toggleTarget, BridgeProcessDesiredState.off);
-          takeoverOrchestrator.stopOtherGate = Completer();
+        test("ends that one from the menu too, and never starts this one", () async {
+          final toggle = _command(menu: systemTray.menus.last, command: SystemTrayCommand.toggleBridge);
+          expect(toggle.label, "Turn Bridge Off");
+          final gate = processService.otherBridgesGate = Completer();
           systemTray.emit(command: SystemTrayCommand.toggleBridge);
           await pumpEventQueue();
-          expect(takeoverOrchestrator.stopOtherCalls, 2);
-          expect(cubit.state.otherBridgeSurvived, isFalse);
-          takeoverOrchestrator.stopOtherGate.complete(false);
+          expect(processService.otherBridgesChecks, [true]);
+          expect(instanceService.writes.last, BridgeProcessDesiredState.off);
+          expect(processService.stopCalls, 1, reason: "this one must be gone, or it counts as another");
+          expect(cubit.state.statusLabel, "Stopping");
+          expect(cubit.state.processState, isA<BridgeProcessContention>());
+
+          gate.complete();
           await pumpEventQueue();
-          await cubit.takeOver();
-          expect(takeoverOrchestrator.takeOverCalls, 1);
           expect(cubit.state.statusLabel, "Off");
-          expect(cubit.state.otherBridgeSurvived, isFalse);
+          expect(cubit.state.canTakeOver, isFalse);
+          expect(cubit.state.toggleTarget, BridgeProcessDesiredState.on);
+          expect(processService.startCalls, 0);
+          await cubit.close();
         });
-      }
+
+        for (final (result, survived) in const [
+          (OtherBridgesExitCode.survived, true),
+          (null, true),
+          (OtherBridgesExitCode.running, false),
+        ]) {
+          test("never says Off when the answer is $result", () async {
+            processService.otherBridges = result;
+            await turnOff();
+            expect(cubit.state.statusLabel, "Another bridge is running");
+            expect(cubit.state.otherBridgeSurvived, survived);
+            expect(cubit.state.activity, BridgeControlActivity.idle);
+            expect(cubit.state.canTakeOver, isTrue);
+            expect(looks, isEmpty);
+
+            // Off again tries again, and Take over ends the notice.
+            expect(cubit.state.toggleTarget, BridgeProcessDesiredState.off);
+            await turnOff();
+            expect(processService.otherBridgesChecks, [true, true]);
+            await cubit.takeOver();
+            expect(takeoverOrchestrator.takeOverCalls, 1);
+            expect(cubit.state.statusLabel, "Off");
+            expect(cubit.state.otherBridgeSurvived, isFalse);
+          });
+        }
+
+        test("never says Off when the check fails", () async {
+          processService.otherBridgesError = StateError("failed");
+          await turnOff();
+          expect(cubit.state.statusLabel, "Another bridge is running");
+          expect(cubit.state.otherBridgeSurvived, isTrue);
+        });
+      });
+
+      group("looks once more later", () {
+        setUp(() async {
+          processService.emit(
+            state: const BridgeProcessRunning(pid: 7),
+            desiredState: BridgeProcessDesiredState.on,
+          );
+          await cubit.initialize();
+          await turnOff();
+          expect(processService.otherBridgesChecks, isEmpty);
+          expect(cubit.state.statusLabel, "Off");
+          expect(looks, hasLength(1));
+        });
+
+        test("and shows a bridge that was started again, without ending it", () async {
+          processService.otherBridges = OtherBridgesExitCode.running;
+          looks.single.fire();
+          await pumpEventQueue();
+          expect(processService.otherBridgesChecks, [false]);
+          expect(cubit.state.statusLabel, "Another bridge is running");
+          expect(cubit.state.otherBridgeSurvived, isFalse);
+          expect(cubit.state.toggleTarget, BridgeProcessDesiredState.off);
+          expect(processService.startCalls, 0);
+          expect(looks, hasLength(1));
+        });
+
+        for (final result in const [OtherBridgesExitCode.none, null]) {
+          test("and keeps Off when the answer is $result", () async {
+            processService.otherBridges = result;
+            looks.single.fire();
+            await pumpEventQueue();
+            expect(cubit.state.statusLabel, "Off");
+            expect(looks, hasLength(1));
+          });
+        }
+
+        test("but not after another command", () async {
+          await cubit.startBridge();
+          expect(looks.single.isActive, isFalse);
+        });
+
+        test("but not after a sign-out began", () async {
+          logoutTracker.markInProgress();
+          await pumpEventQueue();
+          expect(looks.single.isActive, isFalse);
+        });
+
+        test("and a start meanwhile waits for it and drops its answer", () async {
+          processService.otherBridges = OtherBridgesExitCode.running;
+          final gate = processService.otherBridgesGate = Completer();
+          looks.single.fire();
+          final start = cubit.startBridge();
+          await pumpEventQueue();
+          expect(processService.startCalls, 0);
+          gate.complete();
+          await start;
+          expect(processService.startCalls, 1);
+          expect(cubit.state.processState, isA<BridgeProcessRunning>());
+        });
+      });
     });
 
     test("says that Take over could not end the other bridge until this one starts", () async {
@@ -1159,6 +1248,22 @@ List<String> _textLabels({required SystemTrayMenu menu}) =>
 SystemTrayCommandItem _command({required SystemTrayMenu menu, required SystemTrayCommand command}) =>
     menu.entries.whereType<SystemTrayCommandItem>().singleWhere((item) => item.command == command);
 
+class _ManualTimer({required final void Function() _callback}) implements Timer {
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => isActive = false;
+
+  void fire() {
+    isActive = false;
+    _callback();
+  }
+}
+
 class _FakeBridgeProcessService() implements BridgeProcessService {
   final BehaviorSubject<BridgeProcessState> _states = BehaviorSubject<BridgeProcessState>.seeded(
     const BridgeProcessStopped(),
@@ -1169,6 +1274,21 @@ class _FakeBridgeProcessService() implements BridgeProcessService {
   Object? startError;
   Completer<void>? stopGate;
   Object? stopError;
+
+  /// Whether each check was to end the bridges it found.
+  final List<bool> otherBridgesChecks = [];
+  OtherBridgesExitCode? otherBridges = OtherBridgesExitCode.none;
+  Completer<void>? otherBridgesGate;
+  Object? otherBridgesError;
+
+  @override
+  Future<OtherBridgesExitCode?> checkOtherBridges({required bool end}) async {
+    otherBridgesChecks.add(end);
+    await otherBridgesGate?.future;
+    final Object? failure = otherBridgesError;
+    if (failure != null) Error.throwWithStackTrace(failure, StackTrace.current);
+    return otherBridges;
+  }
 
   @override
   ValueStream<BridgeProcessState> get states => _states.stream;
@@ -1452,14 +1572,6 @@ class _FakeDesktopRelayConnectionService() implements DesktopRelayConnectionServ
 class _FakeDesktopBridgeTakeoverOrchestrator() implements DesktopBridgeTakeoverOrchestrator {
   int takeOverCalls = 0;
   Object? takeOverError;
-  int stopOtherCalls = 0;
-  Completer<bool> stopOtherGate = Completer();
-
-  @override
-  Future<bool> stopOther() {
-    stopOtherCalls++;
-    return stopOtherGate.future;
-  }
 
   @override
   Future<void> takeOver() async {
