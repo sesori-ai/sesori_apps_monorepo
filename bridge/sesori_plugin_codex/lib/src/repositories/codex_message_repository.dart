@@ -736,7 +736,8 @@ class CodexMessageRepository({
       }
       if (line
           case CodexRolloutEventMessageLineDto(
-            payload: CodexRolloutTaskCompleteEventDto(:final turnId, error: final error?),
+            payload: CodexRolloutTaskCompleteEventDto(:final turnId, error: final error?) ||
+                CodexRolloutTurnAbortedEventDto(:final turnId?, error: final error?),
           )
           when error.message.trim().isNotEmpty) {
         messages.add(
@@ -757,10 +758,14 @@ class CodexMessageRepository({
           ),
         );
       }
-      // An interrupt is how a user Stop ends a turn; a replaced or reviewed
-      // turn was not stopped.
+      // An interrupt without an error is how a user Stop ends a turn; a
+      // replaced or reviewed turn was not stopped.
       if (line case CodexRolloutEventMessageLineDto(
-        payload: CodexRolloutTurnAbortedEventDto(:final turnId?, reason: CodexRolloutTurnAbortReason.interrupted),
+        payload: CodexRolloutTurnAbortedEventDto(
+          :final turnId?,
+          reason: CodexRolloutTurnAbortReason.interrupted,
+          error: null,
+        ),
       )) {
         messages.add(
           PluginMessageWithParts(

@@ -198,8 +198,14 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
   /// could not resume it until then. A dropped connection unloads idle
   /// threads at once too, which the reconnect already expects: it resumes
   /// every thread afresh.
+  ///
+  /// `auto_review.circuit_break_action: strict` makes Codex say why its
+  /// automatic approvals reviewer interrupted a turn, in the turn's `error`
+  /// and in the rollout. Without it only a notification says so. Codex knows
+  /// it from 0.159.0.
   static Map<String, Object> _threadConfig({required SesoriMcpLaunch? sesoriMcp}) => {
     "thread_unload_delay_secs": 0,
+    "auto_review.circuit_break_action": "strict",
     if (sesoriMcp != null) ..._sesoriMcpConfig(launch: sesoriMcp),
   };
 

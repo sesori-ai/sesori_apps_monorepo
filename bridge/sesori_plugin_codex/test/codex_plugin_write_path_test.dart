@@ -516,6 +516,7 @@ void main() {
       group("Sesori MCP server", () {
         Map<String, Object> config({required String token}) => {
           "thread_unload_delay_secs": 0,
+          "auto_review.circuit_break_action": "strict",
           "mcp_servers.sesori_bridge.url": "http://127.0.0.1:4100/mcp",
           "mcp_servers.sesori_bridge.http_headers": {"Authorization": "Bearer $token"},
           "mcp_servers.sesori_bridge.default_tools_approval_mode": "approve",
@@ -3234,6 +3235,108 @@ void main() {
           .single;
       expect(replayed.id, live.id);
       expect(replayed.kind, PluginErrorKind.stopped);
+      await eventSubscription.cancel();
+    });
+
+    test("a turn Codex's approvals reviewer ended shows Codex's reason, live and after a reload", () async {
+      const sessionId = "019a0000-1111-2222-3333-dddddddddddd";
+      const reason =
+          "Automatic approval review rejected too many approval requests for this turn "
+          "(3 consecutive, 3 in the last 50 reviews); interrupting the turn.";
+      final rollout = File(
+        p.join(codexHome.path, "sessions/2026/11/15/rollout-2026-11-15T08-00-00-$sessionId.jsonl"),
+      )..createSync(recursive: true);
+      void append(Map<String, Object?> line) =>
+          rollout.writeAsStringSync("${jsonEncode(line)}\n", mode: FileMode.append);
+      append({
+        "timestamp": "2026-11-15T08:00:00Z",
+        "type": "session_meta",
+        "payload": {
+          "id": sessionId,
+          "timestamp": "2026-11-15T08:00:00Z",
+          "cwd": "/work/sample",
+          "model_provider": "openai",
+          "cli_version": "0.179.0",
+        },
+      });
+      fake.respondInOrder([
+        const _Response(result: _initOk),
+        const _Response(
+          result: {
+            "thread": {"id": sessionId, "cwd": "/work/sample"},
+          },
+        ),
+        const _Response(
+          result: {
+            "turn": {"id": "u-refused"},
+          },
+        ),
+        const _Response(
+          result: {
+            "turn": {"id": "u-next"},
+          },
+        ),
+      ]);
+      Future<void> prompt({required String promptId}) => plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: promptId,
+        sessionId: sessionId,
+        parts: const [PluginPromptPart.text(text: "clean up")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      await prompt(promptId: "prompt-1");
+      final errorRows = <PluginMessageError>[];
+      final eventSubscription = plugin.events.listen((event) {
+        if (event case BridgeSseMessageUpdated(info: final PluginMessageError info)) errorRows.add(info);
+      });
+      var idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+
+      // The warning comes first and may also come without an interrupt.
+      fake.pushNotification("guardianWarning", {"threadId": sessionId, "message": reason});
+      await Future<void>.delayed(Duration.zero);
+      expect(errorRows, isEmpty);
+      append({
+        "timestamp": "2026-11-15T08:00:09Z",
+        "type": "event_msg",
+        "payload": {
+          "type": "turn_aborted",
+          "turn_id": "u-refused",
+          "reason": "interrupted",
+          "error": {"message": reason, "codex_error_info": "too_many_denials"},
+        },
+      });
+      fake.pushNotification("turn/completed", {
+        "threadId": sessionId,
+        "turn": {
+          "id": "u-refused",
+          "status": "interrupted",
+          "error": {"message": reason, "codexErrorInfo": "tooManyDenials"},
+        },
+      });
+      await idle;
+
+      idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
+      await prompt(promptId: "prompt-2");
+      fake.pushNotification("turn/completed", {
+        "threadId": sessionId,
+        "turn": {"id": "u-next", "status": "completed", "error": null},
+      });
+      await idle;
+
+      final replayed = (await plugin.getSessionMessages(sessionId))
+          .map((message) => message.info)
+          .whereType<PluginMessageError>()
+          .single;
+      for (final row in [errorRows.single, replayed]) {
+        expect(row.id, "u-refused");
+        expect(row.kind, PluginErrorKind.failure);
+        expect(row.errorName, "CodexError");
+        expect(row.errorMessage, reason);
+      }
       await eventSubscription.cancel();
     });
 

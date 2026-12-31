@@ -141,6 +141,11 @@ CodexRolloutTurnAbortedEventDto _$CodexRolloutTurnAbortedEventDtoFromJson(
     json['reason'],
     unknownValue: CodexRolloutTurnAbortReason.unknown,
   ),
+  error: json['error'] == null
+      ? null
+      : CodexRolloutErrorDto.fromJson(
+          Map<String, dynamic>.from(json['error'] as Map),
+        ),
   $type: json['type'] as String?,
 );
 

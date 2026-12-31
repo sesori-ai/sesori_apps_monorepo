@@ -156,7 +156,7 @@ void main() {
         "threadId": _sourceId,
         "lastTurnId": _turnOne,
         "developerInstructions": isA<String>(),
-        "config": {"thread_unload_delay_secs": 0},
+        "config": {"thread_unload_delay_secs": 0, "auto_review.circuit_break_action": "strict"},
         "excludeTurns": true,
       });
       expect(await server.texts(sessionId: _forkId), ["Reply with exactly the word: one", "one"]);
@@ -173,6 +173,7 @@ void main() {
 
       expect(server.paramsOf("thread/fork")?["config"], {
         "thread_unload_delay_secs": 0,
+        "auto_review.circuit_break_action": "strict",
         "mcp_servers.sesori_bridge.url": "http://127.0.0.1:4100/mcp",
         "mcp_servers.sesori_bridge.http_headers": {"Authorization": "Bearer token-1"},
         "mcp_servers.sesori_bridge.default_tools_approval_mode": "approve",
