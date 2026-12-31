@@ -216,6 +216,8 @@ void main() {
         for (final name in shared) {
           expect(typing[name], resting[name], reason: name);
         }
+        // At every text size the buttons keep their gap to the bottom.
+        expect(resting["send"]?.bottom, (resting["composer"]?.bottom ?? 0) - PregoSpacing.md - PregoSpacing.sm);
       });
     }
   }

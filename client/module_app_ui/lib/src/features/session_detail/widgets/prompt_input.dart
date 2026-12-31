@@ -2186,7 +2186,7 @@ class _PromptInputState() extends State<PromptInput> {
               top: PregoSpacing.sm,
               bottom: PregoSpacing.sm,
               end: PregoSpacing.sm,
-              child: Align(widthFactor: 1, child: restingActions),
+              child: Align(alignment: Alignment.bottomCenter, widthFactor: 1, child: restingActions),
             ),
         ],
       ),
@@ -2236,7 +2236,7 @@ class _PromptInputState() extends State<PromptInput> {
             hint,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
+            style: _rowTextStyle(context).copyWith(color: prego.colors.textSecondary),
           ),
           extraTrailingWidth: extraTrailingWidth,
           // Open, the options reach past the room the words keep from the row's
@@ -2257,6 +2257,7 @@ class _PromptInputState() extends State<PromptInput> {
         child: _inertUntilShowing(visible: trailingVisible, waitsOnArrival: false, child: trailing),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         spacing: PregoSpacing.md,
         children: [
           _buildLeadingSlot(context),
@@ -2426,7 +2427,7 @@ class _PromptInputState() extends State<PromptInput> {
       _hintText(context),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textSecondary),
+      style: _rowTextStyle(context).copyWith(color: prego.colors.textSecondary),
     );
 
     return _buildVoicePillSurface(
@@ -2438,6 +2439,7 @@ class _PromptInputState() extends State<PromptInput> {
       ),
       restingActions: null,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         spacing: PregoSpacing.md,
         children: [
           _buildLeadingSlot(context),
@@ -2800,6 +2802,7 @@ class _PromptInputState() extends State<PromptInput> {
           child: _buildCancelWash(context),
         ),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           spacing: PregoSpacing.md,
           children: [
             _buildLeadingSlot(context),
@@ -2997,12 +3000,22 @@ class _PromptInputState() extends State<PromptInput> {
 
   double get _actionButtonSize => _pointerShell ? 32 : 44;
 
+  /// The style of the words in the row, the hint and the transcribing ones.
+  /// Where large text makes the token's paragraph leading taller than the
+  /// buttons, a tight one keeps the row low.
+  TextStyle _rowTextStyle(BuildContext context) {
+    final style = context.prego.textTheme.textMd.regular;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 0) * (style.height ?? 1);
+    return lineHeight > _actionButtonSize ? style.copyWith(height: 1.2) : style;
+  }
+
   /// The row of the buttons in every layout: as tall as they are, or as the
-  /// hint's line where large text makes that taller. One height for all, so that
-  /// nothing in the row moves between resting, typing and recording.
+  /// words' line where large text makes that taller. One height for all, with
+  /// the buttons at its bottom, so that nothing in the row moves between
+  /// resting, typing and recording.
   double _rowHeight(BuildContext context) {
-    final hint = context.prego.textTheme.textMd.regular;
-    final lineHeight = MediaQuery.textScalerOf(context).scale(hint.fontSize ?? 0) * (hint.height ?? 1);
+    final style = _rowTextStyle(context);
+    final lineHeight = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 0) * (style.height ?? 1);
     return max(_actionButtonSize, lineHeight.ceilToDouble());
   }
 
@@ -3554,7 +3567,13 @@ class _PromptInputState() extends State<PromptInput> {
       _VoicePresentation.idle => KeyedSubtree(key: const ValueKey("voice-slot-idle"), child: idle),
       _VoicePresentation.recording => KeyedSubtree(
         key: const ValueKey("voice-slot-recording"),
-        child: Center(child: _buildWaveform(context)),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            height: _actionButtonSize,
+            child: Center(child: _buildWaveform(context)),
+          ),
+        ),
       ),
       _VoicePresentation.transcribing => const SizedBox(key: ValueKey("voice-slot-transcribing")),
     };
@@ -3615,7 +3634,7 @@ class _PromptInputState() extends State<PromptInput> {
         overflow: TextOverflow.ellipsis,
         style: _pointerShell
             ? prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary)
-            : prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+            : _rowTextStyle(context).copyWith(color: prego.colors.textPrimary),
       ),
     );
   }

@@ -216,6 +216,8 @@ the server. Desktop always uses the server.
   "Transcribing..." while transcribing, or "Finishing..." while a live session finishes, and otherwise its hint, "Hold
   to talk" or, with a draft in the box, "Hold to talk more".
   A semantic tap on it toggles recording.
+- At text so large that the hint's line is taller than the buttons (about 2.3x on touch), the row grows upwards by the
+  same height resting, typing, recording and transcribing. The hint shows whole and the buttons stay where they are.
 - The pill's centred hint keeps clear of the options opened beside it at any text size, shortening rather than running
   under them; a hint with room to spare stays where it is.
 - The composer's icon buttons are each a named screen reader button that can be activated, in every layout: "Type a
