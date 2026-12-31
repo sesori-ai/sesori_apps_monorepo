@@ -6,18 +6,17 @@ part of 'session_search.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionSearchRequest _$SessionSearchRequestFromJson(Map json) =>
-    _SessionSearchRequest(
-      sessionId: json['sessionId'] as String,
-      query: json['query'] as String,
-      author: $enumDecodeNullable(
-        _$SessionSearchAuthorEnumMap,
-        json['author'],
-        unknownValue: SessionSearchAuthor.unknown,
-      ),
-      limit: (json['limit'] as num).toInt(),
-      before: (json['before'] as num?)?.toInt(),
-    );
+_SessionSearchRequest _$SessionSearchRequestFromJson(Map json) => _SessionSearchRequest(
+  sessionId: json['sessionId'] as String,
+  query: json['query'] as String,
+  author: $enumDecodeNullable(
+    _$SessionSearchAuthorEnumMap,
+    json['author'],
+    unknownValue: SessionSearchAuthor.unknown,
+  ),
+  limit: (json['limit'] as num).toInt(),
+  before: (json['before'] as num?)?.toInt(),
+);
 
 Map<String, dynamic> _$SessionSearchRequestToJson(
   _SessionSearchRequest instance,
@@ -35,19 +34,18 @@ const _$SessionSearchAuthorEnumMap = {
   SessionSearchAuthor.unknown: 'unknown',
 };
 
-SessionSearchResults _$SessionSearchResultsFromJson(Map json) =>
-    SessionSearchResults(
-      matches: (json['matches'] as List<dynamic>)
-          .map(
-            (e) => SessionSearchMatch.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
-      nextCursor: (json['nextCursor'] as num?)?.toInt(),
-      total: (json['total'] as num).toInt(),
-      $type: json['kind'] as String?,
-    );
+SessionSearchResults _$SessionSearchResultsFromJson(Map json) => SessionSearchResults(
+  matches: (json['matches'] as List<dynamic>)
+      .map(
+        (e) => SessionSearchMatch.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+  nextCursor: (json['nextCursor'] as num?)?.toInt(),
+  total: (json['total'] as num).toInt(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SessionSearchResultsToJson(
   SessionSearchResults instance,
@@ -65,33 +63,30 @@ Map<String, dynamic> _$SessionSearchNotIndexedToJson(
   SessionSearchNotIndexed instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-SessionSearchUnknown _$SessionSearchUnknownFromJson(Map json) =>
-    SessionSearchUnknown($type: json['kind'] as String?);
+SessionSearchUnknown _$SessionSearchUnknownFromJson(Map json) => SessionSearchUnknown($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SessionSearchUnknownToJson(
   SessionSearchUnknown instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
-_SessionSearchMatch _$SessionSearchMatchFromJson(Map json) =>
-    _SessionSearchMatch(
-      messageId: json['messageId'] as String,
-      seq: (json['seq'] as num).toInt(),
-      createdAt: (json['createdAt'] as num?)?.toInt(),
-      author: $enumDecode(
-        _$SessionSearchAuthorEnumMap,
-        json['author'],
-        unknownValue: SessionSearchAuthor.unknown,
-      ),
-      excerpt: SessionPromptExcerpt.fromJson(
-        Map<String, dynamic>.from(json['excerpt'] as Map),
-      ),
-    );
+_SessionSearchMatch _$SessionSearchMatchFromJson(Map json) => _SessionSearchMatch(
+  messageId: json['messageId'] as String,
+  seq: (json['seq'] as num).toInt(),
+  createdAt: (json['createdAt'] as num?)?.toInt(),
+  author: $enumDecode(
+    _$SessionSearchAuthorEnumMap,
+    json['author'],
+    unknownValue: SessionSearchAuthor.unknown,
+  ),
+  excerpt: SessionPromptExcerpt.fromJson(
+    Map<String, dynamic>.from(json['excerpt'] as Map),
+  ),
+);
 
-Map<String, dynamic> _$SessionSearchMatchToJson(_SessionSearchMatch instance) =>
-    <String, dynamic>{
-      'messageId': instance.messageId,
-      'seq': instance.seq,
-      'createdAt': ?instance.createdAt,
-      'author': _$SessionSearchAuthorEnumMap[instance.author]!,
-      'excerpt': instance.excerpt.toJson(),
-    };
+Map<String, dynamic> _$SessionSearchMatchToJson(_SessionSearchMatch instance) => <String, dynamic>{
+  'messageId': instance.messageId,
+  'seq': instance.seq,
+  'createdAt': ?instance.createdAt,
+  'author': _$SessionSearchAuthorEnumMap[instance.author]!,
+  'excerpt': instance.excerpt.toJson(),
+};

@@ -6,22 +6,21 @@ part of 'session_message_window.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_SessionMessageWindowRequest _$SessionMessageWindowRequestFromJson(Map json) =>
-    _SessionMessageWindowRequest(
-      sessionId: json['sessionId'] as String,
-      limit: (json['limit'] as num).toInt(),
-      position: SessionMessageWindowPosition.fromJson(
-        Map<String, dynamic>.from(json['position'] as Map),
-      ),
-      attachmentDelivery: $enumDecode(
-        _$MessageAttachmentDeliveryEnumMap,
-        json['attachmentDelivery'],
-      ),
-      toolOutputDelivery: $enumDecode(
-        _$ToolOutputDeliveryEnumMap,
-        json['toolOutputDelivery'],
-      ),
-    );
+_SessionMessageWindowRequest _$SessionMessageWindowRequestFromJson(Map json) => _SessionMessageWindowRequest(
+  sessionId: json['sessionId'] as String,
+  limit: (json['limit'] as num).toInt(),
+  position: SessionMessageWindowPosition.fromJson(
+    Map<String, dynamic>.from(json['position'] as Map),
+  ),
+  attachmentDelivery: $enumDecode(
+    _$MessageAttachmentDeliveryEnumMap,
+    json['attachmentDelivery'],
+  ),
+  toolOutputDelivery: $enumDecode(
+    _$ToolOutputDeliveryEnumMap,
+    json['toolOutputDelivery'],
+  ),
+);
 
 Map<String, dynamic> _$SessionMessageWindowRequestToJson(
   _SessionMessageWindowRequest instance,
@@ -29,10 +28,8 @@ Map<String, dynamic> _$SessionMessageWindowRequestToJson(
   'sessionId': instance.sessionId,
   'limit': instance.limit,
   'position': instance.position.toJson(),
-  'attachmentDelivery':
-      _$MessageAttachmentDeliveryEnumMap[instance.attachmentDelivery]!,
-  'toolOutputDelivery':
-      _$ToolOutputDeliveryEnumMap[instance.toolOutputDelivery]!,
+  'attachmentDelivery': _$MessageAttachmentDeliveryEnumMap[instance.attachmentDelivery]!,
+  'toolOutputDelivery': _$ToolOutputDeliveryEnumMap[instance.toolOutputDelivery]!,
 };
 
 const _$MessageAttachmentDeliveryEnumMap = {
@@ -45,21 +42,19 @@ const _$ToolOutputDeliveryEnumMap = {
   ToolOutputDelivery.onExpand: 'onExpand',
 };
 
-SessionMessageWindowAround _$SessionMessageWindowAroundFromJson(Map json) =>
-    SessionMessageWindowAround(
-      seq: (json['seq'] as num).toInt(),
-      $type: json['kind'] as String?,
-    );
+SessionMessageWindowAround _$SessionMessageWindowAroundFromJson(Map json) => SessionMessageWindowAround(
+  seq: (json['seq'] as num).toInt(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SessionMessageWindowAroundToJson(
   SessionMessageWindowAround instance,
 ) => <String, dynamic>{'seq': instance.seq, 'kind': instance.$type};
 
-SessionMessageWindowAfter _$SessionMessageWindowAfterFromJson(Map json) =>
-    SessionMessageWindowAfter(
-      seq: (json['seq'] as num).toInt(),
-      $type: json['kind'] as String?,
-    );
+SessionMessageWindowAfter _$SessionMessageWindowAfterFromJson(Map json) => SessionMessageWindowAfter(
+  seq: (json['seq'] as num).toInt(),
+  $type: json['kind'] as String?,
+);
 
 Map<String, dynamic> _$SessionMessageWindowAfterToJson(
   SessionMessageWindowAfter instance,

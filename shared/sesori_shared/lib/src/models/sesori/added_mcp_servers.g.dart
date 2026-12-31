@@ -6,43 +6,40 @@ part of 'added_mcp_servers.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_AddedMcpServerList _$AddedMcpServerListFromJson(Map json) =>
-    _AddedMcpServerList(
-      servers: (json['servers'] as List<dynamic>)
-          .map(
-            (e) => AddedMcpServerSummary.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
-    );
+_AddedMcpServerList _$AddedMcpServerListFromJson(Map json) => _AddedMcpServerList(
+  servers: (json['servers'] as List<dynamic>)
+      .map(
+        (e) => AddedMcpServerSummary.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+);
 
-Map<String, dynamic> _$AddedMcpServerListToJson(_AddedMcpServerList instance) =>
-    <String, dynamic>{
-      'servers': instance.servers.map((e) => e.toJson()).toList(),
-    };
+Map<String, dynamic> _$AddedMcpServerListToJson(_AddedMcpServerList instance) => <String, dynamic>{
+  'servers': instance.servers.map((e) => e.toJson()).toList(),
+};
 
-_AddedMcpServerSummary _$AddedMcpServerSummaryFromJson(Map json) =>
-    _AddedMcpServerSummary(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      signIn: $enumDecode(
-        _$AddedMcpServerSignInEnumMap,
-        json['signIn'],
-        unknownValue: AddedMcpServerSignIn.unknown,
-      ),
-      status: $enumDecode(
-        _$AddedMcpServerStatusEnumMap,
-        json['status'],
-        unknownValue: AddedMcpServerStatus.unknown,
-      ),
-      users: $enumDecode(
-        _$AddedMcpServerUsersEnumMap,
-        json['users'],
-        unknownValue: AddedMcpServerUsers.unknown,
-      ),
-      toolCount: (json['toolCount'] as num?)?.toInt(),
-    );
+_AddedMcpServerSummary _$AddedMcpServerSummaryFromJson(Map json) => _AddedMcpServerSummary(
+  id: json['id'] as String,
+  name: json['name'] as String,
+  signIn: $enumDecode(
+    _$AddedMcpServerSignInEnumMap,
+    json['signIn'],
+    unknownValue: AddedMcpServerSignIn.unknown,
+  ),
+  status: $enumDecode(
+    _$AddedMcpServerStatusEnumMap,
+    json['status'],
+    unknownValue: AddedMcpServerStatus.unknown,
+  ),
+  users: $enumDecode(
+    _$AddedMcpServerUsersEnumMap,
+    json['users'],
+    unknownValue: AddedMcpServerUsers.unknown,
+  ),
+  toolCount: (json['toolCount'] as num?)?.toInt(),
+);
 
 Map<String, dynamic> _$AddedMcpServerSummaryToJson(
   _AddedMcpServerSummary instance,
@@ -75,14 +72,13 @@ const _$AddedMcpServerUsersEnumMap = {
   AddedMcpServerUsers.unknown: 'unknown',
 };
 
-_AddAddedMcpServerRequest _$AddAddedMcpServerRequestFromJson(Map json) =>
-    _AddAddedMcpServerRequest(
-      attemptId: json['attemptId'] as String,
-      profileId: json['profileId'] as String,
-      name: json['name'] as String,
-      address: json['address'] as String,
-      key: json['key'] as String?,
-    );
+_AddAddedMcpServerRequest _$AddAddedMcpServerRequestFromJson(Map json) => _AddAddedMcpServerRequest(
+  attemptId: json['attemptId'] as String,
+  profileId: json['profileId'] as String,
+  name: json['name'] as String,
+  address: json['address'] as String,
+  key: json['key'] as String?,
+);
 
 Map<String, dynamic> _$AddAddedMcpServerRequestToJson(
   _AddAddedMcpServerRequest instance,
@@ -101,13 +97,12 @@ Map<String, dynamic> _$AddAddedMcpServerUnknownToJson(
   AddAddedMcpServerUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-AddAddedMcpServerAdded _$AddAddedMcpServerAddedFromJson(Map json) =>
-    AddAddedMcpServerAdded(
-      server: AddedMcpServerSummary.fromJson(
-        Map<String, dynamic>.from(json['server'] as Map),
-      ),
-      $type: json['type'] as String?,
-    );
+AddAddedMcpServerAdded _$AddAddedMcpServerAddedFromJson(Map json) => AddAddedMcpServerAdded(
+  server: AddedMcpServerSummary.fromJson(
+    Map<String, dynamic>.from(json['server'] as Map),
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$AddAddedMcpServerAddedToJson(
   AddAddedMcpServerAdded instance,
@@ -116,15 +111,14 @@ Map<String, dynamic> _$AddAddedMcpServerAddedToJson(
   'type': instance.$type,
 };
 
-AddAddedMcpServerNotAdded _$AddAddedMcpServerNotAddedFromJson(Map json) =>
-    AddAddedMcpServerNotAdded(
-      problem: $enumDecode(
-        _$AddedMcpServerProblemEnumMap,
-        json['problem'],
-        unknownValue: AddedMcpServerProblem.unknown,
-      ),
-      $type: json['type'] as String?,
-    );
+AddAddedMcpServerNotAdded _$AddAddedMcpServerNotAddedFromJson(Map json) => AddAddedMcpServerNotAdded(
+  problem: $enumDecode(
+    _$AddedMcpServerProblemEnumMap,
+    json['problem'],
+    unknownValue: AddedMcpServerProblem.unknown,
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$AddAddedMcpServerNotAddedToJson(
   AddAddedMcpServerNotAdded instance,
@@ -178,13 +172,12 @@ Map<String, dynamic> _$RemoveAddedMcpServerRequestToJson(
   _RemoveAddedMcpServerRequest instance,
 ) => <String, dynamic>{'serverId': instance.serverId};
 
-_StartAddedMcpSignInRequest _$StartAddedMcpSignInRequestFromJson(Map json) =>
-    _StartAddedMcpSignInRequest(
-      attemptId: json['attemptId'] as String,
-      target: AddedMcpSignInTarget.fromJson(
-        Map<String, dynamic>.from(json['target'] as Map),
-      ),
-    );
+_StartAddedMcpSignInRequest _$StartAddedMcpSignInRequestFromJson(Map json) => _StartAddedMcpSignInRequest(
+  attemptId: json['attemptId'] as String,
+  target: AddedMcpSignInTarget.fromJson(
+    Map<String, dynamic>.from(json['target'] as Map),
+  ),
+);
 
 Map<String, dynamic> _$StartAddedMcpSignInRequestToJson(
   _StartAddedMcpSignInRequest instance,
@@ -200,13 +193,12 @@ Map<String, dynamic> _$AddedMcpSignInTargetUnknownToJson(
   AddedMcpSignInTargetUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-AddedMcpSignInNewServer _$AddedMcpSignInNewServerFromJson(Map json) =>
-    AddedMcpSignInNewServer(
-      profileId: json['profileId'] as String,
-      name: json['name'] as String,
-      address: json['address'] as String,
-      $type: json['type'] as String?,
-    );
+AddedMcpSignInNewServer _$AddedMcpSignInNewServerFromJson(Map json) => AddedMcpSignInNewServer(
+  profileId: json['profileId'] as String,
+  name: json['name'] as String,
+  address: json['address'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$AddedMcpSignInNewServerToJson(
   AddedMcpSignInNewServer instance,
@@ -217,22 +209,20 @@ Map<String, dynamic> _$AddedMcpSignInNewServerToJson(
   'type': instance.$type,
 };
 
-AddedMcpSignInAddedServer _$AddedMcpSignInAddedServerFromJson(Map json) =>
-    AddedMcpSignInAddedServer(
-      serverId: json['serverId'] as String,
-      $type: json['type'] as String?,
-    );
+AddedMcpSignInAddedServer _$AddedMcpSignInAddedServerFromJson(Map json) => AddedMcpSignInAddedServer(
+  serverId: json['serverId'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$AddedMcpSignInAddedServerToJson(
   AddedMcpSignInAddedServer instance,
 ) => <String, dynamic>{'serverId': instance.serverId, 'type': instance.$type};
 
-AddedMcpSignInSetupRequest _$AddedMcpSignInSetupRequestFromJson(Map json) =>
-    AddedMcpSignInSetupRequest(
-      todoId: json['todoId'] as String,
-      note: json['note'] as String?,
-      $type: json['type'] as String?,
-    );
+AddedMcpSignInSetupRequest _$AddedMcpSignInSetupRequestFromJson(Map json) => AddedMcpSignInSetupRequest(
+  todoId: json['todoId'] as String,
+  note: json['note'] as String?,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$AddedMcpSignInSetupRequestToJson(
   AddedMcpSignInSetupRequest instance,
@@ -249,13 +239,12 @@ Map<String, dynamic> _$StartAddedMcpSignInUnknownToJson(
   StartAddedMcpSignInUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-StartAddedMcpSignInStarted _$StartAddedMcpSignInStartedFromJson(Map json) =>
-    StartAddedMcpSignInStarted(
-      serverHost: json['serverHost'] as String,
-      authorizationUrl: json['authorizationUrl'] as String,
-      expectedCallbackUrl: json['expectedCallbackUrl'] as String,
-      $type: json['type'] as String?,
-    );
+StartAddedMcpSignInStarted _$StartAddedMcpSignInStartedFromJson(Map json) => StartAddedMcpSignInStarted(
+  serverHost: json['serverHost'] as String,
+  authorizationUrl: json['authorizationUrl'] as String,
+  expectedCallbackUrl: json['expectedCallbackUrl'] as String,
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$StartAddedMcpSignInStartedToJson(
   StartAddedMcpSignInStarted instance,
@@ -284,11 +273,10 @@ Map<String, dynamic> _$StartAddedMcpSignInNotStartedToJson(
   'type': instance.$type,
 };
 
-_FinishAddedMcpSignInRequest _$FinishAddedMcpSignInRequestFromJson(Map json) =>
-    _FinishAddedMcpSignInRequest(
-      attemptId: json['attemptId'] as String,
-      callbackUrl: json['callbackUrl'] as String,
-    );
+_FinishAddedMcpSignInRequest _$FinishAddedMcpSignInRequestFromJson(Map json) => _FinishAddedMcpSignInRequest(
+  attemptId: json['attemptId'] as String,
+  callbackUrl: json['callbackUrl'] as String,
+);
 
 Map<String, dynamic> _$FinishAddedMcpSignInRequestToJson(
   _FinishAddedMcpSignInRequest instance,
@@ -304,13 +292,12 @@ Map<String, dynamic> _$FinishAddedMcpSignInUnknownToJson(
   FinishAddedMcpSignInUnknown instance,
 ) => <String, dynamic>{'type': instance.$type};
 
-FinishAddedMcpSignInSignedIn _$FinishAddedMcpSignInSignedInFromJson(Map json) =>
-    FinishAddedMcpSignInSignedIn(
-      server: AddedMcpServerSummary.fromJson(
-        Map<String, dynamic>.from(json['server'] as Map),
-      ),
-      $type: json['type'] as String?,
-    );
+FinishAddedMcpSignInSignedIn _$FinishAddedMcpSignInSignedInFromJson(Map json) => FinishAddedMcpSignInSignedIn(
+  server: AddedMcpServerSummary.fromJson(
+    Map<String, dynamic>.from(json['server'] as Map),
+  ),
+  $type: json['type'] as String?,
+);
 
 Map<String, dynamic> _$FinishAddedMcpSignInSignedInToJson(
   FinishAddedMcpSignInSignedIn instance,
