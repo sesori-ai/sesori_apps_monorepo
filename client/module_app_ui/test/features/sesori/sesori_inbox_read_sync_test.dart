@@ -131,7 +131,10 @@ void main() {
       inboxRepository: repository,
       connectionService: connection,
       productAnalyticsService: analytics,
-      noteDrafts: TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial())),
+      noteDrafts: inMemoryTodoNoteDraftRepository(
+        authSession: FakeAuthSession(initialState: const AuthState.initial()),
+      ),
+      pageDrafts: inMemoryPageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial())),
       fileReferenceOpener: _MockFileReferenceOpenService(),
       // No page here is marked for the opening, so nothing is reported.
       failureReporter: _MockFailureReporter(),

@@ -222,9 +222,10 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   “Recording saved”, stand below each other when they don't fit side by side. Normal sizes
   look as before.
 - An unsent Refine message or Reject note is still there after the sheet or the page closes and opens again, until it is
-  sent, the page settles while it is open, the page opens as settled, the user signs out or the app quits. Signing out
-  drops unsent answers too. A list that loads never drops a note, so an unopened page answered elsewhere and given back
-  still shows it.
+  sent, the page settles while it is open, the page opens as settled or the user signs out. It and the unsent answers
+  also survive closing the app, secrets excepted (see [client persistence](client-persistence.md)). A list that loads
+  drops them once it shows the page closed for good, never while the page is with Sesori, open here, or its send is on
+  its way or failed.
 - Typed answers, the note under a question, "Anything else?", the Refine message and the Reject note each have a
   microphone in their corner; a secret never does. On the phone the user holds it to speak, lets go to finish and drags
   onto the X to cancel; under a pointer a click starts and the next one stops. A screen reader starts and stops with a
@@ -269,8 +270,8 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
 - A returned page shows Sesori's `result` in a "Sesori updated this page" box, then "<n> answers sent" with Show and Hide
   for the answers of earlier rounds, read-only. A sent secret reads "Secret provided".
 - Questions Sesori changed or added since this device last showed the page are tagged Updated. A pick on a changed question
-  is dropped, its text and note are kept. The device compares versions in memory, so nothing is tagged after an app
-  restart or on another device.
+  is dropped, its text and note are kept. After an app restart that holds for a page with something unsent on it; any
+  other page, and any page on another device, opens without tags.
 - A page answered on another device while it is open here shows the answers that were sent, under "Answered on another
   device", never this device's unsent picks.
 - A page another surface already sent back turns read-only with "Sesori is already working on this page. Nothing was
@@ -320,9 +321,10 @@ provided" instead of the fields. The key field, on phone and desktop:
   Refine; see `issue-reports.md`.
 - Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
   clears the note, and shows the request and "With Sesori · Refining" without its actions; a failed Refine keeps the note.
-- An unsent note is still there after the detail closes and opens again, until it is sent, the To-do closes while its
-  detail is open, the detail opens on a closed To-do, the user signs out or the app quits. A list that loads never drops
-  it. On another computer it shows nowhere, and it is there again after switching back.
+- An unsent note is still there after the detail or the app closes and opens again, until it is sent, the To-do closes
+  while its detail is open, the detail opens on a closed To-do or the user signs out. A list that loads drops it once it
+  shows the To-do closed for good, never while the To-do is with Sesori or an outcome is on its way or failed. On
+  another computer it shows nowhere, and it is there again after switching back.
 - The note can be spoken, as a question page's texts can: Done, Reject and Refine say "Finish recording first."
   meanwhile. Words that arrive after its detail closed go into the unsent note while the To-do is open. Once it closed,
   also when it came back since, "Copy text" offers them. A detail opened again takes them in its note, saved recordings

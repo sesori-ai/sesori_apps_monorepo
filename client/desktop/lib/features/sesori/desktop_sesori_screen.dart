@@ -101,6 +101,7 @@ class const DesktopSesoriScreen({
           connectionService: getIt<ConnectionService>(),
           productAnalyticsService: getIt<ProductAnalyticsService>(),
           noteDrafts: getIt<TodoNoteDraftRepository>(),
+          pageDrafts: getIt<PageDraftRepository>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
           failureReporter: getIt<FailureReporter>(),
           notificationCanceller: getIt<NotificationCanceller>(),

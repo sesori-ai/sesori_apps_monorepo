@@ -43,11 +43,17 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   ];
 
   /// What of this draft still holds on a new version [page]: nothing for a
-  /// question no longer on it, and no pick on one of [updatedQuestionIds], as
-  /// its options may mean something else now. What the user wrote stays.
+  /// question no longer on it or that now asks for a secret, and no pick on one
+  /// of [updatedQuestionIds], as its options may mean something else now. What
+  /// the user wrote stays.
   PageDraft fitting({required PendingPage page, required Set<String> updatedQuestionIds}) {
     var draft = PageDraft(
-      answers: {for (final answer in answersIn(page: page)) answer.questionId: answer},
+      answers: {
+        for (final question in page.sections.expand((section) => section.questions))
+          if (answers[question.id] case final answer?
+              when question.kind is! PageSecretInput || _isSecret(answer: answer))
+            question.id: answer,
+      },
       note: note,
     );
     for (final id in updatedQuestionIds) {
@@ -122,10 +128,13 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   PageDraft withoutSecretValues() => PageDraft(
     answers: {
       for (final MapEntry(:key, :value) in answers.entries)
-        if (value.value is! PageSecretKeyAnswer && value.value is! PageSecretLoginAnswer) key: value,
+        if (!_isSecret(answer: value)) key: value,
     },
     note: note,
   );
+
+  static bool _isSecret({required PageAnswer answer}) =>
+      answer.value is PageSecretKeyAnswer || answer.value is PageSecretLoginAnswer;
 
   PageDraft withQuestionNote({required String questionId, required String? note}) =>
       _withAnswer(questionId: questionId, value: answers[questionId]?.value, note: note);

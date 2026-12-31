@@ -70,7 +70,7 @@ void main() {
     analytics = stubbedProductAnalyticsService();
     connection = MockConnectionService();
     previews = _MockFilePreviewRepository();
-    drafts = PageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
+    drafts = inMemoryPageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
     launcher = MockUrlLauncher();
     when(() => connection.activeConfig).thenReturn(_firstBridge);
     fileOpener = FileReferenceOpenService(

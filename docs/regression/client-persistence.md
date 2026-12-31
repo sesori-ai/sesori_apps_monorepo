@@ -52,6 +52,18 @@ desktop do not resolve it. No coding plugin participates.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
+- What is unsent in the Inbox is in the same preference, under the same rules, by
+  page or To-do id: a question page's picks, texts and notes, its "Anything else?",
+  Refine and Reject texts, a To-do's note, and when it last changed. Pages an
+  agent shows in its chat are kept the same way. For each question of the page
+  version it was made on there is a hash, never its words. Nothing of a secret
+  question is stored: not its value, nor that something was typed. It goes when
+  it is sent, when the item settles or is rejected, once an Inbox load shows the
+  item closed for good, at the first start 30 days after its last change, and on
+  signing out or another account. Any item that is still with Sesori keeps it, as
+  it can come back; so does one that is open, or whose send is on its way or
+  failed. A storage that can't be read at launch is not written by the start or by
+  a load; the drafts then start empty.
 - Sent messages the bridge has not listed and the chat has not shown yet, also
   accepted ones, are one plaintext string preference
   (`queued_messages_v1`) under the same rules: per session, each message's prompt
@@ -189,6 +201,8 @@ channel mocks and old-format package evidence do not establish the L3/L4 matrix.
   Keystore keys, or an iOS restore losing the usable database/master pairing.
 - Unsent text is gone after the app is closed and reopened, shows in another
   chat, comes back after it was sent, survives sign-out, or appears in a log.
+- Unsent Inbox answers do one of these, a pick stays on a question that changed, or
+  the stored value changes when a secret is typed.
 - A message sent while offline is gone after the app is closed and reopened, goes
   out twice, or goes out by itself after it may already have reached the bridge.
 

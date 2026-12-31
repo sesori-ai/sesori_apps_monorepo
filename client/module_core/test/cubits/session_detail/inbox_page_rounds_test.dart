@@ -3,6 +3,7 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_persistence/sesori_persistence.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -79,6 +80,8 @@ const _pickA = PageAnswer(
 
 void main() {
   late _MockInboxRepository repository;
+  late InMemoryStringPersister persister;
+  late FakeAuthSession authSession;
   late PageDraftRepository drafts;
   late MockConnectionService connection;
   late StreamController<InboxCounts> counts;
@@ -118,9 +121,23 @@ void main() {
 
   setUpAll(registerAllFallbackValues);
 
-  setUp(() {
+  /// The drafts as a fresh app start has them, over the same stored values.
+  Future<void> launchApp({DateTime? now}) async {
+    final storage = ComposerDraftStorage(persister: persister);
+    await storage.load();
+    drafts = PageDraftRepository(
+      storage: storage,
+      authSession: authSession,
+      clock: _FixedClock(now: now ?? DateTime(2027)),
+    )..restore();
+    addTearDown(drafts.dispose);
+  }
+
+  setUp(() async {
     repository = _MockInboxRepository();
-    drafts = PageDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
+    persister = InMemoryStringPersister();
+    authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
+    await launchApp();
     connection = MockConnectionService();
     counts = StreamController<InboxCounts>.broadcast(sync: true);
     addTearDown(counts.close);
@@ -165,6 +182,257 @@ void main() {
     await until<PageEditing>(cubit);
     return cubit;
   }
+
+  group("after the app was closed", () {
+    final key = _open(
+      id: "key",
+      kind: const PageSecretInput(
+        form: PageSecretForm.key,
+        retention: PageSecretRetention.persistent,
+        name: null,
+        note: null,
+      ),
+    );
+
+    Future<PendingPageCubit> reopened({DateTime? now}) async {
+      await pumpEventQueue();
+      await launchApp(now: now);
+      return await opened();
+    }
+
+    test("everything written is there again, and only a changed question loses its pick", () async {
+      inboxHas(_entry(questions: [whenIsIt, where, why]));
+      (await opened())
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setChoice(questionId: "where", optionId: "b")
+        ..setQuestionNote(questionId: "where", note: "Near the hall")
+        ..setText(questionId: "why", text: "Typed")
+        ..setNote(note: "Thanks")
+        ..setRefineNote(note: "Shorter")
+        ..setRejectNote(note: "Too late");
+
+      final same = await reopened();
+      expect((same.refineNote, same.rejectNote), ("Shorter", "Too late"));
+      final PageEditing(:draft, :round) = await until<PageEditing>(same);
+      expect(round.updatedQuestionIds, isEmpty);
+      expect(draft.note, "Thanks");
+      expect(draft.answers, {
+        "when": _pickA,
+        "where": const PageAnswer(
+          questionId: "where",
+          value: PageChoiceAnswer(optionId: "b"),
+          note: "Near the hall",
+        ),
+        "why": const PageAnswer(
+          questionId: "why",
+          value: PageTextAnswer(text: "Typed"),
+          note: null,
+        ),
+      });
+
+      inboxHas(
+        _entry(
+          questions: [
+            whenIsIt,
+            _choice(id: "where", title: "Where, by city"),
+            why,
+          ],
+          revision: 1,
+        ),
+      );
+      final changed = await until<PageEditing>(await reopened());
+      expect(changed.round.updatedQuestionIds, {"where"});
+      expect(changed.draft.answers["when"], _pickA);
+      expect(changed.draft.answers["where"], const PageAnswer(questionId: "where", value: null, note: "Near the hall"));
+      expect(changed.draft.textOf(questionId: "why"), "Typed");
+    });
+
+    test("nothing of a secret question was stored, not even that something was typed", () async {
+      inboxHas(_entry(questions: [key, why]));
+      final cubit = await opened()
+        ..setSecretKey(questionId: "key", key: "typed-secret");
+      await pumpEventQueue();
+      expect(persister.strings, isEmpty);
+
+      cubit.setText(questionId: "why", text: "Typed");
+      await pumpEventQueue();
+      final before = {...persister.strings};
+      expect(before, isNotEmpty);
+      await launchApp(now: DateTime(2027, 1, 2));
+      (await opened()).setSecretKey(questionId: "key", key: "typed-secret");
+      await pumpEventQueue();
+      expect(persister.strings, before);
+      expect((await reopened()).state, isA<PageEditing>().having((s) => s.draft.answers.keys, "answers", ["why"]));
+    });
+
+    test("a question that asks for a secret now loses what was written for it", () async {
+      inboxHas(
+        _entry(
+          questions: [
+            _open(id: "key"),
+            why,
+          ],
+        ),
+      );
+      (await opened())
+        ..setText(questionId: "key", text: "typed-secret")
+        ..setText(questionId: "why", text: "Typed");
+      inboxHas(_entry(questions: [key, why], revision: 1));
+
+      final state = await until<PageEditing>(await reopened());
+      expect(state.draft.answers.keys, ["why"]);
+      await pumpEventQueue();
+      expect(persister.strings.values.single, isNot(contains("typed-secret")));
+    });
+
+    test("a page answered on another device shows what was sent, and its draft is gone", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      (await opened())
+        ..setChoice(questionId: "when", optionId: "a")
+        ..setNote(note: "Mine");
+      inboxHas(
+        _entry(
+          questions: [whenIsIt],
+          state: const SesoriInboxPageState.answered(
+            answers: [
+              PageAnswer(
+                questionId: "when",
+                value: PageChoiceAnswer(optionId: "b"),
+                note: null,
+              ),
+            ],
+            note: "Theirs",
+            settledAt: 3,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      await launchApp();
+      final PageReadOnly(:draft) = await until<PageReadOnly>(create());
+      expect(draft.note, "Theirs");
+      expect(draft.answers["when"]?.value, const PageChoiceAnswer(optionId: "b"));
+      await pumpEventQueue();
+      expect(persister.strings, isEmpty);
+    });
+
+    test("what was sent or rejected is not there again", () async {
+      when(
+        () => repository.submitPage(
+          pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
+          answers: any(named: "answers"),
+          note: any(named: "note"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
+      when(
+        () => repository.rejectPage(
+          pageId: any(named: "pageId"),
+          note: any(named: "note"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
+      inboxHas(_entry(questions: [whenIsIt]));
+      for (final send in <Future<void> Function(PendingPageCubit cubit)>[
+        (cubit) => cubit.submit(),
+        (cubit) => cubit.reject(note: "Too late"),
+      ]) {
+        final cubit = await opened()
+          ..setChoice(questionId: "when", optionId: "a")
+          ..setRejectNote(note: "Too late");
+        await pumpEventQueue();
+        expect(persister.strings, isNotEmpty);
+        await send(cubit);
+        await pumpEventQueue();
+        expect(persister.strings, isEmpty);
+      }
+    });
+
+    test("a draft nobody touched for 30 days goes at the next start", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      (await opened()).setChoice(questionId: "when", optionId: "a");
+      expect((await until<PageEditing>(await reopened(now: DateTime(2027, 1, 31)))).draft.hasInput, isTrue);
+      expect((await until<PageEditing>(await reopened(now: DateTime(2027, 2)))).draft.hasInput, isFalse);
+      await pumpEventQueue();
+      expect(persister.strings, isEmpty);
+    });
+
+    for (final (description, ended) in [
+      ("signing out", const AuthState.unauthenticated()),
+      ("another account", AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2"))),
+    ]) {
+      test("$description leaves none of it on the device", () async {
+        inboxHas(_entry(questions: [whenIsIt]));
+        (await opened()).setChoice(questionId: "when", optionId: "a");
+        await reopened();
+        authSession.emit(ended);
+        await pumpEventQueue();
+        expect(persister.strings, isEmpty);
+      });
+    }
+
+    test("a storage that can't be read is left alone, and the page opens empty", () async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      (await opened()).setChoice(questionId: "when", optionId: "a");
+      await pumpEventQueue();
+      final before = {...persister.strings};
+      persister = _UnreadablePersister()..strings.addAll(before);
+      final cubit = await reopened();
+      drafts.removeClosed(requestIds: {"other"});
+      await pumpEventQueue();
+      expect(persister.strings, before);
+      expect((await until<PageEditing>(cubit)).draft.hasInput, isFalse);
+      cubit.setChoice(questionId: "when", optionId: "b");
+      expect((await until<PageEditing>(cubit)).draft.hasInput, isTrue);
+    });
+  });
+
+  group("when the Inbox lists the page as closed", () {
+    Future<PendingPageCubit> written() async {
+      inboxHas(_entry(questions: [whenIsIt]));
+      return await opened()
+        ..setChoice(questionId: "when", optionId: "a");
+    }
+
+    test("a page not open here loses its draft", () async {
+      await (await written()).close();
+      drafts.removeClosed(requestIds: {"page"});
+      expect(drafts.get(requestId: "page"), isNull);
+    });
+
+    test("an open page keeps it", () async {
+      await written();
+      drafts.removeClosed(requestIds: {"page"});
+      expect(drafts.get(requestId: "page")?.answers, {"when": _pickA});
+    });
+
+    for (final (description, result, kept) in [
+      ("failed", ApiResponse<PageSubmitResult>.error(ApiError.generic()), true),
+      ("got no clear answer", ApiResponse<PageSubmitResult>.success(const PageSubmitResult.unknown()), false),
+    ]) {
+      test("a page closed while it sends keeps it; once the send $description, kept is $kept", () async {
+        final answer = Completer<ApiResponse<PageSubmitResult>>();
+        when(
+          () => repository.returnPage(
+            pageId: any(named: "pageId"),
+            revision: any(named: "revision"),
+            answers: any(named: "answers"),
+            note: any(named: "note"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer((_) => answer.future);
+        final cubit = await written();
+        final sending = cubit.sendAnswers();
+        await cubit.close();
+        drafts.removeClosed(requestIds: {"page"});
+        expect(drafts.get(requestId: "page"), isNotNull);
+        answer.complete(result);
+        await sending;
+        drafts.removeClosed(requestIds: {"page"});
+        expect(drafts.get(requestId: "page") != null, kept);
+      });
+    }
+  });
 
   group("sending the page back", () {
     test("refine sends only the message and keeps the answers for the page's return", () async {
@@ -681,4 +949,14 @@ void main() {
       expect(state.draft.answers, {"when": _pickA});
     });
   }
+}
+
+class _UnreadablePersister() extends InMemoryStringPersister {
+  @override
+  Future<String?> readString({required StringPersistenceKey key}) => Future.error(const FormatException("unreadable"));
+}
+
+class _FixedClock({required final DateTime now}) extends ClockProvider {
+  @override
+  DateTime call() => now;
 }

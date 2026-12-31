@@ -1,6 +1,6 @@
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_dart_core/src/api/storage/composer_draft_storage.dart";
 import "package:sesori_dart_core/src/foundation/models/page_draft.dart";
-import "package:sesori_dart_core/src/repositories/page_draft_repository.dart";
 import "package:sesori_dart_core/src/repositories/todo_note_draft_repository.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:test/test.dart";
@@ -12,8 +12,8 @@ void main() {
   ]) {
     test("$description drops the unsent answers and notes, and the same account signing in again does not", () async {
       final authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
-      final pages = PageDraftRepository(authSession: authSession);
-      final todos = TodoNoteDraftRepository(authSession: authSession);
+      final pages = inMemoryPageDraftRepository(authSession: authSession);
+      final todos = inMemoryTodoNoteDraftRepository(authSession: authSession);
       addTearDown(authSession.dispose);
       addTearDown(pages.dispose);
       addTearDown(todos.dispose);
@@ -40,4 +40,25 @@ void main() {
       expect(todos.get(todoId: "dns"), isNull);
     });
   }
+
+  test("a To-do's unsent note is there after a restart, and emptying it stores nothing", () async {
+    final persister = InMemoryStringPersister();
+    final authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
+    addTearDown(authSession.dispose);
+    Future<TodoNoteDraftRepository> launch() async {
+      final storage = ComposerDraftStorage(persister: persister);
+      await storage.load();
+      final todos = TodoNoteDraftRepository(storage: storage, authSession: authSession);
+      addTearDown(todos.dispose);
+      return todos;
+    }
+
+    (await launch()).save(todoId: "dns", note: "Added it ");
+    await pumpEventQueue();
+    final todos = await launch();
+    expect(todos.get(todoId: "dns"), "Added it ");
+    todos.save(todoId: "dns", note: "");
+    await pumpEventQueue();
+    expect(persister.strings, isEmpty);
+  });
 }

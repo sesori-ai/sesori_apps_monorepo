@@ -44,6 +44,7 @@ import "../repositories/models/agent_harness_switch.dart";
 import "../repositories/models/plugin_discovery_snapshot.dart";
 import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
+import "../repositories/page_draft_repository.dart";
 import "../repositories/permission_repository.dart";
 import "../repositories/plugin_repository.dart";
 import "../repositories/project_repository.dart";
@@ -52,6 +53,7 @@ import "../repositories/registered_bridges_store.dart";
 import "../repositories/session_launch_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/side_chat_repository.dart";
+import "../repositories/todo_note_draft_repository.dart";
 import "../routing/app_routes.dart";
 import "../services/bridge_settings_service.dart";
 import "../services/catalog_rescan_service.dart";
@@ -289,6 +291,16 @@ class InMemoryStringPersister() extends Fake implements PersisterRepository {
 
 ComposerDraftRepository inMemoryComposerDraftRepository() =>
     composerDraftRepositoryOver(persister: InMemoryStringPersister());
+
+PageDraftRepository inMemoryPageDraftRepository({required AuthSession authSession}) => PageDraftRepository(
+  storage: ComposerDraftStorage(persister: InMemoryStringPersister()),
+  authSession: authSession,
+);
+
+TodoNoteDraftRepository inMemoryTodoNoteDraftRepository({required AuthSession authSession}) => TodoNoteDraftRepository(
+  storage: ComposerDraftStorage(persister: InMemoryStringPersister()),
+  authSession: authSession,
+);
 
 /// The repository over [persister], for tests that reopen the app.
 ComposerDraftRepository composerDraftRepositoryOver({required PersisterRepository persister}) {

@@ -92,6 +92,7 @@ Future<void> main(List<String> arguments) async {
   getIt<DesktopRefusedConnectionOrchestrator>().start();
   getIt<GoneComputerDispatcher>().start();
   await getIt<ComposerDraftRepository>().load();
+  getIt<PageDraftRepository>().restore();
   unawaited(getIt<FilePreviewRepository>().deleteLeftovers());
   // Desktop attention derives from the authenticated relay stream and must be
   // listening before a restored session can receive its first user prompt.

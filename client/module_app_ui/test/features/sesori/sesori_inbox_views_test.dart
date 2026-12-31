@@ -41,6 +41,8 @@ class _MockNoteDrafts() extends Mock implements TodoNoteDraftRepository;
 
 class _MockNotificationCanceller() extends Mock implements NotificationCanceller;
 
+class _MockPageDrafts() extends Mock implements PageDraftRepository;
+
 /// The real Inbox, which shows what [spy] says, and keeps notes and sends there.
 class _InboxCubit({
   required final InboxCubit spy,
@@ -52,6 +54,7 @@ class _InboxCubit({
     : super(
         productAnalyticsService: _MockProductAnalyticsService(),
         noteDrafts: _MockNoteDrafts(),
+        pageDrafts: _MockPageDrafts(),
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
         notificationCanceller: _MockNotificationCanceller(),
