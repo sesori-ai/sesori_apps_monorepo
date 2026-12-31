@@ -110,6 +110,10 @@ class const SesoriInboxFilterButton({
 Duration _duration({required BuildContext context}) =>
     context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
 
+/// Whether text is large enough to fill the chips' tap targets, and to need
+/// the buttons one below the other.
+bool _isLarge({required BuildContext context}) => MediaQuery.textScalerOf(context).scale(10) > 13;
+
 String _typeLabel({required InboxItemType type, required AppLocalizations loc}) => switch (type) {
   InboxItemType.question => loc.sesoriInboxItemFilterQuestions,
   InboxItemType.todo => loc.sesoriInboxItemFilterTodos,
@@ -157,6 +161,7 @@ class _FilterChoicesState() extends State<_FilterChoices> {
       final InboxLoaded loaded => loaded,
       InboxLoading() || InboxLoadFailed() => widget.loaded,
     }.copyWith(itemFilter: _chosen);
+    final large = _isLarge(context: context);
     final counted = loaded.filter != InboxFilter.done || loaded.olderDone == null;
 
     Widget group<T>({
@@ -171,8 +176,9 @@ class _FilterChoicesState() extends State<_FilterChoices> {
         Text(name, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textTertiary)),
         Wrap(
           spacing: PregoSpacing.md,
-          // On touch the chips' tap targets already stand apart.
-          runSpacing: widget.dense ? PregoSpacing.md : 0,
+          // On touch the chips' tap targets already stand apart, unless large
+          // text fills them.
+          runSpacing: widget.dense || large ? PregoSpacing.md : 0,
           children: [
             for (final (text, choice) in choices)
               PregoFilterChip(
@@ -188,6 +194,27 @@ class _FilterChoicesState() extends State<_FilterChoices> {
     );
 
     final size = widget.dense ? PregoButtonsSolidSize.sm : PregoButtonsSolidSize.lg;
+    final clear = PregoButtonsSolid(
+      key: const Key("sesori-inbox-item-filter-reset"),
+      label: loc.sesoriInboxItemFilterClear,
+      hierarchy: PregoButtonsSolidHierarchy.tertiary,
+      size: size,
+      fullWidth: true,
+      onPressed: () => setState(() => _chosen = InboxItemFilter.none),
+    );
+    final show = PregoButtonsSolid(
+      key: const Key("sesori-inbox-item-filter-show"),
+      label: counted
+          ? loc.sesoriInboxItemFilterShowCount(loaded.countOf(filter: loaded.filter))
+          : loc.sesoriInboxItemFilterShow,
+      hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+      size: size,
+      fullWidth: true,
+      onPressed: () {
+        context.read<InboxCubit>().filterItems(itemFilter: _chosen);
+        widget.onDone();
+      },
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,36 +248,20 @@ class _FilterChoicesState() extends State<_FilterChoices> {
           chosen: _chosen.priority,
           choose: (priority) => _chosen.copyWith(priority: priority),
         ),
-        Row(
-          spacing: PregoSpacing.md,
-          children: [
-            Expanded(
-              child: PregoButtonsSolid(
-                key: const Key("sesori-inbox-item-filter-reset"),
-                label: loc.sesoriInboxItemFilterClear,
-                hierarchy: PregoButtonsSolidHierarchy.tertiary,
-                size: size,
-                fullWidth: true,
-                onPressed: () => setState(() => _chosen = InboxItemFilter.none),
-              ),
-            ),
-            Expanded(
-              child: PregoButtonsSolid(
-                key: const Key("sesori-inbox-item-filter-show"),
-                label: counted
-                    ? loc.sesoriInboxItemFilterShowCount(loaded.countOf(filter: loaded.filter))
-                    : loc.sesoriInboxItemFilterShow,
-                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                size: size,
-                fullWidth: true,
-                onPressed: () {
-                  context.read<InboxCubit>().filterItems(itemFilter: _chosen);
-                  widget.onDone();
-                },
-              ),
-            ),
-          ],
-        ),
+        if (large)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: PregoSpacing.md,
+            children: [show, clear],
+          )
+        else
+          Row(
+            spacing: PregoSpacing.md,
+            children: [
+              Expanded(child: clear),
+              Expanded(child: show),
+            ],
+          ),
       ],
     );
   }
@@ -290,12 +301,12 @@ class const SesoriInboxActiveFilters({
                 child: Padding(
                   padding: EdgeInsetsDirectional.only(
                     start: compact ? PregoSpacing.lg : PregoSpacing.xl,
-                    top: compact ? PregoSpacing.md : 0,
+                    top: compact || _isLarge(context: context) ? PregoSpacing.md : 0,
                     end: PregoSpacing.xl,
                   ),
                   child: Wrap(
                     spacing: PregoSpacing.sm,
-                    runSpacing: compact ? PregoSpacing.xs : 0,
+                    runSpacing: compact || _isLarge(context: context) ? PregoSpacing.xs : 0,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (itemFilter.type case final type?)

@@ -4,6 +4,7 @@ import "package:bloc_test/bloc_test.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
@@ -377,7 +378,10 @@ void main() {
   final home = find.text("home");
   final detail = find.byType(SesoriTodoDetail);
 
-  setUpAll(() => registerFallbackValue(InboxFilter.open));
+  setUpAll(() {
+    registerFallbackValue(InboxFilter.open);
+    registerFallbackValue(InboxItemFilter.none);
+  });
 
   setUp(() {
     cubit = _MockInboxCubit();
@@ -433,7 +437,11 @@ void main() {
     expect(find.text("2 questions"), findsOneWidget);
     expect(find.text("approve"), findsOneWidget, reason: "the one question's title, which says more than the page's");
     expect(find.text("for SEO"), findsOneWidget);
-    expect(find.byType(PregoButtonsSolid), findsNothing, reason: "pages answer only once opened");
+    expect(
+      find.descendant(of: find.byType(PregoAnimatedSliverList), matching: find.byType(PregoButtonsSolid)),
+      findsNothing,
+      reason: "pages answer only once opened",
+    );
     expect(
       find.descendant(of: find.byKey(const Key("sesori-question-refund")), matching: find.byIcon(TablerRegular.help)),
       findsOneWidget,
@@ -2343,7 +2351,195 @@ void main() {
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
     verify(() => cubit.showFilter(filter: InboxFilter.done)).called(2);
+    // Narrowed lists could hide what the card names.
+    verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(2);
     expect(opened, ["dns", "gone", "list", "list"]);
+  });
+
+  group("the item filter", () {
+    const todos = InboxItemFilter(type: InboxItemType.todo, agent: InboxAgentFilter.everyone(), priority: null);
+    const gone = InboxAgentFilter.agent(
+      agent: SesoriInboxAgentTag(id: "gone", name: "Gone"),
+    );
+    final report = _dns.copyWith(id: "report", title: "Sideways photos", kind: _draft);
+    final button = find.byKey(const Key("sesori-inbox-item-filter"));
+    final show = find.byKey(const Key("sesori-inbox-item-filter-show"));
+    final clear = find.byKey(const Key("sesori-inbox-item-filter-clear"));
+
+    /// Shows [initial] in a list whose choices take effect.
+    Future<void> pumpList(WidgetTester tester, {required InboxLoaded initial, required bool compact}) async {
+      final states = StreamController<InboxState>.broadcast();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: initial);
+      when(() => cubit.filterItems(itemFilter: any(named: "itemFilter"))).thenAnswer((invocation) {
+        states.add(initial.copyWith(itemFilter: invocation.namedArguments[#itemFilter] as InboxItemFilter));
+      });
+      // The sheet closes through the app's router.
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: "/",
+            builder: (_, _) => Scaffold(
+              body: BlocProvider<InboxCubit>.value(
+                value: cubit,
+                child: SesoriInboxView(
+                  onOpenPage: ({required page}) {},
+                  onOpenTodo: ({required todo}) {},
+                  showsHeading: !compact,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final compact in [false, true]) {
+      testWidgets("is chosen in a ${compact ? "popover" : "sheet"}, and its choices show and go one by one", (
+        tester,
+      ) async {
+        final initial = loaded(open: [_dns, report]);
+        await pumpList(tester, initial: initial, compact: compact);
+        expect(clear, findsNothing);
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text("Show 2 items"), findsOneWidget);
+        await tester.tap(find.widgetWithText(PregoFilterChip, "To-dos"));
+        await tester.tap(find.widgetWithText(PregoFilterChip, "High"));
+        await tester.pumpAndSettle();
+        expect(find.text("Show 1 item"), findsOneWidget);
+        verifyNever(() => cubit.filterItems(itemFilter: any(named: "itemFilter")));
+        await tester.tap(show);
+        await tester.pumpAndSettle();
+
+        expect(show, findsNothing, reason: "it closed");
+        verify(() => cubit.filterItems(itemFilter: todos.copyWith(priority: SesoriInboxPriority.high))).called(1);
+        expect(find.text("Open 1"), findsOneWidget);
+        expect(find.byKey(const Key("sesori-todo-report")), findsNothing);
+        expect(find.descendant(of: find.byType(MergeSemantics), matching: find.text("2")), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel("Remove filter: High"));
+        await tester.pumpAndSettle();
+        verify(() => cubit.filterItems(itemFilter: todos)).called(1);
+        expect(find.bySemanticsLabel("Remove filter: High"), findsNothing);
+
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(clear, findsNothing);
+        expect(find.byKey(const Key("sesori-todo-report")), findsOneWidget);
+      });
+    }
+
+    testWidgets("stays as it was when the sheet closes without its button", (tester) async {
+      await pumpList(tester, initial: loaded(), compact: false);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Questions"));
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(show, findsNothing);
+      verifyNever(() => cubit.filterItems(itemFilter: any(named: "itemFilter")));
+    });
+
+    testWidgets("says why nothing shows, and Clear filter brings everything back", (tester) async {
+      await pumpList(
+        tester,
+        initial: loaded(open: [_dns, report]).copyWith(
+          itemFilter: const InboxItemFilter(type: InboxItemType.bugReport, agent: gone, priority: null),
+        ),
+        compact: false,
+      );
+      expect(find.text("No bug reports from Gone"), findsOneWidget);
+      expect(find.text("Your filter hides 2 open items."), findsOneWidget);
+      expect(find.bySemanticsLabel("Remove filter: Gone"), findsOneWidget, reason: "an agent that is gone");
+
+      await tester.tap(find.text("Clear filter"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-todo-dns")), findsOneWidget);
+    });
+
+    testWidgets("a list that is empty without it says only that", (tester) async {
+      await pumpList(
+        tester,
+        initial: loaded(filter: InboxFilter.snoozed).copyWith(itemFilter: todos),
+        compact: false,
+      );
+      expect(find.text("Nothing is snoozed."), findsOneWidget);
+      expect(find.text("Clear filter"), findsNothing);
+    });
+
+    testWidgets("Done loads on until a match shows or it ends", (tester) async {
+      var state =
+          loaded(
+            filter: InboxFilter.done,
+            settled: [_dns.copyWith(id: "done-0", state: const SesoriInboxTodoState.done(note: null, settledAt: 100))],
+            olderTodos: const InboxOlder.available(cursor: "0"),
+          ).copyWith(
+            itemFilter: const InboxItemFilter(type: InboxItemType.bugReport, agent: gone, priority: null),
+          );
+      final states = StreamController<InboxState>.broadcast();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: state);
+      var loads = 0;
+      when(() => cubit.showOlder(list: InboxDoneList.todos)).thenAnswer((_) async {
+        // As the cubit: one slice at a time.
+        if (state.olderTodos is! InboxOlderAvailable) return;
+        loads++;
+        states.add(state = state.copyWith(olderTodos: InboxOlder.loading(cursor: "$loads")));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        states.add(
+          state = state.copyWith(
+            settledTodos: [
+              ...state.settledTodos,
+              _dns.copyWith(
+                id: "done-$loads",
+                state: SesoriInboxTodoState.done(note: null, settledAt: 100 - loads),
+              ),
+            ],
+            olderTodos: loads == 3 ? const InboxOlder.none() : InboxOlder.available(cursor: "$loads"),
+          ),
+        );
+      });
+      await pump(
+        tester,
+        child: SesoriInboxView(
+          onOpenPage: ({required page}) {},
+          onOpenTodo: ({required todo}) {},
+          showsHeading: true,
+        ),
+      );
+
+      expect(loads, 3);
+      expect(find.text("Your filter hides 4 done items."), findsOneWidget);
+    });
+
+    testWidgets("its choices fit 320 wide with large text", (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpList(tester, initial: loaded(), compact: false);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(show);
+      await tester.pumpAndSettle();
+      await tester.tap(show);
+      verify(() => cubit.filterItems(itemFilter: InboxItemFilter.none)).called(1);
+    });
   });
 
   group("With Sesori", () {
