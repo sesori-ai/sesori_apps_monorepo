@@ -370,10 +370,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     );
   }
 
-  /// Loads what a tap on the unloaded prompt [messageId] at [seq] moves to. One
+  /// Loads what a tap on the unloaded message [messageId] at [seq] moves to. One
   /// near the loaded messages joins them. A farther one loads as an old part
   /// of the chat, so reaching it never loads everything in between.
-  Future<LoadThroughOutcome> _loadPrompt({required String messageId, required int seq}) async {
+  Future<LoadThroughOutcome> _loadMessage({required String messageId, required int seq}) async {
     final move = ++_moves;
     final cubit = context.read<SessionDetailCubit>();
     if (cubit.state case SessionDetailLoaded(olderMessagesCursor: final cursor?)
@@ -419,7 +419,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
 
   /// Opens the part around the prompt pinned above an old part.
   Future<LoadThroughOutcome> _openPromptAbove({required String messageId, required int seq}) async {
-    final outcome = await _loadPrompt(messageId: messageId, seq: seq);
+    final outcome = await _loadMessage(messageId: messageId, seq: seq);
     if (mounted && outcome is LoadThroughLoaded) unawaited(_moveTo(messageId: messageId));
     return outcome;
   }
@@ -804,7 +804,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                           isLoadEarlierBusy: promptsState.isLoadingOlderMessages || promptsState.isRefreshing,
                           autofocusSearch: pageChrome != null,
                           onPromptTap: _returnToPrompt,
-                          onLoadThrough: _loadPrompt,
+                          onLoadThrough: _loadMessage,
                           onClose: _closePrompts,
                         ),
                       ),
