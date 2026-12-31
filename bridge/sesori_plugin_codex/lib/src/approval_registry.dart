@@ -674,14 +674,14 @@ class ApprovalRegistry({
       _ => null,
     };
     final files = [
-      for (final CodexFileChangeEntryDto(:path, :kind) in changes ?? const <CodexFileChangeEntryDto>[])
+      for (final CodexFileChangeEntryDto(:path, :kind, :diff) in changes ?? const <CodexFileChangeEntryDto>[])
         if (path != null && path.isNotEmpty)
           switch (kind) {
             CodexFileChangeAdd() => "Create: ${_oneLine(text: path)}",
             CodexFileChangeDelete() => "Delete: ${_oneLine(text: path)}",
             CodexFileChangeUpdate(movePath: null) => "Edit: ${_oneLine(text: path)}",
             CodexFileChangeUpdate(:final String movePath) =>
-              "Move: ${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
+              "${_isOnlyMove(diff: diff, movePath: movePath) ? "Move" : "Move and edit"}: ${_oneLine(text: path)} → ${_oneLine(text: movePath)}",
             CodexFileChangeUnknown() => _oneLine(text: path),
           },
     ];
@@ -690,6 +690,11 @@ class ApprovalRegistry({
     const unknown = "Codex didn't say which files it wants to change";
     return files.isEmpty ? unknown : "$unknown\n\nFiles it named:\n\n$named";
   }
+
+  /// Whether [diff] changes no content. Codex adds the target to the diff of
+  /// every move.
+  static bool _isOnlyMove({required String? diff, required String movePath}) =>
+      diff == null || diff.replaceFirst("Moved to: $movePath", "").trim().isEmpty;
 
   /// Matches the scopes that [_permissionResponse] answers with. Codex keeps the
   /// longer one in memory, and the bridge releases a chat that is idle.

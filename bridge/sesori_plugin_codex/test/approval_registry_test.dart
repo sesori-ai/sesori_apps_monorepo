@@ -217,6 +217,29 @@ void main() {
         expect(await ask(reason: "write docs"), "$files\n\nCodex's reason: write docs");
       });
 
+      // Both diffs are as Codex 0.180.0 sent them: it adds the target to each.
+      test("tells a move that changes the file from one that doesn't", () async {
+        follow(
+          method: "item/started",
+          changes: const [
+            {
+              "path": "/work/old_a_.md",
+              "kind": {"type": "update", "move_path": "/work/moved.md"},
+              "diff": "@@ -1 +1 @@\n-one\n+two\n\n\nMoved to: /work/moved.md",
+            },
+            {
+              "path": "/work/pure.md",
+              "kind": {"type": "update", "move_path": "/work/pure_moved.md"},
+              "diff": "\n\nMoved to: /work/pure_moved.md",
+            },
+          ],
+        );
+        expect(
+          await ask(reason: null),
+          "    Move and edit: /work/old_a_.md → /work/moved.md\n    Move: /work/pure.md → /work/pure_moved.md",
+        );
+      });
+
       test("shows only the path of a change whose kind is unknown", () async {
         follow(
           method: "item/started",
