@@ -396,7 +396,7 @@ void main() {
       expect(dotScale(within: row("settings")), 0);
 
       states.add(
-        DesktopRestartOfferState.ready(
+        const DesktopRestartOfferState.ready(
           update: DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42),
           runningSessionCount: 0,
           busy: false,
