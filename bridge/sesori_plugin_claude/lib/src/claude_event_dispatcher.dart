@@ -39,6 +39,9 @@ final class ClaudeEventDispatcher({
   final Map<String, Set<int>> _streamedBlocks = {};
   final Map<String, Map<int, PluginMessagePart>> _completedStreamedParts = {};
   final Map<String, Set<String>> _streamedMessageIds = {};
+
+  /// The text or thinking block each session is streaming right now.
+  final Map<String, ({String messageId, int index, PluginMessagePartType type, StringBuffer text})> _openTexts = {};
   final Set<String> _mappedApiErrorSessions = {};
 
   /// The compaction each session is running, or has just finished, this turn.
@@ -164,6 +167,7 @@ final class ClaudeEventDispatcher({
   bool isKnownTask({required String toolUseId}) => _tools.isKnownTask(toolUseId: toolUseId);
 
   void _clearStreamedMessages({required String sessionId}) {
+    _openTexts.remove(sessionId);
     final messageIds = _streamedMessageIds.remove(sessionId);
     if (messageIds == null) return;
     for (final messageId in messageIds) {
@@ -288,6 +292,19 @@ final class ClaudeEventDispatcher({
     if (blocks.length != 1) return const [];
     final block = blocks.single;
     _streamedBlocks.putIfAbsent(messageId, () => <int>{}).add(index);
+    final openTextType = switch (block) {
+      ClaudeMappedTextContentBlock() => PluginMessagePartType.text,
+      ClaudeMappedThinkingContentBlock() => PluginMessagePartType.reasoning,
+      ClaudeMappedToolUseContentBlock() ||
+      ClaudeMappedToolResultContentBlock() ||
+      ClaudeMappedTaskNotificationContentBlock() ||
+      ClaudeMappedImageContentBlock() ||
+      ClaudeMappedUnsupportedContentBlock() ||
+      ClaudeMappedUnknownContentBlock() => null,
+    };
+    if (openTextType != null) {
+      _openTexts[sessionId] = (messageId: messageId, index: index, type: openTextType, text: StringBuffer());
+    }
     final part = switch (block) {
       ClaudeMappedTextContentBlock() => _textPart(
         sessionId: sessionId,
@@ -342,6 +359,7 @@ final class ClaudeEventDispatcher({
           message.delta[message.deltaType == ClaudeStreamDeltaType.text ? "text" : "thinking"],
         );
         if (delta == null) return const [];
+        _openTexts[sessionId]?.text.write(delta);
         return [
           BridgeSseMessagePartDelta(
             sessionID: sessionId,
@@ -375,6 +393,7 @@ final class ClaudeEventDispatcher({
     final index = message.blockIndex;
     if (messageId == null || index == null) return const [];
     _streamedBlocks[messageId]?.remove(index);
+    _openTexts.remove(sessionId);
     final tool = _tools.stopInput(sessionId: sessionId, messageId: messageId, blockIndex: index);
     final completed = _completedStreamedParts[messageId]?.remove(index);
     return [
@@ -391,6 +410,30 @@ final class ClaudeEventDispatcher({
     if (openBlocks == null || openBlocks.isEmpty) return const [];
     openBlocks.clear();
     return _mapAssistant(sessionId: sessionId, message: message);
+  }
+
+  /// The text [sessionId] had streamed of a reply its process ended in the
+  /// middle of. Claude Code records none of it then, so this is its only copy.
+  /// The message goes with it, as at a normal end: a chat opened mid-reply was
+  /// imported after the message's last update, so with the part alone the next
+  /// import would take the reply for a removed one.
+  List<BridgeSseEvent> takeCutOffReply({required String sessionId}) {
+    final open = _openTexts.remove(sessionId);
+    if (open == null || open.text.isEmpty) return const [];
+    return [
+      BridgeSseMessageUpdated(
+        info: _assistantMessage(sessionId: sessionId, messageId: open.messageId, time: null),
+      ),
+      BridgeSseMessagePartUpdated(
+        part: _textPart(
+          sessionId: sessionId,
+          messageId: open.messageId,
+          index: open.index,
+          type: open.type,
+          text: open.text.toString(),
+        ),
+      ),
+    ];
   }
 
   List<BridgeSseEvent> _mapAssistant({

@@ -714,7 +714,9 @@ reconnect or restart.
   acknowledged one stays stored. Sessions from a bridge without this report no interruption.
 - A bridge that stops by signal or restarts for an update keeps the text a reply
   had streamed so far, also for a harness that records no interrupted message
-  (Codex) or hands it over only once interrupted (Oh My Pi, Claude Code). The bridge takes
+  (Codex) or hands it over only once interrupted (Oh My Pi, Claude Code). Claude Code
+  with a running sub-agent is ended without an interrupt (see the restart notice
+  below), so there the bridge keeps the text it streamed itself. The bridge takes
   messages and their parts from the plugins until the shutdown's interrupts end;
   nothing else those turns end with, error rows included, reaches the stopping
   bridge. A chat opened mid-reply keeps the text too, above the stopped row.
@@ -769,10 +771,14 @@ reconnect or restart.
   keeps the notice for the next readiness), each orchestrator and each agent on
   it that is not paused or retired and has open work items, or whose own turn
   or sub-agent the restart cut off, gets one Sesori notice (`bridgeRestarted`, summary
-  "Sesori restarted") after its turn: "Sesori restarted. Sub-agents or
-  background tasks you had running may have been stopped; check which are
-  still running, relaunch only the ones that stopped from their worktrees, and
-  continue. Don't ask Sesori first." For a cut-off turn that notice is the continuation, so the
+  "Sesori restarted") after its turn. It says to check which sub-agents and
+  background tasks still run, to resume the sub-agents the restart stopped with a
+  message, and to relaunch only what can't be resumed. Claude Code's sub-agents can be
+  resumed after a restart of the bridge, an update included: they keep their history,
+  and are told which command was cut off; it isn't run again by itself. No process of
+  theirs stays behind. A sub-agent the user stopped stays stopped. Failure signal:
+  "was stopped and won't be resumed" after a restart nobody pressed Stop in.
+  For a cut-off turn that notice is the continuation, so the
   session gets no second message and the bridge accepting it acknowledges the
   interruption. An idle orchestrator or agent with no open work and no sub-agent
   running gets nothing: reopening the desktop app starts no turn in it. An agent paused while the notice waits gets nothing. Ordinary
