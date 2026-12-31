@@ -497,6 +497,59 @@ void main() {
       verify(() => loadService.loadPromptIndex(sessionId: _sessionId)).called(2);
     });
 
+    test("asked for while a refresh runs, is dropped for the one of the refreshed transcript", () async {
+      final stale = Completer<SessionPromptIndexResult>();
+      final results = [stale.future, Future.value(const SessionPromptIndexAvailable(entries: second))];
+      await openSession(
+        messages: [_message(id: "m5")],
+        olderMessagesCursor: 5,
+        userMessagesBefore: 4,
+        promptBefore: before,
+        promptIndex: () => results.removeAt(0),
+      );
+      final metadata = Completer<SessionDetailMetadataLoadResult>();
+      when(() => loadService.loadMetadata(sessionId: _sessionId)).thenAnswer((_) => metadata.future);
+      connectionService.emitDataMayBeStale();
+      await pumpEventQueue();
+
+      cubit.setPromptsOpen(isOpen: true);
+      metadata.complete(const SessionDetailMetadataLoadResult.found(session: testConstSession));
+      await pumpEventQueue();
+      stale.complete(const SessionPromptIndexAvailable(entries: first));
+      await pumpEventQueue();
+
+      expect((cubit.state as SessionDetailLoaded).promptIndex, second);
+    });
+
+    test("is asked for again when a failed reload brings the transcript back", () async {
+      final lost = Completer<SessionPromptIndexResult>();
+      final results = [lost.future, Future.value(const SessionPromptIndexAvailable(entries: second))];
+      await openSession(
+        messages: [_message(id: "m5")],
+        olderMessagesCursor: 5,
+        userMessagesBefore: 4,
+        promptBefore: before,
+        promptIndex: () => results.removeAt(0),
+      );
+      cubit.setPromptsOpen(isOpen: true);
+      final metadata = Completer<SessionDetailMetadataLoadResult>();
+      when(() => loadService.loadMetadata(sessionId: _sessionId)).thenAnswer((_) => metadata.future);
+      final reload = cubit.reload();
+      await pumpEventQueue();
+      expect(cubit.state, isA<SessionDetailLoading>());
+      lost.complete(const SessionPromptIndexAvailable(entries: first));
+      await pumpEventQueue();
+      metadata.complete(
+        SessionDetailMetadataLoadResult.failed(error: StateError("offline"), stackTrace: StackTrace.empty),
+      );
+      await reload;
+      await pumpEventQueue();
+
+      final state = cubit.state as SessionDetailLoaded;
+      expect(state.promptIndex, second);
+      expect(state.isLoadingPromptIndex, isFalse);
+    });
+
     test("an older page brings the prompt before it", () async {
       await openSession(
         messages: [_message(id: "m5")],

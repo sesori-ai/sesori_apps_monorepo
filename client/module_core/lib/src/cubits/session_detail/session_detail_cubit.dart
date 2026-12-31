@@ -1136,9 +1136,12 @@ class SessionDetailCubit(
           emit(
             previous.copyWith(
               interaction: _interaction,
+              isLoadingPromptIndex: false,
               isUpdatingAutoContinuation: _autoContinuationUpdateInFlight,
             ),
           );
+          // An index that landed meanwhile found no transcript to join.
+          unawaited(_fetchPromptIndex());
           _drainPendingEvents();
           _drainDeferredPartsForLoadedMessages();
         } else {
@@ -1246,9 +1249,12 @@ class SessionDetailCubit(
                 emit(
                   previous.copyWith(
                     interaction: _interaction,
+                    isLoadingPromptIndex: false,
                     isUpdatingAutoContinuation: _autoContinuationUpdateInFlight,
                   ),
                 );
+                // An index that landed meanwhile found no transcript to join.
+                unawaited(_fetchPromptIndex());
                 _drainPendingEvents();
                 _drainDeferredPartsForLoadedMessages();
                 return _SessionRefreshResult.applied;
@@ -1851,6 +1857,8 @@ class SessionDetailCubit(
             messageIds: snapshot.messages.map((message) => message.info.id),
             sequence: deferredPartEventSequence,
           );
+          // An index asked for while this refresh ran describes the old transcript.
+          _transcriptGeneration++;
           emit(
             latest.copyWith(
               interaction: _interaction,
