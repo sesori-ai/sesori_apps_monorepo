@@ -860,7 +860,7 @@
   "@settingsDesktopRestartCancel": {
     "description": "Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle."
   },
-  "settingsDesktopRestartSheetTitle": "Restart Sesori Desktop?",
+  "settingsDesktopRestartSheetTitle": "Restart to update?",
   "@settingsDesktopRestartSheetTitle": {
     "description": "Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update."
   },

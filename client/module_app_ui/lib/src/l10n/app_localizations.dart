@@ -1489,7 +1489,7 @@ abstract class AppLocalizations {
   /// Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update.
   ///
   /// In en, this message translates to:
-  /// **'Restart Sesori Desktop?'**
+  /// **'Restart to update?'**
   String get settingsDesktopRestartSheetTitle;
 
   /// First sentence of the restart sheet.
