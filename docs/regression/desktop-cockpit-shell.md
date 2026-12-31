@@ -81,6 +81,8 @@ home's states and first run in
   at launch for a profile, that turns out to have none gives way to the Inbox without revealing a hidden panel.
 - A tab is built on its first visit and kept, with its scroll and pages; switching cross-fades over 180 ms and the
   underline fades rather than jumping. Tabs not shown take no pointer, focus or screen reader.
+- The Inbox tab's filter button opens its kind, agent and priority choices in a popover that fits the narrowest panel; Esc
+  or a click beside it closes it without a change.
 - An agent's page opens inside the Agents tab, and a To-do inside the Inbox tab, so the chat stays in view. A talk
   fold in the chat, a card for a To-do and a card for answered pages reach the panel: the agent's page, the
   To-do, or the page itself (the Inbox when several or none are listed), revealing a hidden panel. A profile
