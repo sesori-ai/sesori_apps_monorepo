@@ -238,6 +238,20 @@ void main() {
     expect(find.text("Jump to latest").hitTestable(), findsNothing);
   });
 
+  testWidgets("jumps back to the latest, not to the prompt the reader came from", (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    await pump(tester: tester, anchor: "p270", textScale: 1);
+    expect(_row(number: 270).hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const Key("session-prompts-date")));
+    await tester.pumpAndSettle();
+    tester.widget<PregoDateTimeWheel>(find.byType(PregoDateTimeWheel)).onChanged(_dayOf(number: 105));
+    await tester.tap(find.byKey(const Key("session-prompts-date-go")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Jump to latest"));
+    await tester.pumpAndSettle();
+    expect(_row(number: 300).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("a search lies over the prompts, which are where they were once it is cleared", (tester) async {
     tester.view.physicalSize = const Size(390, 800);
     searchFinds(query: "cake", numbers: [290, 120]);

@@ -29,8 +29,11 @@ class const PromptPagesList({
   super.key,
   required final PromptPagesLoaded pages,
 
-  /// The prompt the list opens on, tinted, when it is among the first ones.
+  /// The prompt the reader came from, tinted.
   required final String? anchorMessageId,
+
+  /// Whether the list opens on that prompt, when it is among the first ones.
+  required final bool opensOnAnchor,
 
   /// The prompt a tap is opening, whose row shows a spinner.
   required final String? loadingMessageId,
@@ -162,7 +165,7 @@ class _PromptPagesListState() extends State<PromptPagesList> {
   double _initialOffset({required _Extents extents, required double viewport}) {
     final pages = widget.pages;
     final maxOffset = math.max(0.0, _heightOf(pages: pages, extents: extents) - viewport);
-    final opensOn = pages.targetMessageId ?? widget.anchorMessageId;
+    final opensOn = pages.targetMessageId ?? (widget.opensOnAnchor ? widget.anchorMessageId : null);
     final row = _rowsOf(pages: pages, extents: extents).where((row) => row.entry.messageId == opensOn).firstOrNull;
     if (row == null) return maxOffset;
     return (row.top - (pages.list.hasTimes ? extents.header : 0)).clamp(0.0, maxOffset);

@@ -78,6 +78,9 @@ class const _Screen({required final ChatPromptsView view}) extends StatefulWidge
 }
 
 class _ScreenState() extends State<_Screen> {
+  /// The jump that loaded the first prompts, which alone open on the anchor.
+  int? _openingJump;
+
   /// The day of the topmost prompt, where the date sheet starts.
   DateTime? _shownDay;
 
@@ -323,6 +326,7 @@ class _ScreenState() extends State<_Screen> {
           key: ValueKey(jump),
           pages: pages,
           anchorMessageId: _view.anchorMessageId,
+          opensOnAnchor: jump == (_openingJump ??= jump),
           loadingMessageId: _opening,
           maxWidth: _view.maxWidth,
           onTap: ({required entry}) => switch (entry.source) {

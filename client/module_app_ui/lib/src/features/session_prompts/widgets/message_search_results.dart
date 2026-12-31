@@ -139,7 +139,8 @@ class const _ResultRow({
     final colors = prego.colors;
     final author = switch (match.author) {
       SessionSearchAuthor.user => loc.transcriptSearchAuthorYou,
-      SessionSearchAuthor.sesori || SessionSearchAuthor.unknown => loc.settingsAppName,
+      SessionSearchAuthor.sesori => loc.settingsAppName,
+      SessionSearchAuthor.unknown => null,
     };
     final time = switch (match.createdAt) {
       final createdAt? => context.formatTimeOfDay(createdAt),
@@ -151,7 +152,7 @@ class const _ResultRow({
       child: Semantics(
         container: true,
         button: true,
-        label: [author, "${excerpt.before}${excerpt.match}${excerpt.after}", ?time].join(", "),
+        label: [?author, "${excerpt.before}${excerpt.match}${excerpt.after}", ?time].join(", "),
         value: isLoading ? loc.transcriptPromptsLoading : null,
         liveRegion: isLoading,
         hint: loc.transcriptStickyPromptJumpHint,
@@ -171,7 +172,7 @@ class const _ResultRow({
                   children: [
                     Expanded(
                       child: Text(
-                        author,
+                        author ?? "",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: prego.textTheme.textSm.medium.copyWith(color: colors.textPrimary),
