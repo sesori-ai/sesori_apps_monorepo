@@ -859,6 +859,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAccountFailedMessage => 'Something went wrong. Your account is still there.';
 
   @override
+  String get deleteAccountUnclearTitle => 'We couldn\'t reach Sesori';
+
+  @override
+  String get deleteAccountUnclearMessage => 'Your account may already be deleted. Try again to find out.';
+
+  @override
   String get deleteAccountClose => 'Close';
 
   @override

@@ -25,6 +25,7 @@ void main() {
   setUp(() {
     service = _Service();
     when(service.isOffered).thenAnswer((_) async => true);
+    when(() => service.mayBeDeleted).thenReturn(false);
   });
 
   Future<void> open(
@@ -37,6 +38,10 @@ void main() {
       routes: [
         GoRoute(
           path: "/",
+          builder: (context, _) => TextButton(onPressed: () => context.push("/account"), child: const Text("Account")),
+        ),
+        GoRoute(
+          path: "/account",
           builder: (_, _) => Scaffold(
             body: BlocProvider(
               create: (_) => DeleteAccountCubit(service: service, onDeleted: ({required userId}) async {}),
@@ -59,6 +64,8 @@ void main() {
         routerConfig: router,
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Account"));
     await tester.pumpAndSettle();
     await tester.tap(find.text("Delete account"));
     await tester.pumpAndSettle();
@@ -156,6 +163,53 @@ void main() {
     deletion.complete(const AccountDeletionFailed());
     await tester.pumpAndSettle();
     expect(find.text("Not deleted"), findsOneWidget);
+  });
+
+  testWidgets("when no answer came back, it doesn't say that the account is still there", (tester) async {
+    when(
+      () => service.proveInBrowser(isCancelled: any(named: "isCancelled")),
+    ).thenAnswer((_) async => const AccountProofPassed(deletionPass: "pass-1"));
+    when(
+      () => service.deleteAccount(deletionPass: "pass-1"),
+    ).thenAnswer((_) async => const AccountDeletionFailed());
+    when(() => service.mayBeDeleted).thenReturn(true);
+    await open(tester, provider: AuthProvider.github);
+    await tap(tester, "Continue");
+    await tap(tester, "Sign in and delete");
+    await tester.pumpAndSettle();
+
+    expect(find.text("We couldn't reach Sesori"), findsOneWidget);
+    expect(find.text("Your account may already be deleted. Try again to find out."), findsOneWidget);
+    expect(find.textContaining("still there"), findsNothing);
+    expect(find.widgetWithText(PregoButtonsSolid, "Try again"), findsOneWidget);
+    expect(find.widgetWithText(PregoButtonsSolid, "Close"), findsOneWidget);
+  });
+
+  testWidgets("leaving the page while a deletion runs that then fails leaves Delete account as before", (tester) async {
+    when(
+      () => service.proveInBrowser(isCancelled: any(named: "isCancelled")),
+    ).thenAnswer((_) async => const AccountProofPassed(deletionPass: "pass-1"));
+    final deletion = Completer<AccountDeletionOutcome>();
+    when(() => service.deleteAccount(deletionPass: "pass-1")).thenAnswer((_) => deletion.future);
+    await open(tester, provider: AuthProvider.github);
+    await tap(tester, "Continue");
+    await tap(tester, "Sign in and delete");
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    tester.element(find.byType(DeleteAccountRow)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DeleteAccountRow), findsNothing);
+
+    deletion.complete(const AccountDeletionFailed());
+    await tester.pumpAndSettle();
+    expect(find.text("Account"), findsOneWidget);
+
+    await tester.tap(find.text("Account"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Delete account"));
+    await tester.pumpAndSettle();
+    expect(find.text("What gets deleted"), findsOneWidget);
   });
 
   testWidgets("an email account types its password", (tester) async {

@@ -184,10 +184,12 @@ participates.
   - "Deleting account" has no close button. Closing the sheet by tapping beside it doesn't stop the deletion: while
     the Account page stays open, the row opens it again and a failure brings it back.
   - "Not deleted" offers Try again, which sends the same confirmation again or asks for a new one if that ran out.
-    A request without an answer is first sent again by itself, four times in all.
+    A request without an answer is first sent again by itself, four times in all. If none was answered, by the login
+    server itself and not by a gateway or a Wi-Fi page, the sheet says "We couldn't reach Sesori" and "Your account may
+    already be deleted. Try again to find out." instead. "Your account is still there." is only said when that is sure.
 - After a deletion this device signs out like after Log out and also forgets the last sign-in provider, the analytics
   choice and the device key; the desktop turns its bridge off and forgets its registration, but not the record of
-  another account. If the session ends after a delete request without an answer, the account counts as deleted. The
+  another account. If the session then ends by itself, on Try again or later while the app runs, the account counts as deleted. The
   sign-in screen says "Account deleted" for six seconds. On the phone it starts below the note, so the ring stays
   visible, and moves back up; the desktop shows its usual alert. If Apple didn't confirm that Sesori's access was
   removed, the note says so and stays until the user closes it, signs in or, on the desktop, another alert replaces it. It never shows at a later sign-out.

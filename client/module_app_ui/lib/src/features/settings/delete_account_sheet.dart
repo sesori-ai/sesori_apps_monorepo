@@ -104,13 +104,14 @@ class _DeleteAccountSheetState() extends State<_DeleteAccountSheet> {
         waiting: waiting,
       ),
       DeleteAccountDeleting() => const _Deleting(key: ValueKey("deleting")),
-      DeleteAccountFailed() => const _Failed(key: ValueKey("failed")),
+      DeleteAccountFailed(:final mayBeDeleted) => _Failed(key: const ValueKey("failed"), mayBeDeleted: mayBeDeleted),
     };
     return PregoModalSurface(
       title: switch (state) {
         DeleteAccountUnavailable() || DeleteAccountConfirming() => loc.deleteAccountTitle,
         DeleteAccountSigningIn() => loc.deleteAccountSignInTitle,
         DeleteAccountDeleting() => loc.deleteAccountDeletingTitle,
+        DeleteAccountFailed(mayBeDeleted: true) => loc.deleteAccountUnclearTitle,
         DeleteAccountFailed() => loc.deleteAccountFailedTitle,
       },
       subtitle: null,
@@ -316,7 +317,7 @@ class const _Deleting({super.key}) extends StatelessWidget {
   );
 }
 
-class const _Failed({super.key}) extends StatelessWidget {
+class const _Failed({super.key, required final bool mayBeDeleted}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -326,7 +327,7 @@ class const _Failed({super.key}) extends StatelessWidget {
       children: [
         Semantics(
           liveRegion: true,
-          child: _Body(text: loc.deleteAccountFailedMessage),
+          child: _Body(text: mayBeDeleted ? loc.deleteAccountUnclearMessage : loc.deleteAccountFailedMessage),
         ),
         const SizedBox(height: PregoSpacing.x2l),
         PregoSheetActions(

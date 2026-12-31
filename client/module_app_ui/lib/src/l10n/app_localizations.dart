@@ -1534,6 +1534,18 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Your account is still there.'**
   String get deleteAccountFailedMessage;
 
+  /// No description provided for @deleteAccountUnclearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t reach Sesori'**
+  String get deleteAccountUnclearTitle;
+
+  /// No description provided for @deleteAccountUnclearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account may already be deleted. Try again to find out.'**
+  String get deleteAccountUnclearMessage;
+
   /// No description provided for @deleteAccountClose.
   ///
   /// In en, this message translates to:
