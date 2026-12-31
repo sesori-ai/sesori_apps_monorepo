@@ -816,6 +816,10 @@
   "@settingsDesktopRestartTitle": {
     "description": "Bridge settings row that restarts the connected computer's Sesori Desktop into an update it has already downloaded."
   },
+  "settingsDesktopRestartRunningTitle": "Restarting to update",
+  "@settingsDesktopRestartRunningTitle": {
+    "description": "Title of the same row while the restart runs."
+  },
   "settingsDesktopRestartReady": "Sesori Desktop {version} is ready",
   "@settingsDesktopRestartReady": {
     "description": "Subtitle of the restart-to-update row: the downloaded update's version waits for a restart.",
@@ -841,7 +845,7 @@
   },
   "settingsDesktopRestartUpdated": "Updated to {version}",
   "@settingsDesktopRestartUpdated": {
-    "description": "Subtitle of the restart-to-update row for a moment after the computer came back on the update.",
+    "description": "Title of the restart-to-update row, without a subtitle, for a moment after the computer came back on the update.",
     "placeholders": {"version": {"type": "String"}}
   },
   "settingsDesktopRestartCancel": "Cancel",

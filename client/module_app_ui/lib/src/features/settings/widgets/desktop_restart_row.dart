@@ -70,53 +70,74 @@ class const DesktopRestartRow({
         true,
         null,
       ),
-      DesktopRestartOfferUpdated(:final update) => (
-        loc.settingsDesktopRestartUpdated(_versionLabel(loc: loc, update: update)),
-        null,
-        false,
-        null,
-      ),
-      DesktopRestartOfferHidden() => (null, null, false, null),
+      DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => (null, null, false, null),
     };
-    // Through a restart the row holds the height of its tallest line, so a
+    // Through a restart the row holds the height of its tallest look, so a
     // line that wraps at large text never moves the rows below.
     final reserved = switch (offer) {
-      DesktopRestartOfferRestarting(:final update, :final stage) => _restartLines(
-        loc: loc,
+      DesktopRestartOfferRestarting(:final update, :final stage) => _restartLooks(
+        context: context,
         update: update,
         runningSessionCount: switch (stage) {
           DesktopRestartStopping(:final runningSessionCount) => runningSessionCount,
           DesktopRestartInstalling() || DesktopRestartReconnecting() => 0,
         },
       ),
-      DesktopRestartOfferUpdated(:final update) => _restartLines(loc: loc, update: update, runningSessionCount: 0),
-      DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <String>[],
+      DesktopRestartOfferUpdated(:final update) => _restartLooks(
+        context: context,
+        update: update,
+        runningSessionCount: 0,
+      ),
+      DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <Widget>[],
+    };
+    // "Restart to update" is an instruction, so it goes once the restart runs.
+    final title = switch (offer) {
+      DesktopRestartOfferReady() ||
+      DesktopRestartOfferScheduled() ||
+      DesktopRestartOfferHidden() => loc.settingsDesktopRestartTitle,
+      DesktopRestartOfferRestarting() => loc.settingsDesktopRestartRunningTitle,
+      DesktopRestartOfferUpdated(:final update) => loc.settingsDesktopRestartUpdated(
+        _versionLabel(loc: loc, update: update),
+      ),
     };
     final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
+    Widget easing({required Widget child}) =>
+        AnimatedSwitcher(duration: duration, layoutBuilder: _startAlignedLayout, child: child);
     final row = PregoGroupedRow(
       iconDot: null,
       key: const Key("desktop_restart_setting"),
       icon: offer is DesktopRestartOfferUpdated ? TablerRegular.circle_check : TablerRegular.rotate_clockwise,
       busy: busy,
-      title: Text(loc.settingsDesktopRestartTitle),
-      subtitle: switch (subtitle) {
-        final subtitle? => Stack(
-          alignment: AlignmentDirectional.centerStart,
-          children: [
-            // Sizing only: never read out, never selected.
-            for (final line in reserved)
-              SelectionContainer.disabled(
-                child: ExcludeSemantics(child: Visibility.maintain(visible: false, child: Text(line))),
-              ),
-            AnimatedSwitcher(
-              duration: duration,
-              layoutBuilder: _startAlignedLayout,
-              child: Text(subtitle, key: ValueKey(subtitle)),
+      // Title and line share one slot: once updated, the title stands alone
+      // in the middle of the same height.
+      title: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          // Sizing only: never read out, never selected.
+          for (final look in reserved)
+            SelectionContainer.disabled(
+              child: ExcludeSemantics(child: Visibility.maintain(visible: false, child: look)),
             ),
-          ],
-        ),
-        null => null,
-      },
+          easing(
+            child: offer is DesktopRestartOfferUpdated
+                ? Text(title, key: ValueKey(title))
+                : _TitleAndLine(
+                    key: const ValueKey("lines"),
+                    title: easing(
+                      child: Text(title, key: ValueKey(title)),
+                    ),
+                    line: switch (subtitle) {
+                      final subtitle? => easing(
+                        child: Text(subtitle, key: ValueKey(subtitle)),
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
+                  ),
+          ),
+        ],
+      ),
+      // Keeps the height of a row with two lines.
+      subtitle: const SizedBox.shrink(),
       trailing: AnimatedSwitcher(
         duration: duration,
         child: trailing ?? const SizedBox.shrink(key: ValueKey("none")),
@@ -129,24 +150,48 @@ class const DesktopRestartRow({
     return AnimatedSize(duration: _switchDuration, alignment: AlignmentDirectional.topStart, child: row);
   }
 
-  /// Every line a restart into [update] can show.
-  static List<String> _restartLines({
-    required AppLocalizations loc,
+  /// Every look a restart into [update] can take.
+  static List<Widget> _restartLooks({
+    required BuildContext context,
     required DesktopUpdateVersion update,
     required int runningSessionCount,
-  }) => [
-    loc.settingsDesktopRestartStopping(runningSessionCount),
-    loc.settingsDesktopRestartStopping(0),
-    loc.settingsDesktopRestartInstalling(_versionLabel(loc: loc, update: update)),
-    loc.settingsDesktopRestartReconnecting,
-    loc.connectionRestartSlowTitle,
-    loc.settingsDesktopRestartUpdated(_versionLabel(loc: loc, update: update)),
-  ];
+  }) {
+    final loc = context.loc;
+    final version = _versionLabel(loc: loc, update: update);
+    return [
+      for (final line in [
+        loc.settingsDesktopRestartStopping(runningSessionCount),
+        loc.settingsDesktopRestartStopping(0),
+        loc.settingsDesktopRestartInstalling(version),
+        loc.settingsDesktopRestartReconnecting,
+        loc.connectionRestartSlowTitle,
+      ])
+        _TitleAndLine(title: Text(loc.settingsDesktopRestartRunningTitle), line: Text(line)),
+      Text(loc.settingsDesktopRestartUpdated(version)),
+    ];
+  }
 
   // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's AnimatedSwitcherLayoutBuilder
   static Widget _startAlignedLayout(Widget? currentChild, List<Widget> previousChildren) => Stack(
     alignment: AlignmentDirectional.centerStart,
     children: [...previousChildren, ?currentChild],
+  );
+}
+
+/// The row's two lines, styled as [PregoGroupedRow] styles its own.
+class const _TitleAndLine({super.key, required final Widget title, required final Widget line})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      title,
+      DefaultTextStyle(
+        style: context.prego.textTheme.textXs.regular.copyWith(color: context.prego.colors.textSecondary),
+        child: line,
+      ),
+    ],
   );
 }
 
