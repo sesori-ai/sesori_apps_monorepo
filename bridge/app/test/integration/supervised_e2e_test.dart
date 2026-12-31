@@ -133,7 +133,7 @@ void main() {
     timeout: const Timeout(Duration(minutes: 6)),
   );
 
-  test('refuses data from a newer version and leaves every file as it was', () async {
+  test('refuses data from a newer version and leaves every data file as it was', () async {
     final String? executable = _resolveBridgeExecutable();
     if (executable == null) {
       markTestSkipped('Build the helper first (`dart build cli -o build/cli`).');
@@ -153,9 +153,11 @@ void main() {
       ..execute('CREATE TABLE newer (value TEXT)')
       ..userVersion = AppDatabase.currentSchemaVersion + 1;
     newerDatabase.close();
+    // Reading a WAL database leaves SQLite's own index and an empty log beside it; neither holds data.
     Map<String, String> files() => {
       for (final File file in root.listSync(recursive: true).whereType<File>())
-        p.relative(file.path, from: root.path): base64.encode(file.readAsBytesSync()),
+        if (!file.path.endsWith('-shm') && !(file.path.endsWith('-wal') && file.lengthSync() == 0))
+          p.relative(file.path, from: root.path): base64.encode(file.readAsBytesSync()),
     };
     final Map<String, String> before = files();
 
