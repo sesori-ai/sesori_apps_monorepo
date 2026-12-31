@@ -47,12 +47,14 @@ class const PregoNavTitle({
   /// the bar with margin on every platform.
   static const double _lineHeight = 1.25;
 
-  /// Fits the 18pt title at 250% text scale into the 54pt inline toolbar.
   static const double _singleLineHeight = 1.2;
 
+  /// The largest text scale at which the title on its own still fits the 54pt
+  /// bar: 18 × 1.2 × 2.5 = 54pt. Any larger, the bar would cut its letters.
+  static const double _singleLineMaxTextScale = 2.5;
+
   /// The largest text scale at which the two-line block still fits the 54pt
-  /// bar: (18 + 12) × 1.25 × 1.4 = 52.5pt. The title on its own keeps the
-  /// user's full text scale.
+  /// bar: (18 + 12) × 1.25 × 1.4 = 52.5pt.
   static const double _twoLineMaxTextScale = 1.4;
 
   @override
@@ -81,7 +83,9 @@ class const PregoNavTitle({
           );
     // A single line should receive the toolbar's bounds directly, rather than
     // an unbounded vertical constraint from a Column at large text scales.
-    if (subtitle == null || subtitle.isEmpty) return titleText;
+    if (subtitle == null || subtitle.isEmpty) {
+      return MediaQuery.withClampedTextScaling(maxScaleFactor: _singleLineMaxTextScale, child: titleText);
+    }
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _twoLineMaxTextScale,

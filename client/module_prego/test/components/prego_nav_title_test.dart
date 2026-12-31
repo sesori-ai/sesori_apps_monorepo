@@ -47,6 +47,57 @@ void main() {
     });
   }
 
+  const leadingTitle = PregoTopNavigation(
+    title: "Bridge",
+    titleMode: PregoTopNavigationTitleMode.backLeading,
+    automaticallyImplyLeading: false,
+    titleLeading: null,
+    titleKeptSuffix: null,
+  );
+  const inlineTitle = PregoTopNavigation(
+    title: "Bridge",
+    titleMode: PregoTopNavigationTitleMode.inline,
+    automaticallyImplyLeading: false,
+    titleLeading: null,
+    titleKeptSuffix: null,
+  );
+  for (final (name, bar) in [("inline", inlineTitle), ("back-leading", leadingTitle)]) {
+    testWidgets("the bar does not cut its $name title at the largest text size", (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPregoThemeData(brightness: Brightness.light),
+          home: Scaffold(appBar: bar),
+        ),
+      );
+      _expectWhole(tester, title: find.text("Bridge"));
+    });
+  }
+
+  testWidgets("the bar does not cut its collapsed title at the largest text size", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildPregoThemeData(brightness: Brightness.light),
+        home: const PregoGlassScaffold(
+          title: "Bridge",
+          automaticallyImplyLeading: false,
+          slivers: [SliverToBoxAdapter(child: SizedBox(height: 3000))],
+          titleLeading: null,
+          titleKeptSuffix: null,
+        ),
+      ),
+    );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    _expectWhole(
+      tester,
+      title: find.descendant(of: find.byType(PregoTopNavigation), matching: find.text("Bridge")),
+    );
+  });
+
   testWidgets("a subtitle retains its separate centered line", (tester) async {
     await tester.pumpWidget(app(subtitle: "This computer", scale: 1));
     final title = find.text("Bridge");
@@ -56,4 +107,10 @@ void main() {
     expect(tester.getRect(title).bottom, lessThanOrEqualTo(tester.getRect(subtitle).top));
     expect(tester.widget<Text>(subtitle).maxLines, 1);
   });
+}
+
+/// The [title]'s line is no taller than the room it got.
+void _expectWhole(WidgetTester tester, {required Finder title}) {
+  final paragraph = tester.renderObject<RenderParagraph>(title);
+  expect(paragraph.getMaxIntrinsicHeight(double.infinity), lessThanOrEqualTo(paragraph.size.height));
 }

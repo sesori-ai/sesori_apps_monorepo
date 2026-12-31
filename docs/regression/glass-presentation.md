@@ -33,6 +33,8 @@ mobile and desktop shells without turning solid content or product menus into gl
   sample and would remain sharp against blurred rows. Android uses the same
   scrim-only treatment to avoid full-screen blur cost. Both retain the sharp
   cut-out and outline around the selected row.
+- A page's bar never cuts its title at the bottom: the title grows with the text size only as far as the bar has room
+  (2.5 times, and 1.8 times for one that fades in on scrolling; less with a second line).
 - Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
   their existing composition. Premium and glass navigation-shell morphing are not enabled.
 - At large text sizes (1.5 times and up) a phone sheet's title that is too wide for one line takes a second one. The
