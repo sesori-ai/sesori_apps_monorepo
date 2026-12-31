@@ -4,6 +4,7 @@
 library;
 
 export "src/ansi.dart";
+export "src/approval_tool_call_lines.dart";
 export "src/archive_extractor.dart";
 export "src/binary_download_client.dart";
 export "src/bridge_release.dart";

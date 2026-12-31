@@ -1,6 +1,4 @@
-import "dart:convert";
-
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show redactSecrets;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "claude_shell_command_mapper.dart";
@@ -19,23 +17,20 @@ abstract final class ClaudePermissionDescriptionMapper() {
       "Bash" => _command(fields: fields),
       "Read" || "Write" || "Edit" => _file(fields: fields),
       _ => markdownCodeBlock(
-        text: [
-          _name(tool: tool, mcpServer: mcpServer),
-          for (final MapEntry(:key, :value) in fields.entries)
-            _field(
-              name: key,
-              value: _masked(name: key, value: value),
-            ),
-        ].join("\n"),
+        text: approvalToolCallLines(
+          server: mcpServer,
+          tool: _name(tool: tool, mcpServer: mcpServer),
+          arguments: fields,
+        ).join("\n"),
       ),
     };
   }
 
-  /// `shop: delete_order` for `mcp__shop__delete_order`.
+  /// `delete_order` for `mcp__shop__delete_order`.
   static String _name({required String tool, required String? mcpServer}) {
     if (mcpServer == null) return tool;
     final prefix = "mcp__${mcpServer.replaceAll(RegExp("[^A-Za-z0-9_-]"), "_")}__";
-    return "$mcpServer: ${tool.startsWith(prefix) ? tool.substring(prefix.length) : tool}";
+    return tool.startsWith(prefix) ? tool.substring(prefix.length) : tool;
   }
 
   static String _command({required Map<String, Object?> fields}) {
@@ -64,24 +59,5 @@ abstract final class ClaudePermissionDescriptionMapper() {
         if (fields["replace_all"] == true) "replace_all: true",
       ].join("\n"),
     );
-  }
-
-  /// Later lines of a value are indented, so they can't pass for a field.
-  static String _field({required String name, required Object? value}) {
-    final text = value is String ? value : const JsonEncoder.withIndent("  ").convert(value);
-    return "$name: ${text.replaceAll("\n", "\n  ")}";
-  }
-
-  /// Hides only a field whose own name says it is a secret. Text is never cut:
-  /// it can be a command, and the user must see all of it.
-  static Object? _masked({required String name, required Object? value}) {
-    if (redactSecrets(text: "$name: x") != "$name: x") return "[REDACTED]";
-    return switch (value) {
-      final Map<dynamic, dynamic> map => {
-        for (final MapEntry(:key, :value) in map.entries) "$key": _masked(name: "$key", value: value),
-      },
-      final List<dynamic> list => [for (final item in list) _masked(name: "", value: item)],
-      _ => value,
-    };
   }
 }
