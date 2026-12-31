@@ -14,6 +14,7 @@ import "api/parsers/codex_question_parser.dart";
 import "codex_app_server_client.dart";
 import "repositories/mappers/codex_form_schema.dart";
 import "repositories/mappers/codex_question_mapper.dart";
+import "services/codex_idle_thread_release_service.dart";
 
 /// Codex methods that always surface as permission asks.
 ///
@@ -640,10 +641,7 @@ class ApprovalRegistry({
       return [
         access ?? "Codex didn't say which access it wants",
         if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
-        // Matches the scopes that _permissionResponse answers with. Codex keeps
-        // the longer one in memory, so it also ends when an idle thread is released.
-        if (access != null)
-          "This lasts until Codex finishes its answer. Always approve keeps it for this chat until Codex restarts.",
+        if (access != null) _accessLasts,
       ].join("\n\n");
     }
     final command = entry.params["command"];
@@ -682,6 +680,12 @@ class ApprovalRegistry({
     const unknown = "Codex didn't say which files it wants to change";
     return files.isEmpty ? unknown : "$unknown\n\nFiles it named:\n\n$named";
   }
+
+  /// Matches the scopes that [_permissionResponse] answers with. Codex keeps the
+  /// longer one in memory, and the bridge releases a chat that is idle.
+  static final String _accessLasts =
+      "This lasts until Codex finishes its answer. Always approve keeps it for this chat until it's idle for "
+      "${CodexIdleThreadReleaseService.idleTimeout.inMinutes} minutes or Codex restarts.";
 
   /// What an access request asks for: a sentence, then every folder and file as
   /// a code block. An entry without a wording is shown as Codex sent it. Null when it
