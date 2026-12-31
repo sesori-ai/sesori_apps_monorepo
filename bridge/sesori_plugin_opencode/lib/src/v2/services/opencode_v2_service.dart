@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io" show Directory, FileSystemException, HttpStatus;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -52,6 +53,13 @@ class OpenCodeV2Service({
   /// About 5 s.
   static const _emptyModelsReads = 20;
 
+  /// The owner OpenCode names for a form of an MCP server, which belongs to a
+  /// folder and no session.
+  static const _folderFormSessionId = "global";
+
+  /// The sessions given work through this bridge since it started.
+  final Set<String> _promptedSessionIds = {};
+
   PluginWorkState get workState => _tracker.workState;
 
   /// Replaces the activity baseline and returns the status changes it reveals.
@@ -76,6 +84,11 @@ class OpenCodeV2Service({
       permissions: [for (final (permissions, _) in pending) ...permissions],
       forms: [for (final (_, forms) in pending) ...forms],
     );
+    for (final (index, (_, forms)) in pending.indexed) {
+      for (final form in forms) {
+        _declineUnshowable(form: form, directory: directories.elementAt(index));
+      }
+    }
     // A session that started after the listing has no metadata, and the
     // activity summary cannot place a session without it.
     await Future.wait([
@@ -395,6 +408,7 @@ class OpenCodeV2Service({
   }) async {
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
     await _attachSesoriTools(sessionId: sessionId);
+    _promptedSessionIds.add(sessionId);
     await _repository.sendPrompt(sessionId: sessionId, promptId: promptId, parts: parts);
     // Native events own activity; acceptance can arrive after a fast terminal event.
   }
@@ -415,6 +429,7 @@ class OpenCodeV2Service({
     final kind = await _commandKind(directory: directory, command: command);
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
     await _sesoriTools?.attach(directory: directory);
+    _promptedSessionIds.add(sessionId);
     switch (kind) {
       case _V2CommandKind.native:
         // Its message can arrive before the request returns.
@@ -655,8 +670,34 @@ class OpenCodeV2Service({
         message: "OpenCode form is no longer pending.",
       );
     }
-    await _repository.cancelForm(sessionId: owner, formId: questionId);
+    await _repository.cancelForm(sessionId: owner, formId: questionId, directory: null);
     _tracker.removeForm(formId: questionId);
+  }
+
+  /// Declines [form] when Sesori can show none of its fields, so its agent
+  /// doesn't wait for an answer nobody can give here.
+  ///
+  /// Another client of a shared server can answer it, so it stays when work
+  /// this bridge didn't start may have asked.
+  void _declineUnshowable({required FormInfo form, required String? directory}) {
+    if (V2ModelMapper.visibleFormFields(form: form).isNotEmpty) return;
+    final askedBy = switch (form.sessionID) {
+      _folderFormSessionId when directory != null => _tracker.runningSessionIds(directory: directory),
+      final sessionId => {sessionId},
+    };
+    final isOurs =
+        askedBy.isNotEmpty &&
+        askedBy.every((id) => _promptedSessionIds.contains(_tracker.rootSessionId(sessionId: id) ?? id));
+    if (isOurs) unawaited(_decline(form: form, directory: directory));
+  }
+
+  Future<void> _decline({required FormInfo form, required String? directory}) async {
+    try {
+      await _repository.cancelForm(sessionId: form.sessionID, formId: form.id, directory: directory);
+      Log.w("OpenCode v2 form ${form.id} declined: it has no field Sesori can show");
+    } catch (error, stack) {
+      Log.w("OpenCode v2 form ${form.id} could not be declined", error, stack);
+    }
   }
 
   Future<void> replyToPermission({
@@ -717,6 +758,9 @@ class OpenCodeV2Service({
     }
     final deleted = event is V2SessionDeleted ? _tracker.session(sessionId: event.sessionID) : null;
     var changed = _tracker.apply(event: event);
+    if (event case V2FormCreated(:final form)) {
+      _declineUnshowable(form: form, directory: envelope.location?.directory);
+    }
     final result = _mapper.map(envelope: envelope);
     _turnUsage.observe(event: event);
     if (V2EventMapper.status(event: event) case (:final sessionId, status: PluginSessionStatusIdle())) {

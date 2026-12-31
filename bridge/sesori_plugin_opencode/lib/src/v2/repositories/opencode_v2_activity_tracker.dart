@@ -30,6 +30,12 @@ class OpenCodeV2ActivityTracker() {
     return workingSessionIds.isEmpty ? PluginWorkState.idle : PluginWorkState.busy;
   }
 
+  /// The running sessions, sub-agents included, that work in [directory].
+  Set<String> runningSessionIds({required String directory}) => {
+    for (final id in _active.keys)
+      if (_sessions[id]?.directory == directory) id,
+  };
+
   bool hasPendingInput({required String sessionId}) =>
       permissions.any((request) => request.sessionID == sessionId) || forms.any((form) => form.sessionID == sessionId);
 

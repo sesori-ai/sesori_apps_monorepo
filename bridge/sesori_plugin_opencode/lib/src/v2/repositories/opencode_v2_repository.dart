@@ -537,8 +537,8 @@ class OpenCodeV2Repository({
   Future<void> replyToForm({required String sessionId, required String formId, required FormReply body}) =>
       _api.replyForm(sessionId: sessionId, formId: formId, body: body);
 
-  Future<void> cancelForm({required String sessionId, required String formId}) =>
-      _api.cancelForm(sessionId: sessionId, formId: formId);
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) =>
+      _api.cancelForm(sessionId: sessionId, formId: formId, directory: directory);
 
   Future<String> _nativeAgent({required String directory, required String selection}) async {
     final names = await getAgentNames(directory: directory);

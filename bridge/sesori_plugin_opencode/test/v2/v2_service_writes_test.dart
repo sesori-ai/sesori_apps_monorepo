@@ -9,6 +9,7 @@ import "package:opencode_plugin/src/v2/models/openapi/form_reply.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/permission_request.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/session_info.g.dart";
 import "package:opencode_plugin/src/v2/models/v2_event.g.dart";
+import "package:opencode_plugin/src/v2/models/v2_event.g.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
@@ -30,6 +31,7 @@ const models = V2ModelMapper(pluginId: "fixture-plugin");
 final native = SessionInfo.fromJson(v2SessionFixture);
 final root = models.mapSessionMetadata(session: native, projectId: directory);
 final child = root.copyWith(id: "child", parentID: root.id);
+final other = root.copyWith(id: "other");
 final session = models.mapSession(session: native, projectId: directory);
 final form = FormInfo.fromJson(const <String, dynamic>{
   "id": "form",
@@ -502,6 +504,95 @@ void main() {
     );
   });
 
+  group("a form without a field Sesori can show", () {
+    // As OpenCode 2.7.0 sent it for a link of an MCP server, with made-up ids.
+    Map<String, dynamic> linkForm({required String owner, List<Map<String, Object>> others = const []}) => {
+      "id": "frm_link",
+      "sessionID": owner,
+      "title": "team_notes is requesting input",
+      "metadata": {"kind": "mcp-elicitation", "server": "team_notes", "elicitationID": "e1", "message": "Sign in"},
+      "fields": [
+        {"key": "elicitation", "type": "external", "url": "https://notes.example.com/in"},
+        ...others,
+      ],
+    };
+
+    Future<List<BridgeSseEvent>> ask({required Map<String, dynamic> form}) async {
+      final events = await service.handleEvent(
+        envelope: V2EventEnvelope.fromJson({
+          "id": "evt_form",
+          "created": 42,
+          "type": "form.created",
+          "location": {"directory": root.directory},
+          "data": {"form": form},
+        }),
+      );
+      await pumpEventQueue();
+      return events;
+    }
+
+    Future<void> prompt() => service.sendPrompt(
+      sessionId: root.id,
+      promptId: null,
+      parts: const [PluginPromptPart.text(text: "Go")],
+      agent: null,
+      model: null,
+      variant: null,
+    );
+
+    void run({required Set<String> sessionIds}) =>
+        tracker.seed(sessions: [root, child, other], activeSessionIds: sessionIds, permissions: [], forms: []);
+
+    Iterable<String> declined() => repository.calls.where((call) => call.startsWith("cancel:"));
+
+    test("is declined in its folder, for the session or a sub-agent of it", () async {
+      await prompt();
+      for (final running in [
+        {root.id},
+        {root.id, child.id},
+      ]) {
+        run(sessionIds: running);
+        repository.calls.clear();
+        expect((await ask(form: linkForm(owner: "global"))).whereType<BridgeSseQuestionAsked>(), isEmpty);
+        expect(declined(), ["cancel:global/frm_link in ${root.directory}"]);
+      }
+    });
+
+    test("is declined when its session asked", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      await ask(form: linkForm(owner: root.id));
+      expect(declined(), ["cancel:${root.id}/frm_link in ${root.directory}"]);
+    });
+
+    test("stays when work of another client may have asked", () async {
+      run(sessionIds: {root.id});
+      await ask(form: linkForm(owner: "global"));
+      await ask(form: linkForm(owner: root.id));
+      await prompt();
+      run(sessionIds: {root.id, other.id});
+      await ask(form: linkForm(owner: "global"));
+      run(sessionIds: {});
+      await ask(form: linkForm(owner: "global"));
+      expect(declined(), isEmpty);
+    });
+
+    test("is another case than one with a field to show, which still asks", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      final events = await ask(
+        form: linkForm(
+          owner: root.id,
+          others: const [
+            {"key": "city", "title": "City", "required": true, "type": "string"},
+          ],
+        ),
+      );
+      expect(events.whereType<BridgeSseQuestionAsked>().single.questions, hasLength(1));
+      expect(declined(), isEmpty);
+    });
+  });
+
   test("scoped stop confirms children, preserves keep and dispatches stop without invented settlement", () async {
     tracker.seed(sessions: [root, child], activeSessionIds: {root.id, "child"}, permissions: [], forms: []);
     expect(
@@ -731,8 +822,8 @@ class WritableRepository() implements OpenCodeV2Repository {
   }
 
   @override
-  Future<void> cancelForm({required String sessionId, required String formId}) async {
-    calls.add("cancel:$sessionId/$formId");
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async {
+    calls.add(["cancel:$sessionId/$formId", ?directory].join(" in "));
   }
 
   @override
