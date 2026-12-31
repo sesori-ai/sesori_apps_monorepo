@@ -101,9 +101,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     same; elsewhere on a phone it selects the link, and Copy copies its target.
   - The same menu opens on a link in a harness's question dialog, and on a
     picture that is a link, where "Copy link" copies the link's address and a
-    plain tap still opens the picture.
-  - In the first-run opening of Sesori's chat a tapped web link opens, and any
-    other link answers "This link can't be opened".
+    plain tap still opens the picture. A linked picture that can't be drawn,
+    such as an SVG badge or a broken address, opens its link on a tap.
   - On desktop, while the active bridge runs on this computer, the entry after
     "Copy path" on a file link is "Reveal in Finder", "Show in File Explorer"
     on Windows or "Show in file manager" on Linux. It selects the file in its

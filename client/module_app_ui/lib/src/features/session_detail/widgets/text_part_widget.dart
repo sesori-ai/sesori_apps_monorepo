@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart"
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../file_preview/file_preview_screen.dart";
 import "../file_preview/file_reference_code_syntax.dart";
@@ -21,15 +22,12 @@ class const TextPartWidget({
   super.key,
   required final String text,
   final bool isStreaming = false,
-
-  /// Opens a tapped link. Null opens it as the session page around does.
-  final MarkdownTapLinkCallback? onTapLink,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (text.isEmpty) return const SizedBox.shrink();
 
-    final onTapLink = this.onTapLink ?? buildSessionDetailMarkdownLinkTapHandler(context: context);
+    final onTapLink = buildSessionDetailMarkdownLinkTapHandler(context: context);
     final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
     final buildImage = markdownMessageImageBuilder(isStreaming: isStreaming);
     return Padding(
@@ -255,7 +253,7 @@ class const _UnavailableImage({
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: LinkedPictureScope.maybeOf(context) ?? onTap,
         child: const _ImageSquare(child: _ImageUnavailableIcon()),
       ),
     ),
@@ -314,15 +312,18 @@ class _LoadedMarkdownImageState() extends State<_LoadedMarkdownImage> {
 
   @override
   Widget build(BuildContext context) {
+    final openLink = _isDecoded ? null : LinkedPictureScope.maybeOf(context);
+    final canTap = _isDecoded || openLink != null;
     return Semantics(
       button: _isDecoded,
-      label: context.loc.sessionDetailImageOpen,
+      link: openLink != null,
+      label: (openLink == null ? null : widget.semanticLabel) ?? context.loc.sessionDetailImageOpen,
       child: MouseRegion(
-        cursor: _isDecoded ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        cursor: canTap ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: !_isDecoded
-              ? null
+              ? openLink
               : () => unawaited(
                   showImageAttachmentViewer(
                     context: context,

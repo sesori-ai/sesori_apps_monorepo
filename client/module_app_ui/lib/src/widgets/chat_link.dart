@@ -65,11 +65,25 @@ class ChatLinkMarkdownBuilder({
       return _ChatLinkMenu(
         href: href,
         presentation: presentChatLink(href: href, text: href),
-        child: imageBuilder(uri, attributes["title"], attributes["alt"]),
+        child: LinkedPictureScope(
+          openLink: () => onTapLink(attributes["alt"] ?? "", href, element.attributes["title"] ?? ""),
+          child: imageBuilder(uri, attributes["title"], attributes["alt"]),
+        ),
       );
     }
     return null;
   }
+}
+
+/// Opens the link a picture stands for. The picture reads it for when it can't
+/// be drawn, since a tap on a drawn one shows the picture.
+class const LinkedPictureScope({super.key, required final VoidCallback openLink, required super.child})
+    extends InheritedWidget {
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LinkedPictureScope>()?.openLink;
+
+  @override
+  bool updateShouldNotify(LinkedPictureScope oldWidget) => openLink != oldWidget.openLink;
 }
 
 /// A link in chat. A press dims it, a desktop hover shows the full [href], and

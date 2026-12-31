@@ -19,6 +19,7 @@ class _ReplyCapture() {
   Stream<bool> pendingStream = const Stream.empty();
   bool isPending = true;
   List<QuestionDraft>? kept;
+  final List<Uri> openedLinks = [];
 
   void onReply({required String requestId, required List<ReplyAnswer> answers}) {
     this.requestId = requestId;
@@ -54,7 +55,10 @@ GoRouter _createRouter({
                     onReject: (requestId) => capture.onReject(requestId: requestId),
                     isPendingStream: capture.pendingStream,
                     isPending: () => capture.isPending,
-                    openExternalLink: ({required url, required mode}) async => true,
+                    openExternalLink: ({required url, required mode}) async {
+                      capture.openedLinks.add(url);
+                      return true;
+                    },
                     initialDrafts: capture.kept,
                     onClosed: (drafts) => capture.kept = drafts,
                   );
@@ -342,6 +346,38 @@ void main() {
       expect(copied, "https://example.com/guide");
       await tester.pumpAndSettle(const Duration(seconds: 5));
     }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+  }
+
+  // Pictures never load in tests, so the first stands for any that fails.
+  for (final address in ["https://example.com/badge.svg", "https:///badge.png", "odd:badge"]) {
+    testWidgets("a tap on a linked picture that can't be drawn from $address opens its link", (tester) async {
+      final capture = _ReplyCapture();
+      final router = _createRouter(
+        question: _questionAsked(
+          questions: [
+            QuestionInfo(
+              question: "Follow [![Guide]($address)](https://example.com/guide)",
+              header: "Guide",
+              multiple: false,
+              custom: false,
+              options: const [QuestionOption(label: "Yes", description: "Follow it")],
+            ),
+          ],
+        ),
+        capture: capture,
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_buildApp(router: router));
+      await _openQuestionModal(tester);
+
+      await tester.tap(find.byType(MarkdownMessageImage));
+      await tester.pumpAndSettle();
+      expect(capture.openedLinks, [Uri.parse("https://example.com/guide")]);
+
+      await tester.longPress(find.byType(MarkdownMessageImage));
+      await tester.pumpAndSettle();
+      expect(find.text("Copy link"), findsOneWidget);
+    });
   }
 
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
