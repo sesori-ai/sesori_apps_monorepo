@@ -38,4 +38,14 @@ class GrokApprovalRegistry({
         GrokSessionProtocol.sesoriToolOfUseTool(toolName: toolName) != null &&
         _holdsSesoriServer(sessionId: sessionId);
   }
+
+  /// Grok wraps what an MCP tool is called with in the input of its own tool.
+  @override
+  Map<String, Object?> permissionArguments({required Map<String, Object?> input}) => {
+    for (final MapEntry(:key, :value) in input.entries)
+      if (key == "tool_input" && value is Map)
+        for (final MapEntry(:key, :value) in value.entries) "$key": value
+      else if (key != "variant" && key != "tool_name")
+        key: value,
+  };
 }

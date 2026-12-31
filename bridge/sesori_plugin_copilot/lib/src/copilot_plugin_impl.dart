@@ -103,13 +103,22 @@ class CopilotPlugin._({
   @override
   Map<String, dynamic>? get initializeCapabilityMeta => CopilotBinary.acpCapabilityMeta;
 
+  CopilotApprovalRegistry? _copilotApprovalRegistry;
+
   @override
-  AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) => CopilotApprovalRegistry(
-    client: client,
-    emit: emitActivityEvent,
-    idGenerator: null,
-    activeSessionResolver: () => activeTurnSessionId,
-  );
+  AcpApprovalRegistry buildApprovalRegistry({required AcpStdioClient client}) =>
+      _copilotApprovalRegistry = CopilotApprovalRegistry(
+        client: client,
+        emit: emitActivityEvent,
+        idGenerator: null,
+        activeSessionResolver: () => activeTurnSessionId,
+      );
+
+  @override
+  void handleAgentNotification(AcpNotification notification) {
+    super.handleAgentNotification(notification);
+    _copilotApprovalRegistry?.followSessionUpdate(params: notification.params);
+  }
 
   @override
   void captureSessionConfig(
