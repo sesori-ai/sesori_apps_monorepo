@@ -178,8 +178,9 @@ defaults and queued client sends coherent.
   shutdown like a user Stop, show only the Interrupted line, never both. While
   the turn is the latest, the session is idle and no prompt is on its way, a small "Continue" button sits under the
   line and sends "Your previous turn was interrupted because Sesori's bridge stopped. Any sub-agents, background
-  tasks or processes you had running were stopped too, so restart any you still need. Then continue where you left
-  off."; it folds away under the line once a later turn appears, so nothing
+  tasks or processes you had running were stopped too. Resume a sub-agent you still need by its own id if you can,
+  with SendMessage in Claude Code or resume_agent in Codex; otherwise start it again. Never write to another session
+  you find in this folder instead. Start any other work you still need again. Then continue where you left off."; it folds away under the line once a later turn appears, so nothing
   above moves. While the session is idle and an edit is open or sending, Continue stays but dims like the locked
   composer, and a tap sends nothing and says why in a popup alert (while an edit is stopping or sending, in the composer's words);
   while the session works, as during an edit's

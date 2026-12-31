@@ -69,6 +69,11 @@ void main() {
         expect(await plugin.getSessionMessages("s-1"), isEmpty);
         expect(await plugin.getSessionStatuses(), isEmpty);
         expect(plugin.getActiveSessionsSummary(), isEmpty);
+        // Named for a restarted agent, which can't message it before resuming.
+        expect(
+          plugin.subAgentResumeStep(sessionId: "s-1"),
+          'call resume_agent with id "s-1", then send it a message with send_input',
+        );
         // With no config, rollout history, or live connection, Codex exposes
         // only Default because Plan requires a resolved model.
         final agents = await plugin.getAgents(projectId: "/repo/example");

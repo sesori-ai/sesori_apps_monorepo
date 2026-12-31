@@ -110,7 +110,14 @@ class CodexPlugin._({
     SessionForkPluginApi,
     SessionRewindPluginApi,
     SideQuestionPluginApi,
+    SubAgentResumePluginApi,
     WeeklyAllowancePluginApi {
+  /// Codex doesn't know a stopped sub-agent until its agent resumes it: a
+  /// message alone answers "agent not found".
+  @override
+  String? subAgentResumeStep({required String sessionId}) =>
+      'call resume_agent with id "$sessionId", then send it a message with send_input';
+
   /// Moves the account's sessions to the computer's login, then stops its
   /// app-server, which withdraws its open questions and approvals. A turn
   /// that was running ends with the account-removed row, since its server is

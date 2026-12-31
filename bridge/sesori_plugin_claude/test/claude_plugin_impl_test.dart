@@ -2921,6 +2921,14 @@ void main() {
       expect(afterAgent.backgroundCommands.single.command, isNull);
     });
 
+    test("resumes a sub-agent by Claude Code's own id", () {
+      expect(
+        harness.plugin.subAgentResumeStep(sessionId: "agent-a0e03140866b21124"),
+        'send a message to "a0e03140866b21124" with SendMessage',
+      );
+      expect(harness.plugin.subAgentResumeStep(sessionId: testSessionId), isNull);
+    });
+
     test("stops a background command with stop_task", () async {
       await harness.createSession();
       final process = harness.processes.single;

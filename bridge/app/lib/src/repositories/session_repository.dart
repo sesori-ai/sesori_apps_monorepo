@@ -37,7 +37,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginSideExchange,
         SessionForkPluginApi,
         SessionRewindPluginApi,
-        SideQuestionPluginApi;
+        SideQuestionPluginApi,
+        SubAgentResumePluginApi;
 import "package:sesori_shared/sesori_shared.dart"
     show
         ActiveSession,
@@ -131,6 +132,10 @@ typedef SessionBindingsCommitted = ({
 });
 
 typedef SessionFamilyScope = ({String rootSessionId, String pluginId});
+
+/// A sub-agent's session a restart stopped, and how its agent resumes it; see
+/// [SubAgentResumePluginApi.subAgentResumeStep].
+typedef StoppedSubAgent = ({String parentSessionId, String? title, String? resumeStep});
 
 /// What a scheduled task's run writes on the session it starts.
 typedef ScheduledRunSessionLink = ({String taskId, SessionApprovalMode approvalOverride});
@@ -1102,6 +1107,35 @@ class SessionRepository({
         );
       },
     );
+  }
+
+  /// The sub-agents among [sessionIds], sessions of [pluginId], each with the
+  /// session that started it. A null resume step means its harness's id, or a
+  /// way to resume it, is not known.
+  Future<List<StoppedSubAgent>> stoppedSubAgents({required String pluginId, required Set<String> sessionIds}) async {
+    final children = [
+      for (final row in [for (final id in sessionIds) await _sessionDao.getSession(sessionId: id)])
+        if (row case SessionDto(:final parentSessionId?, :final backendSessionId, :final title))
+          (parentSessionId: parentSessionId, backendSessionId: backendSessionId, title: title),
+    ];
+    if (children.isEmpty) return const [];
+    List<StoppedSubAgent> describe({required SubAgentResumePluginApi? api}) => [
+      for (final child in children)
+        (
+          parentSessionId: child.parentSessionId,
+          title: child.title,
+          resumeStep: api?.subAgentResumeStep(sessionId: child.backendSessionId),
+        ),
+    ];
+    final described = await _runtime.useIfActive(
+      pluginId: pluginId,
+      operation: SessionOperation.getSessionStatuses,
+      body: (plugin, _) async => switch (plugin) {
+        final SubAgentResumePluginApi api => describe(api: api),
+        _ => describe(api: null),
+      },
+    );
+    return described ?? describe(api: null);
   }
 
   /// Stops one background command of [sessionId], leaving its turn and other
