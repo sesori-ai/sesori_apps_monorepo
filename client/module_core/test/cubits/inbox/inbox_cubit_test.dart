@@ -1201,6 +1201,7 @@ void main() {
     test("a note waits for its own computer: another one neither shows it nor drops it", () async {
       when(
         () => inboxRepository.settleTodo(
+          computer: any(named: "computer"),
           todoId: "high",
           outcome: any(named: "outcome"),
         ),

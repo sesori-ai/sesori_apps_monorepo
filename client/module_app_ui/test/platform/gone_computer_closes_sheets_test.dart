@@ -52,6 +52,7 @@ void main() {
     final rootNavigatorKey = GlobalKey<NavigatorState>();
     final shellNavigatorKey = GlobalKey<NavigatorState>();
     final inbox = _MockInboxCubit();
+    when(() => inbox.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loading());
     selectedComputer = _MockSelectedComputerService();
     final router = GoRouter(

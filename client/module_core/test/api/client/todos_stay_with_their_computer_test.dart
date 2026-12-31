@@ -9,8 +9,6 @@ import "package:test/test.dart";
 import "../../cubits/agents/sesori_agents_fixtures.dart";
 import "../../helpers/test_helpers.dart";
 
-class _MockSectionsStore() extends Mock implements InboxSectionsStore;
-
 const _todo = SesoriInboxTodo(
   id: "dns",
   title: "Add the record",
@@ -26,6 +24,7 @@ const _todo = SesoriInboxTodo(
   lastReadAt: null,
   readAt: null,
   snoozedUntil: null,
+  returnedAt: null,
   handedOverAt: null,
   result: null,
 );
@@ -71,14 +70,7 @@ void main() {
       );
       addTearDown(shown.close);
       when(() => profiles.computer).thenAnswer((_) => shown);
-      final sections = _MockSectionsStore();
-      when(
-        () => sections.readExpanded(
-          bridgeId: any(named: "bridgeId"),
-          profileId: any(named: "profileId"),
-        ),
-      ).thenAnswer((_) async => const {});
-      notes = TodoNoteDraftRepository();
+      notes = TodoNoteDraftRepository(authSession: FakeAuthSession(initialState: const AuthState.initial()));
       inbox = InboxCubit(
         profileService: profiles,
         inboxRepository: InboxRepository(
@@ -87,7 +79,6 @@ void main() {
         ),
         connectionService: computers.connection,
         productAnalyticsService: stubbedProductAnalyticsService(),
-        sectionsStore: sections,
         noteDrafts: notes,
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
