@@ -8,34 +8,31 @@ class CopilotEventMapper({
   required super.configurationTracker,
   required super.childSessions,
 }) extends AcpEventMapper {
-  /// Sessions with a call Copilot closed as refused in the current turn.
-  final Set<String> _refusedInTurn = {};
+  /// The notices Copilot may send in the current turn, by session.
+  final Map<String, Set<String>> _turnNotices = {};
 
   @override
   void beginTurn({required String sessionId, required String? messageId}) {
-    _refusedInTurn.remove(sessionId);
+    _turnNotices.remove(sessionId);
     super.beginTurn(sessionId: sessionId, messageId: messageId);
   }
 
-  /// Drops the notice Copilot sends as chat text when a refused call ends its
-  /// turn. Its history does not keep it. It comes whole and, unlike the model's
-  /// text, without a `messageId`.
+  /// Drops the notices Copilot sends as chat text beside a step's own row: the
+  /// path of a file it creates, and that a refused call ended the turn. Its
+  /// history does not keep them. They come whole and, unlike the model's text,
+  /// without a `messageId`.
   @override
   List<BridgeSseEvent> map(AcpNotification notification) {
     if (notification.params case {"sessionId": final String sessionId, "update": final Map<dynamic, dynamic> update}) {
-      if (update case {
-        "sessionUpdate": "tool_call_update",
-        "status": "failed",
-        "rawOutput": {"code": "rejected"},
-      }) {
-        _refusedInTurn.add(sessionId);
-      } else if (update
-          case {
-            "sessionUpdate": "agent_message_chunk",
-            "content": {"type": "text", "text": "Info: Operation cancelled by user"},
-          }
-          when !update.containsKey("messageId") && _refusedInTurn.contains(sessionId)) {
-        return const [];
+      final notices = _turnNotices.putIfAbsent(sessionId, () => {});
+      switch (update) {
+        case {"sessionUpdate": "tool_call", "kind": "edit", "rawInput": {"path": final String path}}:
+          notices.add("Info: $path");
+        case {"sessionUpdate": "tool_call_update", "status": "failed", "rawOutput": {"code": "rejected"}}:
+          notices.add("Info: Operation cancelled by user");
+        case {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": final String text}}
+            when !update.containsKey("messageId") && notices.contains(text):
+          return const [];
       }
     }
     return super.map(notification);

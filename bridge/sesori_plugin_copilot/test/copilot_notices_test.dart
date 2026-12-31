@@ -57,6 +57,43 @@ void main() {
     expect(text(_notice, messageId: "m"), isNotEmpty);
   });
 
+  test("the notice with the path of a file step is dropped, for that exact path only", () {
+    for (final path in ["/repo/a.txt", "/repo/my *new* _file_ [1](x) `q` é.md"]) {
+      expect(text("Info: $path"), isNotEmpty);
+      final row = send(
+        update: {
+          "sessionUpdate": "tool_call",
+          "toolCallId": path,
+          "title": "Creating $path",
+          "kind": "edit",
+          "status": "pending",
+          "rawInput": {"path": path, "file_text": "x"},
+        },
+      );
+      expect(row.whereType<BridgeSseMessagePartUpdated>(), isNotEmpty);
+      expect(text("Info: $path"), isEmpty);
+      expect(text("Info: $path.bak"), isNotEmpty);
+      expect(text(path), isNotEmpty);
+      expect(text("Info: $path", messageId: "m"), isNotEmpty);
+      expect(text("Info: $path", sessionId: "other"), isNotEmpty);
+    }
+    mapper.beginTurn(sessionId: "s", messageId: null);
+    expect(text("Info: /repo/a.txt"), isNotEmpty);
+  });
+
+  test("a step that only reads a file expects no notice", () {
+    send(
+      update: {
+        "sessionUpdate": "tool_call",
+        "toolCallId": "r",
+        "kind": "read",
+        "status": "pending",
+        "rawInput": {"path": "/repo/a.txt"},
+      },
+    );
+    expect(text("Info: /repo/a.txt"), isNotEmpty);
+  });
+
   test("the same text without a refused call in that turn and session stays", () {
     expect(text(_notice), isNotEmpty);
     failCall(code: "other");
