@@ -899,6 +899,12 @@ void main() {
       expect(find.byType(ChatPromptsView), findsOneWidget);
       expect(tester.testTextInput.hasAnyClients, isTrue);
       expect(offered(), isNull);
+      // Opened again while it is open: still one opening.
+      open(origin: Offset.zero);
+      await tester.pumpAndSettle();
+      expect(verify(() => cubit.reportPromptsOpened(entry: captureAny(named: "entry"))).captured, [
+        AnalyticsPromptsEntry.search,
+      ]);
 
       await tester.tap(find.byTooltip("Close prompts"));
       await tester.pumpAndSettle();
@@ -910,6 +916,21 @@ void main() {
       await tester.pumpWidget(const SesoriChatSearchHost(child: SizedBox()));
       await tester.pump();
       expect(offer?.value, isNull);
+    });
+
+    testWidgets("a pinch and the bar report their own way in", (tester) async {
+      answerPage(const SessionPromptPageAvailable(entries: [], olderCursor: null, newerCursor: null, total: 0));
+      await tester.pumpWidget(_buildApp(cubit: cubit, pageChrome: chrome, sessionRepository: repository));
+      await tester.pumpAndSettle();
+      tester.widget<SessionDetailLoadedView>(find.byType(SessionDetailLoadedView)).onPinchIn(focalPoint: Offset.zero);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip("Close prompts"));
+      await tester.pumpAndSettle();
+      await openPrompts(tester);
+      expect(verify(() => cubit.reportPromptsOpened(entry: captureAny(named: "entry"))).captured, [
+        AnalyticsPromptsEntry.pinch,
+        AnalyticsPromptsEntry.sessionBar,
+      ]);
     });
 
     testWidgets("its offer may go together with the header", (tester) async {

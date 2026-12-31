@@ -166,6 +166,7 @@ void main() {
       for (final (entry, wireValue) in [
         (AnalyticsPromptsEntry.sessionBar, "session_bar"),
         (AnalyticsPromptsEntry.pinch, "pinch"),
+        (AnalyticsPromptsEntry.search, "search"),
       ])
         (
           ProductAnalyticsEvent.transcriptPromptsOpened(entry: entry),
