@@ -248,6 +248,9 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
   StreamSubscription<void>? _promptSentSub;
   StreamSubscription<SessionDetailState>? _searchOfferSub;
 
+  /// Where this chat's search is on offer; null while it is not.
+  ValueNotifier<SesoriChatSearchOpener?>? _searchHost;
+
   /// The prompt the transcript is on, as it last laid out.
   final _currentPromptId = ValueNotifier<String?>(null);
   final _jumpNotifier = TranscriptJumpNotifier();
@@ -323,10 +326,20 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
   }
 
   /// Lets the header above Sesori's chat open its search, while it can open.
+  /// Only a change is told, so a chat fading out never takes the header back
+  /// from the one that replaces it.
   void _offerSearch() {
     if (!mounted || !_isSesoriChat) return;
     final canOpen = _prompts == null && context.read<SessionDetailCubit>().state is SessionDetailLoaded;
-    SesoriChatSearchHost.maybeOf(context)?.value = canOpen ? _openSearch : null;
+    if (canOpen == (_searchHost != null)) return;
+    if (!canOpen) return _withdrawSearch();
+    _searchHost = SesoriChatSearchHost.maybeOf(context)?..value = _openSearch;
+  }
+
+  void _withdrawSearch() {
+    final host = _searchHost;
+    _searchHost = null;
+    if (host?.value == _openSearch) host?.value = null;
   }
 
   // Not reported: the analytics know no such way in yet.
@@ -339,6 +352,8 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
     _noticeSub?.cancel();
     _promptSentSub?.cancel();
     _searchOfferSub?.cancel();
+    // The header can't rebuild while the tree is being torn down.
+    if (_searchHost != null) WidgetsBinding.instance.addPostFrameCallback((_) => _withdrawSearch());
     _currentPromptId.dispose();
     _jumpNotifier.dispose();
     _shown.dispose();

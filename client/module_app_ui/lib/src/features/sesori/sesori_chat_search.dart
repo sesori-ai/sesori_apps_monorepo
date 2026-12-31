@@ -21,7 +21,11 @@ class _SesoriChatSearchHostState() extends State<SesoriChatSearchHost> {
 
   @override
   void dispose() {
-    _opener.dispose();
+    // A chat that goes with its host withdraws its offer a frame later, and
+    // then finds nothing left to withdraw.
+    _opener
+      ..value = null
+      ..dispose();
     super.dispose();
   }
 

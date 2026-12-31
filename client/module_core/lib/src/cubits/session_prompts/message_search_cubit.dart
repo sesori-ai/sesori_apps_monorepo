@@ -189,6 +189,7 @@ class MessageSearchCubit({
       case SessionSearchFailure() when _found?.search != search:
         _show(result: result, search: search, scope: scope);
       case SessionSearchFailure() || SessionSearchNotIndexedResult():
+        if (result case SessionSearchFailure(:final error)) logw("Failed to search the session's replies", error);
         final own = await searchPrompts();
         if (isClosed || search != _searches) return;
         _show(result: own, search: search, scope: const MessageSearchRepliesPending());

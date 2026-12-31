@@ -904,6 +904,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ChatPromptsView), findsNothing);
       expect(offered(), isNotNull);
+
+      // The chat goes, as when Sesori restarts, and its offer with it.
+      final offer = SesoriChatSearchHost.maybeOf(tester.element(find.byType(SessionDetailBody)));
+      await tester.pumpWidget(const SesoriChatSearchHost(child: SizedBox()));
+      await tester.pump();
+      expect(offer?.value, isNull);
+    });
+
+    testWidgets("its offer may go together with the header", (tester) async {
+      await tester.pumpWidget(
+        SesoriChatSearchHost(
+          child: _buildApp(cubit: cubit, pageChrome: chrome, sessionRepository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(SesoriChatSearchHost.maybeOf(tester.element(find.byType(SessionDetailBody)))?.value, isNotNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("lists all of them on a bridge without pages", (tester) async {

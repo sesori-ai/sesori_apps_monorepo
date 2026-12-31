@@ -941,7 +941,12 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       rowId: _entryIdForMessage(info: message.info),
       pinnedAbove: message.info is MessageUser
           ? null
-          : widget.messages.take(index).where((message) => message.info is MessageUser).lastOrNull?.info.id ??
+          : widget.messages
+                    .take(index)
+                    .where((message) => _userMessagesById.containsKey(message.info.id))
+                    .lastOrNull
+                    ?.info
+                    .id ??
                 _unloadedPin?.messageId,
       landed: landed,
     );
