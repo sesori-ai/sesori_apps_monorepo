@@ -28,9 +28,6 @@ class MessageWindowCubit({
   /// dropped when it lands.
   int _opening = 0;
 
-  /// Counts the windows shown, so a page never joins another one.
-  int _shown = 0;
-
   /// The window that has loaded and waits for [show].
   MessageWindowLoaded? _ready;
 
@@ -64,6 +61,7 @@ class MessageWindowCubit({
         :final promptBefore,
       ):
         _ready = MessageWindowLoaded(
+          opening: opening,
           messageId: messageId,
           messages: messages,
           olderCursor: olderCursor,
@@ -92,7 +90,6 @@ class MessageWindowCubit({
       return false;
     }
     cancelOpening();
-    _shown++;
     emit(ready);
     return true;
   }
@@ -100,7 +97,6 @@ class MessageWindowCubit({
   /// Returns to the live transcript.
   void leave() {
     cancelOpening();
-    _shown++;
     emit(const MessageWindowClosed());
   }
 
@@ -116,7 +112,6 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingOlder || current.isStale) return;
     final cursor = current.olderCursor;
     if (cursor == null) return;
-    final shown = _shown;
     emit(current.withPaging(isLoadingOlder: true, isLoadingNewer: current.isLoadingNewer, isStale: current.isStale));
     final response = await _sessionRepository.getMessages(
       sessionId: _sessionId,
@@ -126,7 +121,7 @@ class MessageWindowCubit({
       storedOnly: true,
     );
     final latest = state;
-    if (isClosed || shown != _shown || latest is! MessageWindowLoaded) return;
+    if (isClosed || latest is! MessageWindowLoaded || latest.opening != current.opening) return;
     switch (response) {
       case ErrorResponse(:final error):
         logw("Failed to load older messages of a window: ${error.toString()}");
@@ -136,6 +131,7 @@ class MessageWindowCubit({
       case SuccessResponse(:final data):
         emit(
           MessageWindowLoaded(
+            opening: latest.opening,
             messageId: latest.messageId,
             messages: [...data.messages.take(data.messages.length - 1), ...latest.messages],
             olderCursor: data.nextCursor,
@@ -156,7 +152,6 @@ class MessageWindowCubit({
     if (current is! MessageWindowLoaded || current.isLoadingNewer || current.isStale) return;
     final cursor = current.newerCursor;
     if (cursor == null) return;
-    final shown = _shown;
     emit(current.withPaging(isLoadingOlder: current.isLoadingOlder, isLoadingNewer: true, isStale: current.isStale));
     final result = await _sessionRepository.getMessageWindow(
       sessionId: _sessionId,
@@ -165,7 +160,7 @@ class MessageWindowCubit({
       limit: pageSize + 1,
     );
     final latest = state;
-    if (isClosed || shown != _shown || latest is! MessageWindowLoaded) return;
+    if (isClosed || latest is! MessageWindowLoaded || latest.opening != current.opening) return;
     switch (result) {
       case SessionMessageWindowFailure(:final error):
         logw("Failed to load newer messages of a window: ${error.toString()}");
@@ -179,6 +174,7 @@ class MessageWindowCubit({
       case SessionMessageWindowAvailable(:final messages, :final newerCursor):
         emit(
           MessageWindowLoaded(
+            opening: latest.opening,
             messageId: latest.messageId,
             messages: [...latest.messages, ...messages.skip(1)],
             olderCursor: latest.olderCursor,

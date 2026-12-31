@@ -12,6 +12,9 @@ final class const MessageWindowClosed() extends MessageWindowState;
 
 /// A stretch of the history around the message the window opened on.
 final class const MessageWindowLoaded({
+  /// Tells this opening from any other, also of the same message.
+  required final int opening,
+
   /// The message the window opened on.
   required final String messageId,
 
@@ -47,6 +50,7 @@ final class const MessageWindowLoaded({
     required bool isLoadingNewer,
     required bool isStale,
   }) => MessageWindowLoaded(
+    opening: opening,
     messageId: messageId,
     messages: messages,
     olderCursor: olderCursor,
