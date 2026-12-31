@@ -1954,6 +1954,7 @@ class _App({
     });
     when(
       () => _repository.cancelQueuedPrompt(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         promptId: any(named: "promptId"),
       ),

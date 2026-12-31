@@ -8,6 +8,7 @@ import "client/relay_http_client.dart";
 @lazySingleton
 class PermissionApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<void>> replyToPermission({
+    required OnlyComputer computer,
     required String requestId,
     required String sessionId,
     required PermissionReply reply,
@@ -16,7 +17,7 @@ class PermissionApi({required final RelayHttpApiClient _client}) {
       "/permission/reply",
       fromJson: SuccessEmptyResponse.fromJson,
       body: ReplyToPermissionRequest(requestId: requestId, sessionId: sessionId, reply: reply),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 }

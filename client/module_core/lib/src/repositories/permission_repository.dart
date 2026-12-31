@@ -3,6 +3,7 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/permission_api.dart";
+import "../capabilities/server_connection/request_computer.dart";
 import "../logging/logging.dart";
 
 @lazySingleton
@@ -14,11 +15,13 @@ class PermissionRepository({required final PermissionApi _api}) {
   /// surface answered it first. A retry would fail the same way, so neither
   /// is a failure.
   Future<ApiResponse<void>> replyToPermission({
+    required OnlyComputer computer,
     required String requestId,
     required String sessionId,
     required PermissionReply reply,
   }) async {
     final response = await _api.replyToPermission(
+      computer: computer,
       requestId: requestId,
       sessionId: sessionId,
       reply: reply,

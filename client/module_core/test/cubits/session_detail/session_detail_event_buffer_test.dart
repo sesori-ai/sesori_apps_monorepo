@@ -83,6 +83,7 @@ void main() {
       ).thenAnswer((_) async {});
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),

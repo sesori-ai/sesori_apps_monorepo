@@ -515,12 +515,14 @@ void delegateSessionRepository({
   );
   when(
     () => repository.replyToQuestion(
+      computer: any(named: "computer"),
       requestId: any(named: "requestId"),
       sessionId: any(named: "sessionId"),
       answers: any(named: "answers"),
     ),
   ).thenAnswer(
     (invocation) => source.replyToQuestion(
+      computer: _namedArgument<OnlyComputer>(invocation: invocation, name: #computer),
       requestId: _namedArgument<String>(invocation: invocation, name: #requestId),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
       answers: _namedArgument<List<ReplyAnswer>>(invocation: invocation, name: #answers),
@@ -528,11 +530,13 @@ void delegateSessionRepository({
   );
   when(
     () => repository.rejectQuestion(
+      computer: any(named: "computer"),
       requestId: any(named: "requestId"),
       sessionId: any(named: "sessionId"),
     ),
   ).thenAnswer(
     (invocation) => source.rejectQuestion(
+      computer: _namedArgument<OnlyComputer>(invocation: invocation, name: #computer),
       requestId: _namedArgument<String>(invocation: invocation, name: #requestId),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
     ),

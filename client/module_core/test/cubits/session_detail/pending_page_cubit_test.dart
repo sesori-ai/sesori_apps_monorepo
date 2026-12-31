@@ -474,8 +474,13 @@ void main() {
   });
 
   test("a confirmed dismiss settles here, drops the draft and reports once; a failed one stays editable", () async {
-    when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: page.id,
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
     await cubit.reject(note: null);
@@ -485,8 +490,13 @@ void main() {
     );
     expect(reportedEvents(), 0);
 
-    when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.success(null));
+    when(
+      () => repository.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: page.id,
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(null));
     await cubit.reject(note: null);
     expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.reject));
     expect(drafts.get(requestId: page.id), isNull);
@@ -494,8 +504,13 @@ void main() {
   });
 
   test("a dismiss the bridge refuses for a page settled elsewhere turns read-only without the failure", () async {
-    when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
-        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    when(
+      () => repository.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: page.id,
+        sessionId: "owner",
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
     lookupAnswers(const PageLookupResponse.dismissed(page: page));
@@ -539,7 +554,11 @@ void main() {
 
     test("on dismiss", () async {
       when(
-        () => repository.rejectQuestion(requestId: page.id, sessionId: "owner"),
+        () => repository.rejectQuestion(
+          computer: any(named: "computer"),
+          requestId: page.id,
+          sessionId: "owner",
+        ),
       ).thenAnswer((_) async => ApiResponse.error(archived));
 
       expect(await act(action: (cubit) => cubit.reject(note: null)), [isA<PageSubmitting>(), isA<PageMissing>()]);

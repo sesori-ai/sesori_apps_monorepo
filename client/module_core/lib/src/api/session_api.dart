@@ -156,12 +156,16 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   }
 
   /// Cancels a bridge-queued prompt before it dispatches to the harness.
-  Future<ApiResponse<void>> cancelQueuedPrompt({required String sessionId, required String promptId}) {
+  Future<ApiResponse<void>> cancelQueuedPrompt({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String promptId,
+  }) {
     return _client.post(
       "/session/prompt/cancel",
       fromJson: SuccessEmptyResponse.fromJson,
       body: CancelQueuedPromptRequest(sessionId: sessionId, promptId: promptId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -630,6 +634,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   }
 
   Future<ApiResponse<void>> replyToQuestion({
+    required OnlyComputer computer,
     required String requestId,
     required String sessionId,
     required List<ReplyAnswer> answers,
@@ -638,16 +643,20 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/question/reply",
       fromJson: SuccessEmptyResponse.fromJson,
       body: ReplyToQuestionRequest(requestId: requestId, sessionId: sessionId, answers: answers),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
-  Future<ApiResponse<void>> rejectQuestion({required String requestId, required String sessionId}) {
+  Future<ApiResponse<void>> rejectQuestion({
+    required OnlyComputer computer,
+    required String requestId,
+    required String sessionId,
+  }) {
     return _client.post(
       "/question/reject",
       fromJson: SuccessEmptyResponse.fromJson,
       body: RejectQuestionRequest(requestId: requestId, sessionId: sessionId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 }

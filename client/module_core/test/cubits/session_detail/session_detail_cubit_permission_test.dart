@@ -4,8 +4,10 @@ import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_dart_core/src/api/permission_api.dart";
+import "package:sesori_dart_core/src/api/session_api.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/models/sse_event.dart";
+import "package:sesori_dart_core/src/capabilities/server_connection/request_computer.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_cubit.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_notice.dart";
@@ -99,6 +101,7 @@ void main() {
       ).thenAnswer((_) async {});
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -203,6 +206,7 @@ void main() {
       final completer = Completer<ApiResponse<void>>();
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -246,6 +250,7 @@ void main() {
       expect((cubit.state as SessionDetailLoaded).pendingPermissions, isEmpty);
       verify(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: "perm-123",
           sessionId: "ses-456",
           reply: PermissionReply.once,
@@ -260,9 +265,121 @@ void main() {
       expect(await resultFuture, isTrue);
     });
 
+    group("a card open while the app moves to another computer", () {
+      const computerA = OnlyComputer(bridgeId: "a");
+      late TwoComputers computers;
+      late SessionDetailCubit cubit;
+
+      setUp(() async {
+        computers = TwoComputers();
+        addTearDown(computers.dispose);
+        // How a computer answers for a request it does not hold.
+        for (final path in ["/permission/reply", "/question/reply", "/question/reject"]) {
+          computers.answers["POST $path"] = () => (status: 404, body: const <String, dynamic>{});
+        }
+        when(() => computers.connection.sessionEvents(sessionId)).thenAnswer((_) => sessionEvents.stream);
+        final replies = SessionRepository(api: SessionApi(client: computers.client));
+        when(
+          () => mockSessionRepository.replyToQuestion(
+            computer: computerA,
+            requestId: "question",
+            sessionId: sessionId,
+            answers: const [],
+          ),
+        ).thenAnswer(
+          (_) => replies.replyToQuestion(
+            computer: computerA,
+            requestId: "question",
+            sessionId: sessionId,
+            answers: const [],
+          ),
+        );
+        when(
+          () => mockSessionRepository.rejectQuestion(
+            computer: computerA,
+            requestId: "question",
+            sessionId: sessionId,
+          ),
+        ).thenAnswer(
+          (_) => replies.rejectQuestion(computer: computerA, requestId: "question", sessionId: sessionId),
+        );
+        cubit = _buildCubit(
+          sessionId: sessionId,
+          projectId: "project-1",
+          connectionService: computers.connection,
+          loadService: SessionDetailLoadService(
+            repository: mockSessionRepository,
+            pluginRepository: stubbedPluginRepository(),
+            sideChatRepository: MockSideChatRepository(),
+            connectionService: computers.connection,
+          ),
+          promptDispatcher: mockSessionRepository,
+          notificationCanceller: mockNotificationCanceller,
+          permissionRepository: PermissionRepository(api: PermissionApi(client: computers.client)),
+          failureReporter: mockFailureReporter,
+        );
+        addTearDown(cubit.close);
+        await _awaitLoaded(cubit);
+        sessionEvents
+          ..add(
+            const SesoriPermissionAsked(
+              requestID: "perm",
+              sessionID: sessionId,
+              displaySessionId: null,
+              tool: "fs_write",
+              description: "Allow writing file",
+            ),
+          )
+          ..add(
+            const SesoriQuestionAsked(
+              id: "question",
+              sessionID: sessionId,
+              displaySessionId: null,
+              questions: [],
+            ),
+          );
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) =>
+              state is SessionDetailLoaded && state.pendingPermissions.isNotEmpty && state.pendingQuestions.isNotEmpty,
+          description: "cards added",
+        );
+        computers.switchToB();
+        when(() => mockSessionRepository.getSession(sessionId: sessionId)).thenAnswer(
+          (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)),
+        );
+      });
+
+      for (final (name, answer) in <(String, Future<bool> Function())>[
+        (
+          "Allow",
+          () => cubit.replyToPermission(requestId: "perm", sessionId: sessionId, reply: PermissionReply.once),
+        ),
+        (
+          "Don't allow",
+          () => cubit.replyToPermission(requestId: "perm", sessionId: sessionId, reply: PermissionReply.reject),
+        ),
+        ("an answer", () => cubit.replyToQuestion(requestId: "question", sessionId: sessionId, answers: const [])),
+        ("a rejection", () => cubit.rejectQuestion("question")),
+      ]) {
+        test("$name is not sent there, and the card stays open", () async {
+          expect(await answer(), isFalse);
+
+          expect(computers.changes, {"a": isEmpty, "b": isEmpty});
+          expect(
+            cubit.state,
+            isA<SessionDetailLoaded>()
+                .having((state) => state.pendingPermissions.map((card) => card.requestID), "permissions", ["perm"])
+                .having((state) => state.pendingQuestions.map((card) => card.id), "questions", ["question"]),
+          );
+        });
+      }
+    });
+
     test("replyToPermission handles API failure", () async {
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -339,6 +456,7 @@ void main() {
       final api = _MockPermissionApi();
       when(
         () => api.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -407,6 +525,7 @@ void main() {
     test("replyToPermission rejects a non-throwing error response without reporting success", () async {
       when(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -495,6 +614,7 @@ void main() {
     test("successful question controls and abort report content-free outcomes", () async {
       when(
         () => mockSourceRepository.replyToQuestion(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           answers: any(named: "answers"),
@@ -502,6 +622,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse<void>.success(null));
       when(
         () => mockSourceRepository.rejectQuestion(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
         ),
@@ -768,6 +889,7 @@ void main() {
       );
       when(
         () => mockSourceRepository.rejectQuestion(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
         ),
@@ -798,7 +920,13 @@ void main() {
 
       expect(ok, isTrue);
       // Reject targets the owning child session, not the open root.
-      verify(() => mockSourceRepository.rejectQuestion(requestId: "q-child", sessionId: "child-1")).called(1);
+      verify(
+        () => mockSourceRepository.rejectQuestion(
+          computer: any(named: "computer"),
+          requestId: "q-child",
+          sessionId: "child-1",
+        ),
+      ).called(1);
       verifyNever(
         () => analytics.logEvent(
           event: const ProductAnalyticsEvent.sessionQuestionRejected(),
@@ -863,6 +991,7 @@ void main() {
       );
       verifyNever(
         () => mockPermissionRepository.replyToPermission(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
@@ -870,6 +999,7 @@ void main() {
       );
       verifyNever(
         () => mockSourceRepository.replyToQuestion(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
           answers: any(named: "answers"),
@@ -877,6 +1007,7 @@ void main() {
       );
       verifyNever(
         () => mockSourceRepository.rejectQuestion(
+          computer: any(named: "computer"),
           requestId: any(named: "requestId"),
           sessionId: any(named: "sessionId"),
         ),

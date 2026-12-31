@@ -209,6 +209,7 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.success(const SessionAbortResponse(subAgentsHandled: true)));
     when(
       () => api.replyToQuestion(
+        computer: any(named: "computer"),
         requestId: "question-1",
         sessionId: "session-1",
         answers: const [
@@ -217,7 +218,11 @@ void main() {
       ),
     ).thenAnswer((_) async => ApiResponse.success(null));
     when(
-      () => api.rejectQuestion(requestId: "question-1", sessionId: "session-1"),
+      () => api.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: "question-1",
+        sessionId: "session-1",
+      ),
     ).thenAnswer((_) async => ApiResponse.success(null));
     await repository.getMessages(
       sessionId: "session-1",
@@ -248,13 +253,18 @@ void main() {
     );
     expect(abortResult, isA<SuccessResponse<bool>>().having((response) => response.data, "acknowledgment", true));
     await repository.replyToQuestion(
+      computer: const OnlyComputer(bridgeId: null),
       requestId: "question-1",
       sessionId: "session-1",
       answers: const [
         ReplyAnswer(values: <String>["Yes"]),
       ],
     );
-    await repository.rejectQuestion(requestId: "question-1", sessionId: "session-1");
+    await repository.rejectQuestion(
+      computer: const OnlyComputer(bridgeId: null),
+      requestId: "question-1",
+      sessionId: "session-1",
+    );
     verify(
       () => api.getMessages(
         sessionId: "session-1",
@@ -285,6 +295,7 @@ void main() {
     verify(() => api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop)).called(1);
     verify(
       () => api.replyToQuestion(
+        computer: any(named: "computer"),
         requestId: "question-1",
         sessionId: "session-1",
         answers: const [
@@ -292,7 +303,13 @@ void main() {
         ],
       ),
     ).called(1);
-    verify(() => api.rejectQuestion(requestId: "question-1", sessionId: "session-1")).called(1);
+    verify(
+      () => api.rejectQuestion(
+        computer: any(named: "computer"),
+        requestId: "question-1",
+        sessionId: "session-1",
+      ),
+    ).called(1);
   });
 
   group("rewindSession", () {

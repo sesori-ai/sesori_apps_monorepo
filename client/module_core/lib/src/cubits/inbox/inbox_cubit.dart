@@ -367,6 +367,11 @@ class InboxCubit({
     );
   }
 
+  /// Whether the To-do is still in the lists shown, and so on [computer], with
+  /// nothing on its way: one opened before the app moved to another computer is not.
+  bool _canSend({required InboxLoaded loaded, required String todoId}) =>
+      loaded.todoById(id: todoId) != null && loaded.todoOutcomes[todoId] is! InboxSending;
+
   Future<TodoOutcomeResult> _settle({
     required String todoId,
     required Future<ApiResponse<TodoSettleResult>> Function() send,
@@ -377,7 +382,7 @@ class InboxCubit({
     required AnalyticsInboxTodoOutcome? analyticsOutcome,
   }) async {
     final current = state;
-    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
+    if (current is! InboxLoaded || !_canSend(loaded: current, todoId: todoId)) return TodoOutcomeResult.failed;
     final sending = InboxSending(choice: kind);
     emit(current.copyWith(todoOutcomes: {...current.todoOutcomes, todoId: sending}));
     final unsent = _noteDrafts.get(todoId: todoId);
@@ -466,7 +471,7 @@ class InboxCubit({
   /// calls it a question.
   Future<TodoRefineResult> refine({required String todoId, required String note}) async {
     final current = state;
-    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoRefineResult.failed;
+    if (current is! InboxLoaded || !_canSend(loaded: current, todoId: todoId)) return TodoRefineResult.failed;
     emit(
       current.copyWith(
         todoOutcomes: {

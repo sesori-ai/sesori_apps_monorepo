@@ -125,15 +125,20 @@ class SessionRepository({
   }
 
   Future<ApiResponse<void>> replyToQuestion({
+    required OnlyComputer computer,
     required String requestId,
     required String sessionId,
     required List<ReplyAnswer> answers,
   }) {
-    return _api.replyToQuestion(requestId: requestId, sessionId: sessionId, answers: answers);
+    return _api.replyToQuestion(computer: computer, requestId: requestId, sessionId: sessionId, answers: answers);
   }
 
-  Future<ApiResponse<void>> rejectQuestion({required String requestId, required String sessionId}) {
-    return _api.rejectQuestion(requestId: requestId, sessionId: sessionId);
+  Future<ApiResponse<void>> rejectQuestion({
+    required OnlyComputer computer,
+    required String requestId,
+    required String sessionId,
+  }) {
+    return _api.rejectQuestion(computer: computer, requestId: requestId, sessionId: sessionId);
   }
 
   Future<ApiResponse<MessageWithPartsResponse>> getMessages({
@@ -600,8 +605,12 @@ class SessionRepository({
     return _api.getQueuedPrompts(sessionId: sessionId);
   }
 
-  Future<ApiResponse<void>> cancelQueuedPrompt({required String sessionId, required String promptId}) {
-    return _api.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
+  Future<ApiResponse<void>> cancelQueuedPrompt({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String promptId,
+  }) {
+    return _api.cancelQueuedPrompt(computer: computer, sessionId: sessionId, promptId: promptId);
   }
 
   Future<ApiResponse<void>> retryQueuedPrompt({required String sessionId, required String promptId}) {
