@@ -187,7 +187,9 @@ reaches the backend so the turn continues.
   are always excluded as a separate policy, and any choice of any kind with non-null `agy.security.warning` metadata is
   independently excluded. Invalid or ambiguous input cancels instead of guessing, escalating, or leaving hidden work.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
-  call. The client always presents Once and Reject for a pending permission and
+  call. Its title for a file or folder says only what it does, such as "Create
+  file", so the approval lists the paths below it. Failure signal: such an
+  approval without a path. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps
   a choice to an exact offered ACP option; if Once or Reject has no matching
   option, it cancels rather than escalating or selecting another scope.

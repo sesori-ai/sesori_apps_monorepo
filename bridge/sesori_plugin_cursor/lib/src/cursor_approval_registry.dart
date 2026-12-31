@@ -61,7 +61,7 @@ class CursorApprovalRegistry({
 
   /// Cursor puts a command between backticks.
   @override
-  String permissionSubject({required String title, required String? kind}) =>
+  String permissionSubject({required String title, required String? kind, required List<String> paths}) =>
       kind == "execute" && title.length > 2 && title.startsWith("`") && title.endsWith("`")
       ? title.substring(1, title.length - 1)
       : title;

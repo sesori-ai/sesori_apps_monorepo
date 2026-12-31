@@ -311,21 +311,28 @@ class AcpApprovalRegistry({
     }
   }
 
-  /// What a permission request is about, from its tool call's [title].
+  /// What a permission request is about, from its tool call's [title] and
+  /// the [paths] it names as its locations.
   @protected
-  String permissionSubject({required String title, required String? kind}) => title;
+  String permissionSubject({required String title, required String? kind, required List<String> paths}) => title;
 
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
     final title = _str(toolCall["title"]);
     final subject = title == null
         ? _str(toolCall["toolCallId"])
-        : permissionSubject(title: title, kind: _str(toolCall["kind"]));
+        : permissionSubject(title: title, kind: _str(toolCall["kind"]), paths: _paths(toolCall["locations"]));
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
       description: subject == null ? "permission requested" : markdownCodeBlock(text: subject),
     );
   }
+
+  static List<String> _paths(Object? locations) => [
+    if (locations is List)
+      for (final location in locations)
+        if (location is Map) ?_str(location["path"]),
+  ];
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
 

@@ -19,4 +19,11 @@ class CopilotApprovalRegistry({
 
   @override
   String? elicitationCustomAnswerKey({required String choiceKey, required Set<String> propertyKeys}) => choiceKey;
+
+  /// Copilot 1.0.129 titles every file request "Create file", "Edit file" or
+  /// "Access paths outside trusted directories". Later lines of a path are
+  /// indented, so they can't pass for another path.
+  @override
+  String permissionSubject({required String title, required String? kind, required List<String> paths}) =>
+      [title, for (final path in paths) path.replaceAll("\n", "\n  ")].join("\n");
 }

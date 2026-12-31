@@ -374,6 +374,56 @@ void main() {
       );
     });
 
+    // Request shapes Copilot 1.0.129 sent live, with fixture paths.
+    test("an approval names the files and folders it is for", () async {
+      final connecting = plugin.ensureConnected();
+      await completeHandshake(process: fake);
+      expect(await connecting, isTrue);
+      final asks = <({Map<String, dynamic> toolCall, String description})>[
+        (
+          toolCall: {
+            "title": "Access paths outside trusted directories",
+            "kind": "read",
+            "locations": [
+              {"path": "/work/reports"},
+              {"path": "/work/odd\nname"},
+            ],
+          },
+          description: "    Access paths outside trusted directories\n    /work/reports\n    /work/odd\n      name",
+        ),
+        (
+          toolCall: {
+            "title": "Create file",
+            "kind": "edit",
+            "locations": [
+              {"path": "/work/__notes__.txt"},
+            ],
+          },
+          description: "    Create file\n    /work/__notes__.txt",
+        ),
+        (toolCall: {"title": "npm test", "kind": "execute"}, description: "    npm test"),
+      ];
+      for (final (id, (:toolCall, description: _)) in asks.indexed) {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": id,
+          "method": "session/request_permission",
+          "params": {
+            "sessionId": "session-1",
+            "toolCall": {"toolCallId": "call-$id", "status": "pending", ...toolCall},
+            "options": [
+              {"optionId": "allow_once", "name": "Allow once", "kind": "allow_once"},
+              {"optionId": "reject_once", "name": "Deny", "kind": "reject_once"},
+            ],
+          },
+        });
+      }
+      await pump();
+
+      final pending = await plugin.getPendingPermissions(sessionId: "session-1");
+      expect([for (final ask in pending) ask.description], [for (final ask in asks) ask.description]);
+    });
+
     group("ask_user form elicitation", () {
       // Request shapes Copilot 1.0.115 sent live, with fixture ids.
       Future<PluginPendingQuestion> ask({required Map<String, dynamic> properties}) async {
