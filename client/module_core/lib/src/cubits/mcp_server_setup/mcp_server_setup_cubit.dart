@@ -29,8 +29,7 @@ class McpServerSetupCubit({
     final attemptId = generateAddedMcpAttemptId();
     return _answer(
       sending: McpServerSetupTrying(attemptId: attemptId),
-      send: () =>
-          _inbox.allowSetup(computer: _computer, todoId: _todoId, note: note, key: key, attemptId: attemptId),
+      send: () => _inbox.allowSetup(computer: _computer, todoId: _todoId, note: note, key: key, attemptId: attemptId),
       failureOf: ({required outcome}) => switch (outcome) {
         McpServerSetupTryFailed(:final problem) => McpServerSetupRefused(problem: problem),
         McpServerSetupUnconfirmed() => const McpServerSetupAllowUnconfirmed(),
