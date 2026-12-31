@@ -110,6 +110,10 @@ class _PromptPagesListState() extends State<PromptPagesList> {
       } +
       extents.trailing;
 
+  /// The scroll offset at the end of the list; zero for one that fits [viewport].
+  static double _endOf({required PromptPagesLoaded pages, required _Extents extents, required double viewport}) =>
+      math.max(0, _heightOf(pages: pages, extents: extents) - viewport);
+
   /// The first prompt reaching below the pinned heading, and its row's top.
   static ({TranscriptPromptEntry entry, double top})? _readerRow({
     required PromptPagesLoaded pages,
@@ -148,8 +152,8 @@ class _PromptPagesListState() extends State<PromptPagesList> {
     if (controller == null || !controller.hasClients) return;
     final position = controller.position;
     if (!position.hasContentDimensions || !position.hasViewportDimension || position.extentAfter > 0.5) return;
-    final shift = position.viewportDimension - viewport + extents.trailing - before.trailing;
-    if (shift != 0) position.correctPixels(math.max(0, position.pixels + shift));
+    if (position.viewportDimension == viewport && extents.trailing == before.trailing) return;
+    position.correctPixels(_endOf(pages: widget.pages, extents: extents, viewport: viewport));
   }
 
   /// Asks for the pages the reader nears, and notes where the reader is.
@@ -175,7 +179,7 @@ class _PromptPagesListState() extends State<PromptPagesList> {
 
   double _initialOffset({required _Extents extents, required double viewport}) {
     final pages = widget.pages;
-    final maxOffset = math.max(0.0, _heightOf(pages: pages, extents: extents) - viewport);
+    final maxOffset = _endOf(pages: pages, extents: extents, viewport: viewport);
     final opensOn = pages.targetMessageId ?? (widget.opensOnAnchor ? widget.anchorMessageId : null);
     final row = _rowsOf(pages: pages, extents: extents).where((row) => row.entry.messageId == opensOn).firstOrNull;
     if (row == null) return maxOffset;
