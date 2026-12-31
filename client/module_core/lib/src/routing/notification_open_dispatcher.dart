@@ -11,6 +11,7 @@ import "../platform/notification_open_request.dart";
 import "../platform/push_messaging_source.dart";
 import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
+import "../services/inbox_item_open_service.dart";
 import "../services/models/sesori_computer_state.dart";
 import "../services/selected_computer_service.dart";
 import "../services/sesori_agents_service.dart";
@@ -31,6 +32,7 @@ class NotificationOpenDispatcher({
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
   required final SesoriChatService _chatService,
+  required final InboxItemOpenService _inboxItemOpenService,
 }) {
   /// How long an agent's notification waits for Sesori on its computer to
   /// load before its page opens in whichever profile is open.
@@ -123,6 +125,7 @@ class NotificationOpenDispatcher({
 
   Future<void> _dispatch(NotificationOpenRequest request) async {
     final dispatch = ++_dispatches;
+    _inboxItemOpenService.drop();
     final bridgeId = request.bridgeId;
     final bool switchedComputer;
     if (bridgeId != null && bridgeId != await _selectedComputerService.targetBridgeId()) {
@@ -141,13 +144,23 @@ class NotificationOpenDispatcher({
       return;
     }
     final computerId = await _selectedComputerService.targetBridgeId();
+    if (request.target case final NotificationOpenInboxItem item) {
+      if (dispatch != _dispatches) return;
+      // Already open: opening it again would cut off what the user does there.
+      if (_inboxItemOpenService.isOpen(itemId: item.itemId)) return;
+      // The home opens it once Sesori there and its Inbox have loaded.
+      _inboxItemOpenService.request(item: item, bridgeId: computerId);
+      _routeDispatcher.dismissPopups();
+      _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
+      return;
+    }
     final String? profileId;
     switch (request.target) {
       case NotificationOpenAgent(:final agentId):
         profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
       case NotificationOpenSession(:final sessionId):
         profileId = await _chatService.profileOfChat(sessionId: sessionId, bridgeId: computerId);
-      case NotificationOpenHome():
+      case NotificationOpenInboxItem() || NotificationOpenHome():
         profileId = null;
     }
     // With no computer chosen yet, connecting chooses one.

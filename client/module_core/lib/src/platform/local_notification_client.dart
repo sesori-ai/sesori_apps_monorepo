@@ -20,6 +20,7 @@ abstract interface class LocalNotificationClient() implements NotificationCancel
     required String? accountId,
     required String? bridgeId,
     required String? agentId,
+    required NotificationOpenInboxItem? inboxItem,
   });
 
   /// Releases platform-client resources and open-event subscriptions.

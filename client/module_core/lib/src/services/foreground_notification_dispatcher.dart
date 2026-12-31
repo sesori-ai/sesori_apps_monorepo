@@ -83,8 +83,15 @@ class ForegroundNotificationDispatcher({
       accountId: null,
       bridgeId: notificationData.bridgeId,
       agentId: notificationData.agentId,
+      inboxItem: _inboxItemOf(data: notificationData),
     );
   }
+
+  static NotificationOpenInboxItem? _inboxItemOf({required NotificationData data}) => NotificationOpenTarget.inboxItemOf(
+    itemId: data.inboxItemId,
+    kind: data.inboxItemKind,
+    profileId: data.profileId,
+  );
 
   /// Whether the person is looking at the session, Sesori chat or agent
   /// page the notification would open: with a live connection to its computer, nothing over
@@ -101,6 +108,7 @@ class ForegroundNotificationDispatcher({
       projectId: data.projectId,
       sessionId: data.sessionId,
       sessionTitle: null,
+      inboxItem: _inboxItemOf(data: data),
       agentId: data.agentId,
     );
     return switch (target) {
@@ -115,7 +123,8 @@ class ForegroundNotificationDispatcher({
             ).showsEditableLocation(location: location),
       NotificationOpenAgent(:final agentId) =>
         location.path == Uri.parse(AppRouteSesoriAgent(agentId: agentId, name: null).buildPath()).path,
-      NotificationOpenHome() => false,
+      // An open item covers the home, so it never gets here.
+      NotificationOpenInboxItem() || NotificationOpenHome() => false,
     };
   }
 

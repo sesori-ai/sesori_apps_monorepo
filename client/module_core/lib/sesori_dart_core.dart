@@ -478,6 +478,7 @@ export "src/services/question_page_source.dart";
 export "src/services/queued_prompt_take_back_service.dart";
 export "src/services/registered_bridges_service.dart";
 export "src/services/selected_computer_service.dart";
+export "src/services/inbox_item_open_service.dart";
 export "src/services/sesori_agents_service.dart";
 export "src/services/sesori_ai_write_service.dart";
 export "src/services/sesori_chat_service.dart";

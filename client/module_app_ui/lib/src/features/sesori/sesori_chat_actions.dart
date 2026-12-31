@@ -1,9 +1,28 @@
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo;
+import "package:sesori_shared/sesori_shared.dart"
+    show
+        SesoriInboxApproval,
+        SesoriInboxIssueReport,
+        SesoriInboxPage,
+        SesoriInboxPageAnswered,
+        SesoriInboxPagePending,
+        SesoriInboxPageRejected,
+        SesoriInboxPageUnknown,
+        SesoriInboxPageWithdrawn,
+        SesoriInboxTodo,
+        SesoriInboxTodoCantDo,
+        SesoriInboxTodoDone,
+        SesoriInboxTodoMcpSignIn,
+        SesoriInboxTodoNotification,
+        SesoriInboxTodoOpen,
+        SesoriInboxTodoOrdinary,
+        SesoriInboxTodoUnknown,
+        SesoriInboxTodoWithdrawn;
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
 
 /// What Sesori's chat can do beyond the transcript, given by the shell that
 /// shows it. A chat without it, such as an ordinary session's, leaves its
@@ -123,3 +142,27 @@ void showSesoriTodoGone({required BuildContext context}) => PregoPopupAlertPrese
   content: const PregoPopupAlertContent(),
   variant: PregoPopupAlertsNotificationsVariant.info,
 );
+
+/// What to say as the item of a tapped notification opens and no longer waits
+/// for the user, or did not turn up; null for one that waits.
+String? inboxItemLookupNote({required InboxItemLookup lookup, required AppLocalizations loc}) => switch (lookup) {
+  InboxItemFound(item: InboxOpenItem(handedOverAt: _?)) => loc.sesoriInboxItemWithSesori,
+  InboxItemFound(item: InboxOpenPage(:final page)) => switch (page.state) {
+    SesoriInboxPageAnswered() => loc.sesoriPageAlreadyAnswered,
+    SesoriInboxPageRejected() || SesoriInboxPageWithdrawn() => loc.sesoriPageAlreadyClosed,
+    // An unknown one says on its page that the app needs an update.
+    SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+  },
+  InboxItemFound(item: InboxOpenTodo(:final todo)) => switch (todo.state) {
+    SesoriInboxTodoDone() || SesoriInboxTodoCantDo() || SesoriInboxTodoWithdrawn() => switch (todo.kind) {
+      SesoriInboxApproval() => loc.sesoriApprovalAlreadyAnswered,
+      SesoriInboxTodoOrdinary() ||
+      SesoriInboxTodoMcpSignIn() ||
+      SesoriInboxTodoNotification() ||
+      SesoriInboxIssueReport() => loc.sesoriTodoAlreadyClosed,
+    },
+    SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+  },
+  InboxItemGone() => loc.sesoriInboxItemGone,
+  InboxItemLookupFailed() => loc.sesoriInboxLoadFailed,
+};

@@ -4,7 +4,7 @@ import "../platform/route_source.dart";
 import "app_routes.dart";
 
 /// Opens the session or agent page [request] points at on top of the shell's
-/// home, or the home alone for a notification that names neither.
+/// home, or the home alone for one that names neither; an Inbox item opens over it.
 ///
 /// Replacing the stack tears down a live session detail screen and builds a new
 /// one, whose cubit starts from `loading` and refetches the whole session before
@@ -22,7 +22,7 @@ void openNotificationTarget({
   final home = routeDispatcher.homePath;
   final AppRouteSessionDetail sessionDetail;
   switch (request.target) {
-    case NotificationOpenHome():
+    case NotificationOpenInboxItem() || NotificationOpenHome():
       routeDispatcher.replaceStack(stack: RouteStack(paths: [home]));
       return;
     case NotificationOpenAgent(:final agentId):

@@ -52,6 +52,9 @@ class InboxCubit({
   /// snooze sets another field and goes ahead.
   final Set<String> _readingTodos = {};
 
+  /// The lists each load landed.
+  final StreamController<InboxLoaded> _landed = StreamController.broadcast();
+
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
@@ -153,6 +156,52 @@ class InboxCubit({
             );
       },
     );
+  }
+
+  /// The [kind] item [id] of a tapped notification, as the bridge has it now:
+  /// the lists shown can be older than the notification. While they can't
+  /// load, this waits for the connect or Retry that brings them. A settled item
+  /// past the newest slice is looked for in the older ones. Null once this
+  /// cubit closes.
+  Future<InboxItemLookup?> findItem({required SesoriInboxItemKind kind, required String id}) async {
+    final landed = _landed.stream.take(1).toList();
+    unawaited(refresh());
+    final loaded = (await landed).firstOrNull;
+    final profileId = _profile?.profileId;
+    if (loaded == null || profileId == null) return null;
+    final ApiResponse<InboxOpenItem?> found;
+    switch (kind) {
+      case SesoriInboxItemKind.page:
+        final page = [...loaded.waitingPages, ?loaded.settledPageById(id: id)].where((page) => page.page.id == id);
+        if (page.firstOrNull case final page?) return InboxItemFound(item: InboxOpenPage(page: page));
+        final before = _cursorOf(older: loaded.olderPages);
+        if (before == null) return const InboxItemGone();
+        found = switch (await _inboxRepository.findOlderPage(profileId: profileId, pageId: id, before: before)) {
+          SuccessResponse(data: final page?) => ApiResponse.success(InboxOpenPage(page: page)),
+          SuccessResponse() => ApiResponse.success(null),
+          ErrorResponse(:final error) => ApiResponse.error(error),
+        };
+      case SesoriInboxItemKind.todo:
+        if (loaded.todoById(id: id) case final todo?) return InboxItemFound(item: InboxOpenTodo(todo: todo));
+        final before = _cursorOf(older: loaded.olderTodos);
+        if (before == null) return const InboxItemGone();
+        found = switch (await _inboxRepository.findOlderTodo(profileId: profileId, todoId: id, before: before)) {
+          SuccessResponse(data: final todo?) => ApiResponse.success(InboxOpenTodo(todo: todo)),
+          SuccessResponse() => ApiResponse.success(null),
+          ErrorResponse(:final error) => ApiResponse.error(error),
+        };
+      case SesoriInboxItemKind.unknown:
+        return const InboxItemGone();
+    }
+    switch (found) {
+      case SuccessResponse(data: final item?):
+        return InboxItemFound(item: item);
+      case SuccessResponse():
+        return const InboxItemGone();
+      case ErrorResponse(:final error):
+        logw("Could not look for ${kind.name} $id among the older settled items", error);
+        return const InboxItemLookupFailed();
+    }
   }
 
   /// The note written on To-do [todoId] and not yet sent.
@@ -429,6 +478,7 @@ class InboxCubit({
         final loaded = _loaded(inbox: data, previous: state, chosenFilter: _pendingFilter);
         _pendingFilter = null;
         emit(loaded);
+        _landed.add(loaded);
         _reportInvalidOpeningPages(pages: loaded.waitingPages);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
@@ -644,6 +694,7 @@ class InboxCubit({
     await _computerSubscription.cancel();
     await _countsSubscription.cancel();
     await _statusSubscription.cancel();
+    await _landed.close();
     await super.close();
   }
 }

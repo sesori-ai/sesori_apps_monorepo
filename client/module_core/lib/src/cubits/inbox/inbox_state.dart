@@ -397,6 +397,18 @@ enum TodoRefineResult() {
   failed,
 }
 
+/// What looking for the item of a tapped notification found.
+sealed class const InboxItemLookup();
+
+/// The item, waiting or settled.
+final class const InboxItemFound({required final InboxOpenItem item}) extends InboxItemLookup;
+
+/// The open profile has no such item.
+final class const InboxItemGone() extends InboxItemLookup;
+
+/// The older settled items could not be searched for it.
+final class const InboxItemLookupFailed() extends InboxItemLookup;
+
 /// How a read or snooze change from the Inbox went.
 enum InboxItemChangeResult() {
   /// The bridge took it.
