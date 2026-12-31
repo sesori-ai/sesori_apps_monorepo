@@ -1090,9 +1090,10 @@ seconds after the CLI acknowledges the interrupt for the turn's record and resul
 including for a turn the CLI started on its own, such as a wakeup.
 
 A turn Codex's own approvals reviewer ended after too many refusals also ends `interrupted`, but it is a failure with
-Codex's sentence, never "Stopped". Sesori sets `auto_review.circuit_break_action = "strict"` on its threads, with which
-Codex (from 0.159.0) puts that sentence in the turn's `error`, both in `turn/completed` and in the rollout's
-`turn_aborted`. Without it only a `guardianWarning` notification says so and the rollout looks like a user Stop.
+Codex's sentence, never "Stopped". Codex says the sentence only live, in a `guardianWarning` just before the turn ends,
+and its rollout looks like a user Stop. The bridge's chat history therefore keeps the live row over the replayed one.
+A session the bridge did not watch live reads "Stopped". Sesori leaves Codex's `auto_review.circuit_break_action`
+alone: a user who sets it to `strict` gets the sentence in the turn's `error` and rollout, which Sesori reads too.
 
 Codex (0.169.0) writes no rollout item for the reply text it was streaming when a Stop interrupted it, so the bridge
 snapshots that text live.

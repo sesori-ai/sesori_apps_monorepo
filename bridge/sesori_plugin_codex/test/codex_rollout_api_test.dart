@@ -1399,6 +1399,41 @@ void main() {
       expect(messages.single.parts, isEmpty);
     });
 
+    test("an interrupted turn that stores Codex's own error replays as that failure", () {
+      // Codex writes it when the user's config sets `circuit_break_action`.
+      const sessionId = "019a0000-1111-2222-3333-fffffffffffe";
+      final path = _writeRollout(
+        codexHome,
+        path: "sessions/2026/11/15/rollout-turn-refused.jsonl",
+        sessionId: sessionId,
+        cwd: "/repo/app",
+        extraLines: [
+          jsonEncode({
+            "timestamp": "2026-11-15T08:00:09Z",
+            "type": "event_msg",
+            "payload": {
+              "type": "turn_aborted",
+              "turn_id": "turn-refused",
+              "reason": "interrupted",
+              "error": {"message": "Too many refusals", "codex_error_info": "too_many_denials"},
+            },
+          }),
+        ],
+      );
+
+      final messages = projectRootMessagesWithoutChildReplay(
+        rolloutPath: path,
+        sessionId: sessionId,
+        replayToolDisposition: CodexReplayToolDisposition.terminalize,
+        structuredToolStatusByCallId: const {},
+      );
+
+      final failed = messages.map((message) => message.info).whereType<PluginMessageError>().single;
+      expect(failed.id, "turn-refused");
+      expect(failed.kind, PluginErrorKind.failure);
+      expect(failed.errorMessage, "Too many refusals");
+    });
+
     test("message projection replays only an interrupted turn as a stopped row", () {
       const sessionId = "019a0000-1111-2222-3333-ffffffffffff";
       String aborted({required String turnId, required String reason}) => jsonEncode({

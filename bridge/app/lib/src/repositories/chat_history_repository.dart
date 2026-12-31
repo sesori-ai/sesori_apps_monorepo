@@ -2251,7 +2251,9 @@ class ChatHistoryRepository({
   ///   keeps it. A different wording under the same message id is an update
   ///   from the backend and replaces it.
   ///
-  /// A stopped notice the harness saved as a failure stays the stored one.
+  /// A stopped notice the harness saved as a failure stays the stored one, and
+  /// so does a failure it saved under the same message id as a differently
+  /// named stop: Codex records a turn its own reviewer ended like a user Stop.
   MessageError? _reconciledNotice({required Message imported, required Message stored, required bool sameIdentity}) {
     if ((imported, stored) case (
       final MessageError imported && MessageError(kind: MessageErrorKind.failure),
@@ -2262,6 +2264,14 @@ class ChatHistoryRepository({
       ),
     )) {
       return imported.copyWith(kind: kind, errorName: errorName, errorMessage: errorMessage);
+    }
+    if ((imported, stored)
+        case (
+          final MessageError imported && MessageError(kind: MessageErrorKind.stopped),
+          MessageError(kind: MessageErrorKind.failure, :final errorName, :final errorMessage),
+        )
+        when sameIdentity && errorName != imported.errorName) {
+      return imported.copyWith(kind: MessageErrorKind.failure, errorName: errorName, errorMessage: errorMessage);
     }
     if ((imported, stored) case (final MessageError imported, final MessageError stored)
         when stored.errorMessage != imported.errorMessage) {

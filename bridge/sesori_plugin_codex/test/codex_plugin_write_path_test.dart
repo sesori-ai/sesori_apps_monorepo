@@ -516,7 +516,6 @@ void main() {
       group("Sesori MCP server", () {
         Map<String, Object> config({required String token}) => {
           "thread_unload_delay_secs": 0,
-          "auto_review.circuit_break_action": "strict",
           "mcp_servers.sesori_bridge.url": "http://127.0.0.1:4100/mcp",
           "mcp_servers.sesori_bridge.http_headers": {"Authorization": "Bearer $token"},
           "mcp_servers.sesori_bridge.default_tools_approval_mode": "approve",
@@ -3238,7 +3237,7 @@ void main() {
       await eventSubscription.cancel();
     });
 
-    test("a turn Codex's approvals reviewer ended shows Codex's reason, live and after a reload", () async {
+    test("a turn Codex's approvals reviewer ended shows Codex's reason and leaves the next turn alone", () async {
       const sessionId = "019a0000-1111-2222-3333-dddddddddddd";
       const reason =
           "Automatic approval review rejected too many approval requests for this turn "
@@ -3295,8 +3294,9 @@ void main() {
       });
       var idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle);
 
-      // The warning comes first and may also come without an interrupt.
-      fake.pushNotification("guardianWarning", {"threadId": sessionId, "message": reason});
+      for (final message in ["Automatic approval review denied (risk: high, authorization: low): No.", reason]) {
+        fake.pushNotification("guardianWarning", {"threadId": sessionId, "message": message});
+      }
       await Future<void>.delayed(Duration.zero);
       expect(errorRows, isEmpty);
       append({
@@ -3306,7 +3306,6 @@ void main() {
           "type": "turn_aborted",
           "turn_id": "u-refused",
           "reason": "interrupted",
-          "error": {"message": reason, "codex_error_info": "too_many_denials"},
         },
       });
       fake.pushNotification("turn/completed", {
@@ -3314,7 +3313,7 @@ void main() {
         "turn": {
           "id": "u-refused",
           "status": "interrupted",
-          "error": {"message": reason, "codexErrorInfo": "tooManyDenials"},
+          "error": null,
         },
       });
       await idle;
@@ -3323,20 +3322,21 @@ void main() {
       await prompt(promptId: "prompt-2");
       fake.pushNotification("turn/completed", {
         "threadId": sessionId,
-        "turn": {"id": "u-next", "status": "completed", "error": null},
+        "turn": {"id": "u-next", "status": "interrupted", "error": null},
       });
       await idle;
 
+      expect(errorRows.single.id, "u-refused");
+      expect(errorRows.single.kind, PluginErrorKind.failure);
+      expect(errorRows.single.errorName, "CodexError");
+      expect(errorRows.single.errorMessage, reason);
+      // The history keeps the live row over this one, which has the same id.
       final replayed = (await plugin.getSessionMessages(sessionId))
           .map((message) => message.info)
           .whereType<PluginMessageError>()
           .single;
-      for (final row in [errorRows.single, replayed]) {
-        expect(row.id, "u-refused");
-        expect(row.kind, PluginErrorKind.failure);
-        expect(row.errorName, "CodexError");
-        expect(row.errorMessage, reason);
-      }
+      expect(replayed.id, "u-refused");
+      expect(replayed.kind, PluginErrorKind.stopped);
       await eventSubscription.cancel();
     });
 
