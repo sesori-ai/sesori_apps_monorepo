@@ -44,7 +44,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   and package tree, so installation never depends on system Node or npm.
   GitHub Copilot installs the official bare `copilot`/`copilot.exe` from exactly
   six arm64/x64 macOS, Linux, and Windows archives for the pinned release.
-  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.5.1` (build `1.5.1-R11278.1`) from
+  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.5.5` (build `1.5.5-R11585.1`) from
   `lookaside.facebook.com`, with six sha256-pinned direct-binary mappings for macOS, Linux, and Windows on arm64 and
   x64. `1.4.28` is also the minimum PATH version. A configured `--muse-bin` remains authoritative and removes Install.
   Antigravity installs Google's proprietary official `antigravity`/`antigravity.exe` CLI on macOS x64/arm64, Linux
