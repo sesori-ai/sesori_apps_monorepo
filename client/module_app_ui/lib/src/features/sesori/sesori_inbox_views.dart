@@ -1164,8 +1164,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   late final InboxCubit _inbox = context.read<InboxCubit>();
   late final VoiceFields? _voiceFields;
 
-  /// The computer the To-do is on, however the app moves while it is open.
-  late final OnlyComputer _computer;
+  /// The computer whose lists last held the To-do, however the app moves
+  /// while it is open.
+  late OnlyComputer _computer;
 
   /// The version of the To-do read here, by when it last changed; null before
   /// the first. Each is read once, so one marked unread elsewhere stays so.
@@ -1238,7 +1239,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   Widget _buildDetail({required BuildContext context}) {
     final loc = context.loc;
     final prego = context.prego;
-    final state = context.watch<InboxCubit>().state;
+    final inbox = context.watch<InboxCubit>();
+    final state = inbox.state;
+    if (state is InboxLoaded && state.todoById(id: widget.todo.id) != null) _computer = inbox.computer;
     // Until the lists load, and once they no longer hold it (another profile
     // opened, or Sesori removed it), the To-do shows as it opened without
     // its actions' effect: the reason replaces or disables them.

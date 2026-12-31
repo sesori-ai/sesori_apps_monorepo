@@ -1169,6 +1169,11 @@ void main() {
 
       expect(cubit.state, shown);
       expect(await actedOn(cubit: cubit), ["bridge-a", "bridge-a"]);
+
+      computer.add(const SesoriComputerState.pending());
+      computer.add(readyComputer(profile: mainProfile));
+      await pumpEventQueue();
+      expect(cubit.state, const AgentDetailState.loadFailed());
     });
 
     test("follows its computer when that registers under a new id", () async {

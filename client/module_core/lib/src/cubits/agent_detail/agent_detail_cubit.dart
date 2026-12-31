@@ -380,7 +380,11 @@ class AgentDetailCubit({
     switch (page) {
       case SuccessResponse(data: SesoriAgentPageMissing()):
         // Another computer not knowing the agent says nothing about it.
-        if (_foundOn case final foundOn? when foundOn.bridgeId != askedOn.bridgeId) return AgentDetailRefresh.failed;
+        if (_foundOn case final foundOn? when foundOn.bridgeId != askedOn.bridgeId) {
+          if (current is AgentDetailLoaded) return AgentDetailRefresh.failed;
+          emit(const AgentDetailState.loadFailed());
+          return AgentDetailRefresh.refreshed;
+        }
         emit(const AgentDetailState.missing());
         return AgentDetailRefresh.refreshed;
       case SuccessResponse(

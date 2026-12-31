@@ -4663,16 +4663,28 @@ void main() {
         inputMode: ComposerInputMode.typed,
       );
 
+      // Another computer does not know the chat.
+      final found = await mockSessionRepository.getSession(sessionId: sessionId);
+      when(
+        () => mockSessionRepository.getSession(sessionId: sessionId),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       move(on("b"));
       await pumpEventQueue();
       expect(sentFor, isEmpty);
       final waiting = cubit.state;
       expect(waiting is SessionDetailLoaded && waiting.queuedMessages.isNotEmpty, isTrue);
 
+      when(() => mockSessionRepository.getSession(sessionId: sessionId)).thenAnswer((_) async => found);
       move(on("a"));
       await _awaitQueuedMessages(cubit, isEmpty);
       await pumpEventQueue();
       expect(sentFor, ["a"]);
+
+      // The same computer, registered again under a new id.
+      move(on("a2"));
+      mockConnectionService.emitDataMayBeStale();
+      await pumpEventQueue();
+      expect(cubit.computer.bridgeId, "a2");
     });
 
     blocTest<SessionDetailCubit, SessionDetailState>(

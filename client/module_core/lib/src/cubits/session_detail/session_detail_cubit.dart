@@ -3632,12 +3632,12 @@ class SessionDetailCubit(
     return failed;
   }
 
-  /// The computer this chat is on, known once it loaded from there.
+  /// The computer this chat last loaded from.
   OnlyComputer? _loadedOn;
 
   void _rememberComputer() {
     final connected = _connectionService.currentComputer;
-    if (connected.bridgeId != null) _loadedOn ??= connected;
+    if (connected.bridgeId != null) _loadedOn = connected;
   }
 
   /// The computer this chat's reads and actions are for: the one it is on, or
