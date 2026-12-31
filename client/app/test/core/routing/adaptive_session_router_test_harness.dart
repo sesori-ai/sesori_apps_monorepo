@@ -231,7 +231,6 @@ class AdaptiveSessionRouterTestHarness() {
         launchRepository: getIt<SessionLaunchRepository>(),
         feedbackPromptService: getIt<FeedbackPromptService>(),
         productAnalyticsService: productAnalyticsService,
-        selectionTracker: getIt<NewSessionSelectionTracker>(),
         authSession: authSession,
       ),
     );

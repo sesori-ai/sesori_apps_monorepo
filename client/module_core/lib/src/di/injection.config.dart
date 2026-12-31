@@ -1078,6 +1078,16 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i8.SessionLaunchService>(
+      () => _i8.SessionLaunchService(
+        sessionRepository: gh<_i7.SessionRepository>(),
+        launchRepository: gh<_i818.SessionLaunchRepository>(),
+        feedbackPromptService: gh<_i905.FeedbackPromptService>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        authSession: gh<_i442.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.factoryParam<_i169.AgentQuestionPageSource, String, String>(
       (requestId, sessionId) => _i169.AgentQuestionPageSource(
         service: gh<_i578.PendingPageService>(),
@@ -1240,17 +1250,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i886.InboxItemOpenService>(
       () => _i886.InboxItemOpenService(
         profileService: gh<_i831.SesoriProfileService>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i8.SessionLaunchService>(
-      () => _i8.SessionLaunchService(
-        sessionRepository: gh<_i7.SessionRepository>(),
-        launchRepository: gh<_i818.SessionLaunchRepository>(),
-        feedbackPromptService: gh<_i905.FeedbackPromptService>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        selectionTracker: gh<_i913.NewSessionSelectionTracker>(),
-        authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
     );

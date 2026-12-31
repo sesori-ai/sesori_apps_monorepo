@@ -365,36 +365,6 @@ class SessionRepository({
     return SessionOptionsRepositoryFailure(error: error);
   }
 
-  Future<ApiResponse<Session>> createSessionWithMessage({
-    required OnlyComputer computer,
-    required String projectId,
-    required String pluginId,
-    required String text,
-    required List<ComposerAttachment> attachments,
-    required String? agent,
-    required PromptModel? model,
-    required SessionVariant? variant,
-    required bool fastMode,
-    required String? command,
-    required CommandSource? commandSource,
-    required bool dedicatedWorktree,
-  }) {
-    return _api.createSessionWithMessage(
-      projectId: projectId,
-      pluginId: pluginId,
-      text: text,
-      attachments: attachments,
-      agent: agent,
-      model: _normalizeModel(model: model),
-      variant: variant,
-      fastMode: fastMode,
-      command: command?.normalize(),
-      commandSource: commandSource,
-      dedicatedWorktree: dedicatedWorktree,
-      computer: computer,
-    );
-  }
-
   Future<ApiResponse<void>> sendMessage({
     required OnlyComputer computer,
     required String sessionId,

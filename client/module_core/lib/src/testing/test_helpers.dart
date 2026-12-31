@@ -63,7 +63,6 @@ import "../services/models/catalog_rescan_state.dart";
 import "../services/models/sesori_agent_loads.dart";
 import "../services/models/sesori_chat_match.dart";
 import "../services/models/session_activity_info.dart";
-import "../services/new_session_selection_tracker.dart";
 import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/registered_bridges_service.dart";
@@ -313,7 +312,6 @@ SessionLaunchService inMemorySessionLaunchService({required SessionLaunchReposit
       launchRepository: launchRepository,
       feedbackPromptService: FakeFeedbackPromptService(),
       productAnalyticsService: MockProductAnalyticsService(),
-      selectionTracker: NewSessionSelectionTracker(),
       authSession: FakeAuthSession(initialState: const AuthState.initial()),
     );
 

@@ -14,7 +14,6 @@ void main() {
   late SessionLaunchRepository launchRepository;
   late FakeFeedbackPromptService feedbackPromptService;
   late MockProductAnalyticsService productAnalyticsService;
-  late NewSessionSelectionTracker selectionTracker;
   late FakeAuthSession authSession;
   late SessionLaunchService service;
   late Completer<ApiResponse<Session>> response;
@@ -32,7 +31,6 @@ void main() {
     launchRepository = SessionLaunchRepository(storage: storage);
     feedbackPromptService = FakeFeedbackPromptService();
     productAnalyticsService = stubbedProductAnalyticsService();
-    selectionTracker = NewSessionSelectionTracker();
     authSession = FakeAuthSession(initialState: const AuthState.initial());
     addTearDown(authSession.dispose);
     service = SessionLaunchService(
@@ -40,288 +38,35 @@ void main() {
       launchRepository: launchRepository,
       feedbackPromptService: feedbackPromptService,
       productAnalyticsService: productAnalyticsService,
-      selectionTracker: selectionTracker,
       authSession: authSession,
     );
     response = Completer<ApiResponse<Session>>();
-    when(
-      () => sessionRepository.createSessionWithMessage(
-        projectId: any(named: "projectId"),
-        pluginId: any(named: "pluginId"),
-        text: any(named: "text"),
-        attachments: any(named: "attachments"),
-        agent: any(named: "agent"),
-        model: any(named: "model"),
-        variant: any(named: "variant"),
-        fastMode: any(named: "fastMode"),
-        command: any(named: "command"),
-        dedicatedWorktree: any(named: "dedicatedWorktree"),
-        commandSource: any(named: "commandSource"),
-        computer: any(named: "computer"),
-      ),
-    ).thenAnswer((_) => response.future);
     outcomes = [];
     final subscription = service.outcomes.listen(outcomes.add);
     addTearDown(subscription.cancel);
   });
 
-  Future<void> launch({
-    ProjectKind projectKind = ProjectKind.folder,
-    String? agent,
-    String pluginId = "plugin-1",
-  }) => service.launch(
-    launchId: "launch-1",
-    projectId: "project-1",
-    pluginId: pluginId,
-    startedAt: DateTime.utc(2026, 9, 27),
-    projectName: null,
-    projectKind: projectKind,
-    submission: submission,
-    agent: agent,
-    model: null,
-    variant: null,
-    fastMode: false,
-    dedicatedWorktree: false,
-    computer: const OnlyComputer(bridgeId: "bridge"),
-  );
-
-  test("a launch whose composer left mid-create still finishes everything it owes", () async {
-    selectionTracker.recordAgent(pluginId: "plugin-1", agentName: "build");
-    final pending = launch(agent: "build");
-    // The composer closes before the bridge answers.
-    service.releaseHandoff(launchId: "launch-1");
-
-    response.complete(ApiResponse.success(testSession(id: "session-1")));
-    await pending;
-    await Future<void>.delayed(Duration.zero);
-
-    expect(outcomes, [
-      SessionLaunchOutcome.succeeded(
-        launchId: "launch-1",
-        session: testSession(id: "session-1"),
-      ),
-    ]);
-    expect(selectionTracker.read(pluginId: "plugin-1"), isNull);
-    expect(feedbackPromptService.failedSessions, isEmpty);
-    verify(
-      () => productAnalyticsService.logEvent(
-        event: const ProductAnalyticsEvent.sessionCreatedWithMessage(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          workspaceKind: AnalyticsWorkspaceKind.project,
-          harness: AnalyticsHarness.other,
-        ),
-        occurredAtUtc: any(named: "occurredAtUtc"),
-      ),
-    ).called(1);
-    expect(storage.readAll(), isEmpty);
-  });
-
-  test("a dictated first message reaches the bridge marked", () async {
-    final pending = service.launch(
+  /// Records a launch as its composer does, and once the bridge answered hands
+  /// its session over, so the follow-ups go out.
+  Future<void> launch({String pluginId = "plugin-1"}) async {
+    launchRepository.start(
       launchId: "launch-1",
       projectId: "project-1",
-      pluginId: "plugin-1",
+      pluginId: pluginId,
+      bridgeId: "bridge",
       startedAt: DateTime.utc(2026, 9, 27),
       projectName: null,
-      projectKind: ProjectKind.folder,
-      submission: NewSessionSubmissionSnapshot.text(
-        draft: ComposerDraft(
-          text: "Hello",
-          voiceSpans: [VoiceOriginSpan(start: 0, end: 5)],
-        ),
-        attachments: const [],
-      ),
-      agent: null,
-      model: null,
-      variant: null,
-      fastMode: false,
-      dedicatedWorktree: false,
-      computer: const OnlyComputer(bridgeId: "bridge"),
+      submission: submission,
     );
-    response.complete(ApiResponse.success(testSession(id: "session-1")));
-    await pending;
-
-    verify(
-      () => sessionRepository.createSessionWithMessage(
-        projectId: "project-1",
-        pluginId: "plugin-1",
-        text: wrapDictatedText(text: "Hello"),
-        attachments: const [],
-        agent: null,
-        model: null,
-        variant: null,
-        fastMode: false,
-        command: null,
-        dedicatedWorktree: false,
-        commandSource: null,
-        computer: any(named: "computer"),
-      ),
-    ).called(1);
-  });
-
-  test("success keeps a selection the user changed while the session was being created", () async {
-    selectionTracker.recordAgent(pluginId: "plugin-1", agentName: "build");
-    final pending = launch(agent: "build");
-    selectionTracker.recordAgent(pluginId: "plugin-1", agentName: "plan");
-
-    response.complete(ApiResponse.success(testSession(id: "session-1")));
-    await pending;
-
-    expect(selectionTracker.read(pluginId: "plugin-1")?.agentName, "plan");
-  });
-
-  test("success keeps a pick the project could not apply, for a project that can", () async {
-    selectionTracker.recordAgent(pluginId: "plugin-1", agentName: "plan");
-    // The project lacks "plan", so the session started on its default.
-    final pending = launch(agent: "build");
-
-    response.complete(ApiResponse.success(testSession(id: "session-1")));
-    await pending;
-
-    expect(selectionTracker.read(pluginId: "plugin-1")?.agentName, "plan");
-  });
-
-  group("prompt_files_sent on create", () {
-    final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List(1), filename: "shot.png");
-    ComposerFileAttachment file({required ComposerAttachmentSource source}) =>
-        ComposerFileAttachment(bytes: Uint8List(1), filename: "notes.pdf", source: source);
-
-    Future<void> launchWith({required List<ComposerAttachment> attachments}) => service.launch(
-      launchId: "launch-1",
-      projectId: "project-1",
-      pluginId: "plugin-1",
-      startedAt: DateTime.utc(2026, 9, 27),
-      projectName: null,
-      projectKind: ProjectKind.folder,
-      submission: NewSessionSubmissionSnapshot.text(
-        draft: ComposerDraft.typed(text: "Hello"),
-        attachments: attachments,
-      ),
-      agent: null,
-      model: null,
-      variant: null,
-      fastMode: false,
-      dedicatedWorktree: false,
-      computer: const OnlyComputer(bridgeId: "bridge"),
-    );
-
-    void verifyNoFilesSent() => verifyNever(
-      () => productAnalyticsService.logEvent(
-        event: any(named: "event", that: isA<PromptFilesSentEvent>()),
-        occurredAtUtc: any(named: "occurredAtUtc"),
-      ),
-    );
-
-    test("follows the created event when the first message carries files", () async {
-      final pending = launchWith(
-        attachments: [
-          image,
-          file(source: ComposerAttachmentSource.drop),
-          file(source: ComposerAttachmentSource.paste),
-        ],
-      );
-      response.complete(ApiResponse.success(testSession(id: "session-1")));
-      await pending;
-
-      verifyInOrder([
-        () => productAnalyticsService.logEvent(
-          event: const ProductAnalyticsEvent.sessionCreatedWithMessage(
-            submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-            workspaceKind: AnalyticsWorkspaceKind.project,
-            harness: AnalyticsHarness.other,
-          ),
-          occurredAtUtc: any(named: "occurredAtUtc"),
-        ),
-        () => productAnalyticsService.logEvent(
-          event: const ProductAnalyticsEvent.promptFilesSent(
-            fileCount: AnalyticsFileCountBucket.twoToFour,
-            source: AnalyticsFileSource.mixed,
-          ),
-          occurredAtUtc: any(named: "occurredAtUtc"),
-        ),
-      ]);
-    });
-
-    test("is not reported for a first message holding only inline images", () async {
-      final pending = launchWith(attachments: [image]);
-      response.complete(ApiResponse.success(testSession(id: "session-1")));
-      await pending;
-
-      verifyNoFilesSent();
-    });
-
-    test("is not reported when the create fails", () async {
-      final pending = launchWith(attachments: [file(source: ComposerAttachmentSource.picker)]);
-      response.complete(ApiResponse.error(ApiError.generic()));
-      await pending;
-
-      verifyNoFilesSent();
-    });
-  });
-
-  test("a failed create publishes its reason, reports it and logs the original error", () async {
-    final records = <LogRecord>[];
-    setLogSink(sink: _RecordingSink(records: records));
-    addTearDown(() => setLogSink(sink: const StdoutLogSink()));
-    selectionTracker.recordAgent(pluginId: "plugin-1", agentName: "build");
-    final pending = launch(agent: "build");
-
-    response.complete(ApiResponse.error(ApiError.generic()));
-    await pending;
-    await Future<void>.delayed(Duration.zero);
-
-    expect(outcomes, [
-      const SessionLaunchOutcome.failedWhileComposing(
-        launchId: "launch-1",
-        reason: RemoteFailureReason.unknown,
-        followUps: [],
-      ),
-    ]);
-    expect(records.single.message, "New session creation failed");
-    expect(records.single.diagnosticError, isNotNull);
-    // No session exists yet, so no session's points are dropped.
-    expect(feedbackPromptService.failedSessions, isEmpty);
-    verify(
-      () => productAnalyticsService.logEvent(
-        event: const ProductAnalyticsEvent.sessionCreationFailed(
-          failureReason: AnalyticsSessionCreationFailureReason.unknown,
-          workspaceKind: AnalyticsWorkspaceKind.project,
-        ),
-        occurredAtUtc: any(named: "occurredAtUtc"),
-      ),
-    ).called(1);
-    expect(selectionTracker.read(pluginId: "plugin-1"), isNotNull);
-    expect(storage.readAll(), isEmpty);
-  });
-
-  test("a No project launch reports no_project whether it succeeds or fails", () async {
-    response.complete(ApiResponse.success(testSession(id: "session-1")));
-    await launch(projectKind: ProjectKind.scratch);
-    response = Completer();
-    response.complete(ApiResponse.error(ApiError.generic()));
-    await launch(projectKind: ProjectKind.scratch);
-    await Future<void>.delayed(Duration.zero);
-
-    verify(
-      () => productAnalyticsService.logEvent(
-        event: const ProductAnalyticsEvent.sessionCreatedWithMessage(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          workspaceKind: AnalyticsWorkspaceKind.noProject,
-          harness: AnalyticsHarness.other,
-        ),
-        occurredAtUtc: any(named: "occurredAtUtc"),
-      ),
-    ).called(1);
-    verify(
-      () => productAnalyticsService.logEvent(
-        event: const ProductAnalyticsEvent.sessionCreationFailed(
-          failureReason: AnalyticsSessionCreationFailureReason.unknown,
-          workspaceKind: AnalyticsWorkspaceKind.noProject,
-        ),
-        occurredAtUtc: any(named: "occurredAtUtc"),
-      ),
-    ).called(1);
-  });
+    service.holdFollowUps(sessionId: "session-1");
+    switch (await response.future) {
+      case SuccessResponse(data: final session):
+        launchRepository.promote(launchId: "launch-1", session: session);
+        service.resumeFollowUps(sessionId: session.id);
+      case ErrorResponse():
+        launchRepository.fail(launchId: "launch-1", reason: RemoteFailureReason.unknown);
+    }
+  }
 
   test("signing out drops every launch, so a create that fails afterwards reaches no one", () async {
     var discarded = 0;
@@ -414,19 +159,9 @@ void main() {
       ).called(2);
     });
 
-    test("the creation and every follow-up report the launch's harness", () async {
+    test("every follow-up reports the launch's harness", () async {
       await launchWithFollowUps(pluginId: Harness.codex.name);
 
-      verify(
-        () => productAnalyticsService.logEvent(
-          event: const ProductAnalyticsEvent.sessionCreatedWithMessage(
-            submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-            workspaceKind: AnalyticsWorkspaceKind.project,
-            harness: AnalyticsHarness.codex,
-          ),
-          occurredAtUtc: any(named: "occurredAtUtc"),
-        ),
-      ).called(1);
       verify(
         () => productAnalyticsService.logEvent(
           event: const ProductAnalyticsEvent.sessionMessageSent(

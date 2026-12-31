@@ -31,7 +31,6 @@ void main() {
                     launchRepository: launches,
                     feedbackPromptService: FakeFeedbackPromptService(),
                     productAnalyticsService: MockProductAnalyticsService(),
-                    selectionTracker: NewSessionSelectionTracker(),
                     authSession: auth,
                   ),
                 ),
