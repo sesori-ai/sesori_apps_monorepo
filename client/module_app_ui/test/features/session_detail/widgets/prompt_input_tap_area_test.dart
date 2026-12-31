@@ -83,6 +83,18 @@ void main() {
 
     expect(_fieldHasFocus(tester), isFalse);
   });
+
+  testWidgets("the resting box grows with its hint at large text sizes, and only there", (tester) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final box = find.byKey(PromptInput.startTypingKey);
+    for (final (scale, height) in [(1.0, 44.0), (1.3, 44.0), (3.12, 75.0)]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await _pumpComposer(tester: tester, initialAttachments: const [], onAttachmentsChanged: null);
+      expect(tester.getSize(box).height, height, reason: "$scale");
+      final hint = tester.getSize(find.descendant(of: box, matching: find.byType(Text)));
+      expect(hint.height, lessThanOrEqualTo(height), reason: "$scale");
+    }
+  });
 }
 
 Future<void> _pumpComposer({
