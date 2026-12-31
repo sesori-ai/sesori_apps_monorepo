@@ -257,9 +257,8 @@ class PregoButtonsSolid extends StatefulWidget {
   final bool contentAtStart;
 
   /// A label too wide for the button wraps evenly onto more lines and the button
-  /// grows taller, instead of the default one line that ends in an ellipsis.
-  /// For a button whose words must always show in full, such as a screen's
-  /// main choice at large text sizes.
+  /// grows taller at every text size. By default it does so at large text sizes
+  /// only, and otherwise ends in an ellipsis on its one line.
   final bool labelWraps;
 
   /// The colour of an enabled regular [PregoButtonsSolidHierarchy.secondary] or
@@ -276,6 +275,8 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
   bool get _isDestructive => widget.type == PregoButtonsSolidType.destructive;
   bool get _isWarning => widget.type == PregoButtonsSolidType.warning;
   bool get _isSuccess => widget.type == PregoButtonsSolidType.success;
+
+  bool get _labelWraps => widget.labelWraps || MediaQuery.textScalerOf(context).scale(10) > 13;
 
   @override
   Widget build(BuildContext context) {
@@ -407,24 +408,25 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
 
     final List<Widget> children = [];
 
+    final wraps = _labelWraps;
     final label = Text(
       widget.label ?? '',
       style: textStyle,
       // Only a wrapped label lines up its lines; a cut-off one keeps its
       // line at the start of its box, as it always has.
-      textAlign: widget.labelWraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
-      maxLines: widget.labelWraps ? null : 1,
-      overflow: widget.labelWraps ? null : TextOverflow.ellipsis,
+      textAlign: wraps ? (widget.contentAtStart ? TextAlign.start : TextAlign.center) : null,
+      maxLines: wraps ? null : 1,
+      overflow: wraps ? null : TextOverflow.ellipsis,
     );
 
     // Flexible so a label wider than the button's constraints truncates on
-    // one line with an ellipsis, or wraps when [labelWraps], instead of
+    // one line with an ellipsis, or wraps when [_labelWraps], instead of
     // overflowing the Row. Loose fit in a min-size Row stays legal in
     // unbounded-width parents, where the label keeps its intrinsic width.
     final labelWidget = Flexible(
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: flush ? 0 : PregoSpacing.xxs, end: PregoSpacing.xxs),
-        child: widget.labelWraps ? _BalancedLines(child: label) : label,
+        child: wraps ? _BalancedLines(child: label) : label,
       ),
     );
 
@@ -888,7 +890,7 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
   /// insets would let the ends of a taller pill cut into the words.
   BorderRadius get _shape {
     if (_pointer) return BorderRadius.circular(widget.pointerRadius);
-    final wrappingLink = widget.labelWraps && widget.hierarchy == PregoButtonsSolidHierarchy.link;
+    final wrappingLink = _labelWraps && widget.hierarchy == PregoButtonsSolidHierarchy.link;
     return BorderRadius.circular(wrappingLink ? PregoRadius.x4l : PregoRadius.full);
   }
 

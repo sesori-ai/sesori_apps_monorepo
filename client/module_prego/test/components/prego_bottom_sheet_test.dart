@@ -1,3 +1,4 @@
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -51,10 +52,11 @@ void main() {
       }
     });
 
-    testWidgets("a title takes a second line at large text sizes only, clear of the sheet's content", (tester) async {
+    testWidgets("a title shows in full at large text sizes only, clear of the sheet's content", (tester) async {
       tester.view.physicalSize = const Size(320, 640) * tester.view.devicePixelRatio;
       addTearDown(tester.view.reset);
       const body = Key("body");
+      var cut = false;
       Future<int> lines({
         required double textScale,
         String title = "Add a server for all agents",
@@ -77,6 +79,8 @@ void main() {
         expect(tester.takeException(), isNull, reason: "$textScale");
         final text = tester.getRect(find.text(title));
         expect(tester.getRect(find.byKey(body)).top, greaterThanOrEqualTo(text.bottom), reason: "$textScale");
+        expect(text.height, lessThanOrEqualTo(320), reason: "leaves half the screen, $textScale");
+        cut = tester.renderObject<RenderParagraph>(find.text(title)).didExceedMaxLines;
         return (text.height / (18 * 1.2 * textScale)).round();
       }
 
@@ -88,13 +92,22 @@ void main() {
       );
       expect(await lines(textScale: 1.35), 1);
       for (final large in [1.6, 2.0, 3.1]) {
-        expect(await lines(textScale: large), 2, reason: "$large");
+        expect(
+          await lines(textScale: large, title: "Ask us now"),
+          greaterThan(1),
+          reason: "$large",
+        );
+        expect(cut, isFalse, reason: "$large");
         expect(
           await lines(textScale: large, subtitle: "Step 1 of 2"),
           1,
           reason: "$large",
         );
       }
+
+      // Endless words, as an agent may send, end in an ellipsis.
+      expect(await lines(textScale: 3.1, title: "Ask us now " * 20), 4);
+      expect(cut, isTrue);
 
       // A title that fits on one line keeps the header at one.
       expect(await lines(textScale: 2, title: "Ask"), 1);

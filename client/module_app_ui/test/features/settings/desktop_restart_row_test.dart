@@ -1,6 +1,8 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart";
+import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -573,6 +575,31 @@ void main() {
       final spinners = tester.widgetList<PregoSteppedActivityIndicator>(find.byType(PregoSteppedActivityIndicator));
       expect(spinners, isNotEmpty);
       expect(spinners.every((spinner) => !spinner.animating), isTrue);
+    });
+  });
+
+  group("in the app's font", () {
+    setUpAll(() async {
+      // The test font's letters are far wider than the app's.
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    testWidgets("at the largest text on a small phone the confirm sheet cuts no word", (tester) async {
+      tester.view.physicalSize = const Size(320, 568) * tester.view.devicePixelRatio;
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      stubState(_ready(running: 2, busy: false));
+      await pumpRow(tester, offline: false);
+      await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+      await tester.pumpAndSettle();
+      for (final words in ["Restart Sesori Desktop?", "Restart now", "Restart when idle", "Cancel"]) {
+        expect(tester.renderObject<RenderParagraph>(find.text(words)).didExceedMaxLines, isFalse, reason: words);
+      }
     });
   });
 }

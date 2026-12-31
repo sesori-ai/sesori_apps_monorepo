@@ -271,6 +271,45 @@ void main() {
     expect(tester.getSize(buttons.last).height, greaterThan(tester.getSize(buttons.first).height));
   });
 
+  testWidgets("a label too wide at large text wraps and the button grows; up to 1.3 times nothing changes", (
+    tester,
+  ) async {
+    Future<({bool cut, double height})> look({required double scale}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: const Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 288,
+                  child: PregoButtonsSolid(
+                    label: "Restart when idle, please",
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.xl,
+                    fullWidth: true,
+                    onPressed: _noop,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final label = tester.renderObject<RenderParagraph>(find.byType(RichText));
+      return (cut: label.didExceedMaxLines, height: tester.getSize(find.byType(PregoButtonsSolid)).height);
+    }
+
+    // The test font's letters are square, so the label is too wide even here.
+    final normal = await look(scale: 1);
+    expect(normal, (cut: true, height: 56.0));
+    expect((await look(scale: 1.3)).cut, isTrue);
+    final largest = await look(scale: 3.1);
+    expect(largest.cut, isFalse);
+    expect(largest.height, greaterThan(3 * normal.height));
+  });
+
   testWidgets("a wrapping label breaks evenly instead of leaving one word alone", (tester) async {
     await tester.pumpWidget(
       MaterialApp(
