@@ -52,11 +52,12 @@ class const PregoTag({
               Icon(icon, size: PregoIconSize.sm, color: foreground),
               const SizedBox(width: PregoSpacing.xs),
             ],
-            // A label wider than the space it gets ends in an ellipsis.
+            // A label wider than the space it gets ends in an ellipsis; at
+            // large text sizes it takes a second line first.
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: MediaQuery.textScalerOf(context).scale(10) > 13 ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
                 style: (accent == null ? prego.textTheme.textXs.regular : prego.textTheme.textXs.medium).copyWith(
                   color: foreground,

@@ -132,6 +132,10 @@ class const PregoTopNavigation({
   /// banner — rather than from this constant alone.
   static const double barHeight = 54;
 
+  /// The largest text scale at which the collapsed title's 30pt line still fits
+  /// [barHeight]. Any larger, the bar would cut its letters.
+  static const double _collapsedTitleMaxTextScale = 1.8;
+
   /// Scroll distance over which the large title collapses into the bar — the
   /// value used by the showcase's `_LargeTitleCollapseDemo`.
   static const double collapseDistance = 52;
@@ -265,11 +269,16 @@ class const PregoTopNavigation({
         if (progress == 0) return const SizedBox.shrink();
         final prego = context.prego;
         // Fade via text alpha instead of an Opacity layer — no saveLayer per frame.
-        return Text(
-          title,
-          style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary.withMultipliedOpacity(progress)),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: _collapsedTitleMaxTextScale,
+          child: Text(
+            title,
+            style: prego.textTheme.textXl.bold.copyWith(
+              color: prego.colors.textPrimary.withMultipliedOpacity(progress),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         );
       },
     );

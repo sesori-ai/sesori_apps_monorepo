@@ -40,6 +40,18 @@ void main() {
     );
   });
 
+  for (final (scale, lines) in [(1.0, 1), (1.3, 1), (2.0, 2)]) {
+    testWidgets("a label too wide for its space takes $lines line(s) at $scale times the text size", (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(
+        _harness(const SizedBox(width: 60, child: PregoTag(label: "Asks each time", accent: null))),
+      );
+      expect(tester.widget<Text>(find.text("Asks each time")).maxLines, lines);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets("PregoAvatarUser sizes itself and shows the user glyph", (tester) async {
     await tester.pumpWidget(_harness(const PregoAvatarUser()));
 

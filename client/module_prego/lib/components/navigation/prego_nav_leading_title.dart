@@ -24,9 +24,11 @@ class const PregoNavLeadingTitle({
   required final Widget? subtitle,
 }) extends StatelessWidget {
   /// The largest text scale at which the two-line block still fits the 54pt
-  /// bar (`PregoTopNavigation.barHeight`). The title on its own keeps the
-  /// user's full text scale.
+  /// bar (`PregoTopNavigation.barHeight`).
   static const double _twoLineMaxTextScale = 1.25;
+
+  /// The same for the title on its own: 18 × 1.15 × 2.5 = 51.75pt.
+  static const double _singleLineMaxTextScale = 2.5;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +52,9 @@ class const PregoNavLeadingTitle({
         ?subtitle,
       ],
     );
-    if (subtitle == null) return block;
-    return MediaQuery.withClampedTextScaling(maxScaleFactor: _twoLineMaxTextScale, child: block);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: subtitle == null ? _singleLineMaxTextScale : _twoLineMaxTextScale,
+      child: block,
+    );
   }
 }
