@@ -255,6 +255,7 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: AnswerApprovalRequest(
       todoId: todoId,
       decision: SesoriApprovalDecision.approve,
+      allowForSeconds: null,
       note: note,
       key: key,
       attemptId: attemptId,
@@ -272,6 +273,7 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: AnswerApprovalRequest(
       todoId: todoId,
       decision: SesoriApprovalDecision.deny,
+      allowForSeconds: null,
       note: note,
       key: null,
       attemptId: null,

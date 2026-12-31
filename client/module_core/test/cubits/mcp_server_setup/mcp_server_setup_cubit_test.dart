@@ -23,6 +23,7 @@ void main() {
       const AnswerApprovalRequest(
         todoId: "",
         decision: SesoriApprovalDecision.deny,
+        allowForSeconds: null,
         note: null,
         key: null,
         attemptId: null,
