@@ -438,7 +438,9 @@ reconnect or restart.
   first and anchor neighboring order by identity even when replay revises their
   payload. Among the remaining rows, replay replaces a live row only when it has
   the same normalized message and nearest-distinct visible-message context,
-  up to the remaining replay multiplicity. When either side contains repeated
+  up to the remaining replay multiplicity. A picture in a user's message counts
+  only by being there: Oh My Pi replays it without its file name and may encode
+  it anew. When either side contains repeated
   occurrences in one context, equal creation times align them even at equal
   cardinality; ambiguous rows with absent or different times remain. Conflicting
   known creation times also keep a singleton pair distinct. Equal content in
