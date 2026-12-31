@@ -246,12 +246,12 @@ void main() {
       ),
       (
         const LoginState.failed(reason: LoginFailedReason.unknown),
-        "Authentication failed",
+        "Sign-in failed",
         "Sign in failed. Please try again.",
       ),
       (
         const LoginState.failed(reason: LoginFailedReason.serverUnreachable),
-        "Authentication failed",
+        "Sign-in failed",
         "Couldn't reach Sesori. Check your connection and try again.",
       ),
     ]) {

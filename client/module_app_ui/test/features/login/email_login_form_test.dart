@@ -153,7 +153,7 @@ void main() {
     await pumpForm(tester);
 
     expect(find.byType(PregoInlineAlertsNotifications), findsOneWidget);
-    expect(find.text("Authentication failed"), findsOneWidget);
+    expect(find.text("Sign-in failed"), findsOneWidget);
     expect(find.text("Sign in failed. Please try again."), findsOneWidget);
   });
 

@@ -2244,7 +2244,7 @@
     "description": "Accessibility label for the toggle that re-masks the password field."
   },
   "signIn": "Sign in",
-  "loginAuthenticationFailedTitle": "Authentication failed",
+  "loginAuthenticationFailedTitle": "Sign-in failed",
   "loginError": "Sign in failed. Please try again.",
   "loginServerUnreachable": "Couldn't reach Sesori. Check your connection and try again.",
   "loginAuthenticating": "Signing in...",

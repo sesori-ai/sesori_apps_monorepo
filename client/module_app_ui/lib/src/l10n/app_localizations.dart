@@ -4855,7 +4855,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginAuthenticationFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Authentication failed'**
+  /// **'Sign-in failed'**
   String get loginAuthenticationFailedTitle;
 
   /// No description provided for @loginError.

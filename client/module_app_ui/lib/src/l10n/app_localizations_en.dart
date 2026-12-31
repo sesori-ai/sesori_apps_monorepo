@@ -2888,7 +2888,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signIn => 'Sign in';
 
   @override
-  String get loginAuthenticationFailedTitle => 'Authentication failed';
+  String get loginAuthenticationFailedTitle => 'Sign-in failed';
 
   @override
   String get loginError => 'Sign in failed. Please try again.';
