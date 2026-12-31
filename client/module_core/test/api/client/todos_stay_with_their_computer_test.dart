@@ -25,6 +25,7 @@ const _todo = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -82,6 +83,7 @@ void main() {
         noteDrafts: notes,
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
+        notificationCanceller: MockNotificationCanceller(),
       );
       addTearDown(inbox.close);
       await pumpEventQueue();
