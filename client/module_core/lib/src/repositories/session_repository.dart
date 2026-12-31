@@ -159,6 +159,7 @@ class SessionRepository({
         messages: data.messages,
         olderMessagesCursor: data.nextCursor,
         userMessagesBefore: data.userMessagesBefore,
+        promptBefore: data.promptBefore,
       ),
       ErrorResponse(:final error) => SessionMessagesThroughFailure(error: error),
     };

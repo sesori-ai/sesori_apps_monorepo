@@ -44,7 +44,7 @@ class const TranscriptStickyPromptOverlay({
 
   /// The prompt that pins above the loaded messages without being loaded
   /// itself; null when none does.
-  required final SessionPromptIndexEntry? unloaded,
+  required final SessionPromptBeforePage? unloaded,
 
   /// The side padding that centres the transcript's rows, as the list has it.
   required final double horizontalInset,
@@ -200,7 +200,7 @@ class _TranscriptStickyPromptOverlayState()
   String? _fadingId;
 
   /// The preview a just-loaded prompt's pin fades over from.
-  SessionPromptIndexEntry? _leaving;
+  SessionPromptBeforePage? _leaving;
 
   /// Each card copy's header height, by opener, as the copy last laid out.
   final Map<String, double> _cardHeaderHeights = {};
@@ -346,7 +346,7 @@ class _TranscriptStickyPromptOverlayState()
 
   /// An unloaded prompt's copy: the start of it the prompt index previews, or
   /// the card of what it ran.
-  Widget _previewCopy({required AppLocalizations loc, required SessionPromptIndexEntry entry}) {
+  Widget _previewCopy({required AppLocalizations loc, required SessionPromptBeforePage entry}) {
     final key = ValueKey((unloadedPrompt: entry.messageId));
     if (entry.invocation case CommandInvocation(:final name, :final source, :final arguments)) {
       String? cut({required int budget}) => switch (arguments) {

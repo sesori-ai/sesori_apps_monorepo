@@ -50,6 +50,7 @@ void main() {
     required List<MessageWithParts> messages,
     required int? olderMessagesCursor,
     required int? userMessagesBefore,
+    required SessionPromptBefore? promptBefore,
     required Future<SessionPromptIndexResult> Function() promptIndex,
   }) async {
     loadService = MockSessionDetailLoadService();
@@ -78,6 +79,7 @@ void main() {
           messages: messages,
           olderMessagesCursor: olderMessagesCursor,
           userMessagesBefore: userMessagesBefore,
+          promptBefore: promptBefore,
         ),
       ),
     );
@@ -92,6 +94,7 @@ void main() {
           messages: messages,
           olderMessagesCursor: olderMessagesCursor,
           userMessagesBefore: userMessagesBefore,
+          promptBefore: promptBefore,
         ),
       ),
     );
@@ -139,6 +142,7 @@ void main() {
         ],
         olderMessagesCursor: 5,
         userMessagesBefore: 4,
+        promptBefore: null,
         promptIndex: () async => const SessionPromptIndexUnsupported(),
       );
     });
@@ -152,6 +156,7 @@ void main() {
           ],
           olderMessagesCursor: 3,
           userMessagesBefore: 2,
+          promptBefore: null,
         ),
       );
       expect((cubit.state as SessionDetailLoaded).userMessagesBeforeOldest, 4);
@@ -167,7 +172,8 @@ void main() {
 
     test("reaching the start of the transcript clears the cursor", () async {
       when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
-        (_) async => (messages: [_message(id: "m4")], olderMessagesCursor: null, userMessagesBefore: 3),
+        (_) async =>
+            (messages: [_message(id: "m4")], olderMessagesCursor: null, userMessagesBefore: 3, promptBefore: null),
       );
 
       await cubit.loadOlderMessages();
@@ -178,7 +184,12 @@ void main() {
 
     test("loading older messages is a no-op once the start is loaded", () async {
       when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
-        (_) async => (messages: const <MessageWithParts>[], olderMessagesCursor: null, userMessagesBefore: 0),
+        (_) async => (
+          messages: const <MessageWithParts>[],
+          olderMessagesCursor: null,
+          userMessagesBefore: 0,
+          promptBefore: null,
+        ),
       );
       await cubit.loadOlderMessages();
 
@@ -209,6 +220,7 @@ void main() {
           ],
           olderMessagesCursor: null,
           userMessagesBefore: 3,
+          promptBefore: null,
         ),
       );
 
@@ -228,7 +240,12 @@ void main() {
 
       final loading = cubit.loadOlderMessages();
       await cubit.reload();
-      pageCompleter.complete((messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: 3));
+      pageCompleter.complete((
+        messages: [_message(id: "m4")],
+        olderMessagesCursor: 4,
+        userMessagesBefore: 3,
+        promptBefore: null,
+      ));
       await loading;
 
       final state = cubit.state as SessionDetailLoaded;
@@ -243,7 +260,8 @@ void main() {
 
     test("a reload returns to the newest page and drops paged-back history", () async {
       when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
-        (_) async => (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: 3),
+        (_) async =>
+            (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: 3, promptBefore: null),
       );
       await cubit.loadOlderMessages();
       expect((cubit.state as SessionDetailLoaded).messages, hasLength(3));
@@ -262,7 +280,8 @@ void main() {
 
     test("an older bridge's page leaves the prompts unnumbered", () async {
       when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
-        (_) async => (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: null),
+        (_) async =>
+            (messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: null, promptBefore: null),
       );
 
       await cubit.loadOlderMessages();
@@ -280,6 +299,7 @@ void main() {
         ],
         olderMessagesCursor: 5,
         userMessagesBefore: 4,
+        promptBefore: null,
         promptIndex: () async => const SessionPromptIndexUnsupported(),
       );
     });
@@ -299,6 +319,7 @@ void main() {
           ],
           olderMessagesCursor: nextCursor,
           userMessagesBefore: userMessagesBefore,
+          promptBefore: null,
         );
 
     test("prepends the whole range and takes its cursor and count", () async {
@@ -395,7 +416,12 @@ void main() {
 
       final loadingOlder = cubit.loadOlderMessages();
       await cubit.loadMessagesThrough(messageId: "m2", seq: 2);
-      page.complete((messages: [_message(id: "m4")], olderMessagesCursor: 4, userMessagesBefore: 3));
+      page.complete((
+        messages: [_message(id: "m4")],
+        olderMessagesCursor: 4,
+        userMessagesBefore: 3,
+        promptBefore: null,
+      ));
       await loadingOlder;
 
       final state = cubit.state as SessionDetailLoaded;
@@ -428,11 +454,76 @@ void main() {
       ),
     ];
 
-    test("arrives for a transcript with older history", () async {
+    const before = SessionPromptBefore.prompt(
+      messageId: "m4",
+      seq: 4,
+      createdAt: null,
+      preview: "Fourth",
+      invocation: null,
+    );
+
+    test("is asked for only once the Prompts screen opens, and again after a refresh under it", () async {
+      final pending = Completer<SessionPromptIndexResult>();
+      final results = [pending.future, Future.value(const SessionPromptIndexAvailable(entries: second))];
       await openSession(
         messages: [_message(id: "m5")],
         olderMessagesCursor: 5,
         userMessagesBefore: 4,
+        promptBefore: before,
+        promptIndex: () => results.removeAt(0),
+      );
+      await cubit.reload();
+      await pumpEventQueue();
+      SessionDetailLoaded state() => cubit.state as SessionDetailLoaded;
+
+      verifyNever(() => loadService.loadPromptIndex(sessionId: any(named: "sessionId")));
+      expect(state().promptBeforeOldest, before);
+
+      cubit.setPromptsOpen(isOpen: true);
+      expect(state().isLoadingPromptIndex, isTrue);
+      pending.complete(const SessionPromptIndexAvailable(entries: first));
+      await pumpEventQueue();
+      expect(state().promptIndex, first);
+      expect(state().isLoadingPromptIndex, isFalse);
+
+      await cubit.reload();
+      await pumpEventQueue();
+      expect(state().promptIndex, second);
+
+      cubit.setPromptsOpen(isOpen: false);
+      await cubit.reload();
+      await pumpEventQueue();
+      expect(state().promptIndex, isNull);
+      verify(() => loadService.loadPromptIndex(sessionId: _sessionId)).called(2);
+    });
+
+    test("an older page brings the prompt before it", () async {
+      await openSession(
+        messages: [_message(id: "m5")],
+        olderMessagesCursor: 5,
+        userMessagesBefore: 4,
+        promptBefore: before,
+        promptIndex: () async => const SessionPromptIndexUnsupported(),
+      );
+      when(() => loadService.loadOlderMessages(sessionId: _sessionId, before: 5, storedOnly: false)).thenAnswer(
+        (_) async => (
+          messages: [_message(id: "m1")],
+          olderMessagesCursor: null,
+          userMessagesBefore: 0,
+          promptBefore: const SessionPromptBefore.none(),
+        ),
+      );
+      await cubit.loadOlderMessages();
+
+      expect((cubit.state as SessionDetailLoaded).promptBeforeOldest, const SessionPromptBefore.none());
+    });
+
+    test("arrives at once from a bridge that does not name the prompt before a page", () async {
+      await openSession(
+        messages: [_message(id: "m5")],
+        olderMessagesCursor: 5,
+        userMessagesBefore: 4,
+        promptBefore: null,
         promptIndex: () async => const SessionPromptIndexAvailable(entries: first),
       );
       await pumpEventQueue();
@@ -445,6 +536,7 @@ void main() {
         messages: [_message(id: "m5")],
         olderMessagesCursor: null,
         userMessagesBefore: 0,
+        promptBefore: null,
         promptIndex: () async => const SessionPromptIndexAvailable(entries: first),
       );
       await pumpEventQueue();
@@ -458,6 +550,7 @@ void main() {
         messages: [_message(id: "m5")],
         olderMessagesCursor: 5,
         userMessagesBefore: 4,
+        promptBefore: null,
         promptIndex: () async =>
             SessionPromptIndexFailure(error: ApiError.nonSuccessCode(errorCode: 500, rawErrorString: null)),
       );
@@ -473,6 +566,7 @@ void main() {
         messages: [_message(id: "m5")],
         olderMessagesCursor: 5,
         userMessagesBefore: 4,
+        promptBefore: null,
         promptIndex: () => results.removeAt(0),
       );
 
@@ -501,6 +595,7 @@ void main() {
         messages: [_message(id: "m5")],
         olderMessagesCursor: null,
         userMessagesBefore: 0,
+        promptBefore: null,
         promptIndex: () async => const SessionPromptIndexUnsupported(),
       );
     });
@@ -631,6 +726,7 @@ SessionDetailSnapshot _snapshot({
   required List<MessageWithParts> messages,
   required int? olderMessagesCursor,
   required int? userMessagesBefore,
+  required SessionPromptBefore? promptBefore,
 }) => SessionDetailSnapshot(
   areOptionsStale: false,
   bridgeQueuedPrompts: const [],
@@ -642,6 +738,7 @@ SessionDetailSnapshot _snapshot({
   messages: messages,
   olderMessagesCursor: olderMessagesCursor,
   userMessagesBefore: userMessagesBefore,
+  promptBefore: promptBefore,
   awaitingHarnessSync: false,
   pendingQuestions: const [],
   pendingPermissions: const [],

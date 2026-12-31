@@ -66,6 +66,7 @@ const _chat = SessionDetailLoaded(
   launchHandoff: null,
   olderMessagesCursor: null,
   userMessagesBeforeOldest: null,
+  promptBeforeOldest: null,
   promptIndex: null,
   streamingText: {},
   sessionStatus: SessionStatus.idle(),

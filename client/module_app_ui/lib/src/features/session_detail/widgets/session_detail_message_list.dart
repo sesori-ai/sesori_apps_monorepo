@@ -131,8 +131,12 @@ class const SessionDetailMessageList({
   /// start of the transcript is already loaded.
   required final Future<void> Function()? onLoadOlderMessages,
 
-  /// The bridge's prompt index, or null until it arrives or when the bridge
-  /// has none: it names the unloaded prompt to pin above the loaded messages.
+  /// The newest prompt older than the loaded messages, which pins above them;
+  /// null from a bridge that does not send it.
+  required final SessionPromptBefore? promptBefore,
+
+  /// The bridge's prompt index, or null while there is none: it names the
+  /// prompt to pin when [promptBefore] is null.
   required final List<SessionPromptIndexEntry>? promptIndex,
 
   /// Loads every message from an unloaded prompt down to the loaded ones, for
@@ -204,6 +208,9 @@ typedef _DetachedSnapshot = ({
   bool isBusy,
   bool mainAgentRunning,
   List<ActiveSessionBackgroundCommand> backgroundCommands,
+
+  /// The newest prompt older than [messages].
+  SessionPromptBefore? promptBefore,
 
   /// The prompt index as it stood, so the pin above the frozen messages never
   /// names a prompt sent after them.
@@ -494,7 +501,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   final Map<String, DateTime?> _promptSentAt = {};
 
   /// The last build's unloaded prompt pinned above the rendered messages.
-  SessionPromptIndexEntry? _unloadedPin;
+  SessionPromptBeforePage? _unloadedPin;
 
   /// The rendered messages' turns, as the last build split them.
   TranscriptTurns _turns = const TranscriptTurns(turns: [], turnIndexByMessageId: {});
@@ -505,7 +512,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
 
   /// The unloaded prompt a tap on its pin is loading, until that load ends.
   /// Its spinner keeps to this entry's side even once the pin itself clears.
-  SessionPromptIndexEntry? _pinLoad;
+  SessionPromptBeforePage? _pinLoad;
   bool _showsPinLoadSpinner = false;
   Timer? _pinLoadSpinner;
 
@@ -615,6 +622,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         isBusy: frozen.isBusy,
         mainAgentRunning: frozen.mainAgentRunning,
         backgroundCommands: frozen.backgroundCommands,
+        promptBefore: prepended.isEmpty ? frozen.promptBefore : widget.promptBefore,
         promptIndex: frozen.promptIndex,
         messageShapes: {
           ...frozen.messageShapes,
@@ -716,6 +724,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     isBusy: widget.isBusy,
     mainAgentRunning: widget.mainAgentRunning,
     backgroundCommands: widget.backgroundCommands,
+    promptBefore: widget.promptBefore,
     promptIndex: widget.promptIndex ?? _promptIndex,
     messageShapes: widget.promptTurnShapes.messages,
     interruptedTurn: widget.interruptedTurn,
@@ -904,7 +913,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// Loads the transcript up to the unloaded prompt [pin] names, then glides
   /// back to it, as a tap on a loaded prompt's pin does. A slow load shows a
   /// spinner by the pin; one that fails says why.
-  Future<void> _openUnloadedPin({required SessionPromptIndexEntry pin}) async {
+  Future<void> _openUnloadedPin({required SessionPromptBeforePage pin}) async {
     setState(() => _pinLoad = pin);
     _pinLoadSpinner = Timer(_kPinLoadSpinnerDelay, () => setState(() => _showsPinLoadSpinner = true));
     final outcome = await widget.onLoadThrough(messageId: pin.messageId, seq: pin.seq);
@@ -1320,7 +1329,11 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     _promptIndex = widget.promptIndex ?? _promptIndex;
     // An index that arrives while detached still pins above the frozen messages.
     final promptIndex = snap?.promptIndex ?? _promptIndex;
-    final unloadedPin = _unloadedPin = const TranscriptPromptListBuilder().pinAbove(turns: turns, index: promptIndex);
+    final unloadedPin = _unloadedPin = const TranscriptPromptListBuilder().pinAbove(
+      turns: turns,
+      promptBefore: snap == null ? widget.promptBefore : snap.promptBefore,
+      index: promptIndex,
+    );
     if (widget.bridgeQueuedPrompts.lastOrNull case final held?) {
       _lastHeldPrompt = (promptId: held.id, acceptedAt: held.createdAt);
     }

@@ -297,6 +297,7 @@ SessionDetailSnapshot _snapshot({
   messages: messages,
   olderMessagesCursor: null,
   userMessagesBefore: null,
+  promptBefore: null,
   awaitingHarnessSync: false,
   pendingQuestions: const [],
   pendingPermissions: const [],

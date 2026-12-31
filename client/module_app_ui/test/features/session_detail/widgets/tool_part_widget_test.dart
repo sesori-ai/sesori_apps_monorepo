@@ -764,6 +764,7 @@ SessionDetailState _loaded({required Map<ToolOutputKey, ToolOutputFetch> toolOut
   launchHandoff: null,
   olderMessagesCursor: null,
   userMessagesBeforeOldest: null,
+  promptBeforeOldest: null,
   promptIndex: null,
   toolOutputs: toolOutputs,
   streamingText: const {},

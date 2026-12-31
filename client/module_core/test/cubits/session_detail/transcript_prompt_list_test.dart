@@ -87,6 +87,7 @@ TranscriptPromptList _list({
     turnEndMessageIds: const {},
   ),
   userMessagesBefore: userMessagesBefore,
+  promptBefore: null,
   index: index,
   olderMessagesCursor: olderMessagesCursor,
 );
@@ -439,6 +440,33 @@ void main() {
     });
   });
 
+  test("without an index the prompt before the messages heads the list, unloaded", () {
+    final messages = [_answer(id: "a3"), _user(id: "u4")];
+    final list = const TranscriptPromptListBuilder().build(
+      messages: messages,
+      turns: const TranscriptTurnBuilder().build(
+        messages: messages,
+        hasOlderMessages: true,
+        turnEndMessageIds: const {},
+      ),
+      userMessagesBefore: 3,
+      promptBefore: const SessionPromptBefore.prompt(
+        messageId: "u3",
+        seq: 21,
+        createdAt: 1000,
+        preview: "Plan the bakery menu",
+        invocation: null,
+      ),
+      index: null,
+      olderMessagesCursor: 30,
+    );
+
+    expect(_sources(list: list), ["u3@21", "u4"]);
+    expect(list.entries.map((entry) => entry.number), [3, 4]);
+    expect(list.entries.first.text, "Plan the bakery menu");
+    expect(list.isIndexed, isFalse);
+  });
+
   group("TranscriptPromptListBuilder.pinAbove", () {
     final index = [
       _indexed(id: "u1", seq: 10, number: 1),
@@ -455,6 +483,7 @@ void main() {
                 hasOlderMessages: hasOlderMessages,
                 turnEndMessageIds: const {},
               ),
+              promptBefore: null,
               index: index,
             )
             ?.messageId;
@@ -506,10 +535,36 @@ void main() {
           hasOlderMessages: true,
           turnEndMessageIds: const {},
         ),
+        promptBefore: null,
         index: null,
       );
 
       expect(pin, isNull);
+    });
+
+    test("pins the prompt the bridge sent with the page, over the index", () {
+      SessionPromptBeforePage? pinFor(SessionPromptBefore promptBefore) => const TranscriptPromptListBuilder().pinAbove(
+        turns: const TranscriptTurnBuilder().build(
+          messages: [
+            _answer(id: "a3"),
+            _user(id: "u4"),
+          ],
+          hasOlderMessages: true,
+          turnEndMessageIds: const {},
+        ),
+        promptBefore: promptBefore,
+        index: index,
+      );
+      const sent = SessionPromptBeforePage(
+        messageId: "sent",
+        seq: 30,
+        createdAt: null,
+        preview: "Plan the bakery menu",
+        invocation: null,
+      );
+
+      expect(pinFor(sent), sent);
+      expect(pinFor(const SessionPromptBefore.none()), isNull);
     });
   });
 }

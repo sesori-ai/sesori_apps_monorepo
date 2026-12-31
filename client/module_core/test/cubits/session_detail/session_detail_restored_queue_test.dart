@@ -160,7 +160,7 @@ void main() {
       List<MessageWithParts> newest() => [_reply(at: clock.now.add(const Duration(hours: 1)))];
 
       SessionMessagePage page({required List<MessageWithParts> messages, required int? older}) =>
-          (messages: messages, olderMessagesCursor: older, userMessagesBefore: null);
+          (messages: messages, olderMessagesCursor: older, userMessagesBefore: null, promptBefore: null);
 
       test("is dropped when an older page has it", () async {
         final promptId = await closeWhileSending(text: "hello");
@@ -832,7 +832,7 @@ void main() {
             messages: [_reply(at: clock.now.add(const Duration(hours: 1)))],
             olderCursor: 90,
             olderPages: {
-              90: (messages: [empty], olderMessagesCursor: null, userMessagesBefore: null),
+              90: (messages: [empty], olderMessagesCursor: null, userMessagesBefore: null, promptBefore: null),
             },
           ),
         ]) {
@@ -990,7 +990,12 @@ void main() {
               ..messages = [_reply(at: clock.now.add(const Duration(hours: 1)))]
               ..olderCursor = 90
               ..olderPages = {
-                90: (messages: [_delivered(promptId: promptId)], olderMessagesCursor: null, userMessagesBefore: null),
+                90: (
+                  messages: [_delivered(promptId: promptId)],
+                  olderMessagesCursor: null,
+                  userMessagesBefore: null,
+                  promptBefore: null,
+                ),
               };
             await app.cubit.reload();
         }
@@ -2072,6 +2077,7 @@ SessionDetailSnapshot _snapshot({
   messages: messages,
   olderMessagesCursor: olderCursor,
   userMessagesBefore: null,
+  promptBefore: null,
   awaitingHarnessSync: awaitingHarnessSync,
   pendingQuestions: const [],
   pendingPermissions: const [],

@@ -174,6 +174,9 @@ class SessionDetailCubit(
   /// reload), so an older-page request that started before it can tell its
   /// result no longer joins onto what is shown.
   int _transcriptGeneration = 0;
+
+  /// Whether the Prompts screen, which lists the whole prompt index, is up.
+  bool _promptsOpen = false;
   final SessionRepository _sessionRepository = promptDispatcher;
   ComposerDraft _composerDraft = _composerDraftRepository.readForSession(sessionId: _sessionId);
   final PromptSendQueue _promptQueue = PromptSendQueue();
@@ -1357,13 +1360,19 @@ class SessionDetailCubit(
     switch (result) {
       case SessionMessagesThroughFailure():
         return const LoadThroughFailed();
-      case SessionMessagesThroughAvailable(:final messages, :final olderMessagesCursor, :final userMessagesBefore):
+      case SessionMessagesThroughAvailable(
+        :final messages,
+        :final olderMessagesCursor,
+        :final userMessagesBefore,
+        :final promptBefore,
+      ):
         _prependOlderPage(
           latest: latest,
           page: (
             messages: messages,
             olderMessagesCursor: olderMessagesCursor,
             userMessagesBefore: userMessagesBefore,
+            promptBefore: promptBefore,
           ),
           deferredPartEventSequence: deferredPartEventSequence,
           isLoadingOlderMessages: latest.isLoadingOlderMessages,
@@ -1377,23 +1386,38 @@ class SessionDetailCubit(
     }
   }
 
-  /// Fetches the prompt index for the transcript just emitted, when it lacks
-  /// older history the Prompts screen should still list.
+  /// Tells whether the Prompts screen is up. It opening fetches the prompt
+  /// index, and a transcript replaced under it fetches the index again.
+  void setPromptsOpen({required bool isOpen}) {
+    _promptsOpen = isOpen;
+    if (isOpen) unawaited(_fetchPromptIndex());
+  }
+
+  /// Fetches the prompt index when the transcript lacks older history and the
+  /// Prompts screen is up to list it. A bridge that does not name the prompt
+  /// before a page needs it at once, for the pin above the messages.
   ///
   /// The index is applied only to the transcript it was asked for; a
   /// replacement meanwhile asks again itself.
   Future<void> _fetchPromptIndex() async {
     final current = state;
     if (current is! SessionDetailLoaded || current.olderMessagesCursor == null) return;
+    if (current.promptIndex != null || current.isLoadingPromptIndex) return;
+    if (!_promptsOpen && current.promptBeforeOldest != null) return;
     final generation = _transcriptGeneration;
+    emit(current.copyWith(isLoadingPromptIndex: true));
     final result = await _loadService.loadPromptIndex(sessionId: _sessionId);
     if (isClosed || _transcriptGeneration != generation) return;
     final latest = state;
-    // Unsupported and failed fetches leave the list built from what is
-    // loaded; the load service logs a failure.
-    if (latest is SessionDetailLoaded && result is SessionPromptIndexAvailable) {
-      emit(latest.copyWith(promptIndex: result.entries));
-    }
+    if (latest is! SessionDetailLoaded) return;
+    emit(
+      latest.copyWith(
+        isLoadingPromptIndex: false,
+        // Unsupported and failed fetches leave the list built from what is
+        // loaded; the load service logs a failure.
+        promptIndex: result is SessionPromptIndexAvailable ? result.entries : latest.promptIndex,
+      ),
+    );
   }
 
   /// Counts an archived session's side chats, which stay readable whatever its
@@ -1453,9 +1477,9 @@ class SessionDetailCubit(
 
   /// Prepends [page] to [latest]'s messages.
   ///
-  /// The cursor and the user count move as one pair, and only toward older
-  /// history: a page that lands after a farther one keeps the farther pair,
-  /// whose cursor is lower (null, the start of history, is lowest).
+  /// The cursor, the user count and the prompt before move together, and only
+  /// toward older history: a page that lands after a farther one keeps the
+  /// farther ones, whose cursor is lower (null, the start of history, is lowest).
   void _prependOlderPage({
     required SessionDetailLoaded latest,
     required SessionMessagePage page,
@@ -1484,6 +1508,7 @@ class SessionDetailCubit(
         messages: [...older, ...latest.messages],
         olderMessagesCursor: pageIsFarther ? page.olderMessagesCursor : latest.olderMessagesCursor,
         userMessagesBeforeOldest: pageIsFarther ? page.userMessagesBefore : latest.userMessagesBeforeOldest,
+        promptBeforeOldest: pageIsFarther ? page.promptBefore : latest.promptBeforeOldest,
         isLoadingOlderMessages: isLoadingOlderMessages,
       ),
     );
@@ -1694,6 +1719,7 @@ class SessionDetailCubit(
       current.copyWith(
         isRefreshing: true,
         isLoadingOlderMessages: false,
+        isLoadingPromptIndex: false,
         bridgePromptAttachments: queue.bridgePromptAttachments,
         queuedMessages: queue.queuedMessages,
         awaitingBridgeSubmissions: queue.awaitingBridgeSubmissions,
@@ -1835,9 +1861,11 @@ class SessionDetailCubit(
               // refreshed page whenever the session moved on meanwhile.
               olderMessagesCursor: snapshot.olderMessagesCursor,
               userMessagesBeforeOldest: snapshot.userMessagesBefore,
+              promptBeforeOldest: snapshot.promptBefore,
               isLoadingOlderMessages: false,
-              // Refetched below for the replaced transcript.
+              // Fetched again for the replaced transcript when it is needed.
               promptIndex: null,
+              isLoadingPromptIndex: false,
               streamingText: _streamingBuffer.snapshot(),
               sessionStatus: refreshedSessionStatus,
               pendingQuestions: _mapPendingQuestions(snapshot.pendingQuestions),
@@ -1935,6 +1963,8 @@ class SessionDetailCubit(
         localSend: queue.localSend,
       ),
     );
+    // The refresh dropped an index that was still on its way.
+    unawaited(_fetchPromptIndex());
   }
 
   Future<_SessionRefreshResult> _traceRefresh({
@@ -5554,6 +5584,7 @@ class SessionDetailCubit(
       messages: snapshot.messages,
       olderMessagesCursor: snapshot.olderMessagesCursor,
       userMessagesBeforeOldest: snapshot.userMessagesBefore,
+      promptBeforeOldest: snapshot.promptBefore,
       promptIndex: null,
       streamingText: const {},
       sessionStatus: initialSessionStatus,

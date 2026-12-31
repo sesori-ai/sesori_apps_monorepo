@@ -277,6 +277,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
           _prompts = null;
           _gesture = null;
         });
+        context.read<SessionDetailCubit>().setPromptsOpen(isOpen: false);
       }
     });
     final cubit = context.read<SessionDetailCubit>();
@@ -317,7 +318,9 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       ),
     );
     _transition.forward();
-    cubit.reportPromptsOpened(entry: entry);
+    cubit
+      ..setPromptsOpen(isOpen: true)
+      ..reportPromptsOpened(entry: entry);
   }
 
   /// Where [globalPoint] lies on the page, as the transition's scale origin.
@@ -336,8 +339,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   void _openPromptsFromPinch({required Offset focalPoint}) =>
       _openPrompts(origin: focalPoint, entry: AnalyticsPromptsEntry.pinch);
 
-  /// The prompts the transcript renders from [state]'s messages, and those it
-  /// has not loaded yet once the prompt index has arrived.
+  /// The prompts the transcript renders from [state]'s messages, the one before
+  /// them, and every other it has not loaded once the prompt index has arrived.
   static TranscriptPromptList _promptListOf({required SessionDetailLoaded state}) {
     final messages = state.messages;
     final turns = const TranscriptTurnBuilder().build(
@@ -349,6 +352,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       messages: messages,
       turns: turns,
       userMessagesBefore: state.userMessagesBeforeOldest,
+      promptBefore: state.promptBeforeOldest,
       index: state.promptIndex,
       olderMessagesCursor: state.olderMessagesCursor,
     );
@@ -708,6 +712,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                               ? null
                               : () => unawaited(context.read<SessionDetailCubit>().loadOlderMessages()),
                           // The cubit ignores an older-page load while a refresh runs.
+                          isLoadingAll: promptsState.isLoadingPromptIndex,
                           isLoadEarlierBusy: promptsState.isLoadingOlderMessages || promptsState.isRefreshing,
                           autofocusSearch: pageChrome != null,
                           onPromptTap: _returnToPrompt,
@@ -742,7 +747,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     // Any older page landing while the screen is up joins it, also one the
     // transcript was already loading when the screen opened, and so does the
     // prompt index once it arrives. A load and a refresh both drop the index
-    // before fetching it, so it only ever arrives onto none. Dropping it
+    // before it is fetched again, so it only ever arrives onto none. Dropping it
     // leaves the open list as it was, like any other transcript change.
     return MultiBlocListener(
       listeners: [

@@ -358,6 +358,7 @@ SessionDetailSnapshot _buildDetailSnapshot({
     messages: const [],
     olderMessagesCursor: null,
     userMessagesBefore: null,
+    promptBefore: null,
     awaitingHarnessSync: false,
     pendingQuestions: const [],
     pendingPermissions: const [],
