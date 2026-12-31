@@ -352,6 +352,7 @@ class AgentToolGroup({
 
   String _retirementText({required SesoriAgentRetirement retirement}) {
     final name = retirement.agent.name;
+    final inboxItems = [for (final item in retirement.inboxItems) "${item.name} (id: ${item.id})"].join(", ");
     return [
       "Retired $name.",
       if (retirement.duties.isEmpty)
@@ -361,9 +362,7 @@ class AgentToolGroup({
           "$name's duties are yours now; give each to another agent with update_duty, or delete it:",
           for (final duty in retirement.duties) "- ${duty.name} (id: ${duty.id})",
         ].join("\n"),
-      if (retirement.inboxItems.isNotEmpty)
-        "These Inbox items are on your list now: "
-            "${[for (final item in retirement.inboxItems) "${item.name} (id: ${item.id})"].join(", ")}.",
+      if (inboxItems.isNotEmpty) "These Inbox items are on your list now: $inboxItems.",
       if (retirement.openWork.isNotEmpty)
         [
           "These open items stay on $name's list as history; add what still matters to another agent's list:",
