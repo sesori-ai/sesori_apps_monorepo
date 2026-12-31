@@ -20,6 +20,7 @@ McpServerSetupCubit createDesktopMcpServerSetupCubit({required OnlyComputer comp
       inbox: getIt<InboxRepository>(),
       servers: getIt<AddedMcpServersRepository>(),
       signIns: getIt<AddedMcpSignInService>(),
+      profiles: getIt<SesoriProfileService>(),
       computer: computer,
       todoId: todoId,
     );

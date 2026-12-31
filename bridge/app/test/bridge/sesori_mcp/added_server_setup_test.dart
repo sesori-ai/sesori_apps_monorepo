@@ -712,12 +712,13 @@ void main() {
         );
         expect((await stored()).address, stub.address);
 
+        expect(moved.requests, isEmpty);
         moved.key = "Bearer $key";
         expect(
           await answer(todo: todo),
           const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded),
         );
-        expect(moved.requests, isEmpty);
+        expect((await stored()).address, stub.address);
         expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
         final after = await stored();
         expect((after.id, after.address, after.purpose), (server.id, moved.address, "old line"));

@@ -113,7 +113,7 @@ void main() {
     verify(() => cubit.setSecretKey(questionId: "q", key: "sk-1")).called(1);
     expect(drawn(tester, "question-page-secret-key-q"), "••••");
 
-    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.tap(find.byKey(const Key("secret-input-eye")));
     await tester.pump();
     expect(drawn(tester, "question-page-secret-key-q"), "sk-1");
   });
@@ -162,7 +162,7 @@ void main() {
     expect(copied, isEmpty);
     expect(controller?.text, secret);
 
-    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.tap(find.byKey(const Key("secret-input-eye")));
     await tester.pump();
     await selectAllAnd(SemanticsAction.copy);
     expect(copied, [
@@ -277,7 +277,7 @@ void main() {
       await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
       await pasteShortcut(tester);
 
-      await tester.tap(find.byKey(const Key("question-page-secret-clear")));
+      await tester.tap(find.byKey(const Key("secret-input-clear")));
       hold.complete();
       await tester.pump();
 
@@ -288,18 +288,18 @@ void main() {
 
   testWidgets("clear empties a key and its draft, and shows only while there is a value", (tester) async {
     await pump(tester, form: PageSecretForm.key);
-    expect(find.byKey(const Key("question-page-secret-clear")), findsNothing);
+    expect(find.byKey(const Key("secret-input-clear")), findsNothing);
     await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "OLD_VALUE");
     await tester.pump();
 
     expect(find.bySemanticsLabel("Clear"), findsOneWidget);
-    expect(tester.getSize(find.byKey(const Key("question-page-secret-clear"))).height, greaterThanOrEqualTo(44));
-    await tester.tap(find.byKey(const Key("question-page-secret-clear")));
+    expect(tester.getSize(find.byKey(const Key("secret-input-clear"))).height, greaterThanOrEqualTo(44));
+    await tester.tap(find.byKey(const Key("secret-input-clear")));
     await tester.pump();
 
     expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
     verify(() => cubit.setSecretKey(questionId: "q", key: "")).called(1);
-    expect(find.byKey(const Key("question-page-secret-clear")), findsNothing);
+    expect(find.byKey(const Key("secret-input-clear")), findsNothing);
   });
 
   testWidgets("an answered secret question says it was provided, without fields", (tester) async {
@@ -320,13 +320,13 @@ void main() {
   testWidgets("once the page can't be edited, the typed secret is dropped and can't be shown", (tester) async {
     await pump(tester, form: PageSecretForm.key);
     await tester.enterText(find.byKey(const Key("question-page-secret-key-q")), "sk-1");
-    await tester.tap(find.byKey(const Key("question-page-secret-eye")));
+    await tester.tap(find.byKey(const Key("secret-input-eye")));
     await tester.pump();
 
     await pump(tester, form: PageSecretForm.key, enabled: false);
 
     expect(field(tester, "question-page-secret-key-q").controller?.text, isEmpty);
-    expect(find.byKey(const Key("question-page-secret-eye")), findsNothing);
+    expect(find.byKey(const Key("secret-input-eye")), findsNothing);
 
     await pump(
       tester,

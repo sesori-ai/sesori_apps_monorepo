@@ -6395,8 +6395,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSetupKeyPrivacy => 'The key is kept safely on your computer. Agents never see it.';
 
   @override
+  String sesoriSetupSignInFirst(String server) {
+    return '$server wants you to sign in first. Nothing was added yet.';
+  }
+
+  @override
+  String sesoriSetupSignInFirstChange(String server) {
+    return '$server wants you to sign in first. Nothing was changed yet.';
+  }
+
+  @override
   String sesoriSetupBrowserNext(String server) {
-    return 'Next, $server opens in your browser. Your sign-in is kept safely on your computer. Agents never see it.';
+    return 'Next, $server opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.';
   }
 
   @override
@@ -7235,11 +7245,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersPrivacyBrowser =>
-      'Agents send this server what they need for their work. If you sign in, your sign-in is kept safely on your computer. Agents never see it.';
+      'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.';
 
   @override
-  String get settingsMcpServersPrivacyKey =>
-      'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.';
+  String get settingsMcpServersPrivacyKey => 'Agents send this server what they need for their work.';
 
   @override
   String get settingsMcpServersContinue => 'Continue';

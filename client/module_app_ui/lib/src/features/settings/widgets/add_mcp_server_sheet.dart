@@ -4,16 +4,17 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../../widgets/secret_input.dart";
 import "../../session_detail/widgets/transcript_motion.dart";
 import "added_mcp_server_try.dart";
 import "settings_section.dart";
 
-/// The part of the sheet a problem belongs to, which shows it below.
+/// The part of the sheet a problem belongs to, which shows it below, or above
+/// when it is no mistake but what the server wants.
 enum _Part() {
   address,
   key,
@@ -51,7 +52,7 @@ class const AddMcpServerSheet({
 class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   final TextEditingController _address = TextEditingController();
   final TextEditingController _name = TextEditingController();
-  final TextEditingController _key = TextEditingController();
+  final SecretInputController _key = SecretInputController();
   final Map<_Part, GlobalKey> _parts = {for (final part in _Part.values) part: GlobalKey()};
   final GlobalKey _cancel = GlobalKey();
   final GlobalKey _hosts = GlobalKey();
@@ -115,7 +116,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     );
   }
 
-  /// Shows [problem] below its part.
+  /// Shows [problem] at its part.
   void _show({required _Problem problem}) {
     setState(() {
       _problem = problem;
@@ -124,9 +125,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     unawaited(revealGrown(context: context, target: _parts[problem.part]));
   }
 
-  /// An edit answers the problem shown.
+  /// An edit answers the mistake shown. What the server wants still holds.
   void _edited() {
-    if (_problem != null) setState(() => _problem = null);
+    if (_problem case (part: _, text: _, isError: true)) setState(() => _problem = null);
   }
 
   /// The scheme, host and port of the address, or what stands there instead.
@@ -154,7 +155,12 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       _key.clear();
       _keyServer = null;
     }
-    if (_keyUse == _KeyUse.asked) setState(() => _keyUse = _KeyUse.none);
+    if (_keyUse == _KeyUse.asked) {
+      setState(() {
+        _keyUse = _KeyUse.none;
+        _problem = null;
+      });
+    }
     if (!_isNameTyped) _name.text = Uri.tryParse(_address.text.trim())?.host ?? "";
   }
 
@@ -205,23 +211,28 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       key: _parts[part],
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _problemOn(part: part, isError: false),
         ?child,
-        AnimatedBanner(
-          banner: switch (_problem) {
-            (part: final shown, :final text, :final isError) when shown == part => Padding(
-              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
-              child: AddedMcpServerProblemText(
-                textKey: Key("add-mcp-server-problem-${part.name}"),
-                text: text,
-                isError: isError,
-              ),
-            ),
-            _ => null,
-          },
-        ),
+        _problemOn(part: part, isError: true),
       ],
     );
   }
+
+  Widget _problemOn({required _Part part, required bool isError}) => AnimatedBanner(
+    banner: switch (_problem) {
+      (part: final shown, :final text, isError: final isMistake) when shown == part && isMistake == isError => Padding(
+        padding: isError
+            ? const EdgeInsetsDirectional.only(top: PregoSpacing.md)
+            : const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+        child: AddedMcpServerProblemText(
+          textKey: Key("add-mcp-server-problem-${part.name}"),
+          text: text,
+          isError: isError,
+        ),
+      ),
+      _ => null,
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -259,37 +270,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
               onSubmitted: (_) => (withKey ? _keyFocus : _nameFocus).requestFocus(),
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            // The label alone is too low to tap well.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: _toggleKey,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: AnimatedSwitcher(
-                    duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [...previous, ?current],
-                    ),
-                    child: PregoButtonsSolid(
-                      key: Key(withKey ? "add-mcp-server-no-key" : "add-mcp-server-use-key"),
-                      label: withKey ? loc.settingsMcpServersNoKey : loc.settingsMcpServersUseKey,
-                      hierarchy: PregoButtonsSolidHierarchy.link,
-                      size: PregoButtonsSolidSize.sm,
-                      contentAtStart: true,
-                      onPressed: _toggleKey,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          AddedMcpServerKeyToggle(isWithKey: withKey, onTap: _toggleKey),
           AnimatedSize(
             duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
             curve: transcriptMotionCurve,
@@ -299,16 +280,16 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                     child: _part(
                       part: _Part.key,
-                      child: PregoInputField(
-                        key: const Key("add-mcp-server-key"),
+                      child: AddedMcpServerKeyField(
+                        inputKey: const Key("add-mcp-server-key"),
                         controller: _key,
                         focusNode: _keyFocus,
                         label: loc.settingsMcpServersKey,
                         enabled: !isTrying,
-                        obscureText: true,
-                        autocorrect: false,
+                        onChanged: _keyEdited,
                         textInputAction: TextInputAction.next,
-                        onChanged: (_) => _keyEdited(),
+                        // The eye in between would close the keyboard.
+                        onSubmitted: _nameFocus.requestFocus,
                       ),
                     ),
                   )

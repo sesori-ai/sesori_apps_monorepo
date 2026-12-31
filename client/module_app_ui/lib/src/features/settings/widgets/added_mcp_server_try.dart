@@ -8,6 +8,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../../widgets/secret_input.dart";
 import "../../session_detail/widgets/transcript_motion.dart";
 
 /// Why the computer did not add the MCP server [name].
@@ -59,7 +60,98 @@ String addedMcpSignInFailureText({
   AddedMcpSignInPageNotOpened() => loc.mcpSignInBrowserFailed,
 };
 
-/// What is wrong, below the field it belongs to.
+/// Where the user types the key of an MCP server, marked as a secret.
+class const AddedMcpServerKeyField({
+  super.key,
+  required final Key inputKey,
+  required final SecretInputController controller,
+  required final FocusNode? focusNode,
+  required final String label,
+  required final bool enabled,
+  required final VoidCallback onChanged,
+  required final TextInputAction textInputAction,
+  required final VoidCallback? onSubmitted,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: PregoSpacing.sm,
+      children: [
+        Wrap(
+          spacing: PregoSpacing.md,
+          runSpacing: PregoSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ExcludeSemantics(
+              child: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary)),
+            ),
+            PregoTag(icon: TablerRegular.lock, label: loc.questionPageSecretPersistentTag, accent: null),
+          ],
+        ),
+        SecretInput(
+          key: inputKey,
+          controller: controller,
+          focusNode: focusNode,
+          label: label,
+          hint: loc.questionPageSecretKeyHint,
+          obscures: true,
+          multiline: false,
+          enabled: enabled,
+          isFlagged: false,
+          onChanged: onChanged,
+          textInputAction: textInputAction,
+          onSubmitted: onSubmitted,
+        ),
+        SecretHelperLine(textKey: const Key("mcp-server-key-helper"), text: loc.sesoriSetupKeyPrivacy),
+      ],
+    );
+  }
+}
+
+/// Opens or closes the [AddedMcpServerKeyField].
+class const AddedMcpServerKeyToggle({
+  super.key,
+  required final bool isWithKey,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    // The label alone is too low to tap well.
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: AnimatedSwitcher(
+            duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [...previous, ?current],
+            ),
+            child: PregoButtonsSolid(
+              key: Key(isWithKey ? "mcp-server-no-key" : "mcp-server-use-key"),
+              label: isWithKey ? context.loc.settingsMcpServersNoKey : context.loc.settingsMcpServersUseKey,
+              hierarchy: PregoButtonsSolidHierarchy.link,
+              size: PregoButtonsSolidSize.sm,
+              contentAtStart: true,
+              onPressed: onTap,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// What is wrong, below the field it belongs to, or what the server wants next.
 class const AddedMcpServerProblemText({
   super.key,
   required final Key textKey,
@@ -77,7 +169,7 @@ class const AddedMcpServerProblemText({
         text,
         key: textKey,
         style: context.prego.textTheme.textSm.regular.copyWith(
-          color: isError ? context.prego.colors.textErrorPrimary : context.prego.colors.textSecondary,
+          color: isError ? context.prego.colors.textErrorPrimary : context.prego.colors.textPrimary,
         ),
       ),
     ),

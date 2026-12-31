@@ -945,6 +945,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         inbox: getIt<InboxRepository>(),
         servers: getIt<AddedMcpServersRepository>(),
         signIns: getIt<AddedMcpSignInService>(),
+        profiles: getIt<SesoriProfileService>(),
         computer: computer,
         todoId: todoId,
       );

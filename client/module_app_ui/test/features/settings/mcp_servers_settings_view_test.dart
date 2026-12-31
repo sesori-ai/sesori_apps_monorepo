@@ -54,8 +54,8 @@ AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers, bool 
 const _address = Key("add-mcp-server-address");
 const _name = Key("add-mcp-server-name");
 const _key = Key("add-mcp-server-key");
-const _useKey = Key("add-mcp-server-use-key");
-const _noKey = Key("add-mcp-server-no-key");
+const _useKey = Key("mcp-server-use-key");
+const _noKey = Key("mcp-server-no-key");
 const _add = Key("add-mcp-server-add");
 const _cancel = Key("add-mcp-server-cancel");
 

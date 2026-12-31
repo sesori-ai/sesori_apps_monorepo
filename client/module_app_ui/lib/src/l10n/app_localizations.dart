@@ -10576,10 +10576,22 @@ abstract class AppLocalizations {
   /// **'The key is kept safely on your computer. Agents never see it.'**
   String get sesoriSetupKeyPrivacy;
 
+  /// On a setup request, after Allow, when the new MCP server refused without a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} wants you to sign in first. Nothing was added yet.'**
+  String sesoriSetupSignInFirst(String server);
+
+  /// On a request to change an MCP server, after Allow, when the server refused without a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} wants you to sign in first. Nothing was changed yet.'**
+  String sesoriSetupSignInFirstChange(String server);
+
   /// Above the buttons of a setup request for a server with a sign-in in the browser.
   ///
   /// In en, this message translates to:
-  /// **'Next, {server} opens in your browser. Your sign-in is kept safely on your computer. Agents never see it.'**
+  /// **'Next, {server} opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.'**
   String sesoriSetupBrowserNext(String server);
 
   /// Label of the note sent with either answer.
@@ -11965,13 +11977,13 @@ abstract class AppLocalizations {
   /// Note on the sheet that adds an MCP server without a key; the user may have to sign in in the browser.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work. If you sign in, your sign-in is kept safely on your computer. Agents never see it.'**
+  /// **'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyBrowser;
 
   /// Note above the button that adds an MCP server with a key.
   ///
   /// In en, this message translates to:
-  /// **'Agents send this server what they need for their work. The key is kept safely on your computer. Agents never see it.'**
+  /// **'Agents send this server what they need for their work.'**
   String get settingsMcpServersPrivacyKey;
 
   /// Button that tries the new MCP server and goes on to its sign-in when it needs one.
