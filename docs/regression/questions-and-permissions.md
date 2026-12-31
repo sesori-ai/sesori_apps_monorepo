@@ -54,7 +54,8 @@ reaches the backend so the turn continues.
 - A Claude Code approval shows what will really run, from the tool's own input:
   a command whole and first, then "Claude's description: …" in ordinary text; a
   file's path, for an edit with the old and new lines; for an MCP or any other
-  tool its name and every input value, with secrets only named. Without a
+  tool its name and every input value whole, and only the name of a field
+  that is called a secret, such as `password`. Without a
   readable input it says "Claude didn't say what it wants to run". A command
   Claude runs without its sandbox has "Runs outside Claude's sandbox." above it,
   and the needs-you card still starts with the command. A sub-agent's

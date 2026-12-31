@@ -72,6 +72,8 @@ abstract final class ClaudePermissionDescriptionMapper() {
     return "$name: ${text.replaceAll("\n", "\n  ")}";
   }
 
+  /// Hides only a field whose own name says it is a secret. Text is never cut:
+  /// it can be a command, and the user must see all of it.
   static Object? _masked({required String name, required Object? value}) {
     if (redactSecrets(text: "$name: x") != "$name: x") return "[REDACTED]";
     return switch (value) {
@@ -79,7 +81,6 @@ abstract final class ClaudePermissionDescriptionMapper() {
         for (final MapEntry(:key, :value) in map.entries) "$key": _masked(name: "$key", value: value),
       },
       final List<dynamic> list => [for (final item in list) _masked(name: "", value: item)],
-      final String text => redactSecrets(text: text),
       _ => value,
     };
   }
