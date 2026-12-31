@@ -15,6 +15,15 @@ import "log.dart";
 /// stderr and are colorized (yellow and red respectively) when writing to an
 /// interactive terminal.
 class Console._() {
+  /// Lets this isolate go on when nobody reads its output any more, because the
+  /// program that started the bridge died. Without it the first failed write is
+  /// an uncaught error, which ends the bridge before it cleans up. With it that
+  /// error only ends the printing. Each isolate has its own stdout and stderr.
+  static void keepRunningWhenOutputCloses() {
+    stdout.done.ignore();
+    stderr.done.ignore();
+  }
+
   /// Writes a user-facing message to stdout, followed by a newline.
   static void message(String text) => stdout.writeln(text);
 
