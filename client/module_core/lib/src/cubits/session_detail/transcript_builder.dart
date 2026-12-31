@@ -488,7 +488,7 @@ class const TranscriptBuilder() {
   /// parts block. Empty reasoning never reaches here; it is dropped as a step.
   bool _isHidden({required MessagePart part, required Map<String, String> streamingText}) => switch (part) {
     MessagePartText(:final text) => text.trim().isEmpty && !streamingText.containsKey(part.id),
-    MessagePartFile(:final attachment) => attachment == null,
+    MessagePartFile(:final attachment) => attachment is MessageAttachmentUnknown,
     MessagePartReasoning() ||
     MessagePartStepStart() ||
     MessagePartStepFinish() ||

@@ -330,7 +330,7 @@ void main() {
     });
 
     test("line breaks alone and a file without its data take no row", () {
-      const file = MessagePart.file(id: "f1", sessionID: "s", messageID: "m", attachment: null);
+      const file = MessagePart.file(id: "f1", sessionID: "s", messageID: "m");
       for (final part in [_text("breaks", text: "\n\n \n"), file]) {
         final transcript = _build([
           _assistant("m1", [part]),
