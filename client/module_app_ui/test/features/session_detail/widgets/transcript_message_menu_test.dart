@@ -125,6 +125,39 @@ void main() {
     expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
   });
 
+  testWidgets("a long-press on a message with a selection hides the selection's toolbar, not the selection", (
+    tester,
+  ) async {
+    await pumpMessage(tester, mode: PregoInteractionMode.touch);
+    await tester.longPress(find.text(_text));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Select text"));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+
+    await tester.longPress(find.text(_text));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+    expect(find.text("Copy selected text"), findsOneWidget);
+    expect(area(tester).selectedText, _text);
+
+    // Closed without a choice, a tap on the selection brings the toolbar back.
+    await tester.tapAt(const Offset(780, 580));
+    await tester.pumpAndSettle();
+    expect(find.text("Copy selected text"), findsNothing);
+    expect(area(tester).selectedText, _text);
+    await tester.tap(find.text(_text));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+
+    // Select text shows it again as well.
+    await tester.longPress(find.text(_text));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Select text"));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   Future<String> selectPart(WidgetTester tester) async {
     final start = tester.getTopLeft(find.text(_text)) + const Offset(1, 5);
     final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);

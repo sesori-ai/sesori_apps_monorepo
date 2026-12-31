@@ -97,10 +97,12 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   /// Keeps the selection while [keep] is on, though the area loses the focus,
   /// as it does to a menu opened on its text. Losing the focus otherwise
   /// clears it. The region never sees the loss, so its selection stays whole
-  /// and a shift-click afterwards extends it.
+  /// and a shift-click afterwards extends it. An open selection toolbar closes,
+  /// so it never covers that menu.
   void keepSelection({required bool keep}) {
     if (_outer case final outer?) return outer.keepSelection(keep: keep);
     _focusNode.keeps = keep;
+    if (keep) _selectionArea.currentState?.selectableRegion.hideToolbar(false);
   }
 
   /// Clears the selection, the outer area's in a nested area, as before the
