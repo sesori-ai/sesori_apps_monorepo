@@ -283,6 +283,13 @@ Map<String, dynamic> _$SesoriNoticeAgentStalledToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeFailure _$SesoriNoticeFailureFromJson(Map json) =>
+    SesoriNoticeFailure($type: json['kind'] as String?);
+
+Map<String, dynamic> _$SesoriNoticeFailureToJson(
+  SesoriNoticeFailure instance,
+) => <String, dynamic>{'kind': instance.$type};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

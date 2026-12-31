@@ -851,6 +851,9 @@ defaults and queued client sends coherent.
     answers are cards. A duty whose script keeps failing shows a card with the last lines of its output.
     In Sesori's home, an answers card for one page opens that page; for several pages, or one no longer
     listed, it shows the Inbox. Elsewhere it is plain.
+  - A notice about something that failed (`failure`) is the automation card in a failed step's red: the tag, with the
+    failed step's icon that a screen reader reads as "Failed", and the first paragraph; the rest stays in the text's
+    colour. So far only "Sesori's tools aren't connected …" is one. An app that predates the kind shows the plain row.
   - A harness move's notice (`harnessChanged`), in Sesori's chat and an agent's alike, is a "Moved to Codex" card
     with "Earlier conversation" and a chevron. A tap anywhere on it opens the conversation from before the move,
     read-only, in the chat's own project, on phone and desktop. A move notice without the detail (an agent's notice

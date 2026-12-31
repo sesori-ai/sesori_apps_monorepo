@@ -137,6 +137,7 @@ void main() {
       ];
       expect(told(), both);
       expect(notices.sent.map((sent) => sent.timing).toSet(), {SessionNoticeTiming.afterTurn});
+      expect(notices.sent.map((sent) => sent.notice.detail).toSet(), {const SesoriNotice.failure()});
 
       // The turn that answers the notice, and a new launch after it.
       turn(sessionId: "Juniper");

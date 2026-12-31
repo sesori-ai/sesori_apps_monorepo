@@ -1,5 +1,6 @@
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 
 import "../repositories/models/kept_notice.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -84,7 +85,7 @@ class MissingToolsService({
         timing: SessionNoticeTiming.afterTurn,
         // The harness may have connected while the notice waited.
         build: () => _isMissing(session: session)
-            ? SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null)
+            ? SessionNotice(summary: summary, guidance: guidance, reference: null, detail: const SesoriNotice.failure())
             : null,
         onSent: null,
       );
@@ -103,7 +104,7 @@ class MissingToolsService({
             "use its work list, file questions or message you. Your messages still reach it. Don't wait for a report: "
             "read its chat instead. The user sees a line about it in that chat. Don't change settings to fix it.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       ),
       secretId: null,
     );

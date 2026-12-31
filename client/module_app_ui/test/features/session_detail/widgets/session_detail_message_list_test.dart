@@ -19,6 +19,7 @@ import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_card.d
 import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_marker_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/invocation_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/sent_bubble_landing.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/sesori_failure_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/sesori_notice_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/side_chat_merged_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_jump_notifier.dart";
@@ -1983,6 +1984,31 @@ void main() {
       composerTakesKeyboard: false,
       child: child,
     );
+
+    testWidgets("a failure stands out from an automation card, and its icon says Failed", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "failure",
+              notice: const SesoriNotice.failure(),
+              parts: [text("failure", "Tools aren't connected.\n\nThe agent can't ask.\n\nSesori was told.")],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SystemMessageCard), findsNothing);
+      final red = tester.element(find.byType(SesoriFailureCard)).prego.colors.textErrorPrimary;
+      expect(tester.widget<Text>(find.text("Tools aren't connected.")).style?.color, red);
+      final icon = tester.widget<Icon>(find.byIcon(TablerSolid.alert_circle));
+      expect((icon.color, icon.semanticLabel), (red, "Failed"));
+      expect(find.text("Sesori Automation"), findsOneWidget);
+      expect(find.text("The agent can't ask."), findsOneWidget);
+      expect(find.text("Sesori was told."), findsOneWidget);
+    });
 
     testWidgets("Sesori's talk with its agents folds to one line that opens in place", (tester) async {
       await tester.pumpWidget(

@@ -84,6 +84,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeAgentStalled.fromJson(
             json
           );
+                case 'failure':
+          return SesoriNoticeFailure.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -1386,6 +1390,45 @@ as List<SesoriWorkItemRef>,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeFailure implements SesoriNotice {
+  const SesoriNoticeFailure({ String? $type}): $type = $type ?? 'failure';
+  factory SesoriNoticeFailure.fromJson(Map<String, dynamic> json) => _$SesoriNoticeFailureFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeFailureToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeFailure);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriNotice.failure()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 @JsonSerializable()
