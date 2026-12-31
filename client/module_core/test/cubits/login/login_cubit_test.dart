@@ -5,7 +5,14 @@ import "package:bloc_test/bloc_test.dart";
 import "package:http/http.dart" show ClientException;
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart"
-    show AuthLoginResult, OAuthFlowDenied, OAuthFlowExpired, OAuthFlowProvider, OAuthHandoff, SavedOAuthFlow;
+    show
+        AuthLoginResult,
+        EmailLoginMismatch,
+        OAuthFlowDenied,
+        OAuthFlowExpired,
+        OAuthFlowProvider,
+        OAuthHandoff,
+        SavedOAuthFlow;
 import "package:sesori_dart_core/src/cubits/login/login_cubit.dart";
 import "package:sesori_dart_core/src/cubits/login/login_failed_reason.dart";
 import "package:sesori_dart_core/src/cubits/login/login_handoff.dart";
@@ -673,7 +680,7 @@ void main() {
       );
 
       blocTest<LoginCubit, LoginState>(
-        "loginWithEmail emits failed state on 401 error",
+        "loginWithEmail says when the email and password don't match",
         build: buildCubit,
         act: (cubit) async {
           when(
@@ -681,7 +688,7 @@ void main() {
               email: any(named: "email"),
               password: any(named: "password"),
             ),
-          ).thenThrow(Exception("Invalid email or password"));
+          ).thenThrow(const EmailLoginMismatch());
           await cubit.loginWithEmail(
             email: "test@example.com",
             password: "wrongpassword",
@@ -689,8 +696,14 @@ void main() {
         },
         expect: () => [
           isA<LoginAuthenticating>(),
-          isA<LoginFailed>(),
+          isA<LoginFailed>().having((state) => state.reason, "reason", LoginFailedReason.emailPasswordMismatch),
         ],
+        verify: (_) => verify(
+          () => mockInstallationAnalyticsService.loginAttemptFailed(
+            provider: AuthProvider.email,
+            cause: LoginAttemptFailureCause.authentication,
+          ),
+        ).called(1),
       );
 
       blocTest<LoginCubit, LoginState>(

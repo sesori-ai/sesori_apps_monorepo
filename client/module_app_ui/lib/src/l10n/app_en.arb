@@ -2250,6 +2250,7 @@
   "signIn": "Sign in",
   "loginAuthenticationFailedTitle": "Sign-in failed",
   "loginError": "Please try again.",
+  "loginEmailPasswordMismatch": "That email and password don't match.",
   "loginServerUnreachable": "Couldn't reach Sesori. Check your connection and try again.",
   "loginAuthenticating": "Signing in...",
   "loginPolling": "Confirm the sign-in in your browser to continue.",

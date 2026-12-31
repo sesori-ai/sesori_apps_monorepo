@@ -11,6 +11,7 @@ import "package:sesori_auth/src/key_directory_service.dart";
 import "package:sesori_auth/src/models/auth_login_result.dart";
 import "package:sesori_auth/src/models/auth_secret_key.dart";
 import "package:sesori_auth/src/models/auth_state.dart";
+import "package:sesori_auth/src/models/email_login_errors.dart";
 import "package:sesori_auth/src/models/oauth_flow_errors.dart";
 import "package:sesori_auth/src/models/oauth_handoff.dart";
 import "package:sesori_auth/src/models/saved_oauth_flow.dart";
@@ -784,6 +785,23 @@ void main() {
       expect(authManager.currentState, const AuthState.unauthenticated());
       verifyNever(() => mockTokenStorage.saveUser(any()));
     });
+
+    for (final (status, matcher) in [(401, isA<EmailLoginMismatch>()), (500, isA<StateError>())]) {
+      test("an email sign-in answered with $status fails as its own kind", () async {
+        when(
+          () => mockHttpClient.post(
+            Uri.parse("$authBaseUrl/auth/email"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer((_) async => http.Response("{}", status));
+
+        await expectLater(
+          authManager.loginWithEmail(email: "test@example.com", password: "password"),
+          throwsA(matcher),
+        );
+      });
+    }
 
     for (final (name, signIn) in <(String, Future<void> Function())>[
       ("browser", () => authManager.startOAuthFlow(provider: AuthProvider.google)),

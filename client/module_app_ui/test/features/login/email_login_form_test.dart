@@ -157,6 +157,14 @@ void main() {
     expect(find.text("Please try again."), findsOneWidget);
   });
 
+  testWidgets("says when the email and password don't match", (tester) async {
+    _stubState(cubit, const LoginState.failed(reason: LoginFailedReason.emailPasswordMismatch));
+    await pumpForm(tester);
+
+    expect(find.text("Sign-in failed"), findsOneWidget);
+    expect(find.text("That email and password don't match."), findsOneWidget);
+  });
+
   testWidgets("disables the fields while authenticating", (tester) async {
     _stubState(cubit, const LoginState.authenticating());
     await pumpForm(tester);

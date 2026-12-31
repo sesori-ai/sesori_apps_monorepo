@@ -4876,6 +4876,12 @@ abstract class AppLocalizations {
   /// **'Please try again.'**
   String get loginError;
 
+  /// No description provided for @loginEmailPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'That email and password don\'t match.'**
+  String get loginEmailPasswordMismatch;
+
   /// No description provided for @loginServerUnreachable.
   ///
   /// In en, this message translates to:
