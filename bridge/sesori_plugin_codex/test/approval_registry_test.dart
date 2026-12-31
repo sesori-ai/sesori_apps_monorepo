@@ -564,7 +564,7 @@ void main() {
       );
       expect(
         await ask(permissions: const {"network": null, "fileSystem": null}, reason: null),
-        "Codex didn't say which access it wants\n\n$lasts",
+        "Codex didn't say which access it wants",
       );
     });
 

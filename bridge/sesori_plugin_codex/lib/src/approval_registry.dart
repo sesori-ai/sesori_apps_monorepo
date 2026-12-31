@@ -636,11 +636,12 @@ class ApprovalRegistry({
       ].join("\n\n");
     }
     if (entry.method == _permissionsRequestMethod) {
+      final access = _requestedAccess(requested: entry.params["permissions"]);
       return [
-        _requestedAccess(requested: entry.params["permissions"]),
+        access ?? "Codex didn't say which access it wants",
         if (reason != null && reason.trim().isNotEmpty) markdownWords(text: reason),
         // Matches the scopes that _permissionResponse answers with.
-        "This lasts until Codex finishes its answer. Always approve keeps it for this chat.",
+        if (access != null) "This lasts until Codex finishes its answer. Always approve keeps it for this chat.",
       ].join("\n\n");
     }
     final command = entry.params["command"];
@@ -681,8 +682,9 @@ class ApprovalRegistry({
   }
 
   /// What an access request asks for: a sentence, then every folder and file as
-  /// a code block. An entry without a wording is shown as Codex sent it.
-  static String _requestedAccess({required Object? requested}) {
+  /// a code block. An entry without a wording is shown as Codex sent it. Null when it
+  /// asks for nothing.
+  static String? _requestedAccess({required Object? requested}) {
     final (:network, :fileSystem) = switch (requested) {
       final Map<String, dynamic> profile => (network: profile["network"], fileSystem: profile["fileSystem"]),
       _ => (network: null, fileSystem: null),
@@ -724,7 +726,7 @@ class ApprovalRegistry({
       if (write.isNotEmpty) "to write in ${places(paths: write)}",
       if (other.isNotEmpty) "more access",
     ];
-    if (wishes.isEmpty) return "Codex didn't say which access it wants";
+    if (wishes.isEmpty) return null;
     final last = wishes.removeLast();
     return [
       "Codex wants ${wishes.isEmpty ? last : "${wishes.join(", ")} and $last"}",
