@@ -2,7 +2,6 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/rendering.dart";
-import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -14,6 +13,8 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
+
+import "../../helpers/app_font.dart";
 
 class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit {
   this {
@@ -579,14 +580,7 @@ void main() {
   });
 
   group("in the app's font", () {
-    setUpAll(() async {
-      // The test font's letters are far wider than the app's.
-      final font = FontLoader(PregoTextTheme.fontFamily);
-      for (final weight in ["Regular", "Medium", "Bold"]) {
-        font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
-      }
-      await font.load();
-    });
+    setUpAll(loadAppFont);
 
     testWidgets("at the largest text on a small phone the confirm sheet cuts no word", (tester) async {
       tester.view.physicalSize = const Size(320, 568) * tester.view.devicePixelRatio;
