@@ -2186,7 +2186,7 @@ class _PromptInputState() extends State<PromptInput> {
               top: PregoSpacing.sm,
               bottom: PregoSpacing.sm,
               end: PregoSpacing.sm,
-              child: restingActions,
+              child: Align(widthFactor: 1, child: restingActions),
             ),
         ],
       ),
