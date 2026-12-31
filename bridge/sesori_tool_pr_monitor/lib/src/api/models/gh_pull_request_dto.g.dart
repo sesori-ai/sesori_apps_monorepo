@@ -58,6 +58,17 @@ const _$GhMergeableStateDtoEnumMap = {
   GhMergeableStateDto.unknown: 'UNKNOWN',
 };
 
+_GhPullRequestChecksDto _$GhPullRequestChecksDtoFromJson(Map json) => _GhPullRequestChecksDto(
+  mergeable: $enumDecode(
+    _$GhMergeableStateDtoEnumMap,
+    json['mergeable'],
+    unknownValue: GhMergeableStateDto.unknown,
+  ),
+  commits: GhCommitConnectionDto.fromJson(
+    Map<String, dynamic>.from(json['commits'] as Map),
+  ),
+);
+
 _GhRepositoryDto _$GhRepositoryDtoFromJson(Map json) => _GhRepositoryDto(
   defaultBranchRef: json['defaultBranchRef'] == null
       ? null

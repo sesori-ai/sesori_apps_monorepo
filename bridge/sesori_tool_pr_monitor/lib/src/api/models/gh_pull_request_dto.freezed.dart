@@ -362,6 +362,163 @@ $GhLabelConnectionDtoCopyWith<$Res> get labels {
 
 
 /// @nodoc
+mixin _$GhPullRequestChecksDto {
+
+@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto get mergeable; GhCommitConnectionDto get commits;
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhPullRequestChecksDtoCopyWith<GhPullRequestChecksDto> get copyWith => _$GhPullRequestChecksDtoCopyWithImpl<GhPullRequestChecksDto>(this as GhPullRequestChecksDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhPullRequestChecksDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhPullRequestChecksDto&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.commits, _this.commits) || other.commits == _this.commits));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhPullRequestChecksDto;
+  return Object.hash(runtimeType,_this.mergeable,_this.commits);
+}
+
+@override
+String toString() {
+  final _this = this as GhPullRequestChecksDto;
+  return 'GhPullRequestChecksDto(mergeable: ${_this.mergeable}, commits: ${_this.commits})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhPullRequestChecksDtoCopyWith<$Res>  {
+  factory $GhPullRequestChecksDtoCopyWith(GhPullRequestChecksDto value, $Res Function(GhPullRequestChecksDto) _then) = _$GhPullRequestChecksDtoCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, GhCommitConnectionDto commits
+});
+
+
+$GhCommitConnectionDtoCopyWith<$Res> get commits;
+
+}
+/// @nodoc
+class _$GhPullRequestChecksDtoCopyWithImpl<$Res>
+    implements $GhPullRequestChecksDtoCopyWith<$Res> {
+  _$GhPullRequestChecksDtoCopyWithImpl(this._self, this._then);
+
+  final GhPullRequestChecksDto _self;
+  final $Res Function(GhPullRequestChecksDto) _then;
+
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? mergeable = null,Object? commits = null,}) {
+  return _then(GhPullRequestChecksDto(
+mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
+as GhMergeableStateDto,commits: null == commits ? _self.commits : commits // ignore: cast_nullable_to_non_nullable
+as GhCommitConnectionDto,
+  ));
+}
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhCommitConnectionDtoCopyWith<$Res> get commits {
+  
+  return $GhCommitConnectionDtoCopyWith<$Res>(_self.commits, (value) {
+    return _then(_self.copyWith(commits: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhPullRequestChecksDto implements GhPullRequestChecksDto {
+  const _GhPullRequestChecksDto({@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required this.mergeable, required this.commits});
+  factory _GhPullRequestChecksDto.fromJson(Map<String, dynamic> json) => _$GhPullRequestChecksDtoFromJson(json);
+
+@override@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) final  GhMergeableStateDto mergeable;
+@override final  GhCommitConnectionDto commits;
+
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhPullRequestChecksDtoCopyWith<_GhPullRequestChecksDto> get copyWith => __$GhPullRequestChecksDtoCopyWithImpl<_GhPullRequestChecksDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhPullRequestChecksDto&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.commits, commits) || other.commits == commits));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,mergeable,commits);
+}
+
+@override
+String toString() {
+    return 'GhPullRequestChecksDto(mergeable: $mergeable, commits: $commits)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhPullRequestChecksDtoCopyWith<$Res> implements $GhPullRequestChecksDtoCopyWith<$Res> {
+  factory _$GhPullRequestChecksDtoCopyWith(_GhPullRequestChecksDto value, $Res Function(_GhPullRequestChecksDto) _then) = __$GhPullRequestChecksDtoCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, GhCommitConnectionDto commits
+});
+
+
+@override $GhCommitConnectionDtoCopyWith<$Res> get commits;
+
+}
+/// @nodoc
+class __$GhPullRequestChecksDtoCopyWithImpl<$Res>
+    implements _$GhPullRequestChecksDtoCopyWith<$Res> {
+  __$GhPullRequestChecksDtoCopyWithImpl(this._self, this._then);
+
+  final _GhPullRequestChecksDto _self;
+  final $Res Function(_GhPullRequestChecksDto) _then;
+
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? mergeable = null,Object? commits = null,}) {
+  return _then(_GhPullRequestChecksDto(
+mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
+as GhMergeableStateDto,commits: null == commits ? _self.commits : commits // ignore: cast_nullable_to_non_nullable
+as GhCommitConnectionDto,
+  ));
+}
+
+/// Create a copy of GhPullRequestChecksDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhCommitConnectionDtoCopyWith<$Res> get commits {
+  
+  return $GhCommitConnectionDtoCopyWith<$Res>(_self.commits, (value) {
+    return _then(_self.copyWith(commits: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$GhRepositoryDto {
 
  GhRefDto? get defaultBranchRef;

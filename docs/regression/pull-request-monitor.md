@@ -42,7 +42,11 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   report counts every existing comment as new.
 - A 30-second tick polls each watched PR whose last poll is at least 60 seconds old, one PR at a time through that
   PR's queue, skipping a PR whose operation is still running. Each `gh` call has a 60-second limit; a timeout is an
-  ordinary poll failure. One poll serves every watcher of the PR, and each watcher keeps its own baseline (comment,
+  ordinary poll failure. Before the polls, one cheap request looks at up to 20 of the due PRs together (1 GraphQL point,
+  where a full read costs 3 per PR). A PR where only the checks or mergeability differ from its last look is polled from
+  its last full read with those two replaced; any other difference, a tool call on the PR meanwhile, or a last full read
+  30 minutes old reads it in full. A PR missing from the answer or answered with errors, and one whose last poll
+  failed, is read alone; when the whole request fails, that is one failed poll of each of its PRs. One poll serves every watcher of the PR, and each watcher keeps its own baseline (comment,
   review and thread ids with their signatures, CI, state and mergeability, never comment bodies), so a watcher the
   snapshot already covers gets nothing.
 - Activity (a state or head change, a definite mergeable change, a review change, new or changed threads, new
@@ -386,6 +390,8 @@ profiles with a card open, and reconnect with the PRs tab open. Use only scratch
 
 ## Known Limitations
 
+- An edited review-thread comment, or a change past the first 100 reviews, threads or labels that leaves the PR's
+  `updatedAt` as it was, shows up at the next full read, at most 30 minutes later.
 - Codex's 30-minute review window starts at the head commit's committed date, not its push: a commit pushed long
   after it was made gets a shorter Codex hold, or none.
 - Codex's summary is found among the latest 100 issue comments by creation time. On a PR with 100 or more comments

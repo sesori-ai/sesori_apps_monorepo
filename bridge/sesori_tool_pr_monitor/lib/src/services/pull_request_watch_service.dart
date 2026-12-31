@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
+import "package:collection/collection.dart";
 import "package:sesori_shared/sesori_shared.dart"
     show
         PullRequestMergeFailureReason,
@@ -165,6 +166,7 @@ class PullRequestWatchService({
                 requiredReviewers,
               ],
             ),
+            probe: null,
           );
         } on Exception catch (error) {
           return PullRequestFetchFailed(error: error);
@@ -485,6 +487,7 @@ class PullRequestWatchService({
             ignoredChecks: _config.ignoredChecks,
             polledAt: _clock.now(),
             requiredReviewers: _requiredReviewers(runtime: runtime),
+            probe: null,
           );
         } on Exception catch (error) {
           return switch (runtime.snapshot) {
@@ -575,6 +578,7 @@ class PullRequestWatchService({
       ignoredChecks: _config.ignoredChecks,
       requiredReviewers: const [],
       polledAt: _clock.now(),
+      probe: null,
     );
     if (_readiness.stackedBlocker(snapshot: snapshot) case final blocker?) {
       return PullRequestReadyHeldByStackedBase(blocker: blocker);
@@ -782,7 +786,7 @@ class PullRequestWatchService({
             )) {
           _announce(sessionIds: {sessionId});
         }
-        if (approval.attempt != null) await _poll(runtime: runtime);
+        if (approval.attempt != null) await _poll(runtime: runtime, probes: null);
         return failure ?? const PullRequestUserAutoMergeApplied();
       },
     );
@@ -890,6 +894,7 @@ class PullRequestWatchService({
             watch.stored.requiredReviewers,
         ],
       ),
+      probe: null,
     ),
   );
 
@@ -898,25 +903,46 @@ class PullRequestWatchService({
       _actions.reply(target: target, threadId: threadId, body: body, tokenCommand: _config.replyTokenCommand);
 
   /// Polls each watched PR whose last poll is [pollInterval] old, one at a
-  /// time, and sends the reports and reminders that are due. A PR whose
-  /// previous operation still runs waits for the next call, and one no
-  /// session the host serves watches waits until one does.
+  /// time, and sends the reports and reminders that are due. One cheap request
+  /// first looks at a batch of them, so only a PR where something moved is
+  /// read in full. A PR whose previous operation still runs waits for the next
+  /// call, and one no session the host serves watches waits until one does.
   Future<void> pollDue() async {
     if (!_runtimes.values.any((runtime) => _served(runtime: runtime))) return;
     await _dropInactiveWatches();
     final now = _clock.now();
-    for (final runtime in [..._runtimes.values]) {
-      final lastPolledAt = runtime.lastPolledAt;
-      if (!_served(runtime: runtime) ||
-          runtime.pendingOperations > 0 ||
-          (lastPolledAt != null && now.difference(lastPolledAt) < pollInterval)) {
-        continue;
+    final due = [
+      for (final runtime in _runtimes.values)
+        if (_due(runtime: runtime, now: now)) runtime,
+    ];
+    for (final batch in due.slices(PullRequestSnapshotRepository.probeBatchSize)) {
+      // A PR whose last poll failed is read alone, so one that breaks the
+      // batch can't keep failing the others.
+      final targets = [
+        for (final runtime in batch)
+          if (runtime.consecutiveFailures == 0) runtime.target,
+      ];
+      final probed = [for (final runtime in batch) (runtime: runtime, snapshot: runtime.snapshot)];
+      final probes = targets.isEmpty ? null : _snapshots.fetchProbes(targets: targets);
+      // Each poll of the batch awaits it and handles its failure.
+      probes?.ignore();
+      for (final (:runtime, :snapshot) in probed) {
+        if (!_due(runtime: runtime, now: now)) continue;
+        // A tool call changed the PR since the probe, which may be older.
+        final usesProbe = runtime.consecutiveFailures == 0 && identical(runtime.snapshot, snapshot);
+        await _run(
+          runtime: runtime,
+          operation: () => _poll(runtime: runtime, probes: usesProbe ? probes : null),
+        );
       }
-      await _run(
-        runtime: runtime,
-        operation: () => _poll(runtime: runtime),
-      );
     }
+  }
+
+  bool _due({required _PullRequestRuntime runtime, required DateTime now}) {
+    final lastPolledAt = runtime.lastPolledAt;
+    return _served(runtime: runtime) &&
+        runtime.pendingOperations == 0 &&
+        (lastPolledAt == null || now.difference(lastPolledAt) >= pollInterval);
   }
 
   // Per PR, not per watch: a PR's reports advance together, so a session the
@@ -938,7 +964,12 @@ class PullRequestWatchService({
     }
   }
 
-  Future<void> _poll({required _PullRequestRuntime runtime}) async {
+  /// [probes] may hold the PR's probe; without one it is read in full. A
+  /// failed [probes] is a failed poll.
+  Future<void> _poll({
+    required _PullRequestRuntime runtime,
+    required Future<Map<String, PullRequestProbe>>? probes,
+  }) async {
     if (runtime.watches.isEmpty) return;
     runtime.lastPolledAt = _clock.now();
     final PullRequestSnapshot snapshot;
@@ -950,6 +981,7 @@ class PullRequestWatchService({
         ignoredChecks: _config.ignoredChecks,
         polledAt: _clock.now(),
         requiredReviewers: _requiredReviewers(runtime: runtime),
+        probe: (await probes)?[runtime.target.registryKey],
       );
     } on GhCliNotFoundException catch (error) {
       await _stopAll(
@@ -1013,6 +1045,7 @@ class PullRequestWatchService({
     ignoredChecks: _config.ignoredChecks,
     polledAt: _clock.now(),
     requiredReviewers: _requiredReviewers(runtime: runtime),
+    probe: null,
   );
 
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
@@ -1666,6 +1699,7 @@ class PullRequestWatchService({
     final key = runtime.target.registryKey;
     if (runtime.watches.isEmpty && runtime.pendingOperations == 0 && identical(_runtimes[key], runtime)) {
       _runtimes.remove(key);
+      _snapshots.forget(target: runtime.target);
     }
   }
 }

@@ -101,6 +101,21 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
   factory fromJson(Map<String, dynamic> json) => _$GhPullRequestDtoFromJson(json);
 }
 
+/// The part of a [GhPullRequestDto] that changes without the rest changing.
+@Freezed(fromJson: true, toJson: false)
+sealed class GhPullRequestChecksDto with _$GhPullRequestChecksDto {
+  const factory({
+    @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required GhMergeableStateDto mergeable,
+    required GhCommitConnectionDto commits,
+  }) = _GhPullRequestChecksDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhPullRequestChecksDtoFromJson(json);
+}
+
+/// A cheap look at a pull request: its [checks], and in [rest] the JSON of
+/// what else the look asked for, only ever compared with an earlier one.
+typedef GhPullRequestProbe = ({GhPullRequestChecksDto checks, String rest});
+
 @Freezed(fromJson: true, toJson: false)
 sealed class GhRepositoryDto with _$GhRepositoryDto {
   /// [defaultBranchRef] is null only in an empty repository.

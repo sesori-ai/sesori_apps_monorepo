@@ -654,6 +654,73 @@ void main() {
     expect(changes.last, {"s1"});
   });
 
+  group("probing before a poll", () {
+    PullRequestTarget pr({required int number}) => PullRequestTarget(owner: "sesori", repo: "example", number: number);
+
+    Future<void> watchMany({required int count}) async {
+      h.snapshots.enqueue(emptySnapshot);
+      for (var number = 1; number <= count; number++) {
+        await h.service.watch(
+          sessionId: "s1",
+          target: pr(number: number),
+          requested: false,
+          requiredReviewers: null,
+        );
+      }
+      h.snapshots
+        ..fetches.clear()
+        ..fetchedWithProbe.clear();
+    }
+
+    test("asks for 20 PRs at a time and polls each", () async {
+      await watchMany(count: 45);
+
+      await h.poll();
+
+      expect([for (final batch in h.snapshots.probed) batch.length], [20, 20, 5]);
+      expect(h.snapshots.fetches, hasLength(45));
+      expect(h.snapshots.fetchedWithProbe, everyElement(isTrue));
+    });
+
+    test("a failed probe is one failed poll of each PR, which the next poll reads alone", () async {
+      await watchMany(count: 2);
+      h.snapshots.onProbe = () async => throw const GhCliUnauthenticatedException(detail: "signed out");
+
+      await h.poll();
+      expect(h.snapshots.fetches, isEmpty);
+
+      await h.poll();
+      expect(h.snapshots.probed, hasLength(1));
+      expect(h.snapshots.fetchedWithProbe, [false, false]);
+
+      h.snapshots.onProbe = null;
+      await h.poll();
+      expect(h.snapshots.probed, hasLength(2));
+      expect(h.host.sent, isEmpty);
+    });
+
+    test("a PR a tool call changed during the probe is not polled with it", () async {
+      await watchMany(count: 2);
+      h.snapshots.onProbe = () async {
+        await h.service.setReady(sessionId: "s1", target: pr(number: 2), ready: false);
+        h.snapshots.fetchedWithProbe.clear();
+      };
+
+      await h.poll();
+
+      expect(h.snapshots.fetchedWithProbe, [true, false]);
+    });
+
+    test("an ended watch drops what is kept of its PR", () async {
+      await watchMany(count: 1);
+
+      await h.service.unwatch(sessionId: "s1", target: pr(number: 1));
+      await pumpEventQueue();
+
+      expect(h.snapshots.forgotten, [pr(number: 1)]);
+    });
+  });
+
   group("readiness and auto-merge", () {
     final passing = emptySnapshot.copyWith(
       checks: [check(name: "build", outcome: PullRequestCheckOutcome.success)],
