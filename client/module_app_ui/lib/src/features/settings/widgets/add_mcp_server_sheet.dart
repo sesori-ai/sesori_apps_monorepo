@@ -13,8 +13,7 @@ import "../../session_detail/widgets/transcript_motion.dart";
 import "added_mcp_server_try.dart";
 import "settings_section.dart";
 
-/// The part of the sheet a problem belongs to, which shows it below, or above
-/// when it is no mistake but what the server wants.
+/// The part of the sheet a problem belongs to, which shows it below.
 enum _Part() {
   address,
   key,
@@ -72,6 +71,10 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   bool _pressMeansTry = false;
   _Problem? _problem;
 
+  /// Why the server's answer opened the key field, above it. It stays while the
+  /// user answers it, so that nothing moves.
+  String? _keyReason;
+
   @override
   void initState() {
     super.initState();
@@ -116,18 +119,19 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     );
   }
 
-  /// Shows [problem] at its part.
+  /// Shows [problem] below its part, or as the reason for the key field.
   void _show({required _Problem problem}) {
     setState(() {
-      _problem = problem;
+      _problem = problem.isError ? problem : null;
+      if (!problem.isError) _keyReason = problem.text;
       if (problem.part == _Part.key && _keyUse == _KeyUse.none) _keyUse = _KeyUse.asked;
     });
     unawaited(revealGrown(context: context, target: _parts[problem.part], showsEnd: problem.isError));
   }
 
-  /// An edit answers the mistake shown. What the server wants still holds.
+  /// An edit answers the problem shown.
   void _edited() {
-    if (_problem case (part: _, text: _, isError: true)) setState(() => _problem = null);
+    if (_problem != null) setState(() => _problem = null);
   }
 
   /// The scheme, host and port of the address, or what stands there instead.
@@ -158,7 +162,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     if (_keyUse == _KeyUse.asked) {
       setState(() {
         _keyUse = _KeyUse.none;
-        _problem = null;
+        _keyReason = null;
       });
     }
     if (!_isNameTyped) _name.text = Uri.tryParse(_address.text.trim())?.host ?? "";
@@ -170,6 +174,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     setState(() {
       _keyUse = _keyUse == _KeyUse.none ? _KeyUse.chosen : _KeyUse.none;
       _problem = null;
+      _keyReason = null;
     });
   }
 
@@ -211,28 +216,23 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       key: _parts[part],
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _problemOn(part: part, isError: false),
         ?child,
-        _problemOn(part: part, isError: true),
+        AnimatedBanner(
+          banner: switch (_problem) {
+            (part: final shown, :final text, isError: _) when shown == part => Padding(
+              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
+              child: AddedMcpServerProblemText(
+                textKey: Key("add-mcp-server-problem-${part.name}"),
+                text: text,
+                isError: true,
+              ),
+            ),
+            _ => null,
+          },
+        ),
       ],
     );
   }
-
-  Widget _problemOn({required _Part part, required bool isError}) => AnimatedBanner(
-    banner: switch (_problem) {
-      (part: final shown, :final text, isError: final isMistake) when shown == part && isMistake == isError => Padding(
-        padding: isError
-            ? const EdgeInsetsDirectional.only(top: PregoSpacing.md)
-            : const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-        child: AddedMcpServerProblemText(
-          textKey: Key("add-mcp-server-problem-${part.name}"),
-          text: text,
-          isError: isError,
-        ),
-      ),
-      _ => null,
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -280,16 +280,34 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                     child: _part(
                       part: _Part.key,
-                      child: AddedMcpServerKeyField(
-                        inputKey: const Key("add-mcp-server-key"),
-                        controller: _key,
-                        focusNode: _keyFocus,
-                        label: loc.settingsMcpServersKey,
-                        enabled: !isTrying,
-                        onChanged: _keyEdited,
-                        textInputAction: TextInputAction.next,
-                        // The eye in between would close the keyboard.
-                        onSubmitted: _nameFocus.requestFocus,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AnimatedBanner(
+                            banner: switch (_keyReason) {
+                              final reason? => Padding(
+                                padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+                                child: AddedMcpServerProblemText(
+                                  textKey: const Key("add-mcp-server-key-reason"),
+                                  text: reason,
+                                  isError: false,
+                                ),
+                              ),
+                              null => null,
+                            },
+                          ),
+                          AddedMcpServerKeyField(
+                            inputKey: const Key("add-mcp-server-key"),
+                            controller: _key,
+                            focusNode: _keyFocus,
+                            label: loc.settingsMcpServersKey,
+                            enabled: !isTrying,
+                            onChanged: _keyEdited,
+                            textInputAction: TextInputAction.next,
+                            // The eye in between would close the keyboard.
+                            onSubmitted: _nameFocus.requestFocus,
+                          ),
+                        ],
                       ),
                     ),
                   )

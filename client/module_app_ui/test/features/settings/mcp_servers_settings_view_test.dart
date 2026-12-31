@@ -557,9 +557,11 @@ void main() {
         await tester.pump();
         addStates.add(AddMcpServerEditing(failure: failure));
         await tester.pumpAndSettle();
-        final shown = find.byWidgetPredicate(
+        final mistake = find.byWidgetPredicate(
           (widget) => widget is Text && "${widget.key}".contains("add-mcp-server-problem-"),
         );
+        // A server that wants a key gives a reason, which then stays.
+        final shown = mistake.evaluate().isEmpty ? find.byKey(const Key("add-mcp-server-key-reason")) : mistake;
         sentences.putIfAbsent(tester.widget<Text>(shown).data ?? "", () => {}).add(problem);
         expect(find.descendant(of: find.byKey(_address), matching: find.textContaining("example")), findsOneWidget);
       }
@@ -611,7 +613,7 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key("add-mcp-server-key-reason")).hitTestable(), findsOneWidget);
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);
@@ -683,10 +685,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Open the sign-in page again"), findsNothing);
-    final reason = find.byKey(const Key("add-mcp-server-problem-key"));
+    final reason = find.byKey(const Key("add-mcp-server-key-reason"));
     expect(tester.getBottomLeft(reason).dy, lessThan(tester.getTopLeft(find.byKey(_key)).dy));
+    // An empty key is never sent, and the tap says why.
+    clearInteractions(adding);
+    for (final empty in ["", "  "]) {
+      await tester.enterText(find.byKey(_key), empty);
+      await tapVisible(tester, key: _add);
+      await tester.pumpAndSettle();
+      expect(find.text("Enter the key.").hitTestable(), findsOneWidget);
+    }
+    verifyNever(
+      () => adding.add(
+        name: any(named: "name"),
+        address: any(named: "address"),
+        key: any(named: "key"),
+        canSignInInBrowser: any(named: "canSignInInBrowser"),
+      ),
+    );
     await tester.enterText(find.byKey(_key), "made-up");
     await tester.pumpAndSettle();
+    expect(find.text("Enter the key."), findsNothing);
     expect(reason, findsOneWidget, reason: "typing the key moves nothing");
 
     // Another address may be another server, which is asked again.

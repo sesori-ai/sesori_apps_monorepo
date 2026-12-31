@@ -40,6 +40,16 @@ void main() {
     );
   });
 
+  for (final (icon, end) in [(null, PregoSpacing.xs), (TablerRegular.lock, PregoSpacing.sm)]) {
+    testWidgets("a label ${icon == null ? "alone" : "after a glyph"} has $end px at its end", (tester) async {
+      await tester.pumpWidget(_harness(PregoTag(icon: icon, label: "Kept", accent: null)));
+      final tag = tester.getRect(find.byType(PregoTag));
+      expect(tag.right - tester.getRect(find.text("Kept")).right, end);
+      final first = icon == null ? find.text("Kept") : find.byIcon(icon);
+      expect(tester.getRect(first).left - tag.left, PregoSpacing.xs);
+    });
+  }
+
   for (final (scale, lines) in [(1.0, 1), (1.3, 1), (2.0, 2)]) {
     testWidgets("a label too wide for its space takes $lines line(s) at $scale times the text size", (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;

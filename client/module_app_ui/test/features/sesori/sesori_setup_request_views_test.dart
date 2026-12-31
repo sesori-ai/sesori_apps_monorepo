@@ -824,6 +824,46 @@ void main() {
       neverSignedIn();
     });
 
+    testWidgets("Allow with an empty key says what is missing and sends nothing", (tester) async {
+      await open(
+        tester,
+        todo: _setup(
+          connection: _web(address: web, needsKey: false),
+        ),
+      );
+      await allow(tester);
+      expect(allowed(), 1);
+      Future<void> saysSo() async {
+        for (final empty in ["", "  "]) {
+          await tester.enterText(keyField, empty);
+          await allow(tester);
+          expect(tester.widget<Text>(problem).data, "Enter the key.");
+          expect(problem.hitTestable(), findsOneWidget, reason: "in sight");
+        }
+        verifyNever(
+          () => inbox.allowSetup(
+            computer: _computer,
+            todoId: any(named: "todoId"),
+            note: any(named: "note"),
+            key: any(named: "key"),
+            attemptId: any(named: "attemptId"),
+          ),
+        );
+      }
+
+      // The user chose the key, then the browser can't be used.
+      await tap(tester, useKey);
+      await tester.pumpAndSettle();
+      await saysSo();
+      neverSignedIn();
+      await tap(tester, noKey);
+      await tester.pumpAndSettle();
+      await allow(tester);
+      expect(reason, findsOneWidget);
+      await saysSo();
+      expect(reason, findsOneWidget);
+    });
+
     testWidgets("a request that names the browser takes a key once the browser can't", (tester) async {
       await open(
         tester,
