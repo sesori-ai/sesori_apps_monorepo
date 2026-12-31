@@ -352,6 +352,71 @@ void main() {
     );
   });
 
+  for (final leaves in [false, true]) {
+    testWidgets("the prompt pinned above a window opens its part${leaves ? ", unless the reader left" : ""}", (
+      tester,
+    ) async {
+      final pinned = Completer<SessionMessageWindowResult>();
+      final page = _window(from: 6, to: 14);
+      when(
+        () => repository.getMessageWindow(
+          sessionId: "session-1",
+          position: any(named: "position"),
+          limit: any(named: "limit"),
+        ),
+      ).thenAnswer((_) => Completer<SessionMessageWindowResult>().future);
+      onWindow(
+        const SessionMessageWindowPosition.around(seq: 100),
+        SessionMessageWindowAvailable(
+          messages: page.messages.skip(1).toList(),
+          olderCursor: 61,
+          newerCursor: page.newerCursor,
+          userMessagesBefore: 7,
+          promptBefore: const SessionPromptBefore.prompt(
+            messageId: "u6",
+            seq: 60,
+            number: 7,
+            createdAt: null,
+            preview: "Prompt 6",
+            invocation: null,
+          ),
+        ),
+      );
+      when(
+        () => repository.getMessageWindow(
+          sessionId: "session-1",
+          position: const SessionMessageWindowPosition.around(seq: 60),
+          limit: any(named: "limit"),
+        ),
+      ).thenAnswer((_) => pinned.future);
+      when(
+        () => repository.getMessages(
+          sessionId: "session-1",
+          limit: any(named: "limit"),
+          before: any(named: "before"),
+          storedOnly: any(named: "storedOnly"),
+        ),
+      ).thenAnswer((_) => Completer<ApiResponse<MessageWithPartsResponse>>().future);
+      await tapPrompt(tester, turn: 10);
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tapAt(tester.getCenter(inWindow("Prompt 6").first));
+      await tester.pump(const Duration(milliseconds: 300));
+      if (leaves) {
+        await tester.tap(find.descendant(of: window, matching: jumpToLatest));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      pinned.complete(_window(from: 2, to: 10));
+      await tester.pumpAndSettle();
+
+      expect(inWindow("Answer 6.0"), leaves ? findsNothing : findsOneWidget);
+      expect(window, leaves ? findsNothing : findsOneWidget);
+      expect(find.textContaining("The session just refreshed"), findsNothing);
+    });
+  }
+
   for (final (name, turn, result) in [
     ("an older bridge", 10, const SessionMessageWindowUnsupported()),
     ("a prompt near the loaded messages", 38, null),

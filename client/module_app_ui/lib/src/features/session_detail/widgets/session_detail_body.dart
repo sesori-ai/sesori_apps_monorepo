@@ -234,6 +234,10 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
 
   /// An old part that has loaded for a tapped prompt, until the page moves to it.
   MessageWindow? _loadedWindow;
+
+  /// Counts what the reader last asked to see, so a load they moved on from is
+  /// dropped when it lands.
+  int _moves = 0;
   final _composerKey = GlobalKey();
 
   /// How many times the unavailable notice has given way, which keys the
@@ -370,6 +374,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
   /// near the loaded messages joins them. A farther one loads as an old part
   /// of the chat, so reaching it never loads everything in between.
   Future<LoadThroughOutcome> _loadPrompt({required String messageId, required int seq}) async {
+    final move = ++_moves;
     final cubit = context.read<SessionDetailCubit>();
     if (cubit.state case SessionDetailLoaded(olderMessagesCursor: final cursor?)
         when cursor - seq > MessageWindowCubit.pageSize) {
@@ -385,7 +390,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         onLoadThrough: _openPromptAbove,
       );
       final opened = await window.cubit.stream.first;
-      if (!mounted) {
+      if (!mounted || move != _moves) {
         window.dispose();
         return const LoadThroughSuperseded();
       }
@@ -436,6 +441,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
 
   /// Leaves an old part, if one shows, for the newest message.
   void _returnToLatest() {
+    _moves++;
     if (_window != null) setState(() => _window = null);
     _jumpNotifier.returnToLatest();
   }
