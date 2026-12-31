@@ -96,6 +96,7 @@ MessageError _$MessageErrorFromJson(Map json) => MessageError(
         unknownValue: MessageErrorKind.failure,
       ) ??
       MessageErrorKind.failure,
+  permissionRefused: json['permissionRefused'] as bool? ?? false,
   time: json['time'] == null
       ? null
       : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
@@ -112,6 +113,7 @@ Map<String, dynamic> _$MessageErrorToJson(MessageError instance) =>
       'errorName': instance.errorName,
       'errorMessage': instance.errorMessage,
       'kind': _$MessageErrorKindEnumMap[instance.kind]!,
+      'permissionRefused': instance.permissionRefused,
       'time': ?instance.time?.toJson(),
       'role': instance.$type,
     };

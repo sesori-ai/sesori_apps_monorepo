@@ -116,6 +116,13 @@ sealed class const Message._() with _$Message {
     // COMPATIBILITY 2026-11-15 (v1.14.0): Older bridges omit kind because every error row they sent was a failure.
     // Default to failure until the minimum supported bridge always sends kind, then remove @Default.
     @JsonKey(unknownEnumValue: MessageErrorKind.failure) @Default(MessageErrorKind.failure) MessageErrorKind kind,
+
+    /// Whether a [MessageErrorKind.stopped] turn ended because the user did not
+    /// allow a step, rather than with a Stop. Apps that predate it ignore the
+    /// key and show the plain stopped line.
+    // COMPATIBILITY 2026-12-31 (v2.0.2): Older bridges omit permissionRefused.
+    // Default to false until the minimum supported bridge always sends it, then remove @Default.
+    @Default(false) bool permissionRefused,
     required MessageTime? time,
   }) = MessageError;
 

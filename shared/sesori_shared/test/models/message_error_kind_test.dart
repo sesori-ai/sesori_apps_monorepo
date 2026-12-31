@@ -22,6 +22,12 @@ void main() {
       expect((message as MessageError).kind, MessageErrorKind.failure);
     });
 
+    test("reads an older bridge's stopped row as a Stop", () {
+      final message = Message.fromJson(errorJson(kind: "stopped"));
+
+      expect((message as MessageError).permissionRefused, isFalse);
+    });
+
     test("decodes a future kind as failure", () {
       final message = Message.fromJson(errorJson(kind: "future-kind"));
 
@@ -29,7 +35,11 @@ void main() {
     });
 
     test("round-trips each kind on the error wire envelope", () {
-      for (final kind in MessageErrorKind.values) {
+      for (final (kind, permissionRefused) in const [
+        (MessageErrorKind.failure, false),
+        (MessageErrorKind.stopped, false),
+        (MessageErrorKind.stopped, true),
+      ]) {
         final message = Message.error(
           id: "msg-1",
           sessionID: "session-1",
@@ -39,6 +49,7 @@ void main() {
           errorName: "Fixture",
           errorMessage: "Fixture text",
           kind: kind,
+          permissionRefused: permissionRefused,
           time: null,
         );
 

@@ -60,6 +60,20 @@ const _stoppedError = ErrorMessageCard(
 );
 
 void main() {
+  testWidgets("a turn a refused step ended says so after Stopped", (tester) async {
+    await tester.pumpWidget(
+      _app(
+        child: ErrorMessageCard(message: _stoppedError.message.copyWith(permissionRefused: true), followsReply: false),
+        brightness: Brightness.light,
+        disableAnimations: true,
+        width: 320,
+        textScale: 1,
+      ),
+    );
+    expect(find.text("Stopped · You didn't allow this step", findRichText: true), findsOneWidget);
+    expect(find.text(_abortText, findRichText: true), findsNothing);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets("${brightness.name} terminal failures retain verbatim text and use the transcript gutter", (
       tester,

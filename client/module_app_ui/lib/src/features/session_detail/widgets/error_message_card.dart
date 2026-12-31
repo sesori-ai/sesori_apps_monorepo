@@ -9,7 +9,7 @@ import "turn_end_line.dart";
 ///
 /// A failure uses the transcript's leading alignment and body typography,
 /// with error colour to distinguish a terminal failure from ongoing retry
-/// activity. A turn the user stopped is no failure, so it ends with the quiet
+/// activity. A turn the user stopped or refused a step of is no failure, so it ends with the quiet
 /// [TurnEndLine] instead and never shows the harness's own wording.
 class const ErrorMessageCard({
   super.key,
@@ -21,11 +21,11 @@ class const ErrorMessageCard({
   @override
   Widget build(BuildContext context) {
     return switch (message.kind) {
-      // A cancelled tool's icon, since a Stop cancels the turn.
+      // A cancelled tool's icon, since a Stop or a refused step cancels the turn.
       MessageErrorKind.stopped => TurnEndLine(
         icon: TablerSolid.circle_x,
         label: context.loc.sessionDetailTurnStopped,
-        detail: null,
+        detail: message.permissionRefused ? context.loc.sessionDetailTurnPermissionRefused : null,
         followsReply: followsReply,
       ),
       MessageErrorKind.failure => Padding(

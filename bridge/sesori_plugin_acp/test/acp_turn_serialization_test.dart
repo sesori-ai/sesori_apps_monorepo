@@ -1373,6 +1373,153 @@ void main() {
       expect(emitted.whereType<BridgeSseSessionError>(), isEmpty);
     });
 
+    group("a refused permission", () {
+      const answer = {
+        "sessionUpdate": "agent_message_chunk",
+        "content": {"type": "text", "text": "Then I go another way"},
+      };
+      const thought = {
+        "sessionUpdate": "agent_thought_chunk",
+        "content": {"type": "text", "text": "Another way"},
+      };
+      const nextStep = {"sessionUpdate": "tool_call", "toolCallId": "next", "title": "Read", "kind": "read"};
+      const refusedStepFailed = {"sessionUpdate": "tool_call_update", "toolCallId": "tc-1", "status": "failed"};
+
+      Future<Map<String, dynamic>> startTurn({required String sessionId}) async {
+        await sendPrompt(sessionId, "clean up");
+        final prompt = await waitForFrame("session/prompt");
+        for (final toolCallId in const ["tc-1", "tc-2"]) {
+          fake.emit({
+            "jsonrpc": "2.0",
+            "method": "session/update",
+            "params": {
+              "sessionId": sessionId,
+              "update": {"sessionUpdate": "tool_call", "toolCallId": toolCallId, "title": "Run", "kind": "execute"},
+            },
+          });
+        }
+        await pump();
+        return prompt;
+      }
+
+      Future<void> answerPermission({
+        required String sessionId,
+        required String toolCallId,
+        required PluginPermissionReply reply,
+      }) async {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "id": "ask-$toolCallId",
+          "method": "session/request_permission",
+          "params": {
+            "sessionId": sessionId,
+            "toolCall": {"toolCallId": toolCallId, "title": "Run", "kind": "execute"},
+            "options": [
+              {"optionId": "yes", "name": "Allow", "kind": "allow_once"},
+              {"optionId": "no", "name": "Reject", "kind": "reject_once"},
+            ],
+          },
+        });
+        await pump();
+        await plugin.replyToPermission(
+          requestId: emitted.whereType<BridgeSsePermissionAsked>().last.requestID,
+          sessionId: sessionId,
+          reply: reply,
+        );
+      }
+
+      Future<List<PluginErrorKind>> endTurn({required void Function() end}) async {
+        end();
+        for (var i = 0; i < 20 && idleCount() == 0; i++) {
+          await pump();
+        }
+        expect(idleCount(), 1);
+        return [for (final row in errorRows(emitted)) row.kind];
+      }
+
+      for (final (name, stopReason, updates, expected) in const [
+        ("ends a cancelled turn", "cancelled", <Map<String, Object>>[], [PluginErrorKind.permissionRefused]),
+        ("ends an ordinary turn", "end_turn", <Map<String, Object>>[], [PluginErrorKind.permissionRefused]),
+        ("ends it past the step's own update", "cancelled", [refusedStepFailed], [PluginErrorKind.permissionRefused]),
+        ("adds nothing once text follows", "end_turn", [refusedStepFailed, answer], <PluginErrorKind>[]),
+        ("adds nothing once thinking follows", "end_turn", [thought], <PluginErrorKind>[]),
+        ("adds nothing once a new step follows", "end_turn", [nextStep], <PluginErrorKind>[]),
+        (
+          "leaves a turn the agent declined to its error",
+          "refusal",
+          <Map<String, Object>>[],
+          [PluginErrorKind.failure],
+        ),
+      ]) {
+        test(name, () async {
+          await connect();
+          final sessionId = await createSession(cwd, "s1");
+          final prompt = await startTurn(sessionId: sessionId);
+          await answerPermission(sessionId: sessionId, toolCallId: "tc-1", reply: PluginPermissionReply.reject);
+          for (final update in updates) {
+            fake.emit({
+              "jsonrpc": "2.0",
+              "method": "session/update",
+              "params": {"sessionId": sessionId, "update": update},
+            });
+          }
+
+          expect(await endTurn(end: () => respondTo(prompt, {"stopReason": stopReason})), expected);
+        });
+      }
+
+      for (final (first, second, expected) in const [
+        (PluginPermissionReply.once, PluginPermissionReply.reject, [PluginErrorKind.permissionRefused]),
+        (PluginPermissionReply.reject, PluginPermissionReply.once, <PluginErrorKind>[]),
+      ]) {
+        test("counts only as the last of two answers: ${first.name}, then ${second.name}", () async {
+          await connect();
+          final sessionId = await createSession(cwd, "s1");
+          final prompt = await startTurn(sessionId: sessionId);
+          await answerPermission(sessionId: sessionId, toolCallId: "tc-1", reply: first);
+          await answerPermission(sessionId: sessionId, toolCallId: "tc-2", reply: second);
+
+          expect(await endTurn(end: () => respondTo(prompt, {"stopReason": "end_turn"})), expected);
+        });
+      }
+
+      for (final stopReason in const ["cancelled", "end_turn"]) {
+        test("gives way to a user Stop the agent answers with $stopReason", () async {
+          await connect();
+          final sessionId = await createSession(cwd, "s1");
+          final prompt = await startTurn(sessionId: sessionId);
+          await answerPermission(sessionId: sessionId, toolCallId: "tc-1", reply: PluginPermissionReply.reject);
+          await plugin.abortSession(
+            sessionId: sessionId,
+            subAgents: PluginAbortSubAgentPolicy.stop,
+            useAtomicStop: false,
+            knownSubAgentSessionIds: const {},
+          );
+
+          expect(
+            await endTurn(end: () => respondTo(prompt, {"stopReason": stopReason})),
+            isNot(contains(PluginErrorKind.permissionRefused)),
+          );
+        });
+      }
+
+      test("gives way to the error of a turn that failed", () async {
+        await connect();
+        final sessionId = await createSession(cwd, "s1");
+        final prompt = await startTurn(sessionId: sessionId);
+        await answerPermission(sessionId: sessionId, toolCallId: "tc-1", reply: PluginPermissionReply.reject);
+
+        final kinds = await endTurn(
+          end: () => fake.emit({
+            "jsonrpc": "2.0",
+            "id": prompt["id"],
+            "error": {"code": -32603, "message": "Internal error"},
+          }),
+        );
+        expect(kinds, [PluginErrorKind.failure]);
+      });
+    });
+
     test("forced interruption waits for ACP history to quiesce", () async {
       await connect();
       final sessionId = await createSession(cwd, "s1");

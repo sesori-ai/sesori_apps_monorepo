@@ -2361,6 +2361,29 @@ void main() {
         expect(await idsAfterTwoImports(replay: [prompt]), ["h1-user", "live-partial", "turn-stopped"]);
       });
 
+      test("keeps that a refused step ended the turn, whether or not the replay holds an error for it", () async {
+        for (final replay in [
+          [prompt],
+          [prompt, _errorMessage(id: "h2", errorName: "failed_turn", text: "The turn failed", createdAt: null)],
+        ]) {
+          final history = createTestChatHistory(sessionRepository: _FakeSessionRepository(transcript: replay));
+          await _captureMessages(
+            history: history,
+            messages: [
+              prompt,
+              _stoppedMessage(id: "h1-user-halt", createdAt: 300, permissionRefused: true),
+            ],
+          );
+          await history.service.backfillSession(sessionId: "ses_a");
+          expect(
+            (await _storedMessages(history: history, sessionId: "ses_a")).last.info,
+            isA<MessageError>()
+                .having((info) => info.kind, "kind", MessageErrorKind.stopped)
+                .having((info) => info.permissionRefused, "permissionRefused", isTrue),
+          );
+        }
+      });
+
       test("leaves an unstopped turn's live-only rows to the replay", () async {
         final history = createTestChatHistory(sessionRepository: _FakeSessionRepository(transcript: [prompt]));
         await _captureMessages(history: history, messages: live.sublist(0, 2));
@@ -3972,7 +3995,11 @@ MessageWithParts _errorMessage({
   parts: const [],
 );
 
-MessageWithParts _stoppedMessage({required String id, required int createdAt}) => MessageWithParts(
+MessageWithParts _stoppedMessage({
+  required String id,
+  required int createdAt,
+  bool permissionRefused = false,
+}) => MessageWithParts(
   info: Message.error(
     id: id,
     sessionID: "ses_a",
@@ -3982,6 +4009,7 @@ MessageWithParts _stoppedMessage({required String id, required int createdAt}) =
     kind: MessageErrorKind.stopped,
     errorName: "CodexTurnAborted",
     errorMessage: "Stopped",
+    permissionRefused: permissionRefused,
     time: MessageTime(created: createdAt, completed: createdAt),
   ),
   parts: const [],
