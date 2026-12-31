@@ -555,11 +555,11 @@ class SecretRunService({
       _receivedSecret(caller: caller, secretId: secretId);
       throw const SecretRunRefusedException(reason: SecretRunRefusal.unknownSecret);
     }
-    if (title != null) {
-      _checkLabel(
-        problem: await _secrets.labelProblem(id: secretId, title: title, note: note?.text, sessionId: caller.sessionId),
-      );
-    }
+    _checkLabel(
+      problem: title == null
+          ? secretLabelProblem(name: null, note: note?.text, maxNoteLength: maxAgentSecretNoteLength)
+          : await _secrets.labelProblem(id: secretId, title: title, note: note?.text, sessionId: caller.sessionId),
+    );
     await update(secretId: secretId, title: title, note: note);
   }
 
@@ -574,7 +574,7 @@ class SecretRunService({
     final secret = _secrets.find(id: secretId);
     if (secret == null) return;
     _checkLabel(
-      problem: secretLabelProblem(name: title, note: note?.text),
+      problem: secretLabelProblem(name: title, note: note?.text, maxNoteLength: UpdateSecretRequest.maxNoteLength),
     );
     await _secrets.setLabel(
       id: secretId,

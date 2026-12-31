@@ -368,7 +368,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   this." A bridge restart or the agent's `withdraw_secret_run` withdraws it.
 - A secret question carries its own `secret_name` (required) and an optional `secret_note`, separate from the question's
   title: the saved secret takes them, and a page filed by an older bridge falls back to the question's title. The
-  bridge refuses a name over 200 characters, on two lines or with hidden characters, and a note over 1,000. A joined
+  bridge refuses a name over 200 characters, on two lines or with hidden characters, and a note over 200 (the user may write up to 1,000 in Settings › Secrets). A joined
   emoji such as 👩‍💻 is fine.
 - `POST /secrets/update` (`secretId`, `title`, `note`) renames a kept secret and replaces its note. A null title or note
   stays as it is, unchecked, and an empty note is removed; an invalid name or note is a 400 and changes nothing. The value and the "always allow" choice stay as they were.
