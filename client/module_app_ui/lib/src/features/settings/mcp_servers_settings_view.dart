@@ -215,7 +215,7 @@ class const _ServerRow({
           unawaited(cubit.signIn());
           return cubit;
         },
-        child: McpServerSignInSheet(serverName: server.name),
+        child: McpServerSignInSheet(serverName: server.name, wasSignedIn: server.signIn != AddedMcpServerSignIn.none),
       ),
     ),
   );

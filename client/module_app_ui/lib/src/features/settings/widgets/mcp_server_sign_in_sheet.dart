@@ -9,10 +9,16 @@ import "../../../extensions/build_context_x.dart";
 import "../../session_detail/widgets/transcript_motion.dart";
 import "added_mcp_server_try.dart";
 
-/// Signs the user in again to the added MCP server [serverName] and closes once
+/// Signs the user in to the added MCP server [serverName] and closes once
 /// that worked. Closing it first stops the sign-in. Needs a
 /// [McpServerSignInCubit] above it.
-class const McpServerSignInSheet({super.key, required final String serverName}) extends StatelessWidget {
+class const McpServerSignInSheet({
+  super.key,
+  required final String serverName,
+
+  /// False for a server that worked without a sign-in until now.
+  required final bool wasSignedIn,
+}) extends StatelessWidget {
   void _onState({required BuildContext context, required McpServerSignInState state}) {
     if (state is! McpServerSignInDone) return;
     final route = ModalRoute.of(context);
@@ -41,7 +47,9 @@ class const McpServerSignInSheet({super.key, required final String serverName}) 
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            loc.settingsMcpServersSignInEnded(serverName),
+            wasSignedIn
+                ? loc.settingsMcpServersSignInEnded(serverName)
+                : loc.settingsMcpServersSignInStarted(serverName),
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
           AnimatedBanner(
