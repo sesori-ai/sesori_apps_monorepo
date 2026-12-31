@@ -51,8 +51,6 @@ reaches the backend so the turn continues.
 - Codex requests containing a secret-input question fail explicitly before any
   card is presented. Masked secret entry is not yet supported; these requests
   must never appear as ordinary plain-text input.
-- Allow once, allow always, and reject each reach the backend with the meaning
-  the user chose. Once is never escalated to a broader grant.
 - A Claude Code approval shows what will really run, from the tool's own input:
   a command whole and first, then "Claude's description: …" in ordinary text; a
   file's path, for an edit with the old and new lines; for an MCP or any other
@@ -62,6 +60,8 @@ reaches the backend so the turn continues.
   and the needs-you card still starts with the command. A sub-agent's
   approval does the same. Failure signal: a Claude approval showing only a
   description, or a command ending in "…".
+- Allow once, allow always, and reject each reach the backend with the meaning
+  the user chose. Once is never escalated to a broader grant.
 - Permission dialogs use the shared Prego action sheet in both themes. Like
   the question form, it floats on phone and is a centred dialog on desktop. It
   shows a generic action heading, the complete backend tool label and selectable,
