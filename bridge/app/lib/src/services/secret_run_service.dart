@@ -7,6 +7,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/mappers/stored_secret_mapper.dart";
+import "../repositories/models/approval_answer.dart";
 import "../repositories/models/kept_notice.dart";
 import "../repositories/models/secret_command_result.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -55,6 +57,16 @@ enum SecretRunRefusal() {
   /// A persistent secret was asked for, but this computer's secret store did
   /// not open on this start.
   persistentUnavailable,
+
+  /// The time asked for is shorter than [SecretRunService.minAskedMinutes] or
+  /// longer than [SecretRunService.maxAskedMinutes].
+  invalidTime,
+
+  /// A time was asked for without saying why.
+  missingReason,
+
+  /// The reason is too long, more than one line, or holds hidden characters.
+  invalidReason,
 }
 
 class const SecretRunRefusedException({required final SecretRunRefusal reason}) implements Exception;
@@ -80,9 +92,9 @@ enum DutySecretDecision() {
   /// Run this once with the secret; the next run asks again.
   approve,
 
-  /// The secret is now always allowed, so this run and every later one go
-  /// ahead.
-  alwaysAllow,
+  /// The user's answer to another request covers this one: run it if the
+  /// secret is still allowed without asking by then.
+  covered,
   deny,
 
   /// The approval left the inbox unanswered, as when the user removed the
@@ -113,6 +125,11 @@ class SecretRunService({
   /// The most characters of each output stream a notice shows.
   static const int outputLimit = 64 * 1024;
   static const int maxCommandLength = 4000;
+
+  /// The shortest and longest time an agent may ask for: 5 minutes to 7 days.
+  static const int minAskedMinutes = 5;
+  static const int maxAskedMinutes = 7 * 24 * 60;
+  static const int maxReasonLength = 200;
 
   /// The most bytes a secret saved from a command's output may have.
   static const int maxSavedSecretBytes = 16 * 1024;
@@ -197,15 +214,20 @@ class SecretRunService({
 
   /// Runs [command] with the secret [secretId] in the calling session's
   /// folder: now when the user allows the secret without asking, always or for
-  /// a time still running, otherwise once they approve it.
+  /// a time still running, otherwise once they approve it. The request shows
+  /// them how long the agent wants to go on without asking,
+  /// [allowForMinutes], and its [reason].
   Future<SecretRunStart> run({
     required SesoriToolCaller caller,
     required String secretId,
     required String command,
+    required int? allowForMinutes,
+    required String? reason,
   }) async {
     final asker = await _asker(caller: caller);
     final secret = _receivedSecret(caller: caller, secretId: secretId);
     _checkCommand(command: command);
+    _checkTimeAsk(allowForMinutes: allowForMinutes, reason: reason);
     final session =
         await _sessions.getStoredSession(sessionId: caller.sessionId) ??
         (throw const SecretRunRefusedException(reason: SecretRunRefusal.sessionGone));
@@ -235,6 +257,8 @@ class SecretRunService({
         retention: secret.retention,
         sessionId: caller.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: caller.sessionId),
+        reason: reason,
+        timeOffer: secret.toTimeOffer(askedMinutes: allowForMinutes),
       ),
     );
     await _waitFor(todo: todo, run: run, asker: asker);
@@ -298,55 +322,52 @@ class SecretRunService({
     return todo.id;
   }
 
-  /// The user's [decision] on the secret run or save approval To-do
-  /// [todoId]: its command runs, or its session hears the denial; a script
-  /// duty's run hears it from [askForDuty].
-  void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) {
+  /// The secret run or save approval To-do [todoId] closed with [answer]: its
+  /// command runs, or its session hears the denial; a script duty's run hears
+  /// it from [askForDuty].
+  void approvalAnswered({required String todoId, required ApprovalAnswer answer}) {
     switch (_waiting.remove(todoId)) {
       case null:
         return;
       case final _DutyRun run:
-        unawaited(_answerDuty(run: run, decision: decision));
+        unawaited(_answerDuty(run: run, answer: answer));
       case final _CommandRun run:
-        _answerCommand(run: run, decision: decision);
+        _answerCommand(run: run, answer: answer);
       case final _SaveRun run:
-        _answerSave(run: run, decision: decision);
+        _answerSave(run: run, answer: answer);
     }
   }
 
-  void _answerSave({required _SaveRun run, required SesoriApprovalDecision decision}) {
-    switch (decision) {
-      // The inbox never accepts an unknown decision.
-      case SesoriApprovalDecision.unknown:
-        return;
-      case SesoriApprovalDecision.deny:
+  void _answerSave({required _SaveRun run, required ApprovalAnswer answer}) {
+    switch (answer) {
+      case ApprovalDenied():
         _notify(
           sessionId: run.sessionId,
           notice: _builder.saveDenied(secretTitle: run.secretTitle, command: run.command),
           secretId: null,
         );
-      // The app offers no Always allow for a save; one sent anyway approves only this run.
-      case SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow:
+      // The app offers no Always allow or time for a save; one sent anyway approves only this run.
+      case ApprovalApproved() || ApprovalAlwaysAllowed() || ApprovalAllowedForTime() || ApprovalCovered():
         unawaited(_startSave(run: run));
     }
   }
 
-  void _answerCommand({required _CommandRun run, required SesoriApprovalDecision decision}) {
-    switch (decision) {
-      // The inbox never accepts an unknown decision.
-      case SesoriApprovalDecision.unknown:
-        return;
-      case SesoriApprovalDecision.deny:
+  void _answerCommand({required _CommandRun run, required ApprovalAnswer answer}) {
+    switch (answer) {
+      case ApprovalDenied():
         _notify(
           sessionId: run.sessionId,
           notice: _builder.denied(secretTitle: run.secretTitle, command: run.command),
           secretId: null,
         );
-        return;
-      case SesoriApprovalDecision.alwaysAllow:
-        unawaited(_alwaysAllowAndStart(run: run));
-      case SesoriApprovalDecision.approve:
+      case ApprovalAlwaysAllowed():
+        unawaited(_allowAndStart(run: run, duration: null));
+      case ApprovalAllowedForTime(:final duration):
+        unawaited(_allowAndStart(run: run, duration: duration));
+      case ApprovalApproved():
         unawaited(_start(run: run, approved: true));
+      case ApprovalCovered():
+        unawaited(_start(run: run, approved: false));
     }
   }
 
@@ -354,7 +375,7 @@ class SecretRunService({
   /// [dutyName] that runs every [everyMinutes] minutes in [owner]'s
   /// [folder], with [secret]: the same approval To-do and push as
   /// run_with_secret, naming the duty and how often it runs. The answer
-  /// comes on the returned future, Always allow saved before it.
+  /// comes on the returned future, a permission given with it saved before.
   Future<DutySecretAsk> askForDuty({
     required SesoriAgent owner,
     required StoredSecret secret,
@@ -382,9 +403,11 @@ class SecretRunService({
         retention: secret.retention,
         sessionId: owner.sessionId,
         sessionTitle: await _sessions.getSessionTitle(sessionId: owner.sessionId),
+        reason: null,
+        timeOffer: secret.toTimeOffer(askedMinutes: null),
       ),
     );
-    final run = _DutyRun(secretId: secret.id, decision: Completer<DutySecretDecision>());
+    final run = _DutyRun(agentId: owner.id, secretId: secret.id, decision: Completer<DutySecretDecision>());
     _waiting[todo.id] = run;
     await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
     return (todoId: todo.id, decision: run.decision.future);
@@ -419,38 +442,79 @@ class SecretRunService({
     }
   }
 
-  /// Hands the user's [decision] to the duty waiting in [run], once an
-  /// Always allow is saved. Never throws.
-  Future<void> _answerDuty({required _DutyRun run, required SesoriApprovalDecision decision}) async {
-    final answer = switch (decision) {
-      SesoriApprovalDecision.approve => DutySecretDecision.approve,
-      SesoriApprovalDecision.alwaysAllow => DutySecretDecision.alwaysAllow,
-      SesoriApprovalDecision.deny => DutySecretDecision.deny,
-      // The inbox never accepts an unknown decision; the duty asks again.
-      SesoriApprovalDecision.unknown => DutySecretDecision.withdrawn,
-    };
-    if (answer == DutySecretDecision.alwaysAllow) {
-      await _save(
-        secretId: run.secretId,
-        write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
-      );
-      Log.i("The user always allows secret ${run.secretId}");
+  /// Hands [answer] to the duty waiting in [run], once a permission given
+  /// with it is saved. Never throws.
+  Future<void> _answerDuty({required _DutyRun run, required ApprovalAnswer answer}) async {
+    final DutySecretDecision decision;
+    switch (answer) {
+      case ApprovalAlwaysAllowed():
+        await _allow(secretId: run.secretId, agentId: run.agentId, duration: null);
+        decision = DutySecretDecision.approve;
+      case ApprovalAllowedForTime(:final duration):
+        await _allow(secretId: run.secretId, agentId: run.agentId, duration: duration);
+        decision = DutySecretDecision.approve;
+      case ApprovalApproved():
+        decision = DutySecretDecision.approve;
+      case ApprovalCovered():
+        decision = DutySecretDecision.covered;
+      case ApprovalDenied():
+        decision = DutySecretDecision.deny;
     }
-    run.decision.complete(answer);
+    run.decision.complete(decision);
   }
 
-  /// Saves that the user always allows [run]'s secret, then runs it, so the
-  /// next run, which may come as soon as this one ends, needs no approval.
-  /// Never throws.
-  Future<void> _alwaysAllowAndStart({required _CommandRun run}) async {
+  /// Saves that the user allows [run]'s secret for [duration], or always when
+  /// null, then runs it, so the next run, which may come as soon as this one
+  /// ends, needs no approval. Never throws.
+  Future<void> _allowAndStart({required _CommandRun run, required Duration? duration}) async {
     // Tracked while the permission saves, so a move meanwhile re-points it.
     _running.add(run);
-    await _save(
-      secretId: run.secretId,
-      write: () => _secrets.setAlwaysAllowed(id: run.secretId, alwaysAllowed: true),
-    );
-    Log.i("The user always allows secret ${run.secretId}");
+    await _allow(secretId: run.secretId, agentId: run.agentId, duration: duration);
     await _start(run: run, approved: true);
+  }
+
+  /// Saves the user's answer that the secret [secretId] needs no approval: for
+  /// [duration] and only for the agent [agentId], or always when null. A time
+  /// never ends an Always allow given meanwhile. The
+  /// agent's other requests for it still waiting go ahead too. Never throws.
+  Future<void> _allow({required String secretId, required String agentId, required Duration? duration}) async {
+    await _save(
+      secretId: secretId,
+      write: () => duration == null
+          ? _secrets.setAlwaysAllowed(id: secretId, alwaysAllowed: true)
+          : _secrets.allowForTime(id: secretId, agentIds: {agentId}, duration: duration, keepsAlways: true),
+    );
+    Log.i("The user allows secret $secretId ${duration == null ? "always" : "for ${duration.inMinutes} minutes"}");
+    unawaited(_coverWaiting(secretId: secretId, agentId: agentId));
+  }
+
+  /// Closes the approvals still waiting for the secret [secretId] that the
+  /// user's new permission covers, which start as [approvalAnswered] hears it. Only
+  /// those of the agent [agentId] when a request was answered, those of every
+  /// agent when null, for a permission set in Settings. Each needs the
+  /// permission then: one not saved, ended or revoked meanwhile leaves it
+  /// waiting, as does its agent's retirement, which withdraws it. An
+  /// approval the user answers first keeps that answer. Never throws.
+  Future<void> _coverWaiting({required String secretId, required String? agentId}) async {
+    try {
+      for (final todoId in _waitingRunIds(secretId: secretId, agentId: agentId)) {
+        final String asker;
+        switch (_waiting[todoId]) {
+          case _CommandRun(:final agentId) || _DutyRun(:final agentId):
+            asker = agentId;
+          case _SaveRun() || null:
+            continue;
+        }
+        if (await _agents.agentById(agentId: asker) == null) continue;
+        if (!await _secrets.runsWithoutAsking(id: secretId, agentId: asker)) continue;
+        await _inbox.answerApproval(
+          todoId: todoId,
+          answer: agentId == null ? const ApprovalCovered(inSettings: true) : const ApprovalCovered(inSettings: false),
+        );
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Going on with the waiting runs of secret $secretId failed: ${error.runtimeType}", null, stackTrace);
+    }
   }
 
   /// The one check right before a command or script starts with a secret, which
@@ -502,7 +566,7 @@ class SecretRunService({
     await _notices.removeOfSecret(secretId: secretId);
     Log.i("Session ${caller.sessionId} forgot secret $secretId");
     return await _withdrawWaiting(
-      runIds: _waitingRunIds(secretId: secretId),
+      runIds: _waitingRunIds(secretId: secretId, agentId: null),
       reason: "The agent forgot the secret.",
       sessionReason:
           "another session forgot the secret before the user answered. Ask the user for it again if you "
@@ -536,7 +600,7 @@ class SecretRunService({
   /// sessions told.
   Future<void> secretExpired({required String secretId}) async {
     await _withdrawWaiting(
-      runIds: _waitingRunIds(secretId: secretId),
+      runIds: _waitingRunIds(secretId: secretId, agentId: null),
       reason: "The secret expired.",
       sessionReason: "the secret expired before the user answered. Ask the user for it again if you still need it.",
       callerSessionId: null,
@@ -652,29 +716,37 @@ class SecretRunService({
     await _notices.removeOfSecret(secretId: secretId);
     Log.i("The user removed secret $secretId");
     await _withdrawWaiting(
-      runIds: _waitingRunIds(secretId: secretId),
+      runIds: _waitingRunIds(secretId: secretId, agentId: null),
       reason: "The user removed the secret.",
       sessionReason: "the user removed the secret before answering. Ask the user for it again if you still need it.",
       callerSessionId: null,
     );
   }
 
-  /// Sets whether runs with the secret [secretId] skip approval; when not,
-  /// a time they were allowed for ends too. Nothing happens when it is already gone.
+  /// Sets whether runs with the secret [secretId] skip approval; when they do,
+  /// those waiting go ahead, and when not, a time they were allowed for ends
+  /// too. Nothing happens when it is already gone.
   Future<void> setAlwaysAllowed({required String secretId, required bool alwaysAllowed}) async {
     if (_secrets.find(id: secretId) == null) return;
     await _secrets.setAlwaysAllowed(id: secretId, alwaysAllowed: alwaysAllowed);
     Log.i("The user ${alwaysAllowed ? "always allows" : "no longer always allows"} secret $secretId");
+    if (alwaysAllowed) unawaited(_coverWaiting(secretId: secretId, agentId: null));
   }
 
   /// Lets every agent that may use the secret [secretId] do so without asking
-  /// for [duration] from now. Nothing happens when it is already gone.
+  /// for [duration] from now; their waiting runs go ahead. Nothing happens when it is already gone.
   Future<void> allowForTime({required String secretId, required Duration duration}) async {
     final secret = _secrets.find(id: secretId);
     if (secret == null) return;
     final users = await _users(secret: secret);
-    await _secrets.allowForTime(id: secretId, agentIds: {for (final agent in users) agent.id}, duration: duration);
+    await _secrets.allowForTime(
+      id: secretId,
+      agentIds: {for (final agent in users) agent.id},
+      duration: duration,
+      keepsAlways: false,
+    );
     Log.i("The user allows secret $secretId for ${duration.inMinutes} minutes");
+    unawaited(_coverWaiting(secretId: secretId, agentId: null));
   }
 
   /// Stops the runs still going.
@@ -719,6 +791,21 @@ class SecretRunService({
     }
   }
 
+  /// Refuses a time an agent may not ask for, one without a [reason], and a
+  /// [reason] the user could not read as one short line.
+  static void _checkTimeAsk({required int? allowForMinutes, required String? reason}) {
+    if (allowForMinutes != null && (allowForMinutes < minAskedMinutes || allowForMinutes > maxAskedMinutes)) {
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.invalidTime);
+    }
+    if (reason == null) {
+      if (allowForMinutes == null) return;
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.missingReason);
+    }
+    if (reason.length > maxReasonLength || reason.contains(RegExp("[\t\n]")) || hasHiddenCharacters(text: reason)) {
+      throw const SecretRunRefusedException(reason: SecretRunRefusal.invalidReason);
+    }
+  }
+
   StoredSecret _receivedSecret({required SesoriToolCaller caller, required String secretId}) {
     if (_secrets.find(id: secretId) case final secret? when secret.receiverSessionIds.contains(caller.sessionId)) {
       return secret;
@@ -740,11 +827,14 @@ class SecretRunService({
     }
   }
 
-  /// The ids of the runs of [secretId] still waiting for the user.
-  List<String> _waitingRunIds({required String secretId}) => [
+  /// The ids of the runs of [secretId] still waiting for the user: those of
+  /// the agent [agentId], or everyone's when null.
+  List<String> _waitingRunIds({required String secretId, required String? agentId}) => [
     for (final MapEntry(:key, :value) in _waiting.entries)
-      if (value case _CommandRun(secretId: final runSecretId) || _DutyRun(secretId: final runSecretId)
-          when runSecretId == secretId)
+      if (value
+          case _CommandRun(secretId: final runSecretId, agentId: final runAgentId) ||
+              _DutyRun(secretId: final runSecretId, agentId: final runAgentId)
+          when runSecretId == secretId && (agentId == null || runAgentId == agentId))
         key,
   ];
 
@@ -1063,7 +1153,10 @@ final class _SaveRun({
   required super.folder,
 }) extends _SessionRun;
 
-/// A script duty's run with [secretId], whose owner learns the answer from
-/// [decision].
-final class const _DutyRun({required final String secretId, required final Completer<DutySecretDecision> decision})
-    extends _Run;
+/// A script duty's run with [secretId], whose owner [agentId] learns the answer
+/// from [decision].
+final class const _DutyRun({
+  required final String agentId,
+  required final String secretId,
+  required final Completer<DutySecretDecision> decision,
+}) extends _Run;

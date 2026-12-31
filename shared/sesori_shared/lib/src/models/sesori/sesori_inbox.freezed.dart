@@ -2306,7 +2306,7 @@ String toString() {
 @JsonSerializable()
 
 class SesoriApprovalSecretRun implements SesoriInboxApproval {
-  const SesoriApprovalSecretRun({required this.command, required this.folder, required this.secretId, required this.secretTitle, @JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.sessionId, required this.sessionTitle,  String? $type}): $type = $type ?? 'secretRun';
+  const SesoriApprovalSecretRun({required this.command, required this.folder, required this.secretId, required this.secretTitle, @JsonKey(unknownEnumValue: PageSecretForm.unknown) required this.form, @JsonKey(unknownEnumValue: PageSecretRetention.unknown) required this.retention, required this.sessionId, required this.sessionTitle, required this.reason, required this.timeOffer,  String? $type}): $type = $type ?? 'secretRun';
   factory SesoriApprovalSecretRun.fromJson(Map<String, dynamic> json) => _$SesoriApprovalSecretRunFromJson(json);
 
  final  String command;
@@ -2319,6 +2319,11 @@ class SesoriApprovalSecretRun implements SesoriInboxApproval {
 /// The asking session, and its title; null when it has none.
  final  String sessionId;
  final  String? sessionTitle;
+/// Why the agent asks, in one short sentence of its own; null when it gave
+/// none.
+ final  String? reason;
+/// What the user may allow for a time; null from a bridge that can't.
+ final  SesoriSecretTimeOffer? timeOffer;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -2337,18 +2342,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalSecretRun&&(identical(other.command, command) || other.command == command)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.secretId, secretId) || other.secretId == secretId)&&(identical(other.secretTitle, secretTitle) || other.secretTitle == secretTitle)&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriApprovalSecretRun&&(identical(other.command, command) || other.command == command)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.secretId, secretId) || other.secretId == secretId)&&(identical(other.secretTitle, secretTitle) || other.secretTitle == secretTitle)&&(identical(other.form, form) || other.form == form)&&(identical(other.retention, retention) || other.retention == retention)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle)&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.timeOffer, timeOffer) || other.timeOffer == timeOffer));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,command,folder,secretId,secretTitle,form,retention,sessionId,sessionTitle);
+    return Object.hash(runtimeType,command,folder,secretId,secretTitle,form,retention,sessionId,sessionTitle,reason,timeOffer);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxApproval.secretRun(command: $command, folder: $folder, secretId: $secretId, secretTitle: $secretTitle, form: $form, retention: $retention, sessionId: $sessionId, sessionTitle: $sessionTitle)';
+    return 'SesoriInboxApproval.secretRun(command: $command, folder: $folder, secretId: $secretId, secretTitle: $secretTitle, form: $form, retention: $retention, sessionId: $sessionId, sessionTitle: $sessionTitle, reason: $reason, timeOffer: $timeOffer)';
 }
 
 
@@ -2359,11 +2364,11 @@ abstract mixin class $SesoriApprovalSecretRunCopyWith<$Res> implements $SesoriIn
   factory $SesoriApprovalSecretRunCopyWith(SesoriApprovalSecretRun value, $Res Function(SesoriApprovalSecretRun) _then) = _$SesoriApprovalSecretRunCopyWithImpl;
 @useResult
 $Res call({
- String command, String folder, String secretId, String secretTitle,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String sessionId, String? sessionTitle
+ String command, String folder, String secretId, String secretTitle,@JsonKey(unknownEnumValue: PageSecretForm.unknown) PageSecretForm form,@JsonKey(unknownEnumValue: PageSecretRetention.unknown) PageSecretRetention retention, String sessionId, String? sessionTitle, String? reason, SesoriSecretTimeOffer? timeOffer
 });
 
 
-
+$SesoriSecretTimeOfferCopyWith<$Res>? get timeOffer;
 
 }
 /// @nodoc
@@ -2376,7 +2381,7 @@ class _$SesoriApprovalSecretRunCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxApproval
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? folder = null,Object? secretId = null,Object? secretTitle = null,Object? form = null,Object? retention = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? command = null,Object? folder = null,Object? secretId = null,Object? secretTitle = null,Object? form = null,Object? retention = null,Object? sessionId = null,Object? sessionTitle = freezed,Object? reason = freezed,Object? timeOffer = freezed,}) {
   return _then(SesoriApprovalSecretRun(
 command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String,folder: null == folder ? _self.folder : folder // ignore: cast_nullable_to_non_nullable
@@ -2386,11 +2391,25 @@ as String,form: null == form ? _self.form : form // ignore: cast_nullable_to_non
 as PageSecretForm,retention: null == retention ? _self.retention : retention // ignore: cast_nullable_to_non_nullable
 as PageSecretRetention,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,timeOffer: freezed == timeOffer ? _self.timeOffer : timeOffer // ignore: cast_nullable_to_non_nullable
+as SesoriSecretTimeOffer?,
   ));
 }
 
+/// Create a copy of SesoriInboxApproval
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriSecretTimeOfferCopyWith<$Res>? get timeOffer {
+    if (_self.timeOffer == null) {
+    return null;
+  }
 
+  return $SesoriSecretTimeOfferCopyWith<$Res>(_self.timeOffer!, (value) {
+    return _then(_self.copyWith(timeOffer: value));
+  });
+}
 }
 
 /// @nodoc
@@ -3362,6 +3381,156 @@ class __$McpServerSetupAgentCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriSecretTimeOffer {
+
+/// How long the agent asked for; null when it named no time.
+ int? get askedMinutes;/// When the secret is deleted, which ends every time; null for one kept
+/// until the user removes it.
+ int? get secretExpiresAt;
+/// Create a copy of SesoriSecretTimeOffer
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriSecretTimeOfferCopyWith<SesoriSecretTimeOffer> get copyWith => _$SesoriSecretTimeOfferCopyWithImpl<SesoriSecretTimeOffer>(this as SesoriSecretTimeOffer, _$identity);
+
+  /// Serializes this SesoriSecretTimeOffer to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriSecretTimeOffer;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSecretTimeOffer&&(identical(other.askedMinutes, _this.askedMinutes) || other.askedMinutes == _this.askedMinutes)&&(identical(other.secretExpiresAt, _this.secretExpiresAt) || other.secretExpiresAt == _this.secretExpiresAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriSecretTimeOffer;
+  return Object.hash(runtimeType,_this.askedMinutes,_this.secretExpiresAt);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriSecretTimeOffer;
+  return 'SesoriSecretTimeOffer(askedMinutes: ${_this.askedMinutes}, secretExpiresAt: ${_this.secretExpiresAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriSecretTimeOfferCopyWith<$Res>  {
+  factory $SesoriSecretTimeOfferCopyWith(SesoriSecretTimeOffer value, $Res Function(SesoriSecretTimeOffer) _then) = _$SesoriSecretTimeOfferCopyWithImpl;
+@useResult
+$Res call({
+ int? askedMinutes, int? secretExpiresAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriSecretTimeOfferCopyWithImpl<$Res>
+    implements $SesoriSecretTimeOfferCopyWith<$Res> {
+  _$SesoriSecretTimeOfferCopyWithImpl(this._self, this._then);
+
+  final SesoriSecretTimeOffer _self;
+  final $Res Function(SesoriSecretTimeOffer) _then;
+
+/// Create a copy of SesoriSecretTimeOffer
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? askedMinutes = freezed,Object? secretExpiresAt = freezed,}) {
+  return _then(SesoriSecretTimeOffer(
+askedMinutes: freezed == askedMinutes ? _self.askedMinutes : askedMinutes // ignore: cast_nullable_to_non_nullable
+as int?,secretExpiresAt: freezed == secretExpiresAt ? _self.secretExpiresAt : secretExpiresAt // ignore: cast_nullable_to_non_nullable
+as int?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriSecretTimeOffer implements SesoriSecretTimeOffer {
+  const _SesoriSecretTimeOffer({required this.askedMinutes, required this.secretExpiresAt});
+  factory _SesoriSecretTimeOffer.fromJson(Map<String, dynamic> json) => _$SesoriSecretTimeOfferFromJson(json);
+
+/// How long the agent asked for; null when it named no time.
+@override final  int? askedMinutes;
+/// When the secret is deleted, which ends every time; null for one kept
+/// until the user removes it.
+@override final  int? secretExpiresAt;
+
+/// Create a copy of SesoriSecretTimeOffer
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriSecretTimeOfferCopyWith<_SesoriSecretTimeOffer> get copyWith => __$SesoriSecretTimeOfferCopyWithImpl<_SesoriSecretTimeOffer>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriSecretTimeOfferToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSecretTimeOffer&&(identical(other.askedMinutes, askedMinutes) || other.askedMinutes == askedMinutes)&&(identical(other.secretExpiresAt, secretExpiresAt) || other.secretExpiresAt == secretExpiresAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,askedMinutes,secretExpiresAt);
+}
+
+@override
+String toString() {
+    return 'SesoriSecretTimeOffer(askedMinutes: $askedMinutes, secretExpiresAt: $secretExpiresAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriSecretTimeOfferCopyWith<$Res> implements $SesoriSecretTimeOfferCopyWith<$Res> {
+  factory _$SesoriSecretTimeOfferCopyWith(_SesoriSecretTimeOffer value, $Res Function(_SesoriSecretTimeOffer) _then) = __$SesoriSecretTimeOfferCopyWithImpl;
+@override @useResult
+$Res call({
+ int? askedMinutes, int? secretExpiresAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriSecretTimeOfferCopyWithImpl<$Res>
+    implements _$SesoriSecretTimeOfferCopyWith<$Res> {
+  __$SesoriSecretTimeOfferCopyWithImpl(this._self, this._then);
+
+  final _SesoriSecretTimeOffer _self;
+  final $Res Function(_SesoriSecretTimeOffer) _then;
+
+/// Create a copy of SesoriSecretTimeOffer
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? askedMinutes = freezed,Object? secretExpiresAt = freezed,}) {
+  return _then(_SesoriSecretTimeOffer(
+askedMinutes: freezed == askedMinutes ? _self.askedMinutes : askedMinutes // ignore: cast_nullable_to_non_nullable
+as int?,secretExpiresAt: freezed == secretExpiresAt ? _self.secretExpiresAt : secretExpiresAt // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -5352,7 +5521,9 @@ as String,
 /// @nodoc
 mixin _$AnswerApprovalRequest {
 
- String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;/// The user's note to Sesori, for an MCP server setup.
+ String get todoId;@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) SesoriApprovalDecision get decision;/// How long [SesoriApprovalDecision.allowForTime] allows, from now and
+/// never past the secret's own end; null with every other decision.
+ int? get allowForSeconds;/// The user's note to Sesori, for an MCP server setup.
  String? get note;/// The key an MCP server setup signs in with, sent to the server as
 /// `Authorization: Bearer <key>`.
  String? get key;/// Made up by the app for each time an MCP server setup is allowed.
@@ -5366,14 +5537,14 @@ mixin _$AnswerApprovalRequest {
 @override
 bool operator ==(Object other) {
   final _this = this as AnswerApprovalRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnswerApprovalRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.decision, _this.decision) || other.decision == _this.decision)&&(identical(other.allowForSeconds, _this.allowForSeconds) || other.allowForSeconds == _this.allowForSeconds)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.attemptId, _this.attemptId) || other.attemptId == _this.attemptId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AnswerApprovalRequest;
-  return Object.hash(runtimeType,_this.todoId,_this.decision,_this.note,_this.key,_this.attemptId);
+  return Object.hash(runtimeType,_this.todoId,_this.decision,_this.allowForSeconds,_this.note,_this.key,_this.attemptId);
 }
 
 
@@ -5388,11 +5559,14 @@ int get hashCode {
 @JsonSerializable()
 
 class _AnswerApprovalRequest implements AnswerApprovalRequest {
-  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision, required this.note, required this.key, required this.attemptId});
+  const _AnswerApprovalRequest({required this.todoId, @JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) required this.decision, required this.allowForSeconds, required this.note, required this.key, required this.attemptId});
   factory _AnswerApprovalRequest.fromJson(Map<String, dynamic> json) => _$AnswerApprovalRequestFromJson(json);
 
 @override final  String todoId;
 @override@JsonKey(unknownEnumValue: SesoriApprovalDecision.unknown) final  SesoriApprovalDecision decision;
+/// How long [SesoriApprovalDecision.allowForTime] allows, from now and
+/// never past the secret's own end; null with every other decision.
+@override final  int? allowForSeconds;
 /// The user's note to Sesori, for an MCP server setup.
 @override final  String? note;
 /// The key an MCP server setup signs in with, sent to the server as
@@ -5410,13 +5584,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision)&&(identical(other.note, note) || other.note == note)&&(identical(other.key, key) || other.key == key)&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnswerApprovalRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.decision, decision) || other.decision == decision)&&(identical(other.allowForSeconds, allowForSeconds) || other.allowForSeconds == allowForSeconds)&&(identical(other.note, note) || other.note == note)&&(identical(other.key, key) || other.key == key)&&(identical(other.attemptId, attemptId) || other.attemptId == attemptId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,todoId,decision,note,key,attemptId);
+    return Object.hash(runtimeType,todoId,decision,allowForSeconds,note,key,attemptId);
 }
 
 

@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/models/approval_answer.dart";
 import "../services/inbox_service.dart";
 import "../services/tool_group_approval_service.dart";
 
@@ -19,7 +20,10 @@ class ToolApprovalSettlementListener({
         .listen(
           (answer) => _toolApprovals.todoSettled(
             todoId: answer.todoId,
-            approved: answer.decision != SesoriApprovalDecision.deny,
+            approved: switch (answer.answer) {
+              ApprovalDenied() => false,
+              ApprovalApproved() || ApprovalAlwaysAllowed() || ApprovalAllowedForTime() || ApprovalCovered() => true,
+            },
           ),
         );
   }

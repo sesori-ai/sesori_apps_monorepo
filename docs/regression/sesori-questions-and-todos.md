@@ -409,12 +409,22 @@ provided" instead of the fields. The key field, on phone and desktop:
   user settles it: no `pagesAnswered` line for Sesori and no message to the sending agent.
 - An approval To-do (the bridge asks before it runs an agent's `run_with_secret` command, or a script duty's script
   with its secret; see sesori-mcp.md) is high priority and
-  answered only through `POST /todo/approval` with `approve`, `deny` or `alwaysAllow`; the first answer wins and a
-  later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
+  answered only through `POST /todo/approval` with `approve`, `deny`, `alwaysAllow` or `allowForTime` (with
+  `allowForSeconds`, 1 second to 30 days, else 400); the first answer wins and a later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
   or deny this.", so an app that doesn't know approvals can't settle it by Done. Its outcome reaches Sesori and the
   agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
   secret, the user removing the secret, the agent's `forget_secret` or its `withdraw_secret_run` withdraws it. Its
   details never hold the secret.
+- A secret run's approval also carries `reason`, the agent's own sentence on why it asks (null when it gave none), and
+  `timeOffer`: the minutes it asked for (null when it named no time) and when the secret is deleted. A null `timeOffer`
+  is an older bridge that can't allow a time. The push names neither.
+- `allowForTime` counts for the asking agent only, from the answer on and never past the secret's own end; `alwaysAllow`
+  counts for every agent that may use the secret, and a time given later in a request leaves it as it is. Either is
+  saved first. Then that agent's other waiting requests for
+  the same secret, commands and script duties alike, go ahead too: each closes as approved with the note "Covered by
+  your answer to another request for this secret." and its session hears the result as usual. Requests of other agents,
+  for other secrets or to save a command's output stay open, as do all once the permission is over or revoked, or could
+  not be saved. `approve` and `deny` answer only the one request. A request answered at the same moment runs once.
 - A secret save approval To-do (`save_secret_from_command`; see sesori-mcp.md) works the same way with Approve and
   Deny only. Its row shows the title "Save a command's output as the secret “<title>”" and the command; its
   sheet adds the From, Secret (title · Key · retention) and Folder facts and says the output is saved as the secret
@@ -440,8 +450,11 @@ provided" instead of the fields. The key field, on phone and desktop:
   allowed for a time (each agent with its end) or always. `alwaysAllowed` is false for a time, so an older app shows such
   a secret as asking. The response never holds a value. `POST /secrets/remove` deletes a secret, withdraws its waiting approval To-dos and tells each asking session
   its run was cancelled because the user removed the secret; `POST /secrets/always-allow` sets or clears always
-  allow, so the next run asks again; `POST /secrets/allow-for-time` (`secretId`, `seconds`, up to 30 days) lets every agent
-  that may use it do so without asking until the time is up. All three succeed when the secret is already gone.
+  allow; clearing it makes the next run ask again; `POST /secrets/allow-for-time` (`secretId`, `seconds`, up to 30 days) lets every agent
+  that may use it do so without asking until the time is up. Allowing always or for a time here also lets the waiting requests it covers,
+  commands and script duties of every agent it names, go ahead: each closes as approved with the note "Covered by what
+  you allowed for this secret in Settings." A save of a command's output, another secret's request or one of an agent it
+  doesn't name stays open. All three succeed when the secret is already gone.
 - A secret allowed for a time asks again once the time is up; a command already running goes on. The time is cut to the
   life of a secret deleted after a day, runs on while the computer sleeps, survives a bridge restart for a persistent
   secret, follows its agent to a new conversation, and covers script duties. Clearing always allow ends it early. A

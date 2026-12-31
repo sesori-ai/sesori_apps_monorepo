@@ -82,7 +82,13 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
       switch (SecretTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
         case SecretTool.runWithSecret:
           final args = _arguments.parse(json: arguments, fromJson: RunWithSecretArguments.fromJson);
-          final start = await _runs.run(caller: caller, secretId: args.secretId, command: args.command);
+          final start = await _runs.run(
+            caller: caller,
+            secretId: args.secretId,
+            command: args.command,
+            allowForMinutes: args.allowForMinutes,
+            reason: optionalToolText(value: args.reason),
+          );
           return SesoriToolSuccess(
             text: switch (start) {
               SecretRunStarted() =>
@@ -166,6 +172,12 @@ class SecretToolGroup({required final SecretRunService _runs}) implements Sesori
                 "and run that.",
           SecretRunRefusal.hiddenCharacters => hiddenCharactersText(field: "command"),
           SecretRunRefusal.sessionGone => callerGoneText,
+          SecretRunRefusal.invalidTime =>
+            "allow_for_minutes is from ${SecretRunService.minAskedMinutes} minutes to "
+                "${SecretRunService.maxAskedMinutes} (7 days).",
+          SecretRunRefusal.missingReason => "Say in reason why you need the secret for that long.",
+          SecretRunRefusal.invalidReason =>
+            "reason is one line of visible characters, at most ${SecretRunService.maxReasonLength}.",
           SecretRunRefusal.persistentSecret =>
             "This secret is persistent: only the user removes it, in Settings › Secrets. If it seems stale, say so.",
           SecretRunRefusal.persistentUnavailable =>

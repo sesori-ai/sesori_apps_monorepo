@@ -288,8 +288,14 @@ class SecretService({
 
   /// Lets the agents [agentIds] use the secret [id] without asking for
   /// [duration] from now, or until the secret is deleted if that comes first.
-  /// Other agents keep the time they have. Does nothing once it is gone.
-  Future<void> allowForTime({required String id, required Set<String> agentIds, required Duration duration}) async {
+  /// Other agents keep the time they have. An Always allow stays when
+  /// [keepsAlways], and otherwise ends. Does nothing once it is gone.
+  Future<void> allowForTime({
+    required String id,
+    required Set<String> agentIds,
+    required Duration duration,
+    required bool keepsAlways,
+  }) async {
     final secret = find(id: id);
     if (secret == null) return;
     final now = clock.now();
@@ -305,12 +311,14 @@ class SecretService({
     );
     await _changePermission(
       id: id,
-      change: ({required current}) => SecretAsks(
-        times: {
-          ..._timesOf(permission: current),
-          for (final agentId in agentIds) agentId: time,
-        },
-      ),
+      change: ({required current}) => keepsAlways && current is SecretAlwaysAllowed
+          ? current
+          : SecretAsks(
+              times: {
+                ..._timesOf(permission: current),
+                for (final agentId in agentIds) agentId: time,
+              },
+            ),
     );
   }
 

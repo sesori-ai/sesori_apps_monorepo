@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/mappers/inbox_mapper.dart";
+import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -1818,6 +1819,8 @@ void main() {
         retention: PageSecretRetention.ephemeral,
         sessionId: "ses-1",
         sessionTitle: null,
+        reason: null,
+        timeOffer: null,
       ),
     );
     await pumpEventQueue();
@@ -1842,7 +1845,7 @@ void main() {
       approval: approval,
     );
     pages.countRace = () async {
-      final result = await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny);
+      final result = await service.answerApproval(todoId: todo.id, answer: const ApprovalDenied());
       expect(result, const TodoSettleAccepted());
       throw StateError("count failed");
     };
@@ -1852,10 +1855,36 @@ void main() {
 
     expect(heard.single.todoId, todo.id);
     expect(heard.single.approval, approval);
-    expect(heard.single.decision, SesoriApprovalDecision.deny);
+    expect(heard.single.answer, const ApprovalDenied());
     expect(pushes.single.title, "Use a new reply token command");
     expect(await service.openApprovals(), isEmpty);
   });
+
+  for (final (inSettings, note) in [
+    (false, TodoRepository.coveredApprovalNote),
+    (true, TodoRepository.coveredInSettingsNote),
+  ]) {
+    test(
+      "an approval covered ${inSettings ? "in Settings" : "by another answer"} closes as approved and says so",
+      () async {
+        final todo = await service.fileApproval(
+          asker: seo,
+          title: "Run a command with “API key”",
+          details: "",
+          approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
+        );
+        await service.answerApproval(
+          todoId: todo.id,
+          answer: ApprovalCovered(inSettings: inSettings),
+        );
+
+        expect(
+          (await todos.find(id: todo.id))?.state,
+          isA<TodoDone>().having((state) => state.note, "note", note),
+        );
+      },
+    );
+  }
 
   test("a failed announcement doesn't throw", () async {
     final todo = await service.fileApproval(
@@ -1893,6 +1922,8 @@ void main() {
       retention: PageSecretRetention.ephemeral,
       sessionId: "ses-1",
       sessionTitle: null,
+      reason: null,
+      timeOffer: null,
     );
     final todo = await service.fileApproval(
       asker: seo,
@@ -1906,16 +1937,16 @@ void main() {
     await expectLater(service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null)), refused);
     await expectLater(service.askTodo(todoId: todo.id, question: "Why?"), refused);
 
-    final heard = <(String, SesoriInboxApproval, SesoriApprovalDecision)>[];
+    final heard = <(String, SesoriInboxApproval, ApprovalAnswer)>[];
     final subscription = service.approvalAnswers.listen(
-      (answer) => heard.add((answer.todoId, answer.approval, answer.decision)),
+      (answer) => heard.add((answer.todoId, answer.approval, answer.answer)),
     );
     addTearDown(subscription.cancel);
-    const always = SesoriApprovalDecision.alwaysAllow;
-    expect(await service.answerApproval(todoId: "todo-missing", decision: always), isNull);
-    expect(await service.answerApproval(todoId: todo.id, decision: always), const TodoSettleAccepted());
+    const always = ApprovalAlwaysAllowed();
+    expect(await service.answerApproval(todoId: "todo-missing", answer: always), isNull);
+    expect(await service.answerApproval(todoId: todo.id, answer: always), const TodoSettleAccepted());
     expect(
-      await service.answerApproval(todoId: todo.id, decision: SesoriApprovalDecision.deny),
+      await service.answerApproval(todoId: todo.id, answer: const ApprovalDenied()),
       const TodoSettleAlreadySettled(),
     );
     expect(await service.openApprovals(), isEmpty);
@@ -1927,13 +1958,13 @@ void main() {
       approval: approval,
     );
     expect(
-      await service.answerApproval(todoId: denied.id, decision: SesoriApprovalDecision.deny),
+      await service.answerApproval(todoId: denied.id, answer: const ApprovalDenied()),
       const TodoSettleAccepted(),
     );
     await pumpEventQueue();
     expect(heard, [
       (todo.id, approval, always),
-      (denied.id, approval, SesoriApprovalDecision.deny),
+      (denied.id, approval, const ApprovalDenied()),
     ], reason: "once each");
     expect(
       (await todos.find(id: denied.id))?.state,
@@ -2856,6 +2887,8 @@ void main() {
           retention: PageSecretRetention.ephemeral,
           sessionId: "seo",
           sessionTitle: null,
+          reason: null,
+          timeOffer: null,
         ),
       );
       final itemId = await seoWaits(
@@ -2863,7 +2896,7 @@ void main() {
         waitingOn: [WorkLinkRequestTodo(todoId: approval.id)],
       );
 
-      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.approve);
+      await service.answerApproval(todoId: approval.id, answer: const ApprovalApproved());
       await pumpEventQueue();
 
       expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>());
@@ -2898,10 +2931,41 @@ void main() {
       );
       expect(pages.countRace, isNull, reason: "the count did run and fail");
       expect(
-        [for (final answer in heard) (answer.todoId, answer.decision)],
-        [(todo.id, SesoriApprovalDecision.approve)],
+        [for (final answer in heard) (answer.todoId, answer.answer)],
+        [(todo.id, const ApprovalApproved())],
       );
       expect((await seoItem(itemId: itemId)).state, isA<WorkItemOpen>(), reason: "its links still resolve");
+    });
+
+    test("POST /todo/approval allows for a time only with a valid one", () async {
+      final todo = await service.fileApproval(
+        asker: seo,
+        title: "Use a new reply token command",
+        details: "",
+        approval: const SesoriInboxApproval.replyTokenCommand(command: "mint", sessionId: "seo", sessionTitle: null),
+      );
+      final heard = <ApprovalAnswer>[];
+      final subscription = service.approvalAnswers.listen((answer) => heard.add(answer.answer));
+      addTearDown(subscription.cancel);
+      Future<int> answer({required Map<String, Object?> body}) async {
+        final response = await AnswerApprovalHandler(inbox: service, setup: _NoSetupService()).routeForTest(
+          makeRequest("POST", "/todo/approval", body: jsonEncode({"todoId": todo.id, ...body})),
+        );
+        return response.status;
+      }
+
+      for (final seconds in [null, 0, -1, AllowSecretForTimeRequest.maxSeconds + 1]) {
+        expect(await answer(body: {"decision": "allowForTime", "allowForSeconds": seconds}), 400);
+      }
+      expect(await answer(body: {"decision": "somethingNew"}), 400);
+      expect(await service.openApprovals(), hasLength(1));
+
+      expect(await answer(body: {"decision": "allowForTime", "allowForSeconds": 3600}), 200);
+      await pumpEventQueue();
+      expect(
+        heard.single,
+        isA<ApprovalAllowedForTime>().having((time) => time.duration, "duration", const Duration(hours: 1)),
+      );
     });
 
     test("a linked To-do's title cannot break the frame of the work-list notice", () async {
@@ -4371,7 +4435,7 @@ void main() {
       await service.settleTodo(todoId: done, outcome: const TodoOutcomeDone(note: null));
       await service.askTodo(todoId: refined, question: "Which one?");
       await service.withdrawTodo(caller: _orchestrator, todoId: takenBack, reason: "Not needed");
-      await service.answerApproval(todoId: approval.id, decision: SesoriApprovalDecision.deny);
+      await service.answerApproval(todoId: approval.id, answer: const ApprovalDenied());
       await pumpEventQueue();
       expect(
         [for (final item in handled) item.itemId],

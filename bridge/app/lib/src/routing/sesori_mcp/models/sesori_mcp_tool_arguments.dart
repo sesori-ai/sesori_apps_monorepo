@@ -577,6 +577,8 @@ sealed class RunWithSecretArguments with _$RunWithSecretArguments {
   const factory({
     @JsonKey(name: "secret_id") required String secretId,
     required String command,
+    @JsonKey(name: "allow_for_minutes") required int? allowForMinutes,
+    required String? reason,
   }) = _RunWithSecretArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$RunWithSecretArgumentsFromJson(json);

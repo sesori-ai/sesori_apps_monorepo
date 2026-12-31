@@ -372,7 +372,7 @@ void main() {
 
       Future<void> allow({required String id, required Set<String> agentIds, required Duration duration}) => at(
         time: start,
-        action: () => seeded.service.allowForTime(id: id, agentIds: agentIds, duration: duration),
+        action: () => seeded.service.allowForTime(id: id, agentIds: agentIds, duration: duration, keepsAlways: false),
       );
 
       Future<bool> runs({required String agentId, required DateTime time, String id = "key"}) => at(

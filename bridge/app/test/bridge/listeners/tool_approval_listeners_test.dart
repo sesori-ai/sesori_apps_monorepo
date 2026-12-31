@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_bridge/src/listeners/secret_run_answer_listener.dart";
 import "package:sesori_bridge/src/listeners/tool_approval_filing_listener.dart";
 import "package:sesori_bridge/src/listeners/tool_approval_settlement_listener.dart";
+import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
@@ -21,6 +22,8 @@ const _secretRun = SesoriInboxApproval.secretRun(
   retention: PageSecretRetention.ephemeral,
   sessionId: "ses-a",
   sessionTitle: null,
+  reason: null,
+  timeOffer: null,
 );
 const _secretSave = SesoriInboxApproval.secretSave(
   command: "sops -d x",
@@ -106,11 +109,11 @@ void main() {
 
     inbox.answers
       ..add(
-        const InboxApprovalAnswered(todoId: "todo-1", approval: _approval, decision: SesoriApprovalDecision.approve),
+        const InboxApprovalAnswered(todoId: "todo-1", approval: _approval, answer: ApprovalApproved()),
       )
-      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny))
+      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, answer: ApprovalDenied()))
       ..add(
-        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretRun, decision: SesoriApprovalDecision.approve),
+        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretRun, answer: ApprovalApproved()),
       );
     await pumpEventQueue();
     expect(toolApprovals.settled, [("todo-1", true), ("todo-2", false)]);
@@ -126,17 +129,17 @@ void main() {
         const InboxApprovalAnswered(
           todoId: "todo-1",
           approval: _secretRun,
-          decision: SesoriApprovalDecision.alwaysAllow,
+          answer: ApprovalAlwaysAllowed(),
         ),
       )
-      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, decision: SesoriApprovalDecision.deny))
+      ..add(const InboxApprovalAnswered(todoId: "todo-2", approval: _approval, answer: ApprovalDenied()))
       ..add(
-        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretSave, decision: SesoriApprovalDecision.deny),
+        const InboxApprovalAnswered(todoId: "todo-3", approval: _secretSave, answer: ApprovalDenied()),
       );
     await pumpEventQueue();
     expect(runs.answered, [
-      ("todo-1", SesoriApprovalDecision.alwaysAllow),
-      ("todo-3", SesoriApprovalDecision.deny),
+      ("todo-1", const ApprovalAlwaysAllowed()),
+      ("todo-3", const ApprovalDenied()),
     ]);
   });
 }
@@ -208,11 +211,10 @@ class _FakeToolApprovals({required final List<String> _events}) implements ToolG
 }
 
 class _FakeSecretRuns() implements SecretRunService {
-  final List<(String, SesoriApprovalDecision)> answered = [];
+  final List<(String, ApprovalAnswer)> answered = [];
 
   @override
-  void approvalAnswered({required String todoId, required SesoriApprovalDecision decision}) =>
-      answered.add((todoId, decision));
+  void approvalAnswered({required String todoId, required ApprovalAnswer answer}) => answered.add((todoId, answer));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

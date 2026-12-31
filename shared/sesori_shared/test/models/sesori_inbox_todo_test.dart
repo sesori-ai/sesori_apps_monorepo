@@ -34,6 +34,8 @@ void main() {
     retention: PageSecretRetention.ephemeral,
     sessionId: "session-1",
     sessionTitle: "Nightly embeddings",
+    reason: null,
+    timeOffer: null,
   );
   const todo = SesoriInboxTodo(
     id: "todo-1",
@@ -223,6 +225,7 @@ void main() {
       const answer = AnswerApprovalRequest(
         todoId: "todo-1",
         decision: SesoriApprovalDecision.approve,
+        allowForSeconds: null,
         note: null,
         key: "sk-FAKE",
         attemptId: "try-1",

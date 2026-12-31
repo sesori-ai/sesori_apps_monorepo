@@ -8,6 +8,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/inbox_relay_repository.dart";
 import "../repositories/mappers/inbox_mapper.dart";
 import "../repositories/mcp_repository.dart";
+import "../repositories/models/approval_answer.dart";
 import "../repositories/models/inbox_settled_cursor.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -156,12 +157,12 @@ final class const InboxCounts({
   required final int unread,
 });
 
-/// The user's [decision] on the approval To-do [todoId], which asked for
-/// [approval].
+/// The approval To-do [todoId], which asked for [approval], closed with
+/// [answer].
 final class const InboxApprovalAnswered({
   required final String todoId,
   required final SesoriInboxApproval approval,
-  required final SesoriApprovalDecision decision,
+  required final ApprovalAnswer answer,
 });
 
 /// An item a delivery tells the session [sessionId] about: an answered page or
@@ -841,26 +842,21 @@ class InboxService({
     }
   }
 
-  /// The user's [decision] on the approval To-do [todoId]; the first one
+  /// The user's [answer] to the approval To-do [todoId]; the first one
   /// wins, and goes out on [approvalAnswers]. Null when there is no such
   /// approval.
   Future<TodoSettleResult?> answerApproval({
     required String todoId,
-    required SesoriApprovalDecision decision,
+    required ApprovalAnswer answer,
   }) async {
-    final approved = switch (decision) {
-      SesoriApprovalDecision.approve || SesoriApprovalDecision.alwaysAllow => true,
-      SesoriApprovalDecision.deny => false,
-      SesoriApprovalDecision.unknown => throw ArgumentError.value(decision, "decision"),
-    };
     final todo = await _todos.find(id: todoId);
     if (todo?.kind case TodoApproval(:final approval)) {
-      final settled = await _todos.settleApproval(id: todoId, approved: approved);
+      final settled = await _todos.settleApproval(id: todoId, answer: answer);
       if (settled == null) return const TodoSettleAlreadySettled();
-      Log.i("Approval To-do $todoId was answered: ${decision.name}");
+      Log.i("Approval To-do $todoId was answered: ${answer.runtimeType}");
       _handled(itemId: todoId, announcedAt: settled.announcedAt);
       if (!_approvalAnswers.isClosed) {
-        _approvalAnswers.add(InboxApprovalAnswered(todoId: todoId, approval: approval, decision: decision));
+        _approvalAnswers.add(InboxApprovalAnswered(todoId: todoId, approval: approval, answer: answer));
       }
       await _emitCounts(profileId: settled.profileId);
       await _resolveTodoLinks(todo: settled);

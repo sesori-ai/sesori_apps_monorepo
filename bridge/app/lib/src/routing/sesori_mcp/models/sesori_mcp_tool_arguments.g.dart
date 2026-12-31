@@ -901,15 +901,35 @@ _WithdrawTodoArguments _$WithdrawTodoArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'todoId': 'todo_id'});
 
-_RunWithSecretArguments _$RunWithSecretArgumentsFromJson(Map json) =>
-    $checkedCreate('_RunWithSecretArguments', json, ($checkedConvert) {
-      $checkKeys(json, allowedKeys: const ['secret_id', 'command']);
-      final val = _RunWithSecretArguments(
-        secretId: $checkedConvert('secret_id', (v) => v as String),
-        command: $checkedConvert('command', (v) => v as String),
-      );
-      return val;
-    }, fieldKeyMap: const {'secretId': 'secret_id'});
+_RunWithSecretArguments _$RunWithSecretArgumentsFromJson(Map json) => $checkedCreate(
+  '_RunWithSecretArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'secret_id',
+        'command',
+        'allow_for_minutes',
+        'reason',
+      ],
+    );
+    final val = _RunWithSecretArguments(
+      secretId: $checkedConvert('secret_id', (v) => v as String),
+      command: $checkedConvert('command', (v) => v as String),
+      allowForMinutes: $checkedConvert(
+        'allow_for_minutes',
+        (v) => (v as num?)?.toInt(),
+      ),
+      reason: $checkedConvert('reason', (v) => v as String?),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'secretId': 'secret_id',
+    'allowForMinutes': 'allow_for_minutes',
+  },
+);
 
 _SaveSecretFromCommandArguments _$SaveSecretFromCommandArgumentsFromJson(
   Map json,

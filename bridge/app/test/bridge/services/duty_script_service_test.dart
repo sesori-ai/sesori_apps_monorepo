@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
 import "package:sesori_bridge/src/repositories/models/output_redactor.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/secret_permission.dart";
@@ -170,6 +171,7 @@ void main() {
       sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
       notices: testKeptNotices(notices: notices, database: db),
     );
+    inbox.answered = (todoId, answer) => secretRuns.approvalAnswered(todoId: todoId, answer: answer);
     addTearDown(secretRuns.dispose);
     workList = WorkListService(
       agents: agents,
@@ -883,8 +885,8 @@ void main() {
           ),
         );
 
-    Future<void> answer({required String todoId, required SesoriApprovalDecision decision}) async {
-      secretRuns.approvalAnswered(todoId: todoId, decision: decision);
+    Future<void> answer({required String todoId, required ApprovalAnswer answer}) async {
+      secretRuns.approvalAnswered(todoId: todoId, answer: answer);
       await pumpEventQueue();
     }
 
@@ -967,6 +969,8 @@ void main() {
           retention: PageSecretRetention.persistent,
           sessionId: "seo",
           sessionTitle: null,
+          reason: null,
+          timeOffer: const SesoriSecretTimeOffer(askedMinutes: null, secretExpiresAt: null),
         ),
       );
       expect(inbox.pushTitles, [SecretRunService.approvalPushTitle]);
@@ -983,7 +987,7 @@ void main() {
       expect(notices.sent, isEmpty, reason: "a skipped run is no failure");
 
       scripts.results.add(_exited(exitCode: 0, stdout: "Pro plan: 12 → 15\n", stderr: ""));
-      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.approve);
+      await answer(todoId: "todo-1", answer: const ApprovalApproved());
       expect(scripts.runs.single.environment["SESORI_SECRET"], key);
       expect(await work.itemsOf(sessionId: "seo"), hasLength(1));
       expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
@@ -1005,7 +1009,7 @@ void main() {
       await runDueAt(at: now);
 
       scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
-      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.alwaysAllow);
+      await answer(todoId: "todo-1", answer: const ApprovalAlwaysAllowed());
       expect(scripts.runs, hasLength(1));
       expect(secrets.service.find(id: "sec-key")?.permission, isA<SecretAlwaysAllowed>());
 
@@ -1032,7 +1036,7 @@ void main() {
       final duty = await createWithSecret(secretId: "sec-key");
       await runDueAt(at: now);
 
-      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.deny);
+      await answer(todoId: "todo-1", answer: const ApprovalDenied());
       expect(scripts.runs, isEmpty);
       final denied = notices.sent.single;
       expect(denied.sessionId, "seo");
@@ -1053,7 +1057,7 @@ void main() {
         isA<SesoriApprovalSecretRun>().having((a) => a.command, "command", "./check-prices --eu"),
       );
 
-      await answer(todoId: "todo-2", decision: SesoriApprovalDecision.deny);
+      await answer(todoId: "todo-2", answer: const ApprovalDenied());
       await edit(
         dutyId: duty.id,
         script: null,
@@ -1177,25 +1181,28 @@ void main() {
       expect(scripts.runs, isEmpty);
     });
 
-    test("a secret always allowed while a run waits withdraws the To-do, and the next run goes ahead", () async {
-      await saveSecret(
-        id: "sec-key",
-        value: const SecretKeyValue(key: key),
-        retention: PageSecretRetention.persistent,
-        alwaysAllowed: false,
-      );
-      final duty = await createWithSecret(secretId: "sec-key");
-      await runDueAt(at: now);
-      expect(inbox.filed, hasLength(1));
+    test(
+      "a secret another agent got always allowed while a run waits withdraws the To-do, and the next run goes ahead",
+      () async {
+        await saveSecret(
+          id: "sec-key",
+          value: const SecretKeyValue(key: key),
+          retention: PageSecretRetention.persistent,
+          alwaysAllowed: false,
+        );
+        final duty = await createWithSecret(secretId: "sec-key");
+        await runDueAt(at: now);
+        expect(inbox.filed, hasLength(1));
 
-      await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
-      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
-      await runDueAt(at: now.add(const Duration(minutes: 1)));
-      expect(inbox.withdrawn, ["todo-1"]);
-      expect(scripts.runs.single.environment["SESORI_SECRET"], key);
-      expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
-      expect(inbox.filed, hasLength(1));
-    });
+        await secrets.service.setAlwaysAllowed(id: "sec-key", alwaysAllowed: true);
+        scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+        expect(inbox.withdrawn, ["todo-1"]);
+        expect(scripts.runs.single.environment["SESORI_SECRET"], key);
+        expect((await duties.get(dutyId: duty.id))?.secretApproval, isA<DutySecretApprovalNone>());
+        expect(inbox.filed, hasLength(1));
+      },
+    );
 
     test("a secret allowed for a time runs the script until the time is up, then the run asks", () async {
       await saveSecret(
@@ -1211,6 +1218,7 @@ void main() {
           id: "sec-key",
           agentIds: {seo.id},
           duration: const Duration(minutes: 30),
+          keepsAlways: false,
         );
         scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
         await runDueAt(at: now);
@@ -1307,6 +1315,7 @@ void main() {
               id: "sec-key",
               agentIds: {seo.id},
               duration: const Duration(hours: 1),
+              keepsAlways: false,
             );
           }
           scripts.whileReserving = () async {
@@ -1327,6 +1336,136 @@ void main() {
       });
     }
 
+    test("allowing a run for a time runs it and its owner's other waiting script, and later runs until then", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await createWithSecret(secretId: "sec-key");
+      final start = DateTime.utc(2026, 5, 4, 10);
+      await withClock(Clock.fixed(start), () async {
+        await runDueAt(at: now);
+        expect(inbox.filed, hasLength(2));
+        for (var run = 0; run < 4; run++) {
+          scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+        }
+
+        await answer(
+          todoId: "todo-1",
+          answer: const ApprovalAllowedForTime(duration: Duration(hours: 1)),
+        );
+        expect(scripts.runs, hasLength(2));
+        expect(inbox.covered, ["todo-2"]);
+
+        await runDueAt(at: now.add(const Duration(minutes: 1)));
+        expect(scripts.runs, hasLength(4));
+        expect(inbox.filed, hasLength(2));
+      });
+      await withClock(
+        Clock.fixed(start.add(const Duration(hours: 1))),
+        () => runDueAt(at: now.add(const Duration(minutes: 2))),
+      );
+      expect(scripts.runs, hasLength(4));
+      expect(inbox.filed, hasLength(4), reason: "the time is up, so both ask again");
+    });
+
+    test("a run allowed for a time that runs out while its use is saved asks instead", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      final start = DateTime.utc(2026, 5, 4, 10);
+      var time = start;
+      await withClock(Clock(() => time), () async {
+        await secrets.service.allowForTime(
+          id: "sec-key",
+          agentIds: {seo.id},
+          duration: const Duration(hours: 1),
+          keepsAlways: false,
+        );
+        whileUseSaves = () async => time = start.add(const Duration(hours: 1));
+
+        await runDueAt(at: now);
+      });
+
+      expect(time, isNot(start), reason: "the use was saved");
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(1));
+    });
+
+    test("a script starts with the value its secret has once the use is saved, and hides that one", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      await createWithSecret(secretId: "sec-key");
+      whileUseSaves = () => saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: "replaced-made-up-key"),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: true,
+      );
+      scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+
+      await runDueAt(at: now);
+
+      expect(scripts.runs.single.environment["SESORI_SECRET"], "replaced-made-up-key");
+      expect(
+        scripts.redactors.single,
+        isA<SecretOutputRedactor>().having(
+          (redactor) => redactor.redactEnd(text: "got replaced-made-up-key", cut: false),
+          "redacted",
+          isNot(contains("replaced-made-up-key")),
+        ),
+      );
+    });
+
+    test("allowing the secret in Settings runs the waiting scripts of every agent that may use it", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+      expect(inbox.filed, hasLength(2));
+      for (var run = 0; run < 2; run++) {
+        scripts.results.add(_exited(exitCode: 0, stdout: "", stderr: ""));
+      }
+
+      await secretRuns.allowForTime(secretId: "sec-key", duration: const Duration(hours: 1));
+      await pumpEventQueue();
+
+      expect(scripts.runs, hasLength(2));
+      expect(inbox.covered, ["todo-1", "todo-2"]);
+    });
+
+    test("a covered run whose permission ended before its turn asks anew", () async {
+      await saveSecret(
+        id: "sec-key",
+        value: const SecretKeyValue(key: key),
+        retention: PageSecretRetention.persistent,
+        alwaysAllowed: false,
+      );
+      await createWithSecret(secretId: "sec-key");
+      await runDueAt(at: now);
+
+      await answer(todoId: "todo-1", answer: const ApprovalCovered(inSettings: false));
+
+      expect(scripts.runs, isEmpty);
+      expect(inbox.filed, hasLength(2));
+    });
+
     test("a denial holds even once the secret is always allowed", () async {
       await saveSecret(
         id: "sec-key",
@@ -1336,7 +1475,7 @@ void main() {
       );
       await createWithSecret(secretId: "sec-key");
       await runDueAt(at: now);
-      await answer(todoId: "todo-1", decision: SesoriApprovalDecision.deny);
+      await answer(todoId: "todo-1", answer: const ApprovalDenied());
 
       await secretRuns.setAlwaysAllowed(secretId: "sec-key", alwaysAllowed: true);
       await runDueAt(at: now.add(const Duration(minutes: 1)));
@@ -1867,6 +2006,17 @@ class _Inbox() implements InboxService {
 
   @override
   Future<void> announceApproval({required Todo todo, required String pushTitle}) async => pushTitles.add(pushTitle);
+
+  /// The approvals another answer covered, and who hears of them.
+  final List<String> covered = [];
+  void Function(String todoId, ApprovalAnswer answer) answered = (_, _) {};
+
+  @override
+  Future<TodoSettleResult?> answerApproval({required String todoId, required ApprovalAnswer answer}) async {
+    covered.add(todoId);
+    answered(todoId, answer);
+    return const TodoSettleAccepted();
+  }
 
   @override
   Future<bool> withdrawApproval({required String todoId, required String reason}) async {
