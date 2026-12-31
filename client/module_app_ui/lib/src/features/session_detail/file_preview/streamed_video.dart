@@ -165,7 +165,8 @@ video.addEventListener("timeupdate", () => {
   Player.postMessage(String(at));
 });
 video.addEventListener("error", () => Player.postMessage("error"));
-// The picture it stopped at stays behind the player until it has the next.
+video.addEventListener("seeked", () => video.style.opacity = 1);
+// The picture it stopped at stays until the player has the next.
 function playFrom(address) {
   if (video.videoWidth > 0) {
     still.width = video.videoWidth;
@@ -175,6 +176,8 @@ function playFrom(address) {
   // A video that is still starting counts as paused.
   if (started) video.autoplay = !video.paused;
   started = false;
+  // It would show its first picture before it is back at its place.
+  if (video.autoplay && at > 0) video.style.opacity = 0;
   video.src = address;
   video.currentTime = at;
 }
