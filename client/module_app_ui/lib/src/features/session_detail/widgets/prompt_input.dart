@@ -1258,15 +1258,25 @@ class _PromptInputState() extends State<PromptInput> {
 
   /// After recording, the limit's notice came when the recording stopped.
   void _showDictationOutcomeNotice({required VoiceDictationOutcome outcome, required VoiceDictationMode mode}) {
-    switch ((outcome, mode)) {
-      case (VoiceDictationOutcome.interrupted, _):
-        _showComposerNotice(context.loc.voiceDictationCutOff);
-      case (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive):
-        _showComposerNotice(context.loc.voiceDictationLimitReached);
-      case (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden):
-      case (VoiceDictationOutcome.finished, _):
-        break;
-    }
+    final loc = context.loc;
+    final outcomeNotice = switch ((outcome, mode)) {
+      (VoiceDictationOutcome.interrupted, _) => loc.voiceDictationCutOff,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive) =>
+        loc.voiceDictationLimitReached,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
+      (VoiceDictationOutcome.finished, _) => null,
+    };
+    final engineNotice = switch (_voiceCubit.advancedModelUse) {
+      null => null,
+      AdvancedModelUse.used => loc.voiceEngineAdvancedModel,
+      AdvancedModelUse.notDownloaded => loc.voiceEngineNotDownloaded,
+      AdvancedModelUse.needsUnmeteredNetwork => loc.voiceEngineNeedsUnmeteredNetwork,
+      AdvancedModelUse.notOnThisPhone => loc.voiceEngineNotOnThisPhone,
+      AdvancedModelUse.failed => loc.voiceEngineFailed,
+    };
+    // One notice, because a second would replace the first.
+    final notices = [?outcomeNotice, ?engineNotice];
+    if (notices.isNotEmpty) _showComposerNotice(notices.join("\n"));
   }
 
   /// Sends the words now in the draft when the gesture and the outcome both

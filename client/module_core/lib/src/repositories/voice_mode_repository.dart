@@ -1,6 +1,7 @@
 import "package:injectable/injectable.dart";
 
 import "../api/voice_mode_config_api.dart";
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/models/voice/voice_mode.dart";
 import "../logging/logging.dart";
 
@@ -26,14 +27,14 @@ class VoiceModeRepository({required final VoiceModeConfigApi _configApi}) {
   }
 
   /// Whether the next dictation may use the advanced speech model. Asked every time,
-  /// so turning it off reaches an open app. Never throws: any doubt means no. A stale
+  /// so turning it off reaches an open app. Never throws: any doubt means off. A stale
   /// answer is fetched again, which can take seconds.
-  Future<bool> isAdvancedModelEnabled() async {
+  Future<AdvancedModelSwitch> readAdvancedModelSwitch() async {
     try {
-      return await _configApi.fetchAdvancedModelEnabled();
+      return await _configApi.fetchAdvancedModelSwitch();
     } catch (error, stackTrace) {
       logw("Could not read the advanced speech model switch; leaving it off", error, stackTrace);
-      return false;
+      return AdvancedModelSwitch.off;
     }
   }
 }

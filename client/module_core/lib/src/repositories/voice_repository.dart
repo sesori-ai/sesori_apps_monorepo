@@ -8,6 +8,7 @@ import "../api/on_device_speech_api.dart";
 import "../capabilities/voice/realtime_voice_client.dart";
 import "../capabilities/voice/realtime_voice_protocol.dart";
 import "../capabilities/voice/voice_api.dart";
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_realtime.dart";
@@ -88,10 +89,12 @@ class VoiceRepository({
 
   /// Opens a dictation on the device's own engine. It is ready as soon as this
   /// returns. With [useAdvancedModel] the recognizer still takes over whenever the
-  /// model can't start or stops. Throws a [VoiceTranscriptionError] holding the
-  /// original as its `innerError`.
+  /// model can't start or stops, and [onAdvancedModelUse] hears each time which of the
+  /// two has the dictation. Throws a [VoiceTranscriptionError] holding the original as
+  /// its `innerError`.
   Future<VoiceRealtimeConnection> openOnDevice({
     required bool useAdvancedModel,
+    required void Function({required AdvancedModelUse use})? onAdvancedModelUse,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   }) async {
@@ -110,9 +113,18 @@ class VoiceRepository({
         sampleRate: sampleRate,
         preferredWords: preferredWords,
       );
-      return _AdvancedModelVoiceConnection(model: model, openRecognizer: openRecognizer);
+      onAdvancedModelUse?.call(use: AdvancedModelUse.used);
+      return _AdvancedModelVoiceConnection(
+        model: model,
+        openRecognizer: () {
+          onAdvancedModelUse?.call(use: AdvancedModelUse.failed);
+          return openRecognizer();
+        },
+      );
     } on VoiceTranscriptionError catch (error, stackTrace) {
-      logw("The advanced speech model did not start; using the recognizer", _causeOf(error: error), stackTrace);
+      final cause = _causeOf(error: error);
+      logw("The advanced speech model did not start; using the recognizer", cause, stackTrace);
+      onAdvancedModelUse?.call(use: cause is AdvancedModelNotReady ? cause.use : AdvancedModelUse.failed);
       return await openRecognizer();
     }
   }

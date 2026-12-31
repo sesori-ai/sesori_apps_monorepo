@@ -311,6 +311,7 @@ export "src/foundation/models/session_launch/session_launch_outcome.dart";
 export "src/foundation/models/session_options/effort_level.dart";
 export "src/foundation/models/session_options/model_orbits.dart";
 export "src/foundation/models/side_question_availability.dart";
+export "src/foundation/models/voice/advanced_model.dart";
 export "src/foundation/models/voice/voice_dictation_outcome.dart";
 export "src/foundation/models/voice/voice_input_state.dart";
 export "src/foundation/models/voice/voice_live.dart";

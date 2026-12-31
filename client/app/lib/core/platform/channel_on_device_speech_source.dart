@@ -59,12 +59,26 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
         "sampleRate": sampleRate.hertz,
         "preferredWords": preferredWords,
       });
-    } catch (_) {
+    } catch (error, stackTrace) {
       session.close();
+      if (engine == OnDeviceSpeechEngine.advancedModel) {
+        final use = _advancedModelUse(startError: error);
+        if (use != null) Error.throwWithStackTrace(AdvancedModelNotReady(use: use), stackTrace);
+      }
       rethrow;
     }
     return session;
   }
+
+  /// Null when the start failed for any other reason.
+  // ignore: no_slop_linter/prefer_specific_type, a failed channel call can throw anything
+  static AdvancedModelUse? _advancedModelUse({required Object startError}) => switch (startError) {
+    // Only Android 13 and later has the model.
+    MissingPluginException() || PlatformException(code: "model_not_on_this_phone") => AdvancedModelUse.notOnThisPhone,
+    PlatformException(code: "model_not_downloaded") => AdvancedModelUse.notDownloaded,
+    PlatformException(code: "model_needs_unmetered_network") => AdvancedModelUse.needsUnmeteredNetwork,
+    _ => null,
+  };
 
   Future<void> _onNativeCall(MethodCall call) async {
     final active = _active;

@@ -8,7 +8,7 @@ import "../di/firebase_register_module.dart";
 import "remote_config_flags.dart";
 
 /// Fetches Remote Config once per launch for the sources that read plain
-/// values, and again only for a flag read through [isConfirmedOn]. The analytics release cutoff keeps its own fetch because it must
+/// values, and again only for a flag read through [getConfirmedString]. The analytics release cutoff keeps its own fetch because it must
 /// tell a fresh fetch from stale values.
 @firebaseEnabledEnvironment
 @lazySingleton
@@ -33,11 +33,13 @@ class FirebaseRemoteConfigClient({
     return value.asString().isEmpty ? config.defaultValue : value.asBool();
   }
 
-  /// For a flag that must turn off everywhere without a restart: on only while the
-  /// server confirmed it within [_confirmationLifetime]. Live updates bring a change
-  /// within seconds, and only a phone that has such a flag on listens for them.
-  Future<bool> isConfirmedOn({required BoolRemoteConfig config}) async {
-    if (!await getBool(config: config)) return false;
+  /// For a flag that must go back to its default everywhere without a restart: another
+  /// value counts only while the server confirmed it within [_confirmationLifetime].
+  /// Live updates bring a change within seconds, and only a phone that has such a flag
+  /// away from its default listens for them.
+  Future<String?> getConfirmedString({required StringRemoteConfig config}) async {
+    final value = await getString(config: config);
+    if (value == null || value == config.defaultValue) return config.defaultValue;
     if (!_listening) {
       _listening = true;
       _remoteConfig.onConfigUpdated.listen(
@@ -47,7 +49,7 @@ class FirebaseRemoteConfigClient({
       );
     }
     if (!_isConfirmed) await _fetchAndActivate();
-    return _isConfirmed && await getBool(config: config);
+    return _isConfirmed ? await getString(config: config) : config.defaultValue;
   }
 
   bool get _isConfirmed => DateTime.now().difference(_remoteConfig.lastFetchTime) < _confirmationLifetime;

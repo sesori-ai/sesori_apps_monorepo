@@ -66,8 +66,7 @@ internal class AdvancedSpeechModel(private val context: Context) {
                 createRecognizer().use { recognizer ->
                     val status = recognizer.checkStatus()
                     Log.i(TAG, "Model status $status")
-                    val metered = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
-                    if (status == FeatureStatus.DOWNLOADABLE && !metered) recognizer.download().collect(::logDownload)
+                    if (status == FeatureStatus.DOWNLOADABLE && !isMetered()) recognizer.download().collect(::logDownload)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -78,6 +77,10 @@ internal class AdvancedSpeechModel(private val context: Context) {
             }
         }
     }
+
+    /** Also true without a network. */
+    private fun isMetered(): Boolean =
+        context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     private fun logDownload(status: DownloadStatus) {
         when (status) {
@@ -131,7 +134,11 @@ internal class AdvancedSpeechModel(private val context: Context) {
             sessionScope.launch {
                 try {
                     val status = withTimeout(STATUS_WAIT_MILLIS) { recognizer.checkStatus() }
-                    if (status == FeatureStatus.AVAILABLE) recognize() else fail("model status $status")
+                    if (status == FeatureStatus.AVAILABLE) {
+                        recognize()
+                    } else {
+                        fail(reason = "model status $status", startCode = startCode(status))
+                    }
                 } catch (error: TimeoutCancellationException) {
                     fail("model status timed out")
                 } catch (error: CancellationException) {
@@ -140,6 +147,14 @@ internal class AdvancedSpeechModel(private val context: Context) {
                     fail(describe(error))
                 }
             }
+        }
+
+        /** Dart tells these apart to say why the model didn't run. */
+        private fun startCode(@FeatureStatus status: Int): String = when (status) {
+            FeatureStatus.UNAVAILABLE -> "model_not_on_this_phone"
+            FeatureStatus.DOWNLOADABLE -> if (isMetered()) "model_needs_unmetered_network" else "model_not_downloaded"
+            FeatureStatus.DOWNLOADING -> "model_not_downloaded"
+            else -> "start_failed"
         }
 
         private suspend fun recognize() {
@@ -204,7 +219,7 @@ internal class AdvancedSpeechModel(private val context: Context) {
             emit(mapOf("type" to "words", "confirmedDelta" to confirmed, "provisional" to provisional))
         }
 
-        private fun fail(reason: String) {
+        private fun fail(reason: String, startCode: String = "start_failed") {
             if (ended) return
             Log.i(TAG, "Stopped: $reason")
             val start = pendingStart
@@ -215,7 +230,7 @@ internal class AdvancedSpeechModel(private val context: Context) {
             pendingStart = null
             release()
             onEnded()
-            start.error("start_failed", reason, null)
+            start.error(startCode, reason, null)
         }
 
         private fun endWith(event: Map<String, Any>) {

@@ -18,7 +18,7 @@ and Android 13 and later through the on-device `SpeechRecognizer`.
 Audio then never leaves the phone, and the gestures stay the same. `voice_live_enabled` still decides whether the words
 show while the user speaks. Setting the Remote Config key `voice_on_device_enabled` to `false` sends every dictation to
 the server. Desktop always uses the server.
-On the few Android phones that support it, the Remote Config key `voice_advanced_model_enabled` lets a dictation run on
+On the few Android phones that support it, the Remote Config key `voice_advanced_model` set to `on` lets a dictation run on
 ML Kit's downloadable advanced speech model instead of that recognizer. It is off for everybody by default.
 
 ## Required Behavior
@@ -103,6 +103,10 @@ ML Kit's downloadable advanced speech model instead of that recognizer. It is of
   and at the latest 60 minutes after its last fetch. A dictation that already runs finishes on the model and the next one
   uses the recognizer. A phone with this switch on also follows `voice_live_enabled` and `voice_on_device_enabled` that
   way, not only at launch.
+- The switch knows `off`, `on` and `on_show_use`, and anything else is off. With `on_show_use`, meant only for a try, a
+  chat's notice after each dictation on the device says whether Google's new model or today's recognizer wrote it, and
+  why the model did not. A cut-off or limit shows in the same notice. Question and feedback fields don't show it, and
+  neither does a dictation the server transcribed.
 - With the switch on, opening a composer downloads a missing model in the background, on an unmetered network only. The
   person sees nothing of it.
 - The advanced model's audio stays in memory for the whole dictation, 15 minutes and 29 MB at most, and is dropped when
@@ -279,10 +283,10 @@ Before the first public release containing this code, confirm `voice_live_enable
 On a phone with on-device support and its language model installed, turn on airplane mode, dictate with live off and then
 on, and confirm usable text with no error. Set `voice_on_device_enabled` to `false`, cold launch, and confirm dictation
 needs the network again.
-On a phone with the advanced model, set `voice_advanced_model_enabled` to `true` for it, restart the app, open a composer
+On a phone with the advanced model, set `voice_advanced_model` to `on_show_use` for it, restart the app, open a composer
 and wait for `Download completed` from `AdvancedSpeechModel` in the log. Dictate, leave the app midway through another
-dictation, and confirm no words are missing. Set it back to `false` and confirm the next dictation in the open app no
-longer logs from it.
+dictation, and confirm no words are missing. After each, confirm the notice names the right
+recognizer. Set it back to `off` and confirm the next dictation in the open app shows no such notice.
 On either, send a dictated message and confirm the bubble and the harness transcript show `🎙️ "words"`, while the
 generated session title shows plain words.
 

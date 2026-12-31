@@ -5800,6 +5800,36 @@ abstract class AppLocalizations {
   /// **'Dictation was cut off. Check your words before sending.'**
   String get voiceDictationCutOff;
 
+  /// Notice after a dictation while trying a new speech model: the advanced model wrote it.
+  ///
+  /// In en, this message translates to:
+  /// **'Google\'s new model'**
+  String get voiceEngineAdvancedModel;
+
+  /// Notice after a dictation while trying a new speech model: the usual recognizer wrote it because the new model is still missing.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s recognizer: the model isn\'t downloaded yet'**
+  String get voiceEngineNotDownloaded;
+
+  /// Notice after a dictation while trying a new speech model: the usual recognizer wrote it because the new model only downloads on an unmetered network.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s recognizer: the model needs an unmetered network to download'**
+  String get voiceEngineNeedsUnmeteredNetwork;
+
+  /// Notice after a dictation while trying a new speech model: the usual recognizer wrote it because this phone or its language has no such model.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s recognizer: the model isn\'t available on this phone'**
+  String get voiceEngineNotOnThisPhone;
+
+  /// Notice after a dictation while trying a new speech model: the usual recognizer wrote it because the new model stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s recognizer: the model failed'**
+  String get voiceEngineFailed;
+
   /// Notice when the server ended a live dictation at a time or quota limit; its words wait in the prompt field unsent.
   ///
   /// In en, this message translates to:

@@ -1,5 +1,6 @@
 import "dart:typed_data";
 
+import "../models/voice/advanced_model.dart";
 import "../models/voice/voice_realtime.dart";
 
 /// Which of the device's speech engines runs a dictation.
@@ -9,6 +10,12 @@ enum OnDeviceSpeechEngine() {
 
   /// Android's downloadable ML Kit model, on the few phones that support it.
   advancedModel,
+}
+
+/// The advanced model can't run a dictation yet, or not here at all, as [use] says.
+final class const AdvancedModelNotReady({required final AdvancedModelUse use}) implements Exception {
+  @override
+  String toString() => "AdvancedModelNotReady(${use.name})";
 }
 
 /// The operating system's own speech engine, which keeps audio on the device.
@@ -25,8 +32,8 @@ abstract interface class OnDeviceSpeechSource() {
   /// Starts the engine, which then accepts PCM16 mono audio at [sampleRate]. Only
   /// one session runs at a time, so this throws while another is open.
   ///
-  /// Throws when [engine] can't run here, which for the advanced model includes one
-  /// that isn't downloaded.
+  /// Throws when [engine] can't run here, with an [AdvancedModelNotReady] when the
+  /// advanced model isn't available or downloaded.
   ///
   /// The engine should lean towards [preferredWords], where it can. They name the
   /// user's own agents and profiles, so they never leave the device or reach a log.

@@ -59,9 +59,28 @@ void main() {
     messenger.setMockMethodCallHandler(_channel, null);
     await expectLater(
       openEngine(engine: OnDeviceSpeechEngine.advancedModel),
-      throwsA(isA<MissingPluginException>()),
+      throwsA(isA<AdvancedModelNotReady>().having((error) => error.use, "use", AdvancedModelUse.notOnThisPhone)),
     );
     await source.prepareAdvancedModel();
+  });
+
+  test("an advanced model that can't run says why, and any other failure stays as it is", () async {
+    Future<void> refuseWith({required String code}) async {
+      messenger.setMockMethodCallHandler(_channel, (call) async => throw PlatformException(code: code));
+      await openEngine(engine: OnDeviceSpeechEngine.advancedModel);
+    }
+
+    for (final (code, use) in [
+      ("model_not_downloaded", AdvancedModelUse.notDownloaded),
+      ("model_needs_unmetered_network", AdvancedModelUse.needsUnmeteredNetwork),
+      ("model_not_on_this_phone", AdvancedModelUse.notOnThisPhone),
+    ]) {
+      await expectLater(
+        refuseWith(code: code),
+        throwsA(isA<AdvancedModelNotReady>().having((error) => error.use, "use", use)),
+      );
+    }
+    await expectLater(refuseWith(code: "start_failed"), throwsA(isA<PlatformException>()));
   });
 
   test("decodes native events, and ignores those of an older session", () async {

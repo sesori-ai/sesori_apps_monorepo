@@ -63,6 +63,7 @@ void main() {
 
   Future<VoiceRealtimeConnection> open() => repository.openOnDevice(
     useAdvancedModel: false,
+    onAdvancedModelUse: null,
     sampleRate: VoiceRealtimeSampleRate.hz16000,
     preferredWords: const ["Sesori"],
   );
@@ -245,6 +246,7 @@ void main() {
     late _FakeSession model;
     late List<OnDeviceSpeechEngine> opened;
     late List<VoiceRealtimeEvent> events;
+    late List<AdvancedModelUse> uses;
     final first = Uint8List.fromList([1, 1]);
     final second = Uint8List.fromList([2, 2]);
     final third = Uint8List.fromList([3, 3]);
@@ -253,6 +255,7 @@ void main() {
       model = _FakeSession();
       opened = [];
       events = [];
+      uses = [];
       when(
         () => api.open(
           engine: any(named: "engine"),
@@ -273,6 +276,7 @@ void main() {
     Future<VoiceRealtimeConnection> openModel() async {
       final connection = await repository.openOnDevice(
         useAdvancedModel: true,
+        onAdvancedModelUse: ({required use}) => uses.add(use),
         sampleRate: VoiceRealtimeSampleRate.hz16000,
         preferredWords: const ["Sesori"],
       );
@@ -306,6 +310,7 @@ void main() {
       expect(confirmed(), "Hello there. How are you?");
       expect(events.last, isA<VoiceRealtimeCompleted>());
       expect(opened, [OnDeviceSpeechEngine.advancedModel]);
+      expect(uses, [AdvancedModelUse.used]);
     });
 
     test("one that fails to start leaves the whole dictation to the recognizer", () async {
@@ -315,7 +320,7 @@ void main() {
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
-      ).thenAnswer((_) async => throw StateError("not downloaded"));
+      ).thenAnswer((_) async => throw const AdvancedModelNotReady(use: AdvancedModelUse.notDownloaded));
 
       final connection = await openModel();
       connection.sendAudio(frame: first);
@@ -324,6 +329,7 @@ void main() {
 
       expect(session.sent, [first]);
       expect(confirmed(), "Hello");
+      expect(uses, [AdvancedModelUse.notDownloaded]);
     });
 
     test("one that stops midway hands all the audio over, and the words never get shorter", () async {
@@ -337,6 +343,7 @@ void main() {
       connection.sendAudio(frame: third);
 
       expect(session.sent, [first, second, third]);
+      expect(uses, [AdvancedModelUse.used, AdvancedModelUse.failed]);
       say(engine: session, confirmed: "", provisional: "One");
       say(engine: session, confirmed: "One two three four", provisional: "");
       await pumpEventQueue();

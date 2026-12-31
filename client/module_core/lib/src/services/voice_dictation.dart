@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:injectable/injectable.dart";
 
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_input_state.dart";
 import "../foundation/models/voice/voice_live.dart";
@@ -42,6 +43,8 @@ class VoiceDictation({
   Stream<double> get amplitudeStream => _service.amplitudeStream(session: _session);
 
   bool get isWaiting => _service.isWaiting(session: _session);
+
+  AdvancedModelUse? get advancedModelUse => _service.advancedModelUse(session: _session);
 
   Future<void> startRecording() async {
     if (state is! VoiceInputIdle) return;

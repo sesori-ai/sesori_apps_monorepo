@@ -820,6 +820,30 @@ void main() {
           expect(find.text(cutOffNotice), findsOneWidget);
         });
 
+        testWidgets("a try of the new model names the engine, with a cut-off in the same notice", (tester) async {
+          when(() => voiceCubit.advancedModelUse).thenReturn(AdvancedModelUse.used);
+          await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
+
+          Future<void> dictate({required VoiceDictationOutcome outcome}) async {
+            final gesture = await hold(tester: tester, mode: mode);
+            await gesture.up();
+            await tester.pump();
+            await complete(
+              tester: tester,
+              transcript: "words",
+              outcome: outcome,
+              mode: VoiceDictationMode.onDeviceLive,
+            );
+          }
+
+          await dictate(outcome: VoiceDictationOutcome.finished);
+          expect(find.text("Google's new model"), findsOneWidget);
+
+          when(() => voiceCubit.advancedModelUse).thenReturn(AdvancedModelUse.failed);
+          await dictate(outcome: VoiceDictationOutcome.interrupted);
+          expect(find.text("$cutOffNotice\nToday's recognizer: the model failed"), findsOneWidget);
+        });
+
         testWidgets("cut off with the finger down lands in the box and the release sends nothing", (tester) async {
           final composer = await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
 

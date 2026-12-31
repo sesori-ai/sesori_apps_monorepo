@@ -48,14 +48,14 @@ void main() {
   });
 
   test("the advanced model's switch is asked every time, and one that can't be read is off", () async {
-    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => true);
-    expect(await repository.isAdvancedModelEnabled(), isTrue);
+    when(configApi.fetchAdvancedModelSwitch).thenAnswer((_) async => AdvancedModelSwitch.on);
+    expect(await repository.readAdvancedModelSwitch(), AdvancedModelSwitch.on);
 
-    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => false);
-    expect(await repository.isAdvancedModelEnabled(), isFalse);
+    when(configApi.fetchAdvancedModelSwitch).thenAnswer((_) async => AdvancedModelSwitch.off);
+    expect(await repository.readAdvancedModelSwitch(), AdvancedModelSwitch.off);
 
-    when(configApi.fetchAdvancedModelEnabled).thenAnswer((_) async => throw StateError("channel"));
-    expect(await repository.isAdvancedModelEnabled(), isFalse);
+    when(configApi.fetchAdvancedModelSwitch).thenAnswer((_) async => throw StateError("channel"));
+    expect(await repository.readAdvancedModelSwitch(), AdvancedModelSwitch.off);
   });
 
   group("caching", () {

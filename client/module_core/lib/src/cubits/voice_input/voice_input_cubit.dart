@@ -1,5 +1,6 @@
 import "package:bloc/bloc.dart";
 
+import "../../foundation/models/voice/advanced_model.dart";
 import "../../foundation/models/voice/voice_input_state.dart";
 import "../../services/voice_dictation.dart";
 import "voice_input.dart";
@@ -17,6 +18,10 @@ class VoiceInputCubit({
 
   @override
   bool get isWaiting => _dictation.isWaiting;
+
+  /// Which engine wrote the dictation that just completed, only for a try of the
+  /// advanced model.
+  AdvancedModelUse? get advancedModelUse => _dictation.advancedModelUse;
 
   @override
   Future<void> startRecording() => _dictation.startRecording();
