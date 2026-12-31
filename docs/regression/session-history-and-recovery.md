@@ -487,10 +487,6 @@ reconnect or restart.
   the turn's prompt, so a Codex reply the rollout never recorded and the
   Stopped row of a harness that records no stop survive re-imports. A rollback
   that removes the prompt removes them too.
-- An ACP harness session compacted before its first read can replay from the
-  compaction on (seen on Muse `1.5.1` and `1.5.5`). The opening prompt Sesori
-  stored stays as sent, above the replayed messages. Failure signal: a later
-  message shows as the chat's first one and the opening prompt is gone.
 - Live streamed messages and parts become queryable immediately after they
   finalize, with the same visibility filtering and tool-output bound a backend
   fetch returns. Reasoning finalizes when the stream advances to assistant or
@@ -500,6 +496,10 @@ reconnect or restart.
   before or after its stream block-stop event. Clients request the latest page
   and page older messages on demand; a client predating pagination gets the full
   transcript.
+- An ACP harness session compacted before its first read can replay from the
+  compaction on (seen on Muse `1.5.1` and `1.5.5`). The opening prompt Sesori
+  stored stays as sent, above the replayed messages. Failure signal: a later
+  message shows as the chat's first one and the opening prompt is gone.
 - A chat opened or refreshed while a reply is being written shows the text and
   reasoning streamed so far, on every harness, and the rest continues it. The
   store holds only finished parts, so the bridge keeps the running text in
