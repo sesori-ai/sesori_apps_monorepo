@@ -83,6 +83,19 @@ class OmpEventMapper({
     };
   }
 
+  /// OMP titles a call of its shell tool `$ <command>` and sends the whole
+  /// command in `rawInput` (`acp-event-mapper.ts` `buildToolTitle`, read on
+  /// 17.2.13 and 19.8.6); the title is cut after 4000 characters. Without it
+  /// the bridge drops the output. A Sesori tool run through `bash` stays one.
+  @override
+  String? shellCommandForToolUpdate({required Map<String, dynamic> update}) {
+    if (update case {"title": final String title, "rawInput": {"command": final String command}}
+        when title.startsWith(_commandEcho) && sesoriToolForToolUpdate(update: update) == null) {
+      return command.trim().isEmpty ? null : command;
+    }
+    return null;
+  }
+
   /// OMP finishes a prompt's compactions, and waits for a running idle one,
   /// before it answers the prompt. A compaction still recorded here lost its
   /// end, so the bridge's idle sweep settles its row.
@@ -139,12 +152,43 @@ class OmpEventMapper({
   @override
   Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) {
     final update = params["update"];
-    if (update is! Map || update["sessionUpdate"] != "agent_message_chunk") return params;
+    if (update is! Map) return params;
+    if (update["sessionUpdate"] == "tool_call" || update["sessionUpdate"] == "tool_call_update") {
+      return _withPlainShellOutput(params: params);
+    }
+    if (update["sessionUpdate"] != "agent_message_chunk") return params;
     final content = update["content"];
     if (content is! Map || content["type"] != "text") return params;
     final text = content["text"];
     if (text is! String || classifyHaltNotice(text: text) == null) return params;
     return {...params, "update": Map<String, dynamic>.of(update.cast<String, dynamic>())..remove("messageId")};
+  }
+
+  /// What OMP puts before the command in a shell call's title and content.
+  static const String _commandEcho = r"$ ";
+
+  /// Shows only what a shell command printed. OMP starts the content of a shell
+  /// call with the command and repeats output that trimming changes; the shared
+  /// mapper reads it from `rawOutput` instead, which has it once.
+  static Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
+    if (params["update"]
+        case {
+              "content": [
+                {"type": "content", "content": {"type": "text", "text": final String echo}},
+                ...final rest,
+              ],
+            } &&
+            final Map<Object?, Object?> update
+        when echo.startsWith(_commandEcho)) {
+      final plain = update.cast<String, dynamic>();
+      return {
+        ...params,
+        "update": plain.containsKey("rawOutput")
+            ? (Map<String, dynamic>.of(plain)..remove("content"))
+            : {...plain, "content": rest},
+      };
+    }
+    return params;
   }
 
   @override

@@ -397,6 +397,96 @@ void main() {
     });
   });
 
+  // Update shapes of OMP 17.2.13 and 19.8.6, which name the tool from 18.18.8.
+  group("shell steps", () {
+    List<Map<String, dynamic>> blocks({required List<String> texts}) => [
+      for (final text in texts)
+        {
+          "type": "content",
+          "content": {"type": "text", "text": text},
+        },
+    ];
+
+    PluginToolState send({required Map<String, dynamic> update}) => mapper
+        .map(
+          AcpNotification(
+            method: "session/update",
+            params: {
+              "sessionId": "session-1",
+              "update": {"toolCallId": "call-1", ...update},
+            },
+          ),
+        )
+        .whereType<BridgeSseMessagePartUpdated>()
+        .map((event) => event.part)
+        .whereType<PluginMessagePartTool>()
+        .single
+        .state;
+
+    PluginToolState begin({required String command}) => send(
+      update: {
+        "sessionUpdate": "tool_call",
+        "name": "bash",
+        "title": "\$ $command",
+        "kind": "execute",
+        "status": "pending",
+        "rawInput": {"command": command, "_i": "Trying a command"},
+        "content": blocks(texts: ["\$ $command"]),
+      },
+    );
+
+    test("the command shows alone until there is output", () {
+      final state = begin(command: "echo a; echo b");
+      expect((state.shellCommand, state.output, state.error), ("echo a; echo b", null, null));
+    });
+
+    for (final (name, status, content, rawOutput, output, error) in [
+      ("output", "completed", ["a\nb\n", "a\nb"], "a\nb\n", "a\nb", null),
+      ("a failure", "failed", ["oops\n\n[exit code 3]"], "oops\n\n[exit code 3]", null, "oops\n\n[exit code 3]"),
+      (
+        "a refusal",
+        "failed",
+        ["Tool call rejected by user (bash)"],
+        "Tool call rejected by user (bash)",
+        null,
+        "Tool call rejected by user (bash)",
+      ),
+      ("a reason without raw output", "failed", ["Stopped"], null, null, "Stopped"),
+    ]) {
+      test("$name shows once, without the command", () {
+        begin(command: "echo a");
+        final state = send(
+          update: {
+            "sessionUpdate": "tool_call_update",
+            "status": status,
+            "content": blocks(texts: [r"$ echo a", ...content]),
+            if (rawOutput != null)
+              "rawOutput": {
+                "content": [
+                  {"type": "text", "text": rawOutput},
+                ],
+              },
+          },
+        );
+        expect((state.shellCommand, state.output, state.error), ("echo a", output, error));
+      });
+    }
+
+    test("other tools, and Sesori's own through bash, are not shell steps", () {
+      for (final (name, title, input) in [
+        ("eval", "[py]", {"code": "1"}),
+        ("ssh", "ssh: ls", {"command": "ls", "host": "x"}),
+        ("bash", r"$ mcp__sesori_bridge_list_tasks {}", {"command": "mcp__sesori_bridge_list_tasks {}"}),
+      ]) {
+        expect(
+          mapper.shellCommandForToolUpdate(update: {"name": name, "title": title, "rawInput": input}),
+          isNull,
+          reason: name,
+        );
+      }
+    });
+  });
+
   test("compaction and retry notifications wait behind an accepted prompt write", () {
     for (final method in [
       OmpEventMapper.compactionStartMethod,
