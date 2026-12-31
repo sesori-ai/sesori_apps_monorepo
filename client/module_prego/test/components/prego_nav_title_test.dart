@@ -47,14 +47,14 @@ void main() {
     });
   }
 
-  final leadingTitle = PregoTopNavigation(
+  const leadingTitle = PregoTopNavigation(
     title: "Bridge",
     titleMode: PregoTopNavigationTitleMode.backLeading,
     automaticallyImplyLeading: false,
     titleLeading: null,
     titleKeptSuffix: null,
   );
-  final inlineTitle = PregoTopNavigation(
+  const inlineTitle = PregoTopNavigation(
     title: "Bridge",
     titleMode: PregoTopNavigationTitleMode.inline,
     automaticallyImplyLeading: false,
