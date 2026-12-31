@@ -112,6 +112,8 @@ void main() {
       orbits: claudeOrbits(totalModels: 4, current: opus, currentLevel: EffortLevel.high),
       accountLabel: "Work",
     );
+    // The loaded font lays the text out once more.
+    await tester.pumpAndSettle();
     // An overflowing pill fails the test on its own.
     for (final label in ["Fast", "Work"]) {
       expect(tester.getSize(find.text(label)).height, lessThanOrEqualTo(36));
