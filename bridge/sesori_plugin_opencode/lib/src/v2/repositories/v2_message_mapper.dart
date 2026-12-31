@@ -43,7 +43,7 @@ class const V2MessageMapper() {
   // OpenCode 2 ends an interrupted assistant turn, as a user Stop does, with
   // this error type (SessionRunner `STEP_INTERRUPTED`).
   static const _abortedErrorType = "aborted";
-  // The error OpenCode 2.6.6 gives a tool call whose permission the user
+  // The error OpenCode 2.7.0 gives a tool call whose permission the user
   // declined, which ends the turn as `aborted`. No structured field tells it
   // from a call a Stop cut off.
   static const _declinedToolMessage = "The user declined this tool call";
