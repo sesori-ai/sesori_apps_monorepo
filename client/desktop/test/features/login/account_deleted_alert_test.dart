@@ -51,6 +51,36 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     expect(find.textContaining("You can remove Sesori in your Apple account settings."), findsOneWidget);
   });
+
+  testWidgets("the alert doesn't stay over the app once someone signs in", (tester) async {
+    deleted.add(AppleAccess.notRemoved);
+    late StateSetter setState;
+    var signedIn = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildPregoThemeData(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StatefulBuilder(
+          builder: (_, set) {
+            setState = set;
+            if (signedIn) return const Text("home");
+            return BlocProvider(
+              create: (_) => AccountDeletedCubit(service: service),
+              child: const AccountDeletedAlert(child: Text("sign in")),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Account deleted"), findsOneWidget);
+
+    setState(() => signedIn = true);
+    await tester.pumpAndSettle();
+    expect(find.text("home"), findsOneWidget);
+    expect(find.text("Account deleted"), findsNothing);
+  });
 }
 
 class _Service() extends Mock implements AccountDeletionService;

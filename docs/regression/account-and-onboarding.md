@@ -181,8 +181,8 @@ participates.
     iPhone in Apple's own sheet, an email account with its password. While the browser waits, the button spins and
     Cancel still works; a confirmation after Cancel deletes nothing. Another account, or a wrong password, is said on
     red and asked again. A declined or expired page asks again without a message.
-  - "Deleting account" has no close button. Closing the sheet by tapping beside it doesn't stop the deletion: the row
-    opens it again, and a failure brings it back.
+  - "Deleting account" has no close button. Closing the sheet by tapping beside it doesn't stop the deletion: while
+    the Account page stays open, the row opens it again and a failure brings it back.
   - "Not deleted" offers Try again, which sends the same confirmation again or asks for a new one if that ran out.
     A request without an answer is first sent again by itself, four times in all.
 - After a deletion this device signs out like after Log out and also forgets the last sign-in provider, the analytics
@@ -190,7 +190,7 @@ participates.
   another account. If the session ends after a delete request without an answer, the account counts as deleted. The
   sign-in screen says "Account deleted" for six seconds. On the phone it starts below the note, so the ring stays
   visible, and moves back up; the desktop shows its usual alert. If Apple didn't confirm that Sesori's access was
-  removed, the note says so and stays until the user closes it. It never shows at a later sign-out.
+  removed, the note says so and stays until the user closes it, signs in or, on the desktop, another alert replaces it. It never shows at a later sign-out.
 - Mobile Settings runs Account, Bridge, Preferences, Appearance, Support,
   Legal. Bridge opens with the current computer's entry (platform,
   name, presence), in a card of its own under the caption, as on desktop, above

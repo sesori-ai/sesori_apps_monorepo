@@ -21,13 +21,23 @@ class _AccountDeletedAlertState() extends State<AccountDeletedAlert> {
     });
   }
 
+  /// Takes down the alert, which lies above this screen and would stay behind.
+  VoidCallback? _dismiss;
+
+  @override
+  void dispose() {
+    if (_dismiss case final dismiss?) WidgetsBinding.instance.addPostFrameCallback((_) => dismiss());
+    super.dispose();
+  }
+
   void _show({required AppleAccess? appleAccess}) {
-    final presenter = PregoPopupAlertPresenter.of(context);
     if (appleAccess == null) {
-      presenter.dismissTitled(title: context.loc.accountDeletedTitle);
+      _dismiss?.call();
       return;
     }
+    final presenter = PregoPopupAlertPresenter.of(context);
     final note = accountDeletedNote(loc: context.loc, appleAccess: appleAccess);
+    _dismiss = () => presenter.dismissTitled(title: note.title);
     presenter.show(
       title: note.title,
       variant: PregoPopupAlertsNotificationsVariant.success,
