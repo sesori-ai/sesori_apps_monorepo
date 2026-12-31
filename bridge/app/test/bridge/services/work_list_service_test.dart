@@ -1113,31 +1113,39 @@ void main() {
     });
 
     test("get_work_item shows the answers of a settled page it waits on, and list_work does not", () async {
+      // Longer than a notice shows, and than its room for all options together.
+      final description = "${List.generate(900, (index) => "word$index").join(" ")}.";
       Future<String> addPage({required String title}) async => (await pages.add(
         profileId: seo.profileId,
         sessionId: "orchestrator-a",
         title: title,
         intro: null,
-        sections: const [
+        sections: [
           PageSection(
             heading: null,
             body: null,
-            images: [],
+            images: const [],
             questions: [
               PageQuestion(
                 id: "db",
                 title: "Which database?",
                 body: null,
-                images: [],
+                images: const [],
                 kind: PageQuestionKind.single(
                   options: [
-                    PageOption(id: "pg", label: "Postgres", description: null, image: null, recommended: false),
-                    PageOption(id: "my", label: "MySQL", description: null, image: null, recommended: false),
+                    PageOption(id: "pg", label: "Postgres", description: description, image: null, recommended: false),
+                    const PageOption(
+                      id: "my",
+                      label: "MySQL",
+                      description: "Not chosen",
+                      image: null,
+                      recommended: false,
+                    ),
                   ],
                 ),
                 isRequired: true,
               ),
-              PageQuestion(
+              const PageQuestion(
                 id: "why",
                 title: "Why?",
                 body: null,
@@ -1200,6 +1208,7 @@ void main() {
         contains(
           "- question page “Database”: answered\n"
           "  - db “Which database?”: pg “Postgres”\n"
+          "    pg means: “$description”\n"
           "  - why “Why?”: “We know it”; note: “Keep it small”\n"
           "  Anything else: “Ship soon”\n"
           "- question page “Hosting”: rejected\n"
@@ -1216,7 +1225,8 @@ void main() {
         contains(
           "Before its block lifted, it waited on:\n"
           "- question page “Database”: answered\n"
-          "  - db “Which database?”: pg “Postgres”\n",
+          "  - db “Which database?”: pg “Postgres”\n"
+          "    pg means: “$description”\n",
         ),
       );
     });

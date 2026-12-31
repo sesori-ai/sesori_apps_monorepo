@@ -343,7 +343,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   cut at 300 characters without splitting an emoji. These optional lines share 4,000 characters per page; past that
   they are dropped, but every answer and note stays. Section bodies and unchosen options are left out, and a text
   value on a non-text question (such as a secret one) shows as "no answer". Sesori's `pagesAnswered` notice and
-  `get_work_item` show the same blocks. Once that message is stored, Sesori's notice marks the item "already
+  `get_work_item` show the same blocks, but `get_work_item` never cuts or drops a chosen option's description, and
+  both messages say so. Once that message is stored, Sesori's notice marks the item "already
   sent to it"; when a bridge restart cut the send short, it says "not sent to it" and Sesori forwards the answer. An
   agent that moved to another profile or retired gets nothing, and its item carries no "for" tag. Notice markers in
   the relayed text lose their brackets. A bridge action page (move approval) and Sesori's withdrawals send

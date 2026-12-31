@@ -24,7 +24,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "Act on each item as its line says, and acknowledge them in one short line. Each work item named above stays "
       "open until its owner settles it: settle those on your work list, together when you can, with "
       "complete_work_item and a one-line note on what was done or which work item carries it on. The user reads that "
-      "line. Those on an agent's list are the agent's to settle. get_work_item shows the answer again at any time. "
+      "line. Those on an agent's list are the agent's to settle. get_work_item shows the answer again at any time, "
+      "with the chosen options in full. "
       "Then add any lasting rule these answers show to sesori-preferences.";
 
   /// [pages] the user answered, also in part, sent back to refine or rejected
@@ -460,7 +461,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       "which gives it back to them. After a rejection or a can't do, act on none of it and send any "
       "alternative the note suggests to Sesori with message_sesori; an item that waited on it stays blocked until "
       "Sesori decides. ${workItemId == null ? "" : "This is $workItemId on your work list, and get_work_item shows "
-                "it again at any time. Once you acted on it, passed it on, or another item of yours carries it on, settle "
+                "it again at any time, with the chosen options in full. Once you acted on it, passed it on, or another item of yours carries it on, settle "
                 "$workItemId with complete_work_item and a one-line note saying which; the user reads that line. "}"
       "It was filed at ${filedAt.toUtc().toIso8601String()}: re-check the current "
       "state before acting, and if the answer no longer fits, tell Sesori with message_sesori instead of acting. A "

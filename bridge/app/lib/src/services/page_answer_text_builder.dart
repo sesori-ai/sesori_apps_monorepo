@@ -38,7 +38,7 @@ class const PageAnswerTextBuilder() {
       "complete that work item instead with a one-line note on why, which closes the page.";
 
   // ponytail: question text and option descriptions are cut at 300 characters each, and all of them together get
-  // 4,000 characters per page; the full page is in the inbox.
+  // 4,000 characters per page; get_work_item shows the chosen options in full, and the full page is in the inbox.
   static const int _contextLimit = 300;
   static const int _contextBudget = 4000;
 
@@ -60,12 +60,14 @@ class const PageAnswerTextBuilder() {
     answers: answers,
     note: note,
     unanswered: unanswered,
+    fullOptions: false,
   );
 
   /// All the user sent on the inbox page [page]: as [answerLines] in its
   /// latest round, or only their message when they answered nothing, then
-  /// [earlierLines].
-  List<String> sentLines({required QuestionPage page}) {
+  /// [earlierLines]. [fullOptions] keeps every chosen option's description
+  /// whole.
+  List<String> sentLines({required QuestionPage page, required bool fullOptions}) {
     final (answers, note) = switch (page.state) {
       QuestionPageAnswered(:final answers) => (answers.answers, answers.note),
       QuestionPageRejected(:final note) => (null, note),
@@ -73,8 +75,8 @@ class const PageAnswerTextBuilder() {
     };
     return [
       if (answers != null)
-        ...answerLines(
-          page: page.page,
+        ..._lines(
+          questions: page.questions,
           answers: answers,
           note: note,
           unanswered: switch (page.state) {
@@ -83,16 +85,17 @@ class const PageAnswerTextBuilder() {
             QuestionPageAnswered() when page.handedOverAt != null => UnansweredQuestions.skipped,
             QuestionPageAnswered() || QuestionPageRejected() || QuestionPageWithdrawn() => UnansweredQuestions.closed,
           },
+          fullOptions: fullOptions,
         )
       else if (note != null)
         "Their note: ${userText(text: note)}",
-      ...earlierLines(page: page),
+      ...earlierLines(page: page, fullOptions: fullOptions),
     ];
   }
 
   /// What the user answered before the inbox page [page] last came back to
   /// them, or nothing.
-  List<String> earlierLines({required QuestionPage page}) {
+  List<String> earlierLines({required QuestionPage page, required bool fullOptions}) {
     final earlier = page.sentEarlier;
     if (earlier.isEmpty) return const [];
     return [
@@ -102,6 +105,7 @@ class const PageAnswerTextBuilder() {
         answers: [for (final part in earlier) part.answer],
         note: null,
         unanswered: UnansweredQuestions.closed,
+        fullOptions: fullOptions,
       ),
     ];
   }
@@ -179,6 +183,7 @@ class const PageAnswerTextBuilder() {
     required List<PageAnswer> answers,
     required String? note,
     required UnansweredQuestions unanswered,
+    required bool fullOptions,
   }) {
     final byQuestion = {for (final answer in answers) answer.questionId: answer};
     var budget = _contextBudget;
@@ -186,8 +191,8 @@ class const PageAnswerTextBuilder() {
     for (final question in questions) {
       final answer = byQuestion[question.id];
       lines.add(_answerLine(question: question, answer: answer, unanswered: unanswered));
-      for (final line in _contextLines(question: question, answer: answer)) {
-        if (line.length > budget) {
+      for (final line in _contextLines(question: question, answer: answer, fullOptions: fullOptions)) {
+        if (!fullOptions && line.length > budget) {
           budget = 0;
           break;
         }
@@ -217,13 +222,17 @@ class const PageAnswerTextBuilder() {
 
   /// For an answered [question], its question text and what each chosen
   /// option means, when the page has them. A secret answer adds no value.
-  List<String> _contextLines({required PageQuestion question, required PageAnswer? answer}) {
+  List<String> _contextLines({
+    required PageQuestion question,
+    required PageAnswer? answer,
+    required bool fullOptions,
+  }) {
     if (answer == null) return const [];
     return [
       if (question.body case final body? when body.trim().isNotEmpty) "  Asked: ${_shortened(text: body)}",
       for (final option in _chosen(question: question, value: answer.value))
         if (option.description case final description? when description.trim().isNotEmpty)
-          "  ${option.id} means: ${_shortened(text: description)}",
+          "  ${option.id} means: ${fullOptions ? plainText(text: description) : _shortened(text: description)}",
     ];
   }
 
