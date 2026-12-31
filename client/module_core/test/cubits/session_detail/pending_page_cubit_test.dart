@@ -985,7 +985,7 @@ class _FakeNotedSource() implements RejectableQuestionPageSource {
   ApiError? lookupFailure;
 
   @override
-  OnlyComputer get computer => const OnlyComputer(bridgeId: "bridge");
+  OnlyComputer get computer => const OnlyComputer(bridgeId: "first");
 
   @override
   String get pageId => page.id;
