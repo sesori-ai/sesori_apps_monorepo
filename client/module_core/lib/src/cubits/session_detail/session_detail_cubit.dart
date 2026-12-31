@@ -5756,7 +5756,9 @@ class SessionDetailCubit(
     _composerDraftRepository.keepIfSessionEnded(
       sessionId: _sessionId,
       // An edit's words are not saved as they are typed.
-      draft: edit == null ? null : _draftCalculator.joinParagraphs(
+      draft: edit == null
+          ? null
+          : _draftCalculator.joinParagraphs(
               drafts: [for (final message in _keptInDraft.values) ?message.draft, edit.held.draft, _composerDraft],
             ),
       attachments: [...?edit?.held.attachments, ..._heldAttachments, ..._launchAttachments],
