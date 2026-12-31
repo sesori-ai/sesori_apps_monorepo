@@ -216,6 +216,39 @@ void main() {
       }
     });
 
+    for (final textScale in [1.0, 2.0, 3.12]) {
+      testWidgets("the text of $where stays in place while rows open and close at text size $textScale", (
+        tester,
+      ) async {
+        for (final MapEntry(key: length, value: text) in {"empty": "", "short": "Bread", "full": long}.entries) {
+          for (final MapEntry(key: name, value: voice) in rows.entries) {
+            await tester.pumpWidget(const SizedBox());
+            await pumpField(tester, inSheet: inSheet, text: text, textScale: textScale);
+            final top = tester.getTopLeft(find.byType(EditableText)).dy;
+            for (final isOpening in [true, false]) {
+              var height = tester.getSize(box).height;
+              await show(tester, voice: isOpening ? voice : const VoiceInputState.idle());
+              for (var i = 0; i <= 30; i++) {
+                final reason = "$length field, $name, ${isOpening ? "opening" : "closing"}, frame $i";
+                // The hint's baseline can move the text by part of a pixel.
+                expect(
+                  tester.getTopLeft(find.byType(EditableText)).dy,
+                  moreOrLessEquals(top, epsilon: 1),
+                  reason: reason,
+                );
+                final next = tester.getSize(box).height;
+                expect(next, isOpening ? greaterThanOrEqualTo(height) : lessThanOrEqualTo(height), reason: reason);
+                // No step of the easing is this tall, so a taller one is a jump.
+                expect((next - height).abs(), lessThan(40), reason: reason);
+                height = next;
+                await tester.pump(const Duration(milliseconds: 10));
+              }
+            }
+          }
+        }
+      });
+    }
+
     testWidgets("holding the microphone of $where records from the first touch", (tester) async {
       await pumpField(tester, inSheet: inSheet, text: long);
       final started = Completer<void>();

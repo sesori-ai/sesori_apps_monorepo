@@ -138,7 +138,18 @@ class _VoiceTextFieldState() extends State<VoiceTextField> {
               alignment: AlignmentDirectional.bottomStart,
               children: [
                 widget.box(bottomRoom: room),
-                if (shown case (:final content, isSaved: true, room: _)) reveal(child: content),
+                // Positioned, so it never holds the box taller than its room.
+                if (shown case (:final content, isSaved: true, room: _))
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      heightFactor: 1,
+                      child: reveal(child: content),
+                    ),
+                  ),
                 if (widget.enabled && phase != _Phase.recordingSaved)
                   PositionedDirectional(
                     key: const ValueKey("voice-text-field-row"),
