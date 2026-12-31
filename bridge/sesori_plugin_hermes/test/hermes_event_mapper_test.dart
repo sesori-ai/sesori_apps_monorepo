@@ -468,6 +468,40 @@ void main() {
         });
       }
 
+      test("a file edit refused or not answered in time says so, and no other failed edit", () {
+        PluginToolState edit({required String text}) {
+          send(
+            update: {"sessionUpdate": "tool_call", "toolCallId": "e", "title": "write_file: a: b.txt", "kind": "edit"},
+          );
+          final events = send(
+            update: {
+              "sessionUpdate": "tool_call_update",
+              "toolCallId": "e",
+              "status": "failed",
+              "content": content(text: text),
+            },
+          );
+          return events
+              .whereType<BridgeSseMessagePartUpdated>()
+              .map((event) => event.part)
+              .whereType<PluginMessagePartTool>()
+              .last
+              .state;
+        }
+
+        const refused = "Edit approval denied by ACP client; file was not modified.";
+        expect(
+          edit(text: "write_file failed for a: b.txt: $refused").error,
+          "Not run: refused or not answered in time",
+        );
+        for (final other in [
+          "write_file failed for a.txt: $refused Or was it?",
+          "write_file failed for a.txt: No space",
+        ]) {
+          expect(edit(text: other).error, other);
+        }
+      });
+
       test("the close of an approval adds no row", () {
         for (final id in ["perm-check-1", "edit-approval-1"]) {
           for (final status in ["completed", "failed"]) {

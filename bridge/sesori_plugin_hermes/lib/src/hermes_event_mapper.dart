@@ -77,15 +77,28 @@ class HermesEventMapper({
     r" The user has NOT consented to this action\. ",
   );
 
-  /// Whether [update] fails a command because nobody answered its approval.
-  static bool isUnansweredApproval({required Map<Object?, Object?> update}) => switch (update) {
+  /// How Hermes fails a file edit whose approval was refused or not answered
+  /// in time (`acp_adapter/edit_approval.py`, `1.0.8` and `1.1.2`). The check
+  /// runs before the file tool, so the edit was not made.
+  static final RegExp _refusedOrUnansweredEdit = RegExp(
+    r"^(?:write_file|patch) failed for [\s\S]*:"
+    r" Edit approval denied by ACP client; file was not modified\.$",
+  );
+
+  /// How the approval of the step that [update] fails ended, or null when
+  /// that is not why it failed.
+  static PluginPermissionEnd? permissionEndOf({required Map<Object?, Object?> update}) => switch (update) {
     {
       "sessionUpdate": "tool_call_update",
       "status": "failed",
       "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
     } =>
-      _unansweredApproval.hasMatch(text),
-    _ => false,
+      _unansweredApproval.hasMatch(text)
+          ? PluginPermissionEnd.unanswered
+          : _refusedOrUnansweredEdit.hasMatch(text)
+          ? PluginPermissionEnd.refusedOrUnanswered
+          : null,
+    _ => null,
   };
 
   /// Shows what a shell command printed, without Hermes's frame. A failed
@@ -98,8 +111,8 @@ class HermesEventMapper({
             } &&
             final Map<Object?, Object?> update) {
       final String? output;
-      if (isUnansweredApproval(update: update)) {
-        output = "Not run: nobody answered in time";
+      if (permissionEndOf(update: update)?.notRunText case final notRunText?) {
+        output = notRunText;
       } else {
         final match = _shellResult.firstMatch(text);
         if (match == null) return params;

@@ -101,6 +101,7 @@ extension PluginToolStateMapping on PluginToolState {
   ToolStateFull toShared({required bool retainSummary}) {
     final boundedShellCommand = _boundedToolText(text: shellCommand);
     final isShellCommand = boundedShellCommand != null;
+    final isNotRun = PluginPermissionEnd.values.any((end) => end.notRunText != null && end.notRunText == error);
     return ToolStateFull(
       status: status.toShared(),
       // Ordinary tools keep their bounded title (file path, pattern, skill) so
@@ -113,7 +114,7 @@ extension PluginToolStateMapping on PluginToolState {
       title: boundedShellCommand ?? _boundedToolText(text: title),
       shellCommand: boundedShellCommand,
       output: isShellCommand || retainSummary ? _boundedToolText(text: output) : null,
-      error: isShellCommand || retainSummary ? _boundedToolText(text: error) : null,
+      error: isShellCommand || retainSummary || isNotRun ? _boundedToolText(text: error) : null,
       attachments: attachments.map((attachment) => attachment.toShared()).toList(growable: false),
     );
   }

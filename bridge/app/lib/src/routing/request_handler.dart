@@ -242,6 +242,18 @@ abstract class const RequestHandlerBase({
         },
         body: ScheduledTaskErrorResponse(code: error.code).toJson(),
       );
+    } on PluginPermissionEndedException catch (error) {
+      return buildJsonErrorResponse(
+        request: request,
+        status: 409,
+        body: PermissionReplyErrorResponse(
+          code: switch (error.end) {
+            PluginPermissionEnd.unanswered => PermissionReplyErrorCode.unanswered,
+            PluginPermissionEnd.refusedOrUnanswered => PermissionReplyErrorCode.refusedOrUnanswered,
+            PluginPermissionEnd.answeredElsewhere => PermissionReplyErrorCode.alreadyAnswered,
+          },
+        ).toJson(),
+      );
     } on PluginOperationException catch (error, stackTrace) {
       Log.w("${request.method} ${request.path}: upstream failure", error, stackTrace);
       return buildErrorResponse(
