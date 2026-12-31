@@ -21,6 +21,8 @@ class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
+
 /// Stubs an agent's page cubit: answers [PendingPageCubit.unanswered] with
 /// the draft's real rule, and requires answers and allows dismissing as an
 /// agent's page does.
@@ -2094,6 +2096,7 @@ void main() {
                       previewed.add(reference);
                       return FilePreviewCubit(
                         repository: previews,
+                        largeFiles: _MockLargeFileLoadService(),
                         reference: reference,
                         computer: const OnlyComputer(bridgeId: "bridge"),
                       );

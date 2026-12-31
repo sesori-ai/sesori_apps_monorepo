@@ -8,9 +8,18 @@ class LongTextBuffer() {
   final _content = StringBuffer();
   late final _decoder = utf8.decoder.startChunkedConversion(StringConversionSink.fromStringSink(_content));
 
-  int parts = 0;
-  int loadedBytes = 0;
-  String? changeMark;
+  int _parts = 0;
+  int _loadedBytes = 0;
+  String? _changeMark;
+
+  /// How many parts were added.
+  int get parts => _parts;
+
+  /// How much of the file they hold.
+  int get loadedBytes => _loadedBytes;
+
+  /// The mark of the last part, or null before the first.
+  String? get changeMark => _changeMark;
 
   String get content => _content.toString();
 
@@ -18,9 +27,9 @@ class LongTextBuffer() {
   /// UTF-8.
   void add({required FileLoadPart part}) {
     _decoder.add(part.bytes);
-    parts++;
-    loadedBytes = part.loadedBytes;
-    changeMark = part.changeMark;
-    if (loadedBytes >= part.byteLength) _decoder.close();
+    _parts++;
+    _loadedBytes = part.loadedBytes;
+    _changeMark = part.changeMark;
+    if (_loadedBytes >= part.byteLength) _decoder.close();
   }
 }

@@ -25,6 +25,8 @@ class _MockFilePreviewCubit() extends MockCubit<FilePreviewState> implements Fil
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
+
 class _MockImageSaver() extends Mock implements ImageSaver;
 
 class _MockImageClipboard() extends Mock implements ImageClipboard;
@@ -248,6 +250,7 @@ void main() {
       _app(
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
+          largeFiles: _MockLargeFileLoadService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -292,6 +295,7 @@ void main() {
       _app(
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
+          largeFiles: _MockLargeFileLoadService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -344,6 +348,7 @@ void main() {
           _app(
             createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
               repository: repository,
+              largeFiles: _MockLargeFileLoadService(),
               reference: reference,
               computer: const OnlyComputer(bridgeId: "bridge"),
             ),
@@ -403,6 +408,7 @@ void main() {
       _app(
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
+          largeFiles: _MockLargeFileLoadService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -469,6 +475,7 @@ void main() {
       _app(
         createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
           repository: repository,
+          largeFiles: _MockLargeFileLoadService(),
           reference: reference,
           computer: const OnlyComputer(bridgeId: "bridge"),
         ),
@@ -543,6 +550,7 @@ void main() {
         _app(
           createFilePreviewCubit: ({required reference}) => FilePreviewCubit(
             repository: repository,
+            largeFiles: _MockLargeFileLoadService(),
             reference: reference,
             computer: const OnlyComputer(bridgeId: "bridge"),
           ),

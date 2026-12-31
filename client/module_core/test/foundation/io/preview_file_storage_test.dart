@@ -12,29 +12,44 @@ class _FixedTemporaryDirectoryProvider({required final Directory _directory}) im
 
 void main() {
   late Directory temporaryDirectory;
-  late VideoPreviewFileStorage storage;
+  late PreviewFileStorage storage;
 
   setUp(() {
-    temporaryDirectory = Directory.systemTemp.createTempSync("video_preview_storage_test_");
+    temporaryDirectory = Directory.systemTemp.createTempSync("preview_storage_test_");
     addTearDown(() => temporaryDirectory.deleteSync(recursive: true));
-    storage = VideoPreviewFileStorage(
+    storage = PreviewFileStorage(
       temporaryDirectoryClient: TemporaryDirectoryClient(
         provider: _FixedTemporaryDirectoryProvider(directory: temporaryDirectory),
       ),
     );
   });
 
-  test("writes the video beside a page that plays it, and deletes both", () async {
-    final bytes = Uint8List.fromList([0, 0, 0, 24]);
+  test("writes a file part by part, with a page that plays it, and deletes both", () async {
+    final filePath = await storage.create(extension: ".mov");
+    await storage.append(filePath: filePath, bytes: Uint8List.fromList([0, 0]));
+    await storage.append(filePath: filePath, bytes: Uint8List.fromList([0, 24]));
 
-    final pagePath = await storage.write(bytes: bytes, extension: ".mov");
+    expect(path.isWithin(temporaryDirectory.path, filePath), isTrue);
+    expect(path.extension(filePath), ".mov");
+    expect(await storage.read(filePath: filePath), [0, 0, 0, 24]);
 
-    final folder = path.dirname(pagePath);
-    expect(path.isWithin(temporaryDirectory.path, folder), isTrue);
-    expect(File(path.join(folder, "video.mov")).readAsBytesSync(), bytes);
-    expect(File(pagePath).readAsStringSync(), contains('<video src="video.mov" controls playsinline>'));
+    final pagePath = await storage.writeVideoPage(filePath: filePath);
+    expect(path.dirname(pagePath), path.dirname(filePath));
+    expect(File(pagePath).readAsStringSync(), contains('<video src="file.mov" controls playsinline>'));
 
-    await storage.delete(pagePath: pagePath);
-    expect(Directory(folder).existsSync(), isFalse);
+    await storage.delete(filePath: pagePath);
+    expect(temporaryDirectory.listSync(), isEmpty);
+    // Deleting it twice is harmless.
+    await storage.delete(filePath: pagePath);
+  });
+
+  test("clears what earlier runs left, and nothing else", () async {
+    for (final name in ["sesori_video_old", "sesori_preview_old", "recordings"]) {
+      File(path.join(temporaryDirectory.path, name, "file")).createSync(recursive: true);
+    }
+
+    await storage.deleteLeftovers();
+
+    expect([for (final entry in temporaryDirectory.listSync()) path.basename(entry.path)], ["recordings"]);
   });
 }

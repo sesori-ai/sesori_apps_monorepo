@@ -8,15 +8,19 @@ import "package:test/test.dart";
 
 class _MockFilePreviewRepository() extends Mock implements FilePreviewRepository;
 
+class _MockLargeFileLoadService() extends Mock implements LargeFileLoadService;
+
 const _reference = FileReference(absolutePath: "/a/notes.md", line: null);
 
 void main() {
   setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
 
   late _MockFilePreviewRepository repository;
+  late _MockLargeFileLoadService largeFiles;
 
   setUp(() {
     repository = _MockFilePreviewRepository();
+    largeFiles = _MockLargeFileLoadService();
   });
 
   Future<FilePreviewState> settledState({required FilePreviewResult result}) async {
@@ -28,6 +32,7 @@ void main() {
     ).thenAnswer((_) async => result);
     final cubit = FilePreviewCubit(
       repository: repository,
+      largeFiles: largeFiles,
       reference: _reference,
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
@@ -69,9 +74,10 @@ void main() {
       ),
     ).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(() => repository.stageVideo(path: "/a/Demo.MP4", bytes: bytes)).thenAnswer((_) async => "/tmp/v/index.html");
-    when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+    when(() => repository.discardFile(filePath: "/tmp/v/index.html")).thenAnswer((_) async {});
     final cubit = FilePreviewCubit(
       repository: repository,
+      largeFiles: largeFiles,
       reference: reference,
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
@@ -81,7 +87,7 @@ void main() {
       isA<FilePreviewShowsVideo>().having((s) => s.pagePath, "pagePath", "/tmp/v/index.html"),
     );
     await cubit.close();
-    verify(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).called(1);
+    verify(() => repository.discardFile(filePath: "/tmp/v/index.html")).called(1);
   });
 
   test("deletes a video whose write finishes after the preview closed", () async {
@@ -95,9 +101,10 @@ void main() {
       ),
     ).thenAnswer((_) async => FilePreviewVideoContent(bytes: bytes));
     when(() => repository.stageVideo(path: "/a/demo.mp4", bytes: bytes)).thenAnswer((_) => written.future);
-    when(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).thenAnswer((_) async {});
+    when(() => repository.discardFile(filePath: "/tmp/v/index.html")).thenAnswer((_) async {});
     final cubit = FilePreviewCubit(
       repository: repository,
+      largeFiles: largeFiles,
       reference: reference,
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
@@ -105,9 +112,9 @@ void main() {
 
     await cubit.close();
     written.complete("/tmp/v/index.html");
-    await untilCalled(() => repository.discardVideo(pagePath: "/tmp/v/index.html"));
+    await untilCalled(() => repository.discardFile(filePath: "/tmp/v/index.html"));
 
-    verify(() => repository.discardVideo(pagePath: "/tmp/v/index.html")).called(1);
+    verify(() => repository.discardFile(filePath: "/tmp/v/index.html")).called(1);
   });
 
   test("explains a video it could not write as failed", () async {
@@ -123,6 +130,7 @@ void main() {
     ).thenThrow(const FileSystemException("full"));
     final cubit = FilePreviewCubit(
       repository: repository,
+      largeFiles: largeFiles,
       reference: _reference,
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
@@ -132,7 +140,7 @@ void main() {
       isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", FilePreviewUnavailableReason.failed),
     );
     await cubit.close();
-    verifyNever(() => repository.discardVideo(pagePath: any(named: "pagePath")));
+    verifyNever(() => repository.discardFile(filePath: any(named: "filePath")));
   });
 
   final unavailable = <FilePreviewResult, FilePreviewUnavailableReason>{
@@ -153,4 +161,250 @@ void main() {
       expect(state, isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", reason));
     });
   }
+
+  group("a file over the limit", () {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    late StreamController<LargeFileEvent> events;
+    late List<FilePreviewState> states;
+
+    /// A cubit whose file is over the limit, once it says so.
+    Future<FilePreviewCubit> openLarge({required String path, required LargeFileKind kind}) async {
+      when(
+        () => repository.load(path: path, computer: computer),
+      ).thenAnswer((_) async => FilePreviewOverLimitContent(byteLength: 68, kind: kind));
+      when(
+        () => largeFiles.loadToDisk(
+          computer: computer,
+          path: path,
+          byteLength: any(named: "byteLength"),
+        ),
+      ).thenAnswer(
+        (_) {
+          events = StreamController();
+          return events.stream;
+        },
+      );
+      final cubit = FilePreviewCubit(
+        computer: computer,
+        repository: repository,
+        largeFiles: largeFiles,
+        reference: FileReference(absolutePath: path, line: null),
+      );
+      addTearDown(cubit.close);
+      states = [];
+      cubit.stream.listen(states.add);
+      await pumpEventQueue();
+      return cubit;
+    }
+
+    test("loads only when asked, says how far it is, and plays from disk until closed", () async {
+      final cubit = await openLarge(path: "/a/tour.mp4", kind: const LargeVideoFile());
+      expect(cubit.state, isA<FilePreviewOverLimit>().having((s) => s.byteLength, "byteLength", 68));
+      verifyNever(
+        () => largeFiles.loadToDisk(
+          computer: computer,
+          path: "/a/tour.mp4",
+          byteLength: any(named: "byteLength"),
+        ),
+      );
+
+      cubit.loadAnyway();
+      events.add(const LargeFileProgress(loadedBytes: 24, byteLength: 68, waitsForConnection: true));
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        isA<FilePreviewLoadingAnyway>()
+            .having((s) => s.loadedBytes, "loadedBytes", 24)
+            .having((s) => s.waitsForConnection, "waitsForConnection", isTrue),
+      );
+
+      when(() => repository.writeVideoPage(filePath: "/tmp/p/file.mp4")).thenAnswer((_) async => "/tmp/p/index.html");
+      when(() => repository.discardFile(filePath: "/tmp/p/file.mp4")).thenAnswer((_) async {});
+      events.add(const LargeFileFinished(filePath: "/tmp/p/file.mp4"));
+      await pumpEventQueue();
+      expect(cubit.state, isA<FilePreviewShowsVideo>().having((s) => s.pagePath, "pagePath", "/tmp/p/index.html"));
+
+      await cubit.close();
+      verify(() => repository.discardFile(filePath: "/tmp/p/file.mp4")).called(1);
+    });
+
+    test("shows a loaded PDF from disk and a loaded image from its bytes", () async {
+      when(() => repository.discardFile(filePath: any(named: "filePath"))).thenAnswer((_) async {});
+      final pdf = await openLarge(path: "/a/r.pdf", kind: const LargePdfFile());
+      pdf.loadAnyway();
+      events.add(const LargeFileFinished(filePath: "/tmp/p/file.pdf"));
+      await pumpEventQueue();
+      expect(pdf.state, isA<FilePreviewShowsPdfFile>().having((s) => s.filePath, "filePath", "/tmp/p/file.pdf"));
+
+      when(() => repository.readFile(filePath: "/tmp/p/file.png")).thenAnswer((_) async => Uint8List.fromList([1]));
+      final image = await openLarge(
+        path: "/a/s.png",
+        kind: const LargeImageFile(mime: "image/png"),
+      );
+      image.loadAnyway();
+      events.add(const LargeFileFinished(filePath: "/tmp/p/file.png"));
+      await pumpEventQueue();
+      expect(image.state, isA<FilePreviewShowsImage>().having((s) => s.bytes, "bytes", [1]));
+    });
+
+    test("cancel stops the loading and offers the file again", () async {
+      final cubit = await openLarge(path: "/a/tour.mp4", kind: const LargeVideoFile());
+      cubit.loadAnyway();
+      cubit.cancelLoading();
+
+      expect(cubit.state, isA<FilePreviewOverLimit>());
+      expect(events.hasListener, isFalse);
+    });
+
+    test("explains why it stopped, and tries again with the changed size", () async {
+      final cubit = await openLarge(path: "/a/tour.mp4", kind: const LargeVideoFile());
+      for (final (event, state) in [
+        (
+          const LargeFileNeedsSpace(freeBytes: 41),
+          isA<FilePreviewNeedsSpace>().having((s) => s.freeBytes, "freeBytes", 41),
+        ),
+        (
+          const FileLoadStopped(reason: FileLoadStopReason.otherComputer),
+          isA<FilePreviewInterrupted>().having((s) => s.reason, "reason", FilePreviewInterruption.otherComputer),
+        ),
+        (
+          const FileLoadStopped(reason: FileLoadStopReason.missing),
+          isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", FilePreviewUnavailableReason.missing),
+        ),
+        (
+          const FileLoadChanged(byteLength: 70),
+          isA<FilePreviewInterrupted>().having((s) => s.reason, "reason", FilePreviewInterruption.changed),
+        ),
+      ]) {
+        cubit.loadAnyway();
+        events.add(event);
+        await pumpEventQueue();
+        expect(cubit.state, state);
+      }
+
+      cubit.loadAnyway();
+      verify(() => largeFiles.loadToDisk(computer: computer, path: "/a/tour.mp4", byteLength: 70)).called(1);
+    });
+
+    test("reads the preview again once the file is within the limit", () async {
+      final cubit = await openLarge(path: "/a/r.pdf", kind: const LargePdfFile());
+      cubit.loadAnyway();
+      when(
+        () => repository.load(path: "/a/r.pdf", computer: computer),
+      ).thenAnswer((_) async => FilePreviewPdfContent(bytes: Uint8List(1)));
+      events.add(const FileLoadWithinLimit());
+      await pumpEventQueue();
+
+      expect(cubit.state, isA<FilePreviewShowsPdf>());
+    });
+  });
+
+  group("a long text", () {
+    const computer = OnlyComputer(bridgeId: "bridge");
+    late StreamController<FilePartEvent> parts;
+    late FilePreviewCubit cubit;
+
+    setUp(() async {
+      when(
+        () => repository.load(path: "/a/notes.md", computer: computer),
+      ).thenAnswer((_) async => const FilePreviewOverLimitContent(byteLength: 9, kind: LargeTextFile()));
+      when(
+        () => largeFiles.readParts(
+          computer: computer,
+          path: "/a/notes.md",
+          firstPart: any(named: "firstPart"),
+          maxParts: 1,
+          changeMark: any(named: "changeMark"),
+        ),
+      ).thenAnswer((_) {
+        parts = StreamController();
+        return parts.stream;
+      });
+      cubit = FilePreviewCubit(
+        computer: computer,
+        repository: repository,
+        largeFiles: largeFiles,
+        reference: _reference,
+      );
+      addTearDown(cubit.close);
+      await pumpEventQueue();
+    });
+
+    Future<void> deliver({required List<int> bytes, required int loaded}) async {
+      parts.add(
+        FileLoadPart(bytes: Uint8List.fromList(bytes), loadedBytes: loaded, byteLength: 9, changeMark: "m"),
+      );
+      unawaited(parts.close());
+      await pumpEventQueue();
+    }
+
+    Matcher shows({required String content, required Matcher more}) => isA<FilePreviewShowsLongText>()
+        .having((s) => s.content, "content", content)
+        .having((s) => s.more, "more", more);
+
+    test("shows its first part unasked, and holds back a character cut at its end", () async {
+      expect(cubit.state, isA<FilePreviewLoading>());
+      await deliver(bytes: [0x61, 0x62, 0xC3], loaded: 3);
+      expect(cubit.state, shows(content: "ab", more: isA<LongTextIdle>()));
+
+      cubit.loadMore();
+      verify(
+        () => largeFiles.readParts(
+          computer: computer,
+          path: "/a/notes.md",
+          firstPart: 1,
+          maxParts: 1,
+          changeMark: "m",
+        ),
+      ).called(1);
+      expect(cubit.state, shows(content: "ab", more: isA<LongTextLoading>()));
+      await deliver(bytes: [0xA9, 0x63], loaded: 9);
+      expect(cubit.state, shows(content: "abéc", more: isA<LongTextIdle>()));
+    });
+
+    test("can't show a text that is not UTF-8", () async {
+      await deliver(bytes: [0x61, 0xE9, 0x62], loaded: 3);
+      expect(
+        cubit.state,
+        isA<FilePreviewUnavailable>().having((s) => s.reason, "reason", FilePreviewUnavailableReason.unsupported),
+      );
+    });
+
+    test("keeps what shows when the rest stops, and starts over once it changed", () async {
+      await deliver(bytes: [0x61], loaded: 1);
+      cubit.loadMore();
+      parts.add(const FileLoadConnectionLost());
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        shows(
+          content: "a",
+          more: isA<LongTextLoading>().having((more) => more.waitsForConnection, "waitsForConnection", isTrue),
+        ),
+      );
+      parts.add(const FileLoadChanged(byteLength: 12));
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        shows(
+          content: "a",
+          more: isA<LongTextInterrupted>().having((more) => more.reason, "reason", FilePreviewInterruption.changed),
+        ),
+      );
+
+      cubit.loadMore();
+      expect(cubit.state, isA<FilePreviewLoading>());
+      await deliver(bytes: [0x7A], loaded: 1);
+      expect(cubit.state, shows(content: "z", more: isA<LongTextIdle>()));
+    });
+
+    test("says that it waits for the connection before anything shows", () async {
+      parts.add(const FileLoadConnectionLost());
+      await pumpEventQueue();
+      expect(
+        cubit.state,
+        isA<FilePreviewLoadingAnyway>().having((s) => s.waitsForConnection, "waitsForConnection", isTrue),
+      );
+    });
+  });
 }

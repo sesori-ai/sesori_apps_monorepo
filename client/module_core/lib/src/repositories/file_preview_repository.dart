@@ -53,7 +53,7 @@ class FilePreviewRepository({
   Future<String> stageVideo({required String path, required Uint8List bytes}) async {
     final filePath = await createFile(path: path);
     await appendToFile(filePath: filePath, bytes: bytes);
-    return writeVideoPage(filePath: filePath);
+    return await writeVideoPage(filePath: filePath);
   }
 
   /// Creates an empty file on this device for the bytes of the file at [path],

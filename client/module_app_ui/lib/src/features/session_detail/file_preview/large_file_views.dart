@@ -1,6 +1,7 @@
 import "package:flutter/foundation.dart" show defaultTargetPlatform;
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
@@ -149,7 +150,7 @@ class const _LongTextBar({
       ),
     };
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         PregoSpacing.xl,
         PregoSpacing.lg,
         PregoSpacing.xl,
@@ -204,7 +205,7 @@ class const _Message({
     return Center(
       // Large text on a small phone can be taller than the page.
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           PregoSpacing.x2l,
           PregoSpacing.x2l,
           PregoSpacing.x2l,
@@ -221,11 +222,15 @@ class const _Message({
                   child: TweenAnimationBuilder(
                     tween: Tween<double>(end: value),
                     duration: context.isReducedMotion ? Duration.zero : _progressDuration,
-                    builder: (context, shown, _) => LinearProgressIndicator(
-                      value: shown,
-                      minHeight: 6,
-                      backgroundColor: prego.colors.borderSecondary,
-                      color: waits ? prego.colors.textTertiary : prego.colors.fgBrandPrimary,
+                    builder: (context, shown, _) => TweenAnimationBuilder(
+                      tween: ColorTween(end: waits ? prego.colors.textTertiary : prego.colors.fgBrandPrimary),
+                      duration: duration,
+                      builder: (context, color, _) => LinearProgressIndicator(
+                        value: shown,
+                        minHeight: 6,
+                        backgroundColor: prego.colors.borderSecondary,
+                        color: color,
+                      ),
                     ),
                   ),
                 ),
@@ -242,7 +247,7 @@ class const _Message({
                   duration: duration,
                   child: switch (body) {
                     final body? => Padding(
-                      padding: const EdgeInsets.only(top: PregoSpacing.xs),
+                      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
                       child: Text(
                         body,
                         textAlign: TextAlign.center,
