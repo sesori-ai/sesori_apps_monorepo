@@ -180,7 +180,8 @@ class CodexMessageRepository({
           CodexRolloutCompletedContextCompactionDto(:final id) ||
           CodexRolloutCompletedSubAgentActivityDto(:final id) ||
           CodexRolloutCompletedCollabAgentToolCallDto(:final id) ||
-          CodexRolloutCompletedMcpToolCallDto(:final id) => [id],
+          CodexRolloutCompletedMcpToolCallDto(:final id) ||
+          CodexRolloutCompletedCommandExecutionDto(:final id) => [id],
           CodexRolloutUnknownCompletedItemDto() => const [],
         },
       ),
@@ -396,6 +397,7 @@ class CodexMessageRepository({
             CodexRolloutCompletedContextCompactionDto() ||
             CodexRolloutCompletedUserMessageDto() ||
             CodexRolloutCompletedMcpToolCallDto() ||
+            CodexRolloutCompletedCommandExecutionDto() ||
             CodexRolloutUnknownCompletedItemDto():
           break;
       }

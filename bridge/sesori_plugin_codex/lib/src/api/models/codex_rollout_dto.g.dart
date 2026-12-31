@@ -245,6 +245,19 @@ const _$CodexToolCallStatusEnumMap = {
   CodexToolCallStatus.unknown: 'unknown',
 };
 
+CodexRolloutCompletedCommandExecutionDto _$CodexRolloutCompletedCommandExecutionDtoFromJson(Map json) =>
+    CodexRolloutCompletedCommandExecutionDto(
+      id: json['id'] as String,
+      status:
+          $enumDecodeNullable(
+            _$CodexToolCallStatusEnumMap,
+            json['status'],
+            unknownValue: CodexToolCallStatus.unknown,
+          ) ??
+          CodexToolCallStatus.unknown,
+      $type: json['type'] as String?,
+    );
+
 CodexRolloutUnknownCompletedItemDto _$CodexRolloutUnknownCompletedItemDtoFromJson(Map json) =>
     CodexRolloutUnknownCompletedItemDto($type: json['type'] as String?);
 

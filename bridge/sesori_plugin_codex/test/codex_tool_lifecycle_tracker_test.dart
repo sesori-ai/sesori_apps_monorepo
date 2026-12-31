@@ -1942,6 +1942,99 @@ exec_command failed: CreateProcess { message: "Rejected(\"This action was reject
     expect(failed?.output, "opaque output");
   });
 
+  group("a script's command result in the rollout", () {
+    CodexRolloutLineDto line({required String type, required Map<String, dynamic> payload}) =>
+        CodexRolloutLineDto.fromJson({"timestamp": null, "type": type, "payload": payload});
+    CodexRolloutLineDto script({required String callId, required String input}) => line(
+      type: "response_item",
+      payload: {
+        "type": "custom_tool_call",
+        "call_id": callId,
+        "name": "exec",
+        "input": input,
+        "internal_chat_message_metadata_passthrough": {"turn_id": "turn-1"},
+      },
+    );
+    CodexRolloutLineDto command({required String status}) => line(
+      type: "event_msg",
+      payload: {
+        "type": "item_completed",
+        "thread_id": "thread-1",
+        "turn_id": "turn-1",
+        "item": {"type": "CommandExecution", "id": "exec-1", "status": status},
+      },
+    );
+    CodexRolloutLineDto output({required String callId}) => line(
+      type: "response_item",
+      payload: {
+        "type": "custom_tool_call_output",
+        "call_id": callId,
+        "output": [
+          {"type": "input_text", "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"},
+          {"type": "input_text", "text": "bad\n"},
+        ],
+      },
+    );
+    const oneCommand = 'const r = await tools.exec_command({"cmd": "echo bad; exit 3"}); text(r.output);';
+    const twoCommands =
+        'await tools.exec_command({"cmd": "exit 3"}); const r = await tools.exec_command({"cmd": "echo bad"}); text(r.output);';
+
+    PluginToolStatus? statusAfter({required List<CodexRolloutLineDto> lines}) {
+      final target = tracker();
+      return [
+        for (final line in lines)
+          for (final tool in target.observeRolloutLine(threadId: "thread-1", line: line))
+            if (tool.canonicalId == "call-1") tool.status,
+      ].lastOrNull;
+    }
+
+    for (final (status, expected) in [
+      ("completed", PluginToolStatus.completed),
+      ("failed", PluginToolStatus.error),
+      ("declined", PluginToolStatus.error),
+    ]) {
+      test("$status shows the call as ${expected.name}", () {
+        expect(
+          statusAfter(
+            lines: [
+              script(callId: "call-1", input: oneCommand),
+              command(status: status),
+              output(callId: "call-1"),
+            ],
+          ),
+          expected,
+        );
+      });
+    }
+
+    test("leaves a script that ran several commands as the script ended", () {
+      expect(
+        statusAfter(
+          lines: [
+            script(callId: "call-1", input: twoCommands),
+            command(status: "failed"),
+            output(callId: "call-1"),
+          ],
+        ),
+        PluginToolStatus.completed,
+      );
+    });
+
+    test("is not guessed onto one of two open scripts", () {
+      expect(
+        statusAfter(
+          lines: [
+            script(callId: "call-1", input: oneCommand),
+            script(callId: "call-2", input: oneCommand),
+            command(status: "failed"),
+            output(callId: "call-1"),
+          ],
+        ),
+        PluginToolStatus.completed,
+      );
+    });
+  });
+
   test("dynamic tool failure preserves richer rollout evidence", () {
     final target = tracker();
     target

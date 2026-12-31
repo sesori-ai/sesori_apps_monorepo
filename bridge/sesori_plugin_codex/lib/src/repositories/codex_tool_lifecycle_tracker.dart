@@ -410,6 +410,7 @@ class CodexToolLifecycleTracker({
       )) {
         pendingByTurn = thread.pendingCodeModeShellCallsByTurn;
       }
+      tool.runsOneCommand = pendingByTurn != null && fileChangePatch == null;
       if (effectiveTurnId != null && pendingByTurn != null) {
         final pending = pendingByTurn.putIfAbsent(effectiveTurnId, () => []);
         if (!pending.contains(call.id) && !thread.appServerItemAliases.containsValue(call.id)) {
@@ -497,6 +498,8 @@ class CodexToolLifecycleTracker({
         turnId: turnId ?? thread.activeTurnId,
         status: PluginToolStatus.error,
       ),
+      CodexRolloutItemCompletedEventDto(:final turnId, :final CodexRolloutCompletedCommandExecutionDto item) =>
+        _observeCommandResult(thread: thread, turnId: turnId, status: item.status),
       CodexRolloutItemCompletedEventDto() => const [],
       CodexRolloutImageGenerationEndEventDto() => _observeImageGenerationEnd(
         thread: thread,
@@ -505,6 +508,32 @@ class CodexToolLifecycleTracker({
       ),
       CodexRolloutThreadRolledBackEventDto() || CodexRolloutUnknownEventDto() => const [],
     };
+  }
+
+  /// Marks the call that ran a failed or refused command.
+  ///
+  /// A script's own output says it completed whatever its command returned.
+  /// The result names no call, so it counts only while one call that runs a
+  /// single command is open in its turn.
+  List<CodexProjectedTool> _observeCommandResult({
+    required _ThreadToolLifecycle thread,
+    required String turnId,
+    required CodexToolCallStatus status,
+  }) {
+    final failed = switch (status) {
+      CodexToolCallStatus.failed || CodexToolCallStatus.declined => true,
+      CodexToolCallStatus.completed || CodexToolCallStatus.inProgress || CodexToolCallStatus.unknown => false,
+    };
+    if (!failed) return const [];
+    final open = [
+      for (final tool in thread.tools.values)
+        if (tool.runsOneCommand && tool.turnId == turnId && tool.status == PluginToolStatus.running) tool,
+    ];
+    if (open case [final tool]) {
+      tool.status = PluginToolStatus.error;
+      return [tool.snapshot()];
+    }
+    return const [];
   }
 
   List<CodexProjectedTool> _observeImageGenerationEnd({
@@ -767,6 +796,9 @@ class _TrackedTool({
   String? appServerOutput;
   PluginMessageTime? time;
   bool hasRolloutResult = false;
+
+  /// Whether this call only runs one command, so its result is the call's own.
+  bool runsOneCommand = false;
   final List<PluginMessageAttachment> attachments = [];
   final Set<String> outstandingCellIds = {};
 

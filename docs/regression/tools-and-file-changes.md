@@ -348,6 +348,9 @@ sub-agent parts.
   row shows too. A script that ran a command, called a second tool, printed words
   of its own, failed, went on in the background or ran beside another script
   keeps its row next to the tool's.
+- A Codex script that runs one command shows as failed when that command failed
+  or was refused, live and after a reload, also when the script itself
+  completed. A script that runs several commands shows how the script ended.
 - ACP command authority is adapter-owned, not inferred from execute kind, title,
   or arbitrary content. Antigravity's native alias normalizer and Grok's exact
   terminal-tool metadata feed the same live/replay command merge. Output-only

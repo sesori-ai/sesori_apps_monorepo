@@ -218,6 +218,15 @@ sealed class CodexRolloutCompletedItemDto with _$CodexRolloutCompletedItemDto {
     @CodexToolErrorConverter() required String? error,
   }) = CodexRolloutCompletedMcpToolCallDto;
 
+  /// A command's own result. [id] is the live `commandExecution` item id, not
+  /// the call id of the tool or script that ran it.
+  @FreezedUnionValue("CommandExecution")
+  const factory commandExecution({
+    required String id,
+    @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown)
+    required CodexToolCallStatus status,
+  }) = CodexRolloutCompletedCommandExecutionDto;
+
   const factory unknown() = CodexRolloutUnknownCompletedItemDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexRolloutCompletedItemDtoFromJson(json);
