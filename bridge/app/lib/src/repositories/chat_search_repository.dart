@@ -52,9 +52,10 @@ class ChatSearchRepository({required final ChatSearchDao _chatSearchDao}) {
     required int? before,
     required int limit,
   }) async {
-    final pattern = promptSearchPattern(query: query);
+    // SQLite ends a text at a NUL character, which pasted text can hold.
+    final text = query.replaceAll("\u0000", "").trim();
+    final pattern = promptSearchPattern(query: text);
     if (pattern == null) return (matches: const <SessionSearchMatch>[], nextCursor: null, total: 0);
-    final text = query.trim();
     final match = text.runes.length < _indexedLength ? ChatTextScanMatch(text: text) : ChatTextIndexMatch(text: text);
     final isUser = switch (author) {
       MessageAuthor.user => true,
@@ -87,9 +88,12 @@ class ChatSearchRepository({required final ChatSearchDao _chatSearchDao}) {
   }
 
   SessionPromptExcerpt _excerptOf({required ChatSearchRow row, required RegExp pattern}) {
-    // The index may have found other letters than the query's, such as "é" for "e".
-    final match = switch (row.found) {
-      final found? => RegExp(RegExp.escape(found)).firstMatch(row.text),
+    // The index may have found other letters than the query's, such as "é" for "e",
+    // so the excerpt is around what it marked first.
+    final match = switch (row.marked) {
+      final marked? => RegExp(
+        RegExp.escape(marked.split(ChatSearchDao.foundStart).skip(1).join().split(ChatSearchDao.foundEnd).first),
+      ).firstMatch(row.text),
       null => pattern.firstMatch(row.text),
     };
     return match == null

@@ -1,3 +1,4 @@
+import "package:sesori_bridge/src/listeners/chat_search_listener.dart";
 import "package:sesori_bridge/src/repositories/chat_search_repository.dart";
 import "package:sesori_bridge/src/repositories/models/message_text.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -15,17 +16,27 @@ const _agentChat = "ses_agent";
 void main() {
   late TestChatHistory history;
   late ChatSearchService service;
+  late ChatSearchListener listener;
 
-  ChatSearchService createService() => ChatSearchService(
-    chatHistoryRepository: history.repository,
-    chatSearchRepository: ChatSearchRepository(chatSearchDao: history.database.chatSearchDao),
-    sesoriAgents: const _Agents(),
-  );
+  void start() {
+    service = ChatSearchService(
+      chatHistoryRepository: history.repository,
+      chatSearchRepository: ChatSearchRepository(chatSearchDao: history.database.chatSearchDao),
+      sesoriAgents: const _Agents(),
+    );
+    listener = ChatSearchListener(source: history.repository.messagesWritten, chatSearchService: service)..start();
+    service.start();
+  }
+
+  Future<void> stop() async {
+    await listener.dispose();
+    await service.dispose();
+  }
 
   setUp(() {
     history = createTestChatHistory();
-    service = createService()..start();
-    addTearDown(() => service.dispose());
+    start();
+    addTearDown(stop);
   });
 
   Future<void> import({required List<MessageWithParts> messages, required int syncedAt, String sessionId = _chat}) =>
@@ -94,6 +105,17 @@ void main() {
     expect(match.seq, 1);
     expect(match.createdAt, 1000);
     expect(match.excerpt, const SessionPromptExcerpt(before: "Ein ", match: "Käsekuchen", after: " für morgen"));
+  });
+
+  test("ignores NUL characters in the query, and finds nothing for them alone", () async {
+    await import(
+      messages: [_reply(id: "a1", text: "zebrafinch")],
+      syncedAt: 100,
+    );
+
+    expect(await idsOf(query: "zebra\u0000finch\u0000"), ["a1"]);
+    expect(await idsOf(query: "\u0000"), isEmpty);
+    expect(await idsOf(query: " \u0000 "), isEmpty);
   });
 
   test("leaves out notices, errors, thinking and tool output", () async {
@@ -231,7 +253,7 @@ void main() {
       syncedAt: 100,
     );
     expect(await idsOf(query: "zebrafinch"), hasLength(2));
-    await service.dispose();
+    await stop();
     await import(
       messages: [
         _reply(id: "a1", text: "snowleopard"),
@@ -240,7 +262,7 @@ void main() {
       syncedAt: 200,
     );
 
-    service = createService()..start();
+    start();
 
     expect(await idsOf(query: "zebrafinch"), isEmpty);
     expect(await idsOf(query: "snowleopard"), ["a1"]);
@@ -249,7 +271,7 @@ void main() {
   });
 
   test("nothing is compared once a stop is over, so the store can close", () async {
-    await service.dispose();
+    await stop();
     for (final sessionId in [_chat, _otherChat]) {
       await import(
         messages: [for (var index = 1; index <= 600; index++) _reply(id: "m$index", text: "bread $index")],
@@ -258,8 +280,8 @@ void main() {
       );
     }
 
-    service = createService()..start();
-    await service.dispose();
+    start();
+    await stop();
     final kept = await texts();
     await pumpEventQueue();
 

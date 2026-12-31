@@ -28,19 +28,18 @@ class ChatSearchService({
   /// The messages of each chat written since their texts were compared.
   final Map<String, Set<String>> _written = {};
   final Map<String, Future<void>> _following = {};
-  StreamSubscription<StoredMessagesWritten>? _writes;
   Future<void> _comparison = Future.value();
   bool _isDisposed = false;
 
-  /// Follows the stored messages from now on and compares every chat, without
-  /// making the caller wait.
-  void start() {
-    _writes = _chatHistoryRepository.messagesWritten.listen((written) {
-      if (_isSearchable(sessionId: written.sessionId)) {
-        _written.putIfAbsent(written.sessionId, () => {}).addAll(written.messageIds);
-      }
-    });
-    _comparison = _compareAll();
+  /// Compares every chat, without making the caller wait. Messages written from
+  /// now on must reach [observeWritten].
+  void start() => _comparison = _compareAll();
+
+  /// Leaves the messages of a searchable chat to be compared by its next search.
+  void observeWritten({required StoredMessagesWritten written}) {
+    if (_isSearchable(sessionId: written.sessionId)) {
+      _written.putIfAbsent(written.sessionId, () => {}).addAll(written.messageIds);
+    }
   }
 
   bool _isSearchable({required String sessionId}) =>
@@ -134,11 +133,10 @@ class ChatSearchService({
     }
   }
 
-  /// Stops following and waits for the step that is running, so the store can
+  /// Stops comparing and waits for the step that is running, so the store can
   /// close.
   Future<void> dispose() async {
     _isDisposed = true;
-    await _writes?.cancel();
     await _comparison;
     try {
       await Future.wait(_following.values.toList());

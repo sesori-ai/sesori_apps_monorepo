@@ -23,8 +23,9 @@ typedef ChatSearchRow = ({
   bool isUser,
   String text,
 
-  /// What of [text] a [ChatTextIndexMatch] found first; null for a scan.
-  String? found,
+  /// [text] with everything a [ChatTextIndexMatch] found between
+  /// [ChatSearchDao.foundStart] and [ChatSearchDao.foundEnd]; null for a scan.
+  String? marked,
 });
 
 /// The searchable texts of stored messages: a prompt's or a reply's text parts,
@@ -34,8 +35,8 @@ typedef ChatSearchRow = ({
 /// they are created beside the schema when the file opens. Without a schema
 /// version of their own, a bridge that predates them still opens the file.
 class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistoryDatabase> {
-  static const _foundStart = "\u0001";
-  static const _foundEnd = "\u0002";
+  static const foundStart = "\u0001";
+  static const foundEnd = "\u0002";
 
   Future<void> ensureTables() async {
     for (final statement in _tables) {
@@ -140,8 +141,8 @@ class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistory
         Variable<int>(limit),
       ],
     ).get();
-    final found = switch (match) {
-      ChatTextIndexMatch() => await _foundIn(match: match, ids: [for (final row in rows) row.read<int>("id")]),
+    final marked = switch (match) {
+      ChatTextIndexMatch() => await _markedTexts(match: match, ids: [for (final row in rows) row.read<int>("id")]),
       ChatTextScanMatch() => const <int, String>{},
     };
     return [
@@ -152,7 +153,7 @@ class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistory
           createdAt: row.readNullable<int>("created_at"),
           isUser: row.read<bool>("is_user"),
           text: row.read<String>("text"),
-          found: found[row.read<int>("id")],
+          marked: marked[row.read<int>("id")],
         ),
     ];
   }
@@ -192,21 +193,18 @@ class ChatSearchDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistory
   /// [text] as one literal phrase of the index's query language.
   String _phrase({required String text}) => '"${text.replaceAll('"', '""')}"';
 
-  /// The first words each of the texts [ids] matched with, as written there.
-  Future<Map<int, String>> _foundIn({required ChatTextIndexMatch match, required List<int> ids}) async {
+  /// The texts [ids] with what matched marked.
+  Future<Map<int, String>> _markedTexts({required ChatTextIndexMatch match, required List<int> ids}) async {
     final rows = await customSelect(
       "SELECT rowid AS id, highlight(history_search_index, 0, ?, ?) AS marked FROM history_search_index "
       "WHERE history_search_index MATCH ? AND +rowid IN (SELECT value FROM json_each(?))",
       variables: [
-        const Variable<String>(_foundStart),
-        const Variable<String>(_foundEnd),
+        const Variable<String>(foundStart),
+        const Variable<String>(foundEnd),
         Variable<String>(_phrase(text: match.text)),
         Variable<String>(jsonEncode(ids)),
       ],
     ).get();
-    return {
-      for (final row in rows)
-        row.read<int>("id"): row.read<String>("marked").split(_foundStart).skip(1).join().split(_foundEnd).first,
-    };
+    return {for (final row in rows) row.read<int>("id"): row.read<String>("marked")};
   }
 }

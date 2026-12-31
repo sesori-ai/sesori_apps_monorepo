@@ -68,6 +68,7 @@ import "listeners/agent_outage_listener.dart";
 import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
+import "listeners/chat_search_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
 import "listeners/harness_account_removal_listener.dart";
@@ -469,6 +470,7 @@ typedef OrchestratorComposition = ({
   SessionViewTracker sessionViewTracker,
   ChatHistoryService chatHistoryService,
   ChatSearchService chatSearchService,
+  ChatSearchListener chatSearchListener,
   RunningTurnListener runningTurnListener,
   WaitingPromptService waitingPromptService,
 });
@@ -2110,6 +2112,10 @@ class Orchestrator({
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
       chatSearchService: chatSearchService,
+      chatSearchListener: ChatSearchListener(
+        source: chatHistoryRepository.messagesWritten,
+        chatSearchService: chatSearchService,
+      ),
       chatHistoryService: chatHistoryService,
       runningTurnListener: runningTurnListener,
       waitingPromptService: waitingPromptService,
