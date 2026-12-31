@@ -159,6 +159,18 @@ void main() {
     return (states: detailStates, initial: initial, draft: draft, cubit: detailCubit);
   }
 
+  // A session can end with the next frame, which closes the chat.
+  testWidgets("each letter reaches the draft as it is typed, not at the next frame", (tester) async {
+    final composer = await pumpComposer(tester, wrap: (child) => child);
+    await tester.showKeyboard(find.byType(TextField));
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: "half typed, one more"));
+    await tester.idle();
+
+    final saved = verify(() => composer.cubit.saveComposerDraft(draft: captureAny(named: "draft"))).captured.last;
+    expect(saved, isA<ComposerDraft>().having((draft) => draft.text, "text", "half typed, one more"));
+  });
+
   testWidgets("a stop's restoration puts the returned messages into the open composer", (tester) async {
     final composer = await pumpComposer(tester, wrap: (child) => child);
     expect(find.text("half typed"), findsOneWidget);

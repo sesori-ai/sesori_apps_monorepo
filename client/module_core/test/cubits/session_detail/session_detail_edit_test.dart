@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:typed_data";
 
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
@@ -11,6 +12,7 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_composer_mode
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_cubit.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_notice.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/composer_attachment.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/restored_composer.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/take_back_refusal.dart";
@@ -45,10 +47,18 @@ void main() {
   late MockMessageComposerRestoreService restore;
   late MockProductAnalyticsService analytics;
   late ComposerDraftRepository drafts;
+  late FakeAuthSession authSession;
   late StreamController<SesoriSessionEvent> sessionEvents;
   late SessionDetailCubit cubit;
   late List<SessionDetailNotice> notices;
   late int promptsSent;
+
+  setUp(() {
+    authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
+    addTearDown(authSession.dispose);
+    drafts = composerDraftRepositoryOver(persister: InMemoryStringPersister(), authSession: authSession);
+    addTearDown(drafts.dispose);
+  });
 
   /// Opens the session; a null [status] is a status read that failed.
   Future<void> openSession({required SessionStatus? status}) async {
@@ -57,7 +67,6 @@ void main() {
     sessionRepository = MockSessionRepository();
     restore = MockMessageComposerRestoreService();
     analytics = stubbedProductAnalyticsService();
-    drafts = inMemoryComposerDraftRepository();
     sessionEvents = StreamController<SesoriSessionEvent>.broadcast();
     final globalEvents = StreamController<SseEvent>.broadcast();
     final connectionStatus = BehaviorSubject<ConnectionStatus>.seeded(connectedStatus);
@@ -176,6 +185,54 @@ void main() {
   ).captured.cast<String>();
 
   SessionDetailLoaded loaded() => cubit.state as SessionDetailLoaded;
+
+  group("a session that ends while the user types", () {
+    final photo = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+
+    Future<void> endSessionAndSignIn({required String userId}) async {
+      authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+      await pumpEventQueue();
+      await cubit.close();
+      authSession.emit(AuthState.authenticated(user: testAuthUser().copyWith(id: userId)));
+      await pumpEventQueue();
+      await openSession(status: const SessionStatus.idle());
+    }
+
+    for (final sameAccount in [true, false]) {
+      test("${sameAccount ? "gives the same account" : "never gives another account"} the text and files", () async {
+        await openSession(status: const SessionStatus.idle());
+        cubit.trackComposerAttachments(attachments: [photo]);
+        cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "the last lett"));
+        cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "the last letter"));
+
+        await endSessionAndSignIn(userId: sameAccount ? testAuthUser().id : "user-2");
+
+        expect(cubit.composerDraft.text, sameAccount ? "the last letter" : "");
+        expect(cubit.launchAttachments, sameAccount ? [photo] : isEmpty);
+      });
+    }
+
+    test("keeps an edit's words behind what the composer held", () async {
+      await openSession(status: const SessionStatus.idle());
+      cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "half a follow-up"));
+      await cubit.editMessage(message: edited);
+      cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "first prompt, edited"));
+
+      await endSessionAndSignIn(userId: testAuthUser().id);
+
+      expect(cubit.composerDraft.text, "half a follow-up\n\nfirst prompt, edited");
+    });
+
+    test("leaving the chat otherwise still drops its files", () async {
+      await openSession(status: const SessionStatus.idle());
+      cubit.trackComposerAttachments(attachments: [photo]);
+      await cubit.close();
+
+      await openSession(status: const SessionStatus.idle());
+
+      expect(cubit.launchAttachments, isEmpty);
+    });
+  });
 
   test("editing takes up the message and Cancel gives back what the composer held", () async {
     await openSession(status: const SessionStatus.idle());

@@ -222,7 +222,7 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   “Recording saved”, stand below each other when they don't fit side by side. Normal sizes
   look as before.
 - An unsent Refine message or Reject note is still there after the sheet or the page closes and opens again, until it is
-  sent, the page settles while it is open, the page opens as settled or the user signs out. It and the unsent answers
+  sent, the page settles while it is open, the page opens as settled or the user logs out. It and the unsent answers
   also survive closing the app, secrets excepted (see [client persistence](client-persistence.md)). A list that loads
   drops them once it shows the page closed for good, never while the page is with Sesori, open here, or its send is on
   its way or failed.

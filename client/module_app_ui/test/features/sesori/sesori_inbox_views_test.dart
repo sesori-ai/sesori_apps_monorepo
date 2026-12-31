@@ -2234,6 +2234,17 @@ void main() {
     expect(detail, findsNothing);
   });
 
+  // A session can end with the next frame, which closes the To-do.
+  testWidgets("each letter of the note is kept as it is typed, not at the next frame", (tester) async {
+    await pumpDetail(tester, todo: _dns);
+    await tester.showKeyboard(note);
+
+    tester.testTextInput.updateEditingValue(const TextEditingValue(text: "Added i"));
+    await tester.idle();
+
+    verify(() => cubit.setTodoNote(todoId: "dns", note: "Added i")).called(1);
+  });
+
   testWidgets("Done sends the note and closes once sent", (tester) async {
     when(
       () => cubit.markDone(

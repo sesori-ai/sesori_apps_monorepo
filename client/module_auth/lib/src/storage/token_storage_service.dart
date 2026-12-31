@@ -113,6 +113,13 @@ class TokenStorageService({required final SecureStorageRepository _storage}) {
     }
   }
 
+  /// Drops the tokens and keeps the user, so the next sign-in can tell whether
+  /// it is the same account.
+  Future<void> clearEndedSession() => Future.wait([
+    _storage.delete(key: AuthSecretKey.accessToken),
+    _storage.delete(key: AuthSecretKey.refreshToken),
+  ]);
+
   Future<void> clearTokens() async {
     try {
       await Future.wait([

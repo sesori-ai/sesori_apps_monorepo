@@ -25,7 +25,12 @@ import "package:test/test.dart";
 
 class MockHttpClient() extends Mock implements http.Client;
 
-class MockTokenStorageService() extends Mock implements TokenStorageService;
+class MockTokenStorageService() extends Mock implements TokenStorageService {
+  this {
+    when(getUser).thenAnswer((_) async => null);
+    when(clearEndedSession).thenAnswer((_) async {});
+  }
+}
 
 class MockOAuthStorageService() extends Mock implements OAuthStorageService;
 
@@ -389,7 +394,8 @@ void main() {
           body: any(named: "body"),
         ),
       ).called(2);
-      verify(mockTokenStorage.clearTokens).called(2);
+      verify(mockTokenStorage.clearTokens).called(1);
+      verify(mockTokenStorage.clearEndedSession).called(1);
     });
 
     test("clears local credentials before emitting unauthenticated on refresh rejection", () async {
@@ -404,7 +410,7 @@ void main() {
       ).thenAnswer((_) async => http.Response("{}", 401));
 
       final Completer<void> clearTokens = Completer<void>();
-      when(mockTokenStorage.clearTokens).thenAnswer((_) => clearTokens.future);
+      when(mockTokenStorage.clearEndedSession).thenAnswer((_) => clearTokens.future);
       final List<AuthState> states = <AuthState>[];
       final StreamSubscription<AuthState> subscription = authManager.authStateStream.listen(states.add);
 
@@ -412,14 +418,14 @@ void main() {
       await pumpEventQueue();
 
       expect(states.whereType<AuthUnauthenticated>(), isEmpty);
-      verify(mockTokenStorage.clearTokens).called(1);
+      verify(mockTokenStorage.clearEndedSession).called(1);
       clearTokens.complete();
 
       expect(await refreshed, isNull);
       await pumpEventQueue();
       await subscription.cancel();
-      expect(authManager.currentState, const AuthState.unauthenticated());
-      expect(states.last, const AuthState.unauthenticated());
+      expect(authManager.currentState, const AuthState.unauthenticated(sessionEnded: true));
+      expect(states.last, const AuthState.unauthenticated(sessionEnded: true));
     });
 
     test("keeps credentials for a non-definitive refresh 4xx response", () async {
@@ -467,10 +473,10 @@ void main() {
       expect(await firstManager.getFreshAccessToken(forceRefresh: true), isNull);
       expect(await storage.read(key: AuthSecretKey.accessToken), isNull);
       expect(await storage.read(key: AuthSecretKey.refreshToken), isNull);
-      expect(await storage.read(key: AuthSecretKey.user), isNull);
 
+      final relaunchedClient = MockHttpClient();
       final AuthManager relaunchedManager = AuthManager(
-        MockHttpClient(),
+        relaunchedClient,
         TokenStorageService(storage: storage),
         OAuthStorageService(storage: storage),
         FakeOAuthDeviceDescriptorProvider(),
@@ -479,6 +485,35 @@ void main() {
       );
       expect(await relaunchedManager.hasLocallyValidSession(), isFalse);
       expect(await relaunchedManager.restoreLocalSession(), isFalse);
+
+      // The next sign-in can still tell whether it is the same account.
+      for (final (id, replacesAccount) in [(user.id, false), ("another-user", true)]) {
+        when(
+          () => relaunchedClient.post(
+            Uri.parse("$authBaseUrl/auth/email"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({
+              "accessToken": "access-token",
+              "refreshToken": "refresh-token",
+              "user": user.copyWith(id: id).toJson(),
+              "accountStatus": "existing",
+            }),
+            200,
+          ),
+        );
+        await relaunchedManager.loginWithEmail(email: "mara@example.com", password: "password");
+        expect(
+          relaunchedManager.currentState,
+          AuthState.authenticated(
+            user: user.copyWith(id: id),
+            replacesAccount: replacesAccount,
+          ),
+        );
+      }
     });
 
     test("keeps local credentials on a refresh transport failure", () async {
@@ -551,7 +586,7 @@ void main() {
       await pumpEventQueue();
 
       verifyNever(mockTokenStorage.clearTokens);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
     });
 
     test("a refresh rejection cannot invalidate a login that is still completing", () async {
@@ -610,7 +645,7 @@ void main() {
       );
 
       expect((await login).user, user);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
     });
 
     test("does not retain a refreshed token when logout races its awaited write", () async {
@@ -961,8 +996,8 @@ void main() {
 
       expect(exchangedUser.user, user);
       expect(exchangedUser.accountStatus, AccountStatus.created);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
-      expect(states.last, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
+      expect(states.last, const AuthState.authenticated(user: user, replacesAccount: true));
       verify(
         () => mockTokenStorage.saveTokens(
           accessToken: "oauth-access-token",
@@ -1296,7 +1331,7 @@ void main() {
 
       expect(exchangedUser.user, user);
       expect(exchangedUser.accountStatus, AccountStatus.created);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
       verify(mockOAuthStorage.clearOAuthSession).called(1);
     });
 
@@ -1443,7 +1478,7 @@ void main() {
 
       expect(exchangedUser.user, user);
       expect(exchangedUser.accountStatus, AccountStatus.created);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
       verify(
         () => mockHttpClient.post(
           Uri.parse("$authBaseUrl/auth/session/status/ack"),
@@ -1838,7 +1873,7 @@ void main() {
       statusResponses.single.complete(http.Response(completeBody, 200));
 
       expect((await poll).user, user);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
     });
 
     test("a completion already persisting when Cancel runs saves nothing", () async {
@@ -2395,7 +2430,7 @@ void main() {
       );
 
       expect(await restored, isFalse);
-      expect(authManager.currentState, const AuthState.authenticated(user: user));
+      expect(authManager.currentState, const AuthState.authenticated(user: user, replacesAccount: true));
       verify(() => mockTokenStorage.saveUser(user)).called(1);
     });
 

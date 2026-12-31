@@ -25,19 +25,28 @@ class ComposerDraftRepository({
   required final AuthSession _authSession,
   required final ConnectionService _connectionService,
 }) {
+  late final StreamSubscription<void> _accountEnds;
   late final StreamSubscription<AuthState> _authStates;
   late final StreamSubscription<SseEvent> _events;
 
+  /// The files of the composers a session's end closed, in memory only.
+  final Map<String, List<ComposerAttachment>> _attachments = {};
+  bool _sessionEnded = false;
+
   this {
-    // The words belong to the account that typed them: signing out drops them,
+    // The words belong to the account that typed them: logging out drops them,
     // so the next account's chats never open with them.
-    _authStates = _authSession.authStateStream.listen((state) {
-      if (state is! AuthUnauthenticated) return;
+    _accountEnds = _authSession.accountEnded.listen((_) {
+      _attachments.clear();
       unawaited(_storage.clearAll());
       unawaited(_queuedMessages.clearAll());
     });
+    _authStates = _authSession.authStateStream.listen(
+      (state) => _sessionEnded = state is AuthUnauthenticated && state.sessionEnded,
+    );
     _events = _connectionService.events.listen((event) {
       if (event.data case SesoriSessionDeleted(:final info)) {
+        _attachments.remove(info.id);
         unawaited(clearForSession(sessionId: info.id));
         unawaited(_queuedMessages.write(sessionId: info.id, messages: const []));
       }
@@ -68,6 +77,22 @@ class ComposerDraftRepository({
         );
 
   Future<bool> clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
+
+  /// Keeps what a chat's composer holds as the chat closes, if it closes because
+  /// the session ended under the user. [draft] is null when the stored one
+  /// already says it all. Leaving a chat any other way drops its files.
+  void keepIfSessionEnded({
+    required String sessionId,
+    required ComposerDraft? draft,
+    required List<ComposerAttachment> attachments,
+  }) {
+    if (!_sessionEnded) return;
+    if (draft != null) unawaited(saveForSession(sessionId: sessionId, draft: draft));
+    if (attachments.isNotEmpty) _attachments[sessionId] = attachments;
+  }
+
+  /// Hands the files [keepIfSessionEnded] kept to the chat's next composer.
+  List<ComposerAttachment> takeAttachments({required String sessionId}) => _attachments.remove(sessionId) ?? const [];
 
   /// The messages of [sessionId] its computer does not have, oldest first.
   List<RestoredSubmission> readQueued({required String sessionId}) => [
@@ -323,6 +348,7 @@ class ComposerDraftRepository({
 
   @disposeMethod
   Future<void> dispose() async {
+    await _accountEnds.cancel();
     await _authStates.cancel();
     await _events.cancel();
   }

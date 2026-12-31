@@ -381,6 +381,7 @@ class AuthManager(
           return false;
         }
 
+        final AuthUser? lastUser = await _tokenStorage.getUser();
         await _tokenStorage.saveTokens(
           accessToken: accessToken,
           refreshToken: refreshToken,
@@ -421,7 +422,7 @@ class AuthManager(
           await _clearTokensAfterSupersededResult();
           return false;
         }
-        _authState.add(AuthState.authenticated(user: user));
+        _authState.add(AuthState.authenticated(user: user, replacesAccount: lastUser?.id != user.id));
         if (signInProvider != null) {
           await _lastSignInStorage.save(provider: signInProvider);
         }
@@ -984,9 +985,9 @@ class AuthManager(
     final int rejectionGeneration = _beginAuthGeneration();
     await _mutationLock.run(
       action: () async {
-        await _tokenStorage.clearTokens();
+        await _tokenStorage.clearEndedSession();
         if (_isCurrentGeneration(generation: rejectionGeneration)) {
-          _authState.add(const AuthState.unauthenticated());
+          _authState.add(const AuthState.unauthenticated(sessionEnded: true));
         }
       },
     );

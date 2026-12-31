@@ -47,8 +47,10 @@ desktop do not resolve it. No coding plugin participates.
   holding each session's words and their dictated ranges, read once at launch
   before a composer opens and stored after every change. Sesori's own chat and
   every other session share it; the New Session page's box, images, files, a
-  staged command and an open edit's words are not stored. Sending, emptying the
-  box, the session's deletion while connected and signing out remove the words.
+  staged command and an open edit's words are not stored, but a session that
+  ends by itself stores an open edit's words behind the draft. Sending, emptying
+  the box, the session's deletion while connected, logging out and signing in
+  with another account remove the words. A session that ends by itself does not.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
@@ -60,7 +62,7 @@ desktop do not resolve it. No coding plugin participates.
   question is stored: not its value, nor that something was typed. It goes when
   it is sent, when the item settles or is rejected, once an Inbox load shows the
   item closed for good, at the first start 30 days after its last change, and on
-  signing out or another account. Any item that is still with Sesori keeps it, as
+  logging out or another account. Any item that is still with Sesori keeps it, as
   it can come back; so does one that is open, or whose send is on its way or
   failed. A storage that can't be read at launch is not written by the start or by
   a load; the drafts then start empty.
@@ -74,7 +76,7 @@ desktop do not resolve it. No coding plugin participates.
   not remove it, as a harness can still lose it, and neither does a message in the
   chat that lacks its words. The bridge listing or settling it, the chat showing
   it, Remove, taking it back into the composer, Stop, the session's deletion while
-  connected and signing out remove it. New Session submissions are not stored.
+  connected, logging out and another account remove it. New Session submissions are not stored.
 - The install's Ed25519 device key seed is a secret (`device_key_seed_v1`,
   owned by the core relay capability) that survives logout. Auth enrolls its
   public key with the refresh token before the first signature of each login;
