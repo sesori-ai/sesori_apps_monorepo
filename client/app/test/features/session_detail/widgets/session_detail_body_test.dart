@@ -4316,7 +4316,7 @@ void main() {
       () => cubit.replyToPermission(requestId: "permission-1", sessionId: "session-1", reply: PermissionReply.once),
     ).thenAnswer((_) async {
       emit(const [second, third]);
-      return true;
+      return PermissionReplyResult.settled;
     });
     final card = find.byType(SessionDetailNeedsYouCard);
 
@@ -4396,6 +4396,43 @@ void main() {
     expect(find.text("write_release_notes"), findsOneWidget);
   });
 
+  testWidgets("says when an answer to a permission came too late", (tester) async {
+    for (final (result, text) in [
+      (PermissionReplyResult.unanswered, "Too late: nobody answered in time, so this step wasn't run"),
+      (
+        PermissionReplyResult.refusedOrUnanswered,
+        "Too late: refused or not answered in time, so this step wasn't run",
+      ),
+      (PermissionReplyResult.alreadyAnswered, "This approval is already answered."),
+    ]) {
+      final permissions = StreamController<SesoriPermissionAsked>.broadcast();
+      addTearDown(permissions.close);
+      var state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
+      when(() => cubit.state).thenAnswer((_) => state);
+      when(() => cubit.permissionStream).thenAnswer((_) => permissions.stream);
+      when(
+        () => cubit.replyToPermission(requestId: "permission-1", sessionId: "session-1", reply: PermissionReply.once),
+      ).thenAnswer((_) async {
+        state = state.copyWith(pendingPermissions: const []);
+        return result;
+      });
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_buildApp(cubit: cubit));
+      await tester.pumpAndSettle();
+      state = state.copyWith(pendingPermissions: const [_permission]);
+      permissions.add(_permission);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("Allow"));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(text), findsOneWidget);
+      expect(find.text("write_release_notes"), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    }
+  });
+
   testWidgets("presents a queued question after answering an active permission", (tester) async {
     final questionController = StreamController<SesoriQuestionAsked>.broadcast();
     final permissionController = StreamController<SesoriPermissionAsked>.broadcast();
@@ -4413,7 +4450,7 @@ void main() {
       ),
     ).thenAnswer((_) async {
       state = state.copyWith(pendingPermissions: const []);
-      return true;
+      return PermissionReplyResult.settled;
     });
 
     await tester.pumpWidget(_buildApp(cubit: cubit));
@@ -7587,7 +7624,7 @@ void main() {
           // As the cubit does, the request resolves before the reply is sent.
           current = loaded;
           states.add(current);
-          return true;
+          return PermissionReplyResult.settled;
         });
 
         states.add(current);

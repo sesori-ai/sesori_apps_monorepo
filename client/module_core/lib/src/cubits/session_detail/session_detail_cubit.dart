@@ -36,6 +36,7 @@ import "../../platform/notification_canceller.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../repositories/models/agent_account_switch.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
+import "../../repositories/models/permission_reply_result.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../repositories/models/session_abort_not_accepted_exception.dart";
 import "../../repositories/models/session_abort_rejected_exception.dart";

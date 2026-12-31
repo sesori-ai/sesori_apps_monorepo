@@ -14,6 +14,7 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_detail_notice
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/product_analytics/product_analytics_event.dart";
+import "package:sesori_dart_core/src/repositories/models/permission_reply_result.dart";
 import "package:sesori_dart_core/src/repositories/permission_repository.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/feedback_prompt_service.dart";
@@ -106,7 +107,7 @@ void main() {
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
         ),
-      ).thenAnswer((_) async => ApiResponse<void>.success(null));
+      ).thenAnswer((_) async => ApiResponse.success(PermissionReplyResult.settled));
       when(
         () => mockSessionApi.listCommands(
           projectId: any(named: "projectId"),
@@ -203,7 +204,7 @@ void main() {
     });
 
     test("replyToPermission optimistically removes and calls repository", () async {
-      final completer = Completer<ApiResponse<void>>();
+      final completer = Completer<ApiResponse<PermissionReplyResult>>();
       when(
         () => mockPermissionRepository.replyToPermission(
           computer: any(named: "computer"),
@@ -260,9 +261,9 @@ void main() {
         () => mockNotificationCanceller.cancelForSession(sessionId: "ses-456"),
       ).called(1);
 
-      completer.complete(ApiResponse<void>.success(null));
+      completer.complete(ApiResponse.success(PermissionReplyResult.settled));
 
-      expect(await resultFuture, isTrue);
+      expect(await resultFuture, PermissionReplyResult.settled);
     });
 
     group("a card open while the app moves to another computer", () {
@@ -353,7 +354,7 @@ void main() {
         );
       });
 
-      for (final (name, answer) in <(String, Future<bool> Function())>[
+      for (final (name, answer) in <(String, Future<Object?> Function())>[
         (
           "Allow",
           () => cubit.replyToPermission(requestId: "perm", sessionId: sessionId, reply: PermissionReply.once),
@@ -366,7 +367,7 @@ void main() {
         ("a rejection", () => cubit.rejectQuestion("question")),
       ]) {
         test("$name is not sent there, and the card stays open", () async {
-          expect(await answer(), isFalse);
+          expect(await answer(), anyOf(isNull, isFalse));
 
           expect(computers.changes, {"a": isEmpty, "b": isEmpty});
           expect(
@@ -427,7 +428,7 @@ void main() {
         reply: PermissionReply.once,
       );
 
-      expect(result, isFalse);
+      expect(result, isNull);
       // The failure belongs to the screen's session, whose turn is waiting.
       expect(feedbackPromptService.failedSessions, [sessionId]);
       verify(
@@ -460,75 +461,84 @@ void main() {
       ).called(1);
     });
 
-    test("a reply the bridge answers with 409 settles the request without a reload or failure", () async {
-      final api = _MockPermissionApi();
-      when(
-        () => api.replyToPermission(
-          computer: any(named: "computer"),
-          requestId: any(named: "requestId"),
-          sessionId: any(named: "sessionId"),
-          reply: any(named: "reply"),
-        ),
-      ).thenAnswer(
-        (_) async => ApiResponse<void>.error(
-          ApiError.nonSuccessCode(
-            errorCode: 409,
-            rawErrorString: "The task changed since this was proposed, so nothing was applied.",
+    for (final (name, body, expected) in [
+      (
+        "with plain text",
+        "The task changed since this was proposed, so nothing was applied.",
+        PermissionReplyResult.settled,
+      ),
+      ("because nobody answered in time", '{"code":"unanswered"}', PermissionReplyResult.unanswered),
+    ]) {
+      test("a reply the bridge answers with 409 $name settles the request without a reload or failure", () async {
+        final api = _MockPermissionApi();
+        when(
+          () => api.replyToPermission(
+            computer: any(named: "computer"),
+            requestId: any(named: "requestId"),
+            sessionId: any(named: "sessionId"),
+            reply: any(named: "reply"),
           ),
-        ),
-      );
-      final feedbackPromptService = FakeFeedbackPromptService();
-      final cubit = _buildCubit(
-        sessionId: sessionId,
-        projectId: "project-1",
-        connectionService: mockConnectionService,
-        loadService: loadService,
-        promptDispatcher: promptDispatcher,
-        notificationCanceller: mockNotificationCanceller,
-        permissionRepository: PermissionRepository(api: api),
-        failureReporter: mockFailureReporter,
-        feedbackPromptService: feedbackPromptService,
-      );
-      addTearDown(cubit.close);
-      await _awaitLoaded(cubit);
-      clearInteractions(mockSourceRepository);
+        ).thenAnswer(
+          (_) async => ApiResponse<void>.error(
+            ApiError.nonSuccessCode(
+              errorCode: 409,
+              rawErrorString: body,
+            ),
+          ),
+        );
+        final feedbackPromptService = FakeFeedbackPromptService();
+        final cubit = _buildCubit(
+          sessionId: sessionId,
+          projectId: "project-1",
+          connectionService: mockConnectionService,
+          loadService: loadService,
+          promptDispatcher: promptDispatcher,
+          notificationCanceller: mockNotificationCanceller,
+          permissionRepository: PermissionRepository(api: api),
+          failureReporter: mockFailureReporter,
+          feedbackPromptService: feedbackPromptService,
+        );
+        addTearDown(cubit.close);
+        await _awaitLoaded(cubit);
+        clearInteractions(mockSourceRepository);
 
-      sessionEvents.add(
-        const SesoriPermissionAsked(
-          requestID: "perm-123",
-          sessionID: sessionId,
-          displaySessionId: null,
-          tool: "update_task",
-          description: "Pause Daily digest",
-        ),
-      );
-      await awaitState(
-        cubit: cubit,
-        predicate: (state) => state is SessionDetailLoaded && state.pendingPermissions.isNotEmpty,
-        description: "permission added",
-      );
+        sessionEvents.add(
+          const SesoriPermissionAsked(
+            requestID: "perm-123",
+            sessionID: sessionId,
+            displaySessionId: null,
+            tool: "update_task",
+            description: "Pause Daily digest",
+          ),
+        );
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.pendingPermissions.isNotEmpty,
+          description: "permission added",
+        );
 
-      final result = await cubit.replyToPermission(
-        requestId: "perm-123",
-        sessionId: sessionId,
-        reply: PermissionReply.once,
-      );
+        final result = await cubit.replyToPermission(
+          requestId: "perm-123",
+          sessionId: sessionId,
+          reply: PermissionReply.once,
+        );
 
-      expect(result, isTrue);
-      expect(
-        cubit.state,
-        isA<SessionDetailLoaded>().having((state) => state.pendingPermissions, "pendingPermissions", isEmpty),
-      );
-      expect(feedbackPromptService.failedSessions, isEmpty);
-      verifyNever(
-        () => mockSourceRepository.getMessages(
-          sessionId: any(named: "sessionId"),
-          limit: any(named: "limit"),
-          before: any(named: "before"),
-          storedOnly: any(named: "storedOnly"),
-        ),
-      );
-    });
+        expect(result, expected);
+        expect(
+          cubit.state,
+          isA<SessionDetailLoaded>().having((state) => state.pendingPermissions, "pendingPermissions", isEmpty),
+        );
+        expect(feedbackPromptService.failedSessions, isEmpty);
+        verifyNever(
+          () => mockSourceRepository.getMessages(
+            sessionId: any(named: "sessionId"),
+            limit: any(named: "limit"),
+            before: any(named: "before"),
+            storedOnly: any(named: "storedOnly"),
+          ),
+        );
+      });
+    }
 
     test("replyToPermission rejects a non-throwing error response without reporting success", () async {
       when(
@@ -538,7 +548,7 @@ void main() {
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
         ),
-      ).thenAnswer((_) async => ApiResponse<void>.error(ApiError.generic()));
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
       final analyticsService = stubbedProductAnalyticsService();
       final cubit = _buildCubit(
         sessionId: sessionId,
@@ -560,7 +570,7 @@ void main() {
         reply: PermissionReply.always,
       );
 
-      expect(success, isFalse);
+      expect(success, isNull);
       verifyNever(
         () => analyticsService.logEvent(
           event: any(named: "event"),
@@ -594,7 +604,7 @@ void main() {
             sessionId: sessionId,
             reply: reply,
           ),
-          isTrue,
+          PermissionReplyResult.settled,
         );
       }
 

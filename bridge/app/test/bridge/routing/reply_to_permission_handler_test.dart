@@ -100,6 +100,36 @@ void main() {
       }
     });
 
+    test("returns 409 and how the request ended when the reply came too late", () async {
+      for (final (end, code) in [
+        (PluginPermissionEnd.unanswered, PermissionReplyErrorCode.unanswered),
+        (PluginPermissionEnd.refusedOrUnanswered, PermissionReplyErrorCode.refusedOrUnanswered),
+        (PluginPermissionEnd.answeredElsewhere, PermissionReplyErrorCode.alreadyAnswered),
+      ]) {
+        plugin.replyToPermissionError = PluginPermissionEndedException(operation: "replyToPermission", end: end);
+
+        final response = await handler.routeForTest(
+          makeRequest(
+            "POST",
+            "/permission/reply",
+            body: jsonEncode(
+              const ReplyToPermissionRequest(
+                requestId: "perm-123",
+                sessionId: "ses-456",
+                reply: PermissionReply.once,
+              ).toJson(),
+            ),
+          ),
+        );
+
+        expect(response.status, 409);
+        expect(
+          PermissionReplyErrorResponse.fromJson(jsonDecodeMap(response.body ?? "")),
+          PermissionReplyErrorResponse(code: code),
+        );
+      }
+    });
+
     test("canHandle POST /permission/reply", () {
       expect(handler.canHandle(makeRequest("POST", "/permission/reply")), isTrue);
     });

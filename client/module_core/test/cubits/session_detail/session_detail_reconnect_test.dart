@@ -9,6 +9,7 @@ import "package:sesori_dart_core/src/capabilities/server_connection/server_conne
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_cubit.dart";
 import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
+import "package:sesori_dart_core/src/repositories/models/permission_reply_result.dart";
 import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
@@ -72,7 +73,7 @@ void main() {
         sessionId: any(named: "sessionId"),
         reply: any(named: "reply"),
       ),
-    ).thenAnswer((_) async => ApiResponse.success(null));
+    ).thenAnswer((_) async => ApiResponse.success(PermissionReplyResult.settled));
     delegateSessionRepository(
       repository: mockSessionRepository,
       source: mockSourceRepository,
@@ -159,7 +160,7 @@ void main() {
         sessionId: any(named: "sessionId"),
         reply: any(named: "reply"),
       ),
-    ).thenAnswer((_) async => ApiResponse.success(null));
+    ).thenAnswer((_) async => ApiResponse.success(PermissionReplyResult.settled));
     when(
       () => mockLoadService.load(
         session: any(named: "session"),
