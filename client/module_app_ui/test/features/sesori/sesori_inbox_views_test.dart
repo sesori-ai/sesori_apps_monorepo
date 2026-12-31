@@ -2589,6 +2589,49 @@ void main() {
       expect(find.text("Your filter hides 4 done items."), findsOneWidget);
     });
 
+    for (final compact in [false, true]) {
+      testWidgets("Clear in the ${compact ? "popover" : "sheet"} is off until something is chosen, and keeps it open", (
+        tester,
+      ) async {
+        await pumpList(
+          tester,
+          initial: loaded(open: [_dns, report]),
+          compact: compact,
+        );
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final reset = find.descendant(
+          of: find.byKey(const Key("sesori-inbox-item-filter-reset")),
+          matching: find.byType(PregoButtonsSolid),
+        );
+        void expectClear({required bool on}) {
+          expect(
+            tester.getSemantics(find.descendant(of: reset, matching: find.text("Clear"))),
+            isSemantics(label: "Clear", isButton: true, hasEnabledState: true, isEnabled: on, hasTapAction: on),
+          );
+          final label = tester.widget<Text>(find.descendant(of: reset, matching: find.text("Clear")));
+          final colors = PregoDesignSystem.light.colors;
+          expect(label.style?.color, on ? colors.textPrimary : colors.fgDisabled);
+        }
+
+        expectClear(on: false);
+        for (final choice in ["To-dos", "Sesori", "High"]) {
+          await tester.tap(find.widgetWithText(PregoFilterChip, choice));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(reset, findsNWidgets(2), reason: "one fades into the other");
+          await tester.pumpAndSettle();
+          expectClear(on: true);
+
+          await tester.tap(reset);
+          await tester.pumpAndSettle();
+          expectClear(on: false);
+          expect(find.text("Show 2 items"), findsOneWidget, reason: "it stays open, without a choice");
+        }
+        verifyNever(() => cubit.filterItems(itemFilter: any(named: "itemFilter")));
+      });
+    }
+
     testWidgets("its choices fit 320 wide with large text, its buttons one below the other", (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
