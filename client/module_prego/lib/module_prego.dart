@@ -9,6 +9,7 @@ export 'components/buttons/prego_button_semantics.dart';
 export 'components/buttons/prego_buttons_icon_glass.dart';
 export 'components/buttons/prego_composer_chip.dart';
 export 'components/buttons/prego_copy_icon_button.dart';
+export 'components/buttons/prego_filter_chip.dart';
 export 'components/buttons/prego_picker_button.dart';
 export 'components/buttons/prego_switch.dart';
 export 'components/buttons/prego_voice_send_button.dart';

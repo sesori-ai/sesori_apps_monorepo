@@ -1,10 +1,10 @@
 import "package:material_ui/material_ui.dart";
-import "package:theme_prego/module_prego.dart";
 
-import "../../extensions/build_context_x.dart";
+import "../../motion/prego_reduced_motion.dart";
+import "../../theme/prego_theme.dart";
 
-/// How much room a [SesoriFilterChip] takes.
-enum SesoriFilterChipSize() {
+/// How much room a [PregoFilterChip] takes.
+enum PregoFilterChipSize() {
   /// For a row of names that scrolls, as the calendar's.
   wide,
 
@@ -17,12 +17,12 @@ enum SesoriFilterChipSize() {
 
 /// One choice of a filter row, with how many items it has when [count] is
 /// given.
-class const SesoriFilterChip({
+class const PregoFilterChip({
   super.key,
   required final String text,
   required final int? count,
   required final bool isSelected,
-  required final SesoriFilterChipSize size,
+  required final PregoFilterChipSize size,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   /// The least height a chip answers taps in on touch, the platforms' minimum
@@ -32,12 +32,12 @@ class const SesoriFilterChip({
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
-    final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+    final duration = prefersReducedMotion(context) ? Duration.zero : const Duration(milliseconds: 200);
     final foreground = isSelected ? prego.colors.textWhite : prego.colors.textPrimary;
     final (horizontalPadding, textStyle, minHeight) = switch (size) {
-      SesoriFilterChipSize.wide => (PregoSpacing.xl, prego.textTheme.textSm.medium, tapHeight),
-      SesoriFilterChipSize.regular => (PregoSpacing.lg, prego.textTheme.textSm.medium, tapHeight),
-      SesoriFilterChipSize.small => (PregoSpacing.md, prego.textTheme.textXs.medium, 0.0),
+      PregoFilterChipSize.wide => (PregoSpacing.xl, prego.textTheme.textSm.medium, tapHeight),
+      PregoFilterChipSize.regular => (PregoSpacing.lg, prego.textTheme.textSm.medium, tapHeight),
+      PregoFilterChipSize.small => (PregoSpacing.md, prego.textTheme.textXs.medium, 0.0),
     };
     // A chip is a control: a drag over the page selects around its label.
     return SelectionContainer.disabled(

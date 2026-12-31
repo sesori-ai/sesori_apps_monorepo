@@ -2150,7 +2150,7 @@ void main() {
     ) async {
       final done = sentTodo.copyWith(handedOverAt: null, result: "Checked");
       final last = _dns.copyWith(id: "last", state: const SesoriInboxTodoState.done(note: null, settledAt: 1));
-      final waiting = _dns.copyWith(id: "last", createdAt: 0);
+      final waiting = _dns.copyWith(id: "waiting", createdAt: 0);
       final emitted = StreamController<InboxState>();
       addTearDown(emitted.close);
       final sent = loaded(open: [waiting], settled: [sentTodo, last], handedOverTodos: [sentTodo]);
@@ -2162,8 +2162,11 @@ void main() {
       );
       await pump(tester, child: list());
 
-      final below = find.byKey(const Key("sesori-todo-last"));
-      for (final (before, state) in [(null, sent), (sent, finished.copyWith(filter: InboxFilter.done))]) {
+      for (final (before, state, last) in [
+        (null, sent, "waiting"),
+        (sent, finished.copyWith(filter: InboxFilter.done), "last"),
+      ]) {
+        final below = find.byKey(Key("sesori-todo-$last"));
         if (before != null) {
           emitted.add(before.copyWith(filter: InboxFilter.done));
           await tester.pumpAndSettle();

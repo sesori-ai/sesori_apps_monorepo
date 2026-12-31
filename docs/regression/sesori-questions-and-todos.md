@@ -133,7 +133,8 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - Settled pages and To-dos that are not With Sesori are one list, newest settled or finished first. The bridge sends
   them as two (`GET /inbox`'s newest 20 of each, then `GET /inbox/pages/settled` and `GET /inbox/todos/settled` with
   `?profile=<id>&before=<cursor>&limit=20`), and the app merges them: while one has older items to load, the other's
-  items older than its last loaded one wait, so a row never lands above one already shown.
+  items older than its last loaded one wait, so a row never lands above one already shown. An item that waits for the user
+  again or is with Sesori never shows here, also when an older slice still holds it as settled.
 - Done rows carry no priority or agent tags, only the muted title, the outcome tag and the result, answer or note.
 - Scrolling near the end loads the next 20 of the list that ends first, under a spinner. After a failure the end reads
   "Couldn't load older ones. Try again" and loads only on a tap. It goes once the oldest item is shown.

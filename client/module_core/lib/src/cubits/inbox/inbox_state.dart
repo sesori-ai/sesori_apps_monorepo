@@ -144,16 +144,22 @@ extension InboxLoadedTodos on InboxLoaded {
 
   /// The settled pages and To-dos nobody acts on any more in one list, newest
   /// settled first, down to where both loaded lists are complete. What is
-  /// older waits for [olderDone], so a loaded slice only ever adds below.
+  /// older waits for [olderDone], so a loaded slice only ever adds below. One
+  /// that waits for the user again or is with Sesori shows only there: a slice
+  /// asked for before that may still hold it as settled.
   List<InboxOpenItem> get doneItems {
-    final withSesori = {for (final item in withSesoriItems) item.id};
+    final notDone = {
+      for (final page in waitingPages) page.page.id,
+      for (final todo in openTodos) todo.id,
+      for (final item in withSesoriItems) item.id,
+    };
     final end = _doneEnd;
     return [
       for (final item in <InboxOpenItem>[
         for (final page in answeredPages) InboxOpenPage(page: page),
         for (final todo in settledTodos) InboxOpenTodo(todo: todo),
       ])
-        if (!withSesori.contains(item.id) && (end == null || _byNewestSettled(a: item, b: end.last) <= 0)) item,
+        if (!notDone.contains(item.id) && (end == null || _byNewestSettled(a: item, b: end.last) <= 0)) item,
     ]..sort((a, b) => _byNewestSettled(a: a, b: b));
   }
 
