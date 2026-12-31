@@ -102,6 +102,21 @@ void main() {
     });
   }
 
+  test("a form opened from the chat on another computer is not taken for settled", () async {
+    final form = PendingFormCubit(
+      service: PendingFormService(repository: sessions),
+      connectionService: computers.connection,
+      computer: _computer,
+      requestId: "1",
+      sessionId: "chat",
+    );
+    addTearDown(form.close);
+    await pumpEventQueue();
+
+    expect(form.state, isA<FormReadFailed>());
+    expect(computers.changes, {"a": isEmpty, "b": isEmpty});
+  });
+
   test("a queued message taken back on another computer is kept, not taken for sent", () async {
     final drafts = _MockDrafts();
     final copy = RestoredSubmission(
