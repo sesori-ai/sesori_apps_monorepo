@@ -190,6 +190,7 @@ void main() {
   late _MockRouteDispatcher routeDispatcher;
   late BehaviorSubject<DesktopAttentionPreference> attentionPreferences;
   late _MockDesktopUpdateService desktopUpdateService;
+  late BehaviorSubject<DesktopUpdateProgress?> updateProgress;
   late BehaviorSubject<DesktopUpdateState> updateStates;
   late BehaviorSubject<DesktopAutomaticUpdates> automaticUpdates;
   late BehaviorSubject<ProductAnalyticsState> analyticsStates;
@@ -294,6 +295,8 @@ void main() {
     desktopUpdateService = _MockDesktopUpdateService();
     when(() => desktopUpdateService.states).thenAnswer((_) => updateStates.stream);
     when(() => desktopUpdateService.currentState).thenAnswer((_) => updateStates.value);
+    updateProgress = BehaviorSubject<DesktopUpdateProgress?>.seeded(null);
+    when(() => desktopUpdateService.progress).thenAnswer((_) => updateProgress.stream);
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.linuxPackage);
     when(() => desktopUpdateService.automaticUpdates).thenAnswer((_) => automaticUpdates.stream);
     when(() => desktopUpdateService.currentAutomaticUpdates).thenAnswer((_) => automaticUpdates.value);
@@ -512,7 +515,7 @@ void main() {
     updateStates.add(const DesktopUpdateManagedBySystem());
     when(desktopUpdateService.check).thenAnswer((_) async {
       updateStates.add(const DesktopUpdateReady(version: "1.10.0", internalBuildNumber: 1066));
-      return true;
+      return DesktopUpdateCheckOutcome.finished;
     });
     when(bridgeControl.restartToUpdate).thenAnswer((_) async {});
     await tester.pumpWidget(updateSection());
@@ -616,10 +619,74 @@ void main() {
     });
   }
 
+  testWidgets("a found update names itself, its download and its last step, then Restart to update", (tester) async {
+    updateStates.add(const DesktopUpdateIdle());
+    when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
+    final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
+    when(desktopUpdateService.check).thenAnswer((_) => check.future);
+    await tester.pumpWidget(updateSection());
+    await tester.tap(find.text("Check for updates"));
+    await tester.pump();
+
+    DesktopUpdateDownloading downloading({required DesktopUpdateDownloadBytes? bytes}) =>
+        DesktopUpdateDownloading(version: "2.0.4", internalBuildNumber: 1400, bytes: bytes);
+    double? ring() => tester.widget<InstallProgressRing>(find.byType(InstallProgressRing)).fraction;
+
+    updateProgress.add(downloading(bytes: null));
+    await tester.pumpAndSettle();
+    expect(find.text("Check for updates"), findsNothing);
+    expect(find.text("Update found: 2.0.4 (build 1400)"), findsOneWidget);
+    expect(find.text("Downloading…"), findsOneWidget);
+    expect(ring(), isNull);
+
+    updateProgress.add(downloading(bytes: const DesktopUpdateDownloadBytes(received: 12000000, total: 48000000)));
+    await tester.pumpAndSettle();
+    expect(find.text("Downloading 12 / 48 MB"), findsOneWidget);
+    expect(ring(), 0.25);
+
+    updateProgress.add(const DesktopUpdatePreparing(version: "2.0.4", internalBuildNumber: 1400));
+    await tester.pumpAndSettle();
+    expect(find.text("Update found: 2.0.4 (build 1400)"), findsOneWidget);
+    expect(find.text("Finishing up…"), findsOneWidget);
+    expect(ring(), isNull);
+
+    updateStates.add(const DesktopUpdateReady(version: "2.0.4", internalBuildNumber: 1400));
+    updateProgress.add(null);
+    check.complete(DesktopUpdateCheckOutcome.finished);
+    await tester.pumpAndSettle();
+    expect(find.text("Restart to update"), findsOneWidget);
+    expect(find.textContaining("Update found"), findsNothing);
+  });
+
+  testWidgets("a waiting update keeps Restart to update while a newer one downloads", (tester) async {
+    updateStates.add(const DesktopUpdateReady(version: "2.0.4", internalBuildNumber: null));
+    updateProgress.add(const DesktopUpdateDownloading(version: "2.0.5", internalBuildNumber: null, bytes: null));
+    await tester.pumpWidget(updateSection());
+
+    expect(find.text("Restart to update"), findsOneWidget);
+    expect(find.textContaining("Update found"), findsNothing);
+  });
+
+  testWidgets("a failed download says so and offers Check now", (tester) async {
+    updateStates.add(const DesktopUpdateIdle());
+    when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
+    when(desktopUpdateService.check).thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
+    await tester.pumpWidget(updateSection());
+
+    await tester.tap(find.text("Check for updates"));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't download the update. Try again later."), findsOneWidget);
+    expect(find.text("Check now"), findsOneWidget);
+
+    await tester.pump(DesktopUpdateCubit.checkResultDuration);
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't download the update. Try again later."), findsNothing);
+  });
+
   testWidgets("Check for updates shows progress, then up to date for a few seconds", (tester) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
-    final Completer<bool> check = Completer<bool>();
+    final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
     when(desktopUpdateService.check).thenAnswer((_) => check.future);
     await tester.pumpWidget(updateSection());
 
@@ -628,7 +695,7 @@ void main() {
     expect(find.text("Checking for updates…"), findsOneWidget);
     expect(find.byType(PregoActivityIndicator), findsOneWidget);
 
-    check.complete(true);
+    check.complete(DesktopUpdateCheckOutcome.finished);
     await tester.pumpAndSettle();
     expect(find.text("You're up to date"), findsOneWidget);
 
@@ -640,13 +707,13 @@ void main() {
 
   for (final scale in [1.0, 1.3]) {
     testWidgets(
-      "at ${(scale * 100).toInt()}% text, Check for updates keeps one height through idle, checking and failed",
+      "at ${(scale * 100).toInt()}% text, Check for updates keeps one height through every stage",
       (
         tester,
       ) async {
         updateStates.add(const DesktopUpdateIdle());
         when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
-        final Completer<bool> check = Completer<bool>();
+        final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
         when(desktopUpdateService.check).thenAnswer((_) => check.future);
         await tester.pumpWidget(
           MediaQuery(
@@ -655,6 +722,10 @@ void main() {
           ),
         );
         final row = find.ancestor(of: find.text("Check for updates"), matching: find.byType(PregoGroupedRow));
+        final found = find.ancestor(
+          of: find.text("Update found: 2.0.4 (build 1400)"),
+          matching: find.byType(PregoGroupedRow),
+        );
         final double idleHeight = tester.getSize(row).height;
 
         await tester.tap(find.text("Check for updates"));
@@ -662,7 +733,14 @@ void main() {
         expect(find.text("Checking for updates…"), findsOneWidget);
         expect(tester.getSize(row).height, idleHeight);
 
-        check.complete(false);
+        for (final bytes in [null, const DesktopUpdateDownloadBytes(received: 12000000, total: 48000000)]) {
+          updateProgress.add(DesktopUpdateDownloading(version: "2.0.4", internalBuildNumber: 1400, bytes: bytes));
+          await tester.pumpAndSettle();
+          expect(tester.getSize(found).height, idleHeight);
+        }
+        updateProgress.add(null);
+
+        check.complete(DesktopUpdateCheckOutcome.checkFailed);
         await tester.pumpAndSettle();
         expect(find.text("Check now"), findsOneWidget);
         expect(tester.getSize(row).height, idleHeight);
@@ -679,7 +757,7 @@ void main() {
   ) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
-    when(desktopUpdateService.check).thenAnswer((_) async => false);
+    when(desktopUpdateService.check).thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
     await tester.pumpWidget(updateSection());
     expect(find.byType(PregoSwitch), findsOneWidget);
     expect(find.text("Restart to update"), findsNothing);

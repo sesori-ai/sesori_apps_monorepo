@@ -8,6 +8,7 @@ import "../api/velopack_update_api.dart";
 import "../foundation/models/desktop_bundle_identity.dart";
 import "../foundation/models/desktop_install_kind.dart";
 import "../foundation/models/desktop_release_channel.dart";
+import "../foundation/models/desktop_update_progress.dart";
 import "../foundation/models/desktop_update_state.dart";
 import "../foundation/platform/installed_desktop_bundle_source.dart";
 import "../foundation/platform/sparkle_update_engine.dart";
@@ -65,11 +66,16 @@ class DesktopUpdateRepository._create({
   };
 
   /// One check of the Linux package or Velopack engine. Throws on any failure.
-  Future<DesktopUpdateState> check() async => switch ((installKind, _bundleSource.compiledIdentity)) {
-    (DesktopInstallKind.linuxPackage, _) => _readInstalledPackageState(),
-    (DesktopInstallKind.velopack, final DesktopBundleIdentity identity) => await _checkVelopack(identity: identity),
-    _ => initialState(),
-  };
+  /// [onProgress] follows a newer version from being found until it is ready.
+  Future<DesktopUpdateState> check({required void Function(DesktopUpdateProgress progress) onProgress}) async =>
+      switch ((installKind, _bundleSource.compiledIdentity)) {
+        (DesktopInstallKind.linuxPackage, _) => _readInstalledPackageState(),
+        (DesktopInstallKind.velopack, final DesktopBundleIdentity identity) => await _checkVelopack(
+          identity: identity,
+          onProgress: onProgress,
+        ),
+        _ => initialState(),
+      };
 
   Future<void> relaunchInstalledPackage() => _relaunchApi.relaunchInstalledPackage();
 
@@ -122,10 +128,13 @@ class DesktopUpdateRepository._create({
   /// one waits replaces it; the package downloads only when Velopack's own
   /// check names one newer than the running version that is not already waiting.
   /// A waiting package stays Ready when the refresh fails.
-  Future<DesktopUpdateState> _checkVelopack({required DesktopBundleIdentity identity}) async {
+  Future<DesktopUpdateState> _checkVelopack({
+    required DesktopBundleIdentity identity,
+    required void Function(DesktopUpdateProgress progress) onProgress,
+  }) async {
     final String? pendingVersion = await _velopackApi.readPendingVersion();
     try {
-      return await _refreshVelopack(identity: identity, pendingVersion: pendingVersion);
+      return await _refreshVelopack(identity: identity, pendingVersion: pendingVersion, onProgress: onProgress);
     } on Object catch (error, stackTrace) {
       if (pendingVersion == null) {
         rethrow;
@@ -138,6 +147,7 @@ class DesktopUpdateRepository._create({
   Future<DesktopUpdateState> _refreshVelopack({
     required DesktopBundleIdentity identity,
     required String? pendingVersion,
+    required void Function(DesktopUpdateProgress progress) onProgress,
   }) async {
     final DesktopUpdateFeed feed = await _feedApi.fetchFeed(identity: identity);
     await _feedValidator.verify(feed: feed);
@@ -148,17 +158,27 @@ class DesktopUpdateRepository._create({
         null => const DesktopUpdateIdle(),
       };
     }
+    final DesktopUpdateReady(:version, :internalBuildNumber) = _velopackReady(packVersion: release.version);
+    onProgress(DesktopUpdateDownloading(version: version, internalBuildNumber: internalBuildNumber, bytes: null));
     await _feedApi.downloadPackage(
       identity: identity,
       fileName: release.fileName,
       destination: await _velopackApi.stagedPackageFile(release: release),
+      onProgress: ({required received, required total}) => onProgress(
+        DesktopUpdateDownloading(
+          version: version,
+          internalBuildNumber: internalBuildNumber,
+          bytes: DesktopUpdateDownloadBytes(received: received, total: total),
+        ),
+      ),
     );
+    onProgress(DesktopUpdatePreparing(version: version, internalBuildNumber: internalBuildNumber));
     return _velopackReady(packVersion: await _velopackApi.downloadStagedRelease());
   }
 
   /// Internal Velopack packages carry the build in their SemVer, as
   /// `<version>-internal.<build>`; stable ones are the plain version.
-  DesktopUpdateState _velopackReady({required String packVersion}) =>
+  DesktopUpdateReady _velopackReady({required String packVersion}) =>
       switch (_internalPackVersion.firstMatch(packVersion)?.groups(<int>[1, 2])) {
         [final String version?, final String build?] => _ready(version: version, buildNumber: int.parse(build)),
         _ => DesktopUpdateReady(version: packVersion, internalBuildNumber: null),

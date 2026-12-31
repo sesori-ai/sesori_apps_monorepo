@@ -115,26 +115,69 @@ double? _updateRowMinHeight({required BuildContext context}) {
   };
 }
 
+/// "Check for updates", which names each stage of a found update until
+/// "Restart to update" takes its place.
 class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final cubit = context.watch<DesktopUpdateCubit>();
-    final check = cubit.state.check;
+    final DesktopUpdateSettingsState(:check, :progress) = cubit.state;
     // Idle shows the title alone, since a tap is the check; a Linux package
     // still says its system updater installs new versions.
-    final String? subtitle = switch (check) {
-      DesktopUpdateCheckStatus.checking => loc.desktopUpdatesChecking,
-      DesktopUpdateCheckStatus.upToDate => loc.desktopUpdatesUpToDate,
-      DesktopUpdateCheckStatus.failed => loc.desktopUpdatesCheckFailed,
-      DesktopUpdateCheckStatus.idle =>
-        cubit.installKind == DesktopInstallKind.linuxPackage ? loc.desktopUpdatesCheckPackageDescription : null,
+    final (String title, String? status, Widget trailing) = switch (progress) {
+      final DesktopUpdateProgress progress => (
+        loc.desktopUpdatesFound(
+          _versionLabel(loc: loc, version: progress.version, internalBuildNumber: progress.internalBuildNumber),
+        ),
+        _progressStatus(loc: loc, progress: progress),
+        _ProgressTrailing(
+          key: ValueKey(_progressFraction(progress: progress) == null ? "progress-spinner" : "progress-ring"),
+          progress: progress,
+        ),
+      ),
+      null => switch (check) {
+        DesktopUpdateCheckStatus.idle => (
+          loc.desktopUpdatesCheck,
+          cubit.installKind == DesktopInstallKind.linuxPackage ? loc.desktopUpdatesCheckPackageDescription : null,
+          const SizedBox.shrink(key: ValueKey("idle")),
+        ),
+        DesktopUpdateCheckStatus.checking => (
+          loc.desktopUpdatesCheck,
+          loc.desktopUpdatesChecking,
+          const SizedBox.square(
+            key: ValueKey("checking"),
+            dimension: 18,
+            child: PregoActivityIndicator(color: null),
+          ),
+        ),
+        DesktopUpdateCheckStatus.upToDate => (
+          loc.desktopUpdatesCheck,
+          loc.desktopUpdatesUpToDate,
+          const Icon(TablerRegular.check, key: ValueKey("up-to-date")),
+        ),
+        DesktopUpdateCheckStatus.failed => (
+          loc.desktopUpdatesCheck,
+          loc.desktopUpdatesCheckFailed,
+          const _CheckNowButton(key: ValueKey("check-now")),
+        ),
+        DesktopUpdateCheckStatus.downloadFailed => (
+          loc.desktopUpdatesCheck,
+          loc.desktopUpdatesDownloadFailed,
+          const _CheckNowButton(key: ValueKey("check-now")),
+        ),
+      },
+    };
+    // Bytes count up in place; every other new text fades in.
+    final String? statusKey = switch (progress) {
+      DesktopUpdateDownloading() => "downloading",
+      DesktopUpdatePreparing() || null => status,
     };
     final Duration duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180);
     return PregoGroupedRow(
       iconDot: null,
       icon: TablerRegular.cloud_download,
-      title: Text(loc.desktopUpdatesCheck),
+      title: _FadingText(text: title, textKey: title, duration: duration),
       minHeight: _updateRowMinHeight(context: context),
       // The subtitle slot stays even when empty, so a status line grows in
       // under the title instead of swapping the row's layout.
@@ -142,49 +185,92 @@ class const _CheckForUpdatesRow({super.key}) extends StatelessWidget {
         duration: duration,
         curve: Curves.easeOut,
         alignment: AlignmentDirectional.topStart,
-        child: AnimatedSwitcher(
-          duration: duration,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: AlignmentDirectional.topStart,
-            children: [
-              for (final child in previous) ExcludeSemantics(child: child),
-              ?current,
-            ],
-          ),
-          child: switch (subtitle) {
-            final String text => Text(text, key: ValueKey(check)),
-            null => SizedBox.shrink(key: ValueKey(check)),
-          },
-        ),
+        child: _FadingText(text: status, textKey: statusKey, duration: duration),
       ),
-      trailing: AnimatedSwitcher(
-        duration: duration,
-        child: switch (check) {
-          DesktopUpdateCheckStatus.checking => const SizedBox.square(
-            key: ValueKey("checking"),
-            dimension: 18,
-            child: PregoActivityIndicator(color: null),
-          ),
-          DesktopUpdateCheckStatus.upToDate => const Icon(TablerRegular.check, key: ValueKey("up-to-date")),
-          DesktopUpdateCheckStatus.idle => const SizedBox.shrink(key: ValueKey("idle")),
-          DesktopUpdateCheckStatus.failed => ExcludeFocus(
-            key: const ValueKey("check-now"),
-            child: ExcludeSemantics(
-              child: PregoButtonsSolid(
-                label: loc.desktopUpdatesCheckNow,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.xs,
-                onPressed: () => unawaited(cubit.checkForUpdates()),
-              ),
-            ),
-          ),
-        },
-      ),
+      trailing: AnimatedSwitcher(duration: duration, child: trailing),
       // Stays tappable while checking so focus and hover remain; the cubit ignores repeat taps.
       onTap: () => unawaited(cubit.checkForUpdates()),
     );
   }
 }
+
+/// Fades to [text] when [textKey] changes; the text it leaves is not read out.
+class const _FadingText({
+  required final String? text,
+  required final String? textKey,
+  required final Duration duration,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: duration,
+    layoutBuilder: (current, previous) => Stack(
+      alignment: AlignmentDirectional.topStart,
+      children: [
+        for (final child in previous) ExcludeSemantics(child: child),
+        ?current,
+      ],
+    ),
+    child: switch (text) {
+      final String text => Text(text, key: ValueKey(textKey)),
+      null => const SizedBox.shrink(),
+    },
+  );
+}
+
+class const _ProgressTrailing({super.key, required final DesktopUpdateProgress progress}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final double? fraction = _progressFraction(progress: progress);
+    return Padding(
+      // Keeps the ring's stroke inside the row's edge.
+      padding: EdgeInsets.all(fraction == null ? 0 : 5),
+      child: InstallProgressRing(
+        fraction: fraction,
+        semanticsLabel: _progressStatus(loc: context.loc, progress: progress),
+      ),
+    );
+  }
+}
+
+class const _CheckNowButton({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    child: ExcludeSemantics(
+      child: PregoButtonsSolid(
+        label: context.loc.desktopUpdatesCheckNow,
+        hierarchy: PregoButtonsSolidHierarchy.secondary,
+        size: PregoButtonsSolidSize.xs,
+        onPressed: () => unawaited(context.read<DesktopUpdateCubit>().checkForUpdates()),
+      ),
+    ),
+  );
+}
+
+/// The words a harness installation uses for the same phases.
+String _progressStatus({required AppLocalizations loc, required DesktopUpdateProgress progress}) => switch (progress) {
+  DesktopUpdateDownloading(bytes: DesktopUpdateDownloadBytes(:final received, :final total)) =>
+    loc.harnessManagementInstallDownloadingMegabytesOfTotal(
+      (received / 1000000).round(),
+      (total / 1000000).round(),
+    ),
+  DesktopUpdateDownloading(bytes: null) => loc.harnessManagementInstallDownloading,
+  DesktopUpdatePreparing() => loc.harnessManagementInstallFinishing,
+};
+
+double? _progressFraction({required DesktopUpdateProgress progress}) => switch (progress) {
+  DesktopUpdateDownloading(bytes: DesktopUpdateDownloadBytes(:final received, :final total)) =>
+    (received / total).clamp(0.0, 1.0),
+  DesktopUpdateDownloading(bytes: null) || DesktopUpdatePreparing() => null,
+};
+
+String _versionLabel({
+  required AppLocalizations loc,
+  required String version,
+  required int? internalBuildNumber,
+}) => switch (internalBuildNumber) {
+  final int build => loc.desktopUpdatesInternalBuildVersion(version, build),
+  null => version,
+};
 
 /// While another action locks the controls, a tap shows why instead of
 /// restarting, as the title line's button does.
@@ -203,10 +289,11 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
     final agents = context.select((BridgeControlCubit control) => control.state.controlStatus.activeSessionCount);
     final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
     final ready = widget.ready;
-    final String version = switch (ready.internalBuildNumber) {
-      final int build => loc.desktopUpdatesInternalBuildVersion(ready.version, build),
-      null => ready.version,
-    };
+    final String version = _versionLabel(
+      loc: loc,
+      version: ready.version,
+      internalBuildNumber: ready.internalBuildNumber,
+    );
     // After the click it says what Sesori is doing until the window goes.
     final (String title, String subtitle) = switch (activity) {
       BridgeControlActivity.restartingToUpdate => (

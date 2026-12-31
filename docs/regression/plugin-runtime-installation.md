@@ -139,7 +139,8 @@ from the app or management API, or at bridge start when Sesori manages an older 
 - The client marks a requested installation busy immediately, before its command response or
   first progress event. Only a download with a reported total (or, from an older bridge, its
   percentage) is determinate; the label shows decimal megabytes, or megabytes alone when the
-  total is unknown. Verification,
+  total is unknown. The overview row's ring fills over a pale circle, so a download that has just
+  begun still reads as a ring. Verification,
   extraction, finalization and unknown phases remain indeterminate rather than claiming
   total-install completion. No install pause/stop menu or stopped outcome is invented.
 - Harness detail Back returns to overview without recreating its flow-owned cubit. Settings-opened

@@ -35,11 +35,13 @@ class DesktopUpdateFeedApi({
     return DesktopUpdateFeed(bytes: bytes, signature: String.fromCharCodes(signature).trim());
   }
 
-  /// Streams the full package [fileName] the verified feed names into [destination].
+  /// Streams the full package [fileName] the verified feed names into
+  /// [destination]. [onProgress] hears each further percent that arrived.
   Future<void> downloadPackage({
     required DesktopBundleIdentity identity,
     required String fileName,
     required File destination,
+    required void Function({required int received, required int total}) onProgress,
   }) async {
     final Uri uri = _feedUri(identity: identity, fileName: fileName);
     final http.StreamedResponse response = await _client.send(http.Request("GET", uri)).timeout(_requestTimeout);
@@ -47,10 +49,22 @@ class DesktopUpdateFeedApi({
       await response.stream.timeout(_downloadIdleTimeout).drain<void>();
       throw HttpException("Desktop update package returned HTTP ${response.statusCode}", uri: uri);
     }
+    final int? total = response.contentLength;
+    int received = 0;
+    int reportedPercent = -1;
     // Closed on failure too: Windows cannot clear a staging directory with an open file.
     final IOSink sink = destination.openWrite();
     try {
-      await sink.addStream(response.stream.timeout(_downloadIdleTimeout));
+      await sink.addStream(
+        response.stream.timeout(_downloadIdleTimeout).map((chunk) {
+          received += chunk.length;
+          if (total != null && received * 100 ~/ total > reportedPercent) {
+            reportedPercent = received * 100 ~/ total;
+            onProgress(received: received, total: total);
+          }
+          return chunk;
+        }),
+      );
     } finally {
       await sink.close();
     }

@@ -216,6 +216,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopUpdatesCheckFailed => 'Couldn\'t check for updates. Try again later.';
 
   @override
+  String get desktopUpdatesDownloadFailed => 'Couldn\'t download the update. Try again later.';
+
+  @override
+  String desktopUpdatesFound(String version) {
+    return 'Update found: $version';
+  }
+
+  @override
   String desktopUpdatesInternalBuildVersion(String version, int build) {
     return '$version (build $build)';
   }

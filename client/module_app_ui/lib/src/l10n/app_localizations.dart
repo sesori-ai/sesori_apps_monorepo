@@ -478,6 +478,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check for updates. Try again later.'**
   String get desktopUpdatesCheckFailed;
 
+  /// Shown for a few seconds after an update was found but its download or verification failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the update. Try again later.'**
+  String get desktopUpdatesDownloadFailed;
+
+  /// Title of the update row while a newer version downloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Update found: {version}'**
+  String desktopUpdatesFound(String version);
+
   /// An internal build's version; internal builds share the product version, so the build number tells them apart.
   ///
   /// In en, this message translates to:

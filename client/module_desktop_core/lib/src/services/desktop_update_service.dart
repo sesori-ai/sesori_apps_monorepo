@@ -7,6 +7,8 @@ import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateCheckResult,
 
 import "../foundation/desktop_automatic_updates.dart";
 import "../foundation/models/desktop_install_kind.dart";
+import "../foundation/models/desktop_update_check_outcome.dart";
+import "../foundation/models/desktop_update_progress.dart";
 import "../foundation/models/desktop_update_state.dart";
 import "../repositories/desktop_instance_repository.dart";
 import "../repositories/desktop_update_repository.dart";
@@ -34,9 +36,10 @@ class DesktopUpdateService._create({
   final BehaviorSubject<DesktopAutomaticUpdates> _automaticUpdates = BehaviorSubject<DesktopAutomaticUpdates>.seeded(
     DesktopAutomaticUpdates.enabled,
   );
+  final BehaviorSubject<DesktopUpdateProgress?> _progress = BehaviorSubject<DesktopUpdateProgress?>.seeded(null);
   Timer? _checkTimer;
   final PublishSubject<void> _remoteRestartRequests = PublishSubject<void>();
-  Future<bool>? _runningCheck;
+  Future<DesktopUpdateCheckOutcome>? _runningCheck;
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
 
   DesktopInstallKind get installKind => _updateRepository.installKind;
@@ -47,6 +50,10 @@ class DesktopUpdateService._create({
   ValueStream<DesktopUpdateState> get states => _states.stream;
 
   DesktopUpdateState get currentState => _states.value;
+
+  /// How far a newer version is on its way to Ready, whether the user or the
+  /// background trigger started the check; null when none is.
+  ValueStream<DesktopUpdateProgress?> get progress => _progress.stream;
 
   ValueStream<DesktopAutomaticUpdates> get automaticUpdates => _automaticUpdates.stream;
 
@@ -114,27 +121,29 @@ class DesktopUpdateService._create({
 
   /// The single check: the background trigger and "Check for updates" share
   /// it, and a check that starts while one runs (a Velopack download can take
-  /// minutes) joins it. Completes with whether the check finished; a failure
-  /// keeps the current state and is only logged.
-  Future<bool> check() {
+  /// minutes) joins it. A failure keeps the current state and is only logged.
+  Future<DesktopUpdateCheckOutcome> check() {
     if (!_canCheck) {
-      return Future<bool>.value(false);
+      return Future<DesktopUpdateCheckOutcome>.value(DesktopUpdateCheckOutcome.checkFailed);
     }
-    return _runningCheck ??= _check().whenComplete(() => _runningCheck = null);
+    return _runningCheck ??= _check().whenComplete(() {
+      _runningCheck = null;
+      _progress.add(null);
+    });
   }
 
-  Future<bool> _check() async {
+  Future<DesktopUpdateCheckOutcome> _check() async {
     try {
       if (installKind == DesktopInstallKind.macosSparkle) {
         // Sparkle reports a downloaded update on its own stream.
         await _updateRepository.checkSparkle();
       } else {
-        _states.add(await _updateRepository.check());
+        _states.add(await _updateRepository.check(onProgress: _progress.add));
       }
-      return true;
+      return DesktopUpdateCheckOutcome.finished;
     } on Object catch (error, stackTrace) {
       logw("Failed to check for desktop updates", error, stackTrace);
-      return false;
+      return _progress.value == null ? DesktopUpdateCheckOutcome.checkFailed : DesktopUpdateCheckOutcome.downloadFailed;
     }
   }
 
@@ -158,11 +167,11 @@ class DesktopUpdateService._create({
       case DesktopInstallKind.velopack || DesktopInstallKind.linuxPackage:
         break;
     }
-    final bool finished = await check();
+    final DesktopUpdateCheckOutcome outcome = await check();
     if (_states.value is DesktopUpdateReady) {
       return DesktopUpdateCheckResult.ready;
     }
-    if (!finished) {
+    if (outcome != DesktopUpdateCheckOutcome.finished) {
       return DesktopUpdateCheckResult.failed;
     }
     return switch (installKind) {
@@ -266,6 +275,7 @@ class DesktopUpdateService._create({
     await _sparkleSubscription?.cancel();
     await _remoteRestartRequests.close();
     await _automaticUpdates.close();
+    await _progress.close();
     await _states.close();
   }
 }

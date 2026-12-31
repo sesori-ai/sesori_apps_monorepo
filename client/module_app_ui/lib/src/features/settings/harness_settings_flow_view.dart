@@ -13,6 +13,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../utils/copy_text_to_clipboard.dart";
 import "../../widgets/bridge_update_sheet.dart";
+import "../../widgets/install_progress_ring.dart";
 import "widgets/settings_section.dart";
 import "widgets/settings_window_page.dart";
 
