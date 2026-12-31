@@ -199,6 +199,9 @@ stored or sent to the bridge.
   prompts are more than a screen away or not loaded, and cross-fades back to them when they are not
   loaded. A jump that fails keeps the list and says "Couldn't load your
   prompts…".
+- There the keyboard never covers the list, the matches or a Retry. The newest
+  prompts rise and sink with it; a list the user has scrolled away from them
+  stays where it is.
 - There "Search messages" searches everything the user and Sesori wrote, on the
   bridge, about 250 ms after typing pauses: the matches fade in over the
   prompts, newest first, 50 at a time, each with "You" or "Sesori", its time and

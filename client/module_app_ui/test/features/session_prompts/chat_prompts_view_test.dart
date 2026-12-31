@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
@@ -67,7 +68,15 @@ void main() {
   late bool isPageHeld;
   late List<Completer<void>> held;
 
-  setUpAll(() => registerFallbackValue(const SessionPromptPagePosition.newest()));
+  setUpAll(() async {
+    registerFallbackValue(const SessionPromptPagePosition.newest());
+    // The test font is twice as wide, too wide for a row at the largest text size.
+    final font = FontLoader(PregoTextTheme.fontFamily);
+    for (final weight in ["Regular", "Medium"]) {
+      font.addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+    }
+    await font.load();
+  });
 
   setUp(() {
     repository = _MockSessionRepository();
@@ -110,6 +119,16 @@ void main() {
           total: numbers.length,
         ),
       );
+
+  void searchFails() => when(
+    () => repository.searchSession(
+      sessionId: "s1",
+      query: any(named: "query"),
+      author: null,
+      limit: MessageSearchCubit.pageSize,
+      before: null,
+    ),
+  ).thenAnswer((_) async => SessionSearchFailure(error: ApiError.generic()));
 
   Future<void> pump({
     required WidgetTester tester,
@@ -405,6 +424,133 @@ void main() {
       expect(find.text(line), findsNothing);
       expect(find.byKey(const Key("message-search-all")), findsOneWidget);
       expect(find.text("1 match"), findsOneWidget);
+    });
+  });
+
+  group("the keyboard", () {
+    Future<void> raise(WidgetTester tester, {required double to}) async {
+      // In steps, as a phone reports it.
+      final from = tester.view.viewInsets.bottom;
+      for (var step = 1; step <= 5; step++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: from + (to - from) * step / 5);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, size, keyboard, textScale) in [
+      ("a phone", const Size(390, 844), 336.0, 1.0),
+      ("a phone at the largest text size", const Size(390, 844), 336.0, 3.12),
+      ("a small phone with large text", const Size(320, 640), 260.0, 2.0),
+      ("a phone on its side", const Size(844, 390), 200.0, 1.0),
+      ("an unfolded foldable", const Size(673, 841), 300.0, 1.0),
+      ("an iPad", const Size(1024, 1366), 420.0, 1.0),
+    ]) {
+      testWidgets("leaves the newest prompt in view on $name", (tester) async {
+        tester.view.physicalSize = size;
+        await pump(tester: tester, anchor: null, textScale: textScale);
+        final rested = tester.getRect(_row(number: 300));
+        await raise(tester, to: keyboard);
+        final risen = tester.getRect(_row(number: 300));
+        expect(risen.bottom, lessThanOrEqualTo(size.height - keyboard));
+        expect(_row(number: 300).hitTestable(), findsOneWidget);
+        expect(rested.top - risen.top, moreOrLessEquals(keyboard));
+        await raise(tester, to: 0);
+        expect(tester.getRect(_row(number: 300)).top, moreOrLessEquals(rested.top));
+      });
+    }
+
+    testWidgets("moves the end of the list with it on every frame", (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      await pump(tester: tester, anchor: null, textScale: 1);
+      final rested = tester.getTopLeft(_row(number: 300)).dy;
+      for (final height in [40.0, 180.0, 336.0, 180.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height);
+        await tester.pump();
+        expect(tester.getTopLeft(_row(number: 300)).dy, moreOrLessEquals(rested - height));
+      }
+    });
+
+    // A new chat's list is shorter than the screen, so its end is its start.
+    for (final count in [3, 7, 10]) {
+      testWidgets("moves no row of $count prompts", (tester) async {
+        when(
+          () => repository.getPromptPage(
+            sessionId: "s1",
+            position: any(named: "position"),
+            limit: PromptPagesCubit.pageSize,
+          ),
+        ).thenAnswer(
+          (_) async => SessionPromptPageAvailable(
+            // One day, so the list has a single heading.
+            entries: [for (var number = 1; number <= count; number++) _entry(number: number)],
+            olderCursor: null,
+            newerCursor: null,
+            total: count,
+          ),
+        );
+        tester.view.physicalSize = const Size(390, 844);
+        await pump(tester: tester, anchor: null, textScale: 1);
+        final top = tester.getTopLeft(_row(number: 1)).dy;
+        for (var step = 1; step <= 30; step++) {
+          tester.view.viewInsets = FakeViewPadding(bottom: 336 * (step / 7).clamp(0, 1));
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.getTopLeft(_row(number: 1)).dy, moreOrLessEquals(top), reason: "frame $step");
+        }
+      }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+    }
+
+    testWidgets("shows a prompt that arrives while it opens", (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      final newer = Completer<SessionPromptPageResult>();
+      when(
+        () => repository.getPromptPage(
+          sessionId: "s1",
+          position: any(named: "position"),
+          limit: PromptPagesCubit.pageSize,
+        ),
+      ).thenAnswer((call) {
+        if (call.namedArguments[#position] is SessionPromptPageAfter) return newer.future;
+        final page = _page(from: 250, to: 299);
+        return Future.value(
+          SessionPromptPageAvailable(entries: page.entries, olderCursor: null, newerCursor: 2990, total: _total),
+        );
+      });
+      await pump(tester: tester, anchor: null, textScale: 1);
+      for (var step = 1; step <= 7; step++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: 48.0 * step);
+        if (step == 3) newer.complete(_page(from: 300, to: 300));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_row(number: 300)).bottom, lessThanOrEqualTo(844 - 336));
+    });
+
+    testWidgets("leaves a list scrolled away from its end where it is", (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      await pump(tester: tester, anchor: null, textScale: 1);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      final row = _row(number: 280);
+      final at = tester.getTopLeft(row);
+      await raise(tester, to: 336);
+      expect(tester.getTopLeft(row).dy, moreOrLessEquals(at.dy));
+      await raise(tester, to: 0);
+      expect(tester.getTopLeft(row).dy, moreOrLessEquals(at.dy));
+    });
+
+    testWidgets("leaves Retry in view after a search that failed", (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      searchFails();
+      await pump(tester: tester, anchor: null, textScale: 2);
+      await raise(tester, to: 260);
+      await tester.enterText(find.byType(TextField), "cake");
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      final retry = find.byKey(const Key("session-prompts-retry"));
+      expect(retry.hitTestable(), findsOneWidget);
+      expect(tester.getRect(retry).bottom, lessThanOrEqualTo(640 - 260));
     });
   });
 
