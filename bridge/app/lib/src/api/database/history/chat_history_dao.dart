@@ -15,7 +15,13 @@ typedef PagedHistoryRows = ({
 
   /// How many of the session's user messages are older than [messages].
   int userMessagesBefore,
+
+  /// The newest user message older than [messages] that has something to show.
+  UserMessageRows? promptBefore,
 });
+
+/// A user message's stored row and its parts, in order.
+typedef UserMessageRows = ({HistoryMessagesTableData message, List<HistoryPartsTableData> parts});
 
 @DriftAccessor(tables: [HistoryMessagesTable, HistoryPartsTable, HistorySyncStateTable])
 class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistoryDatabase> with _$ChatHistoryDaoMixin {
@@ -84,7 +90,15 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       final userMessagesBefore = limit == null || messages.isEmpty
           ? 0
           : await countUserMessagesBefore(sessionId: sessionId, seq: messages.first.seq);
-      return (syncState: syncState, messages: messages, parts: parts, userMessagesBefore: userMessagesBefore);
+      return (
+        syncState: syncState,
+        messages: messages,
+        parts: parts,
+        userMessagesBefore: userMessagesBefore,
+        promptBefore: userMessagesBefore == 0
+            ? null
+            : await _getPromptBefore(sessionId: sessionId, seq: messages.first.seq),
+      );
     });
   }
 
@@ -139,6 +153,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
           messages: messages,
           parts: parts,
           userMessagesBefore: await countUserMessagesBefore(sessionId: sessionId, seq: throughSeq),
+          promptBefore: await _getPromptBefore(sessionId: sessionId, seq: throughSeq),
         ),
         hasOlder: older != null,
       );
@@ -186,6 +201,29 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       readsFrom: {historyMessagesTable},
     ).getSingle();
     return row.read<int>("c");
+  }
+
+  /// The newest user message below [seq] with some text or a file, which the
+  /// transcript shows; it hides the others.
+  Future<UserMessageRows?> _getPromptBefore({required String sessionId, required int seq}) async {
+    final message =
+        await (select(historyMessagesTable)
+              ..where(
+                (table) =>
+                    table.sessionId.equals(sessionId) &
+                    table.seq.isSmallerThanValue(seq) &
+                    const CustomExpression<bool>(_isUserMessageSql) &
+                    const CustomExpression<bool>(
+                      "EXISTS (SELECT 1 FROM history_parts p WHERE p.session_id = history_messages.session_id "
+                      r"AND p.message_id = history_messages.message_id AND (json_extract(p.part_json, '$.type') = 'file' "
+                      r"OR (json_extract(p.part_json, '$.type') = 'text' AND json_extract(p.part_json, '$.text') <> '')))",
+                    ),
+              )
+              ..orderBy([(table) => OrderingTerm(expression: table.seq, mode: OrderingMode.desc)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (message == null) return null;
+    return (message: message, parts: await getParts(sessionId: sessionId, messageIds: [message.messageId]));
   }
 
   Future<bool> hasUserPrompt({required String sessionId, required String promptId}) async {

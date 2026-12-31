@@ -39,8 +39,14 @@ class ChatHistoryArchiveVersionException({
 
 /// One page of stored history, oldest-first, plus the cursor for the next
 /// older page (null when the caller has reached the start of the transcript)
-/// and how many of the session's user messages are older than the page.
-typedef ChatHistoryPage = ({List<MessageWithParts> messages, int? nextCursor, int userMessagesBefore});
+/// and how many of the session's user messages are older than the page, with the
+/// newest of them the transcript shows.
+typedef ChatHistoryPage = ({
+  List<MessageWithParts> messages,
+  int? nextCursor,
+  int userMessagesBefore,
+  SessionPromptBefore promptBefore,
+});
 
 /// Identity of one stored part inside its session.
 typedef StoredPartRef = ({String messageId, String partId});
@@ -219,6 +225,18 @@ class ChatHistoryRepository({
         storageScope: storageScope,
         nextCursor: nextCursor,
         userMessagesBefore: rows.userMessagesBefore,
+        promptBefore: switch (rows.promptBefore) {
+          null => const SessionPromptBefore.none(),
+          (:final message, :final parts) => _promptIndexMapper.promptBefore(
+            message: (
+              seq: message.seq,
+              message: MessageWithParts(
+                info: Message.fromJson(jsonDecodeMap(message.infoJson)),
+                parts: [for (final part in parts) _indexPart(json: jsonDecodeMap(part.partJson))],
+              ),
+            ),
+          ),
+        },
         attachmentProjection: attachmentProjection,
         toolOutputDelivery: toolOutputDelivery,
       ),
@@ -231,6 +249,7 @@ class ChatHistoryRepository({
     required AttachmentStorageScope storageScope,
     required int? nextCursor,
     required int userMessagesBefore,
+    required SessionPromptBefore promptBefore,
     required MessageAttachmentProjection attachmentProjection,
     required ToolOutputDelivery toolOutputDelivery,
   }) async {
@@ -252,7 +271,12 @@ class ChatHistoryRepository({
           toolOutputDelivery: toolOutputDelivery,
         ),
     ];
-    return (messages: messages, nextCursor: nextCursor, userMessagesBefore: userMessagesBefore);
+    return (
+      messages: messages,
+      nextCursor: nextCursor,
+      userMessagesBefore: userMessagesBefore,
+      promptBefore: promptBefore,
+    );
   }
 
   /// A rehydrated message as every transcript page delivers it.
@@ -1610,7 +1634,26 @@ class ChatHistoryRepository({
       ],
       nextCursor: nextCursor,
       userMessagesBefore: userMessagesBefore,
+      promptBefore: _archivedPromptBefore(ordered: ordered, first: page.firstOrNull),
     );
+  }
+
+  /// The newest prompt older than [first] in an audit file's messages.
+  SessionPromptBefore _archivedPromptBefore({
+    required List<ArchivedMessageDto> ordered,
+    required ArchivedMessageDto? first,
+  }) {
+    if (first == null) return const SessionPromptBefore.none();
+    for (final entry in ordered.reversed.where((entry) => entry.seq < first.seq && entry.info is MessageUser)) {
+      final message = MessageWithParts(
+        info: entry.info,
+        parts: [for (final part in entry.parts) _indexPart(json: part)],
+      );
+      if (message.hasRenderableUserContent) {
+        return _promptIndexMapper.promptBefore(message: (seq: entry.seq, message: message));
+      }
+    }
+    return const SessionPromptBefore.none();
   }
 
   /// Every prompt in the session's stored transcript, oldest first.

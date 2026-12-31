@@ -122,6 +122,9 @@ typedef SessionMessagesPage = ({
   /// How many of the session's user messages are older than [messages].
   int userMessagesBefore,
 
+  /// The newest prompt older than [messages].
+  SessionPromptBefore promptBefore,
+
   /// The plugin's explanation when the backend cannot restore the session, so
   /// it cannot be continued; `null` when nothing restricts it.
   String? cannotContinueMessage,
@@ -236,6 +239,7 @@ class ChatHistoryService({
           messages: stored.messages,
           nextCursor: stored.nextCursor,
           userMessagesBefore: stored.userMessagesBefore,
+          promptBefore: stored.promptBefore,
         );
       }
     }
@@ -283,6 +287,7 @@ class ChatHistoryService({
         messages: page.messages,
         nextCursor: page.nextCursor,
         userMessagesBefore: page.userMessagesBefore,
+        promptBefore: page.promptBefore,
       );
     }
     if (decided case (:final page, behindHarness: false)) {
@@ -333,6 +338,7 @@ class ChatHistoryService({
         replayedPromptDefaults: null,
         awaitingHarnessSync: true,
         userMessagesBefore: stored.userMessagesBefore,
+        promptBefore: stored.promptBefore,
         cannotContinueMessage: null,
       );
     } on PluginSessionUnrestorableException catch (error, stackTrace) {
@@ -358,6 +364,7 @@ class ChatHistoryService({
         replayedPromptDefaults: null,
         awaitingHarnessSync: true,
         userMessagesBefore: stored.userMessagesBefore,
+        promptBefore: stored.promptBefore,
         cannotContinueMessage: error.message,
       );
     }
@@ -391,6 +398,7 @@ class ChatHistoryService({
     required List<MessageWithParts> messages,
     required int? nextCursor,
     required int userMessagesBefore,
+    required SessionPromptBefore promptBefore,
   }) {
     if (opensSession) _startBackgroundRefresh(sessionId: sessionId);
     return (
@@ -399,6 +407,7 @@ class ChatHistoryService({
       replayedPromptDefaults: null,
       awaitingHarnessSync: true,
       userMessagesBefore: userMessagesBefore,
+      promptBefore: promptBefore,
       cannotContinueMessage: _cannotContinueMessages[sessionId],
     );
   }
@@ -533,6 +542,7 @@ class ChatHistoryService({
       replayedPromptDefaults: null,
       awaitingHarnessSync: true,
       userMessagesBefore: 0,
+      promptBefore: const SessionPromptBefore.none(),
       cannotContinueMessage: null,
     ),
     readArchive: (storageScope) async {
@@ -776,6 +786,7 @@ class ChatHistoryService({
     replayedPromptDefaults: replayedPromptDefaults,
     awaitingHarnessSync: awaitingHarnessSync,
     userMessagesBefore: page.userMessagesBefore,
+    promptBefore: page.promptBefore,
     cannotContinueMessage: null,
   );
 

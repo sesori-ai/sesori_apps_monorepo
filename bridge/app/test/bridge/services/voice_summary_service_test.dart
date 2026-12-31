@@ -397,6 +397,7 @@ final class _History() implements ChatHistoryService {
       replayedPromptDefaults: null,
       awaitingHarnessSync: false,
       userMessagesBefore: 0,
+      promptBefore: const SessionPromptBefore.none(),
       cannotContinueMessage: null,
     );
   }

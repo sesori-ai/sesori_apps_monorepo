@@ -38,10 +38,7 @@ class const PromptIndexMapper() {
       final messageId = message.info.id;
       final createdAt = message.info.time?.created;
       final preview = _previewOf(text: message.promptText);
-      final invocation = switch (message.info) {
-        MessageUser(:final invocation) => invocation,
-        MessageAssistant() || MessageError() => null,
-      };
+      final invocation = _invocationOf(info: message.info);
       entries.add(switch (openerIdByMessageId[messageId]) {
         final openerId? when openerId != messageId => SessionPromptIndexEntry.followUp(
           messageId: messageId,
@@ -64,6 +61,23 @@ class const PromptIndexMapper() {
     }
     return entries;
   }
+
+  /// [message], the user prompt right before a page.
+  SessionPromptBefore promptBefore({required SequencedMessage message}) {
+    final (:seq, message: MessageWithParts(:info) && prompt) = message;
+    return SessionPromptBefore.prompt(
+      messageId: info.id,
+      seq: seq,
+      createdAt: info.time?.created,
+      preview: _previewOf(text: prompt.promptText),
+      invocation: _invocationOf(info: info),
+    );
+  }
+
+  CommandInvocation? _invocationOf({required Message info}) => switch (info) {
+    MessageUser(:final invocation) => invocation,
+    MessageAssistant() || MessageError() => null,
+  };
 
   /// [text] without leading whitespace, cut to [promptIndexPreviewLength] code
   /// units without splitting a surrogate pair; null when nothing is left.

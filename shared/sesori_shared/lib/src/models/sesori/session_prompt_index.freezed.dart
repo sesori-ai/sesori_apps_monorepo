@@ -159,6 +159,144 @@ as List<SessionPromptIndexEntry>,
 
 }
 
+SessionPromptBefore _$SessionPromptBeforeFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['kind']) {
+                  case 'none':
+          return SessionPromptBeforeNone.fromJson(
+            json
+          );
+                case 'prompt':
+          return SessionPromptBeforePage.fromJson(
+            json
+          );
+        
+          default:
+            throw CheckedFromJsonException(
+  json,
+  'kind',
+  'SessionPromptBefore',
+  'Invalid union type "${json['kind']}"!'
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$SessionPromptBefore {
+
+
+
+  /// Serializes this SessionPromptBefore to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPromptBefore);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SessionPromptBefore()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SessionPromptBeforeNone implements SessionPromptBefore {
+  const SessionPromptBeforeNone({ String? $type}): $type = $type ?? 'none';
+  factory SessionPromptBeforeNone.fromJson(Map<String, dynamic> json) => _$SessionPromptBeforeNoneFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SessionPromptBeforeNoneToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPromptBeforeNone);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SessionPromptBefore.none()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SessionPromptBeforePage implements SessionPromptBefore {
+  const SessionPromptBeforePage({required this.messageId, required this.seq, required this.createdAt, required this.preview, required this.invocation,  String? $type}): $type = $type ?? 'prompt';
+  factory SessionPromptBeforePage.fromJson(Map<String, dynamic> json) => _$SessionPromptBeforePageFromJson(json);
+
+ final  String messageId;
+ final  int seq;
+ final  int? createdAt;
+ final  String? preview;
+ final  CommandInvocation? invocation;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SessionPromptBeforePageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPromptBeforePage&&(identical(other.messageId, messageId) || other.messageId == messageId)&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.preview, preview) || other.preview == preview)&&(identical(other.invocation, invocation) || other.invocation == invocation));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,messageId,seq,createdAt,preview,invocation);
+}
+
+@override
+String toString() {
+    return 'SessionPromptBefore.prompt(messageId: $messageId, seq: $seq, createdAt: $createdAt, preview: $preview, invocation: $invocation)';
+}
+
+
+}
+
+
+
+
 SessionPromptIndexEntry _$SessionPromptIndexEntryFromJson(
   Map<String, dynamic> json
 ) {
