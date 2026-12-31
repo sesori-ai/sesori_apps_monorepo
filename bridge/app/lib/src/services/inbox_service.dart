@@ -654,6 +654,7 @@ class InboxService({
     _requireSummaryLength(summary: summary);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
     final todo = await _todos.add(
+      id: null,
       profileId: orchestrator.profileId,
       title: title,
       details: details,
@@ -699,6 +700,7 @@ class InboxService({
     required SesoriInboxIssueReport report,
   }) async {
     final todo = await _todos.add(
+      id: null,
       profileId: reporter.profileId,
       title: title,
       details: description,
@@ -728,13 +730,16 @@ class InboxService({
   /// Files an alert the bridge itself raises, such as a disk about to fill,
   /// as an urgent ordinary To-do for Sesori in [profileId]: [title] with
   /// [details]. Not a notification To-do, so it stays out of notify_user's
-  /// urgent cap. It sends no inbox push, since the caller pushes the alert.
+  /// urgent cap. It sends no inbox push, since the caller pushes the alert
+  /// under [todoId], which the To-do keeps so that handling it takes the push back.
   Future<Todo> fileBridgeAlertTodo({
+    required String todoId,
     required String profileId,
     required String title,
     required String details,
   }) async {
     final todo = await _todos.add(
+      id: todoId,
       profileId: profileId,
       title: title,
       details: details,
@@ -761,6 +766,7 @@ class InboxService({
     required String reason,
   }) async {
     final todo = await _todos.add(
+      id: null,
       profileId: sender.profileId,
       title: title,
       details: body,
@@ -795,6 +801,7 @@ class InboxService({
   }) async {
     const priority = SesoriInboxPriority.high;
     final todo = await _todos.add(
+      id: null,
       profileId: asker.profileId,
       title: title,
       details: details,

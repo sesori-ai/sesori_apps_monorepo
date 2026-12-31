@@ -1781,6 +1781,7 @@ void main() {
     );
     for (var i = 0; i < 5; i++) {
       final todo = await todos.add(
+        id: null,
         profileId: seo.profileId,
         title: "Todo $i",
         details: "",
@@ -3045,6 +3046,7 @@ void main() {
       required String? forAgentId,
       TodoKind kind = const TodoOrdinary(),
     }) async => (await todos.add(
+      id: null,
       profileId: seo.profileId,
       title: title,
       details: "",
@@ -3254,6 +3256,7 @@ void main() {
         database: db,
       )).createProfile(name: "New", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
       final waiting = await todos.add(
+        id: null,
         profileId: profile,
         title: "Sign",
         details: "",
@@ -3328,6 +3331,7 @@ void main() {
       SesoriInboxPriority priority = SesoriInboxPriority.high,
       TodoKind kind = const TodoOrdinary(),
     }) async => (await todos.add(
+      id: null,
       profileId: seo.profileId,
       title: "Sign",
       details: "Sign it",
@@ -3748,6 +3752,7 @@ void main() {
     test("a To-do sent to refine before the update gets its owner at the next start, once", () async {
       final id = await refined(forAgentId: seo.id);
       final report = await todos.add(
+        id: null,
         profileId: seo.profileId,
         title: "Broken",
         details: "",

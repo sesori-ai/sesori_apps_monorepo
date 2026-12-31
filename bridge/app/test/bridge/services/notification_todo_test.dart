@@ -343,7 +343,6 @@ void main() {
     test("a bridge alert leaves Sesori's urgent window untouched, before or after its own notification", () async {
       Future<PushSendOutcome> alert() => notifications.notifyFromBridge(
         profileId: sesori.profileId,
-        alertKey: "bridge-alert-disk-space",
         title: "Disk almost full",
         body: "Only 0.5 GiB free.",
       );
@@ -363,6 +362,8 @@ void main() {
           if (todo.title == "Disk almost full") todo,
       ];
       expect(alertTodos, hasLength(2));
+      // Each push went out under its To-do's id, which takes it back later.
+      expect([for (final sent in push.sent) sent.todoId], containsAll([for (final todo in alertTodos) todo.id]));
       expect(alertTodos.first.priority, SesoriInboxPriority.urgent);
       expect(alertTodos.first.kind, isA<TodoOrdinary>());
     });

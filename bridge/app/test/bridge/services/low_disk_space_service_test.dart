@@ -319,7 +319,6 @@ class _Notifications() implements UserNotificationService {
   @override
   Future<PushSendOutcome> notifyFromBridge({
     required String profileId,
-    required String alertKey,
     required String title,
     required String body,
   }) async {
@@ -355,6 +354,7 @@ class _Push() implements PushDispatcher {
 class _FullDiskInbox() implements InboxService {
   @override
   Future<Todo> fileBridgeAlertTodo({
+    required String todoId,
     required String profileId,
     required String title,
     required String details,

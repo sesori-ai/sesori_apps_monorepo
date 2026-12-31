@@ -39,9 +39,6 @@ class LowDiskSpaceService({
       "remove a worktree, or anything else, without asking: a worktree can hold ignored files that exist nowhere else, "
       "such as a .env. If more has to go, ask the user first, with a list of what you would remove and its size.";
 
-  /// The collapse key of the phone alert.
-  static const String _alertKey = "bridge-alert-disk-space";
-
   /// The warning sent for the current fall below each line, or null while
   /// that line is armed. A critical warning also takes the low line, so a
   /// queued low warning is dropped once it is superseded.
@@ -110,7 +107,6 @@ class LowDiskSpaceService({
   Future<PushSendOutcome> _alertPhone({required String profileId, required String gib}) async {
     final outcome = await _notifications.notifyFromBridge(
       profileId: profileId,
-      alertKey: _alertKey,
       title: "Disk almost full",
       body: "Only $gib GiB free on this computer's disk. Builds and agents fail once it is full.",
     );
