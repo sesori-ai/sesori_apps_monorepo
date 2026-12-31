@@ -1,4 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/models/grok_session_notification_dto.dart";
@@ -47,5 +48,15 @@ class GrokApprovalRegistry({
         for (final MapEntry(:key, :value) in value.entries) "$key": value
       else if (key != "variant" && key != "tool_name")
         key: value,
+  };
+
+  /// Grok sends an edit as its own tool's input, without a diff.
+  @override
+  List<String> permissionChanges({required Map<String, dynamic> toolCall}) => switch (toolCall["rawInput"]) {
+    {"old_string": final String before, "new_string": final String after} && final Map<dynamic, dynamic> input => [
+      ...approvalChangeLines(before: before, after: after, onlyChanged: false),
+      if (input["replace_all"] == true) "replace_all: true",
+    ],
+    _ => const [],
   };
 }

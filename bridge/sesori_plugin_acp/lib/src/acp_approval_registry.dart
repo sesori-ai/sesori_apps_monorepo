@@ -1,5 +1,5 @@
 import "package:meta/meta.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines, approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "acp_pending_registry.dart";
@@ -326,6 +326,29 @@ class AcpApprovalRegistry({
   @protected
   Map<String, Object?> permissionArguments({required Map<String, Object?> input}) => input;
 
+  /// What an edit changes, from its [toolCall]. The diffs of ACP hold the whole
+  /// file or a part of it; one without an old text is a new file.
+  @protected
+  List<String> permissionChanges({required Map<String, dynamic> toolCall}) {
+    final diffs = [
+      if (toolCall["content"] case final List<dynamic> content)
+        for (final entry in content)
+          if (entry case {
+            "type": "diff",
+            "path": final String path,
+            "oldText": final String before,
+            "newText": final String after,
+          })
+            (path: path, lines: approvalChangeLines(before: before, after: after, onlyChanged: true)),
+    ];
+    return [
+      for (final (:path, :lines) in diffs) ...[
+        if (diffs.length > 1) path.replaceAll("\n", "\n  "),
+        ...lines,
+      ],
+    ];
+  }
+
   /// A command the title doesn't hold in full stands in its place: Oh My Pi
   /// cuts a long or multi-line one.
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
@@ -343,11 +366,14 @@ class AcpApprovalRegistry({
       description: text.isEmpty
           ? "The agent didn't say what it wants to do."
           : markdownCodeBlock(
-              text: approvalToolCallLines(
-                server: null,
-                tool: text,
-                arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
-              ).join("\n"),
+              text: [
+                ...approvalToolCallLines(
+                  server: null,
+                  tool: text,
+                  arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
+                ),
+                ...permissionChanges(toolCall: toolCall),
+              ].join("\n"),
             ),
     );
   }

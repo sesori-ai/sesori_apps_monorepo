@@ -404,6 +404,39 @@ void main() {
         (toolCall: {"title": "npm test", "kind": "execute"}, description: "    npm test"),
         (
           toolCall: {
+            "title": "Create file",
+            "kind": "edit",
+            "rawInput": {
+              "fileName": "/work/a.txt",
+              "diff":
+                  "\ndiff --git a/work/a.txt b/work/a.txt\ncreate file mode 100644\nindex 0000000..0000000\n"
+                  "--- a/dev/null\n+++ b/work/a.txt\n@@ -1,0 +1,1 @@\n+hi *a*\n",
+            },
+            "locations": [
+              {"path": "/work/a.txt"},
+            ],
+          },
+          description: "    Create file\n    /work/a.txt",
+        ),
+        (
+          toolCall: {
+            "title": "Edit file",
+            "kind": "edit",
+            "rawInput": {
+              "fileName": "/work/a.txt",
+              "diff":
+                  "\ndiff --git a/work/a.txt b/work/a.txt\nindex 0000000..0000000 100644\n"
+                  "--- a/work/a.txt\n+++ b/work/a.txt\n@@ -1,3 +1,3 @@\n one\n-hi *a*\n+ho *a*\n \n"
+                  "@@ -20,2 +20,3 @@ last\n x\n+-- y\n \n",
+            },
+            "locations": [
+              {"path": "/work/a.txt"},
+            ],
+          },
+          description: "    Edit file\n    /work/a.txt\n    - hi *a*\n    + ho *a*\n    + -- y",
+        ),
+        (
+          toolCall: {
             "title": "delete_note",
             "kind": "other",
             "rawInput": {"id": "n_1", "api_token": "made-up"},
@@ -418,7 +451,7 @@ void main() {
           "sessionId": "session-1",
           "update": {
             "sessionUpdate": "tool_call",
-            "toolCallId": "call-3",
+            "toolCallId": "call-5",
             "title": "notes-delete_note",
             "kind": "delete",
             "status": "pending",

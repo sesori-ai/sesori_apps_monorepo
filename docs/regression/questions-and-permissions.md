@@ -216,9 +216,12 @@ reaches the backend so the turn continues.
   path below Copilot's "Create file". A command gets no such line; one that the
   title doesn't hold in full is shown instead of the title. A tool of an added
   MCP server shows what it is called with, one line per argument, the values of
-  secret-named ones hidden; for Copilot the server's name comes first. Failure
-  signal: a file approval that names no file although the request does, a cut
-  command, or a server's tool without its arguments.
+  secret-named ones hidden; for Copilot the server's name comes first. An edit
+  whose request holds the old and the new text shows the lines it takes out
+  (`-`) and puts in (`+`), as Claude Code's does; a new file only its path.
+  Failure signal: a file approval that names no file although the request does,
+  a cut command, a server's tool without its arguments, or an edit of Copilot,
+  Grok or Hermes without its change.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
   call. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps

@@ -119,6 +119,29 @@ void main() {
           },
           ["Edit", "/w/a", "/w/b"],
         ),
+        // As Hermes 1.1.2 sends an edit: the whole file, before and after.
+        (
+          {
+            "title": "Approve edit: /w/a.txt",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a.txt", "oldText": "a\n*b*\nc\n", "newText": "a\n+B\nc\n"},
+            ],
+          },
+          ["Approve edit: /w/a.txt", "- *b*", "+ +B"],
+        ),
+        (
+          {
+            "title": "Edit",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a", "oldText": "a", "newText": "b"},
+              {"type": "diff", "path": "/w/b", "oldText": "c", "newText": "d"},
+              {"type": "diff", "path": "/w/new", "oldText": null, "newText": "e"},
+            ],
+          },
+          ["Edit", "/w/a", "/w/b", "/w/new", "/w/a", "- a", "+ b", "/w/b", "- c", "+ d"],
+        ),
         (
           {
             "title": "npm test",

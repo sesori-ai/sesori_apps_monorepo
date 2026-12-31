@@ -1,4 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines;
 
 /// Copilot's `ask_user` form tells the model "The user can also provide a
 /// freeform answer" for every choice field, so the model leaves out an
@@ -62,5 +63,29 @@ class CopilotApprovalRegistry({
       }
     }
     super.handleRequest(request);
+  }
+
+  /// Copilot sends an edit as a unified diff. That of a new file has no change
+  /// to show.
+  @override
+  List<String> permissionChanges({required Map<String, dynamic> toolCall}) {
+    final diff = switch (toolCall["rawInput"]) {
+      {"diff": final String diff} when !diff.contains("\n--- a/dev/null\n") => diff,
+      _ => "",
+    };
+    return [
+      for (final hunk in diff.split(RegExp("^@@.*\n", multiLine: true)).skip(1))
+        ...approvalChangeLines(
+          before: [
+            for (final line in hunk.split("\n"))
+              if (line.startsWith(RegExp("[ -]"))) line.substring(1),
+          ].join("\n"),
+          after: [
+            for (final line in hunk.split("\n"))
+              if (line.startsWith(RegExp("[ +]"))) line.substring(1),
+          ].join("\n"),
+          onlyChanged: true,
+        ),
+    ];
   }
 }
