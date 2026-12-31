@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:io";
 
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -97,14 +96,18 @@ Future<_Harness> _open(
 }
 
 void main() {
+  setUpAll(() async {
+    // The test font is wider than the app's, which the corner pills are made for.
+    final font = FontLoader(PregoTextTheme.fontFamily)
+      ..addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-Medium.otf"));
+    await font.load();
+  });
+
   final orbits = claudeOrbits(totalModels: 4, current: opus, currentLevel: EffortLevel.high);
   final geometry = _geometry(orbits: orbits);
   final picker = find.byType(OrbitsPicker);
 
   testWidgets("the corner pills keep their text inside at the largest text size", (tester) async {
-    // The test font's letters are far wider than the app's.
-    final font = File("../module_prego/assets/fonts/SatoshiPrego/SatoshiPrego-Medium.otf").readAsBytesSync();
-    await (FontLoader(PregoTextTheme.fontFamily)..addFont(Future.value(ByteData.sublistView(font)))).load();
     tester.platformDispatcher.textScaleFactorTestValue = 3.1;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _open(
@@ -112,8 +115,6 @@ void main() {
       orbits: claudeOrbits(totalModels: 4, current: opus, currentLevel: EffortLevel.high),
       accountLabel: "Work",
     );
-    // The loaded font lays the text out once more.
-    await tester.pumpAndSettle();
     // An overflowing pill fails the test on its own.
     for (final label in ["Fast", "Work"]) {
       expect(tester.getSize(find.text(label)).height, lessThanOrEqualTo(36));
