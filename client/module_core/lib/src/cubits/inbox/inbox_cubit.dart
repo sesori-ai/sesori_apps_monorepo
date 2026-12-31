@@ -20,6 +20,7 @@ import "../../services/models/sesori_computer_state.dart";
 import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../voice_fields/voice_field_id.dart";
+import "../voice_fields/voice_round.dart";
 import "inbox_snooze_choice.dart";
 import "inbox_state.dart";
 import "sesori_opening_card.dart";
@@ -234,12 +235,14 @@ class InboxCubit({
   VoiceSurface todoVoiceSurface({required String todoId}) => _noteSurfaces[todoId] ??= VoiceSurface(
     item: todoId,
     take: _takeNoteWords,
-    round: () => _isOpenTodo(todoId: todoId) ? (page: null, whatChanged: null, partsSent: 0) : null,
+    round: () => _todoRound(todoId: todoId),
   );
 
-  bool _isOpenTodo({required String todoId}) {
+  VoiceRound? _todoRound({required String todoId}) {
     final current = state;
-    return current is InboxLoaded && current.todoById(id: todoId)?.state is SesoriInboxTodoOpen;
+    if (current is! InboxLoaded) return null;
+    final todo = current.todoById(id: todoId);
+    return todo != null && todo.state is SesoriInboxTodoOpen ? VoiceRound.todo(updatedAt: todo.updatedAt) : null;
   }
 
   /// Puts [words] into the note of the To-do they were spoken for, or at the end

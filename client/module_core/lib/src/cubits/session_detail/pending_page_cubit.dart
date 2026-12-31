@@ -18,6 +18,7 @@ import "../../services/models/file_reference_open_outcome.dart";
 import "../../services/models/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
 import "../voice_fields/voice_field_id.dart";
+import "../voice_fields/voice_round.dart";
 import "pending_page_state.dart";
 
 /// One open question page, from its [QuestionPageSource]. The lookup decides
@@ -75,7 +76,7 @@ class PendingPageCubit({
     final current = state;
     if (current is! PageEditing) return null;
     final PageEditing(:page, :round) = current;
-    return (page: page, whatChanged: round.whatChanged, partsSent: round.sentEarlier.length);
+    return VoiceRound.page(page: page, whatChanged: round.whatChanged, partsSent: round.sentEarlier.length);
   }
 
   /// The page's screen shows its texts in boxes, until it closes.

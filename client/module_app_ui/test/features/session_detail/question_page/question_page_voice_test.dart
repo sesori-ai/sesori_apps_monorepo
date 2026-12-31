@@ -675,20 +675,31 @@ void main() {
       expect(find.text("Copy text"), findsOneWidget);
     });
 
-    testWidgets("words are offered to copy when it is open again and changed", (tester) async {
-      await leaveWhileSpeaking(tester);
-      // The first opening has not heard of the change.
-      source.onBridge = QuestionPageLookup.pending(
-        page: _page(questions: [_sign]),
-        round: QuestionPageRound.whole,
+    for (final isKnown in [true, false]) {
+      testWidgets(
+        "words are offered to copy when it is open again and changed, ${isKnown ? "also" : "not yet"} for the first opening",
+        (tester) async {
+          await leaveWhileSpeaking(tester);
+          final changed = QuestionPageLookup.pending(
+            page: _page(questions: [_sign]),
+            round: QuestionPageRound.whole,
+          );
+          if (isKnown) {
+            source.change(to: changed);
+            await settleAll(tester);
+            expect(opened.single.state, isA<PageEditing>().having((state) => state.page, "page", isNot(page)));
+          } else {
+            source.onBridge = changed;
+          }
+          rebuild(() => showsPage = true);
+          await settleAll(tester);
+          transcript.complete("and honey");
+          await settleAll(tester);
+          expect(textOf(tester, sign), "Bread");
+          expect(find.text("Copy text"), findsOneWidget);
+        },
       );
-      rebuild(() => showsPage = true);
-      await settleAll(tester);
-      transcript.complete("and honey");
-      await settleAll(tester);
-      expect(textOf(tester, sign), "Bread");
-      expect(find.text("Copy text"), findsOneWidget);
-    });
+    }
 
     testWidgets("signing out drops the words", (tester) async {
       await leaveWhileSpeaking(tester);

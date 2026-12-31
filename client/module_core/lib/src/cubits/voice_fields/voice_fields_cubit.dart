@@ -10,6 +10,7 @@ import "../../services/voice_dictation.dart";
 import "../../services/voice_transcription_service.dart";
 import "voice_field_id.dart";
 import "voice_fields_state.dart";
+import "voice_round.dart";
 
 /// Keeps the dictations of the app's text fields above the screens that show
 /// them, so closing one finishes the recording and keeps its words.
@@ -20,6 +21,9 @@ class VoiceFieldsCubit({
 }) extends Cubit<VoiceFieldsState> {
   final Map<VoiceFieldId, VoiceDictation> _dictations = {};
   final List<HomelessWords> _homelessWords = [];
+
+  /// What the user saw as each dictation started. The item can change since.
+  final Expando<VoiceRound> _rounds = Expando();
 
   /// The computer each opening was spoken into on.
   final Expando<String> _computers = Expando();
@@ -74,6 +78,7 @@ class VoiceFieldsCubit({
     _computers[field.surface] = _connectionService.currentStatus.targetBridgeId;
     final dictation = _idle ?? VoiceDictation.create(service: _service);
     _idle = null;
+    _rounds[dictation] = field.surface.round;
     _dictations[field] = dictation;
     dictation.states.listen((state) {
       final field = _dictations.entries.where((entry) => entry.value == dictation).firstOrNull?.key;
@@ -90,14 +95,17 @@ class VoiceFieldsCubit({
 
   /// [surface] opened. An earlier opening of the same item takes no more words:
   /// it would write into a draft that this one has already read. What was said
-  /// there in the same round goes on in the same field here.
+  /// there goes on in the same field here, if this one shows what the user saw
+  /// as they started to speak.
   void open({required VoiceSurface surface}) {
     final earlier = _dictations.entries
         .where((entry) => entry.key.surface != surface && entry.key.surface.item == surface.item)
         .toList();
     if (earlier.isEmpty) return;
     for (final MapEntry(key: field, value: dictation) in earlier) {
-      if (!_hasRecorded(state: dictation.state) || !field.surface.continuesIn(next: surface)) continue;
+      if (!_hasRecorded(state: dictation.state) || field.surface.round == null) continue;
+      final round = _rounds[dictation];
+      if (round == null || round != surface.round) continue;
       _dictations.remove(field);
       _dictations[(surface: surface, kind: field.kind, id: field.id)] = dictation;
       _computers[surface] = _computers[field.surface];

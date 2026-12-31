@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart";
+import "voice_round.dart";
 
 /// The texts of a question page that can be spoken.
 enum VoiceFieldKind() {
@@ -14,11 +14,6 @@ enum VoiceFieldKind() {
   rejectNote,
 }
 
-/// What the user speaks about: openings of an item with an equal one show the
-/// same round of it. Only a question page has more than one: [page] and what
-/// came back with it.
-typedef VoiceRound = ({PendingPage? page, String? whatChanged, int partsSent});
-
 /// What some spoken texts are sent with, such as a question page: one opening of
 /// [item], in one round. Its words go nowhere else, except to a later opening of
 /// the same round.
@@ -30,17 +25,13 @@ final class VoiceSurface({
   /// that nothing here takes them.
   required final bool Function({required VoiceFieldId field, required String words}) _take,
 
-  /// The round as it is now, or null once it is over.
+  /// What it shows now, or null once its round is over.
   required final VoiceRound? Function() _round,
 }) {
   bool _isOpen = true;
 
-  /// Whether words said here belong in [next], a later opening, as well.
-  bool continuesIn({required VoiceSurface next}) {
-    if (!_isOpen || next.item != item) return false;
-    final round = _round();
-    return round != null && round == next._round();
-  }
+  /// What it shows now, or null once it takes no words.
+  VoiceRound? get round => _isOpen ? _round() : null;
 
   /// From here on it takes no words.
   void close() => _isOpen = false;

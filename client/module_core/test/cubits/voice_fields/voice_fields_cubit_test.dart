@@ -12,7 +12,7 @@ final _surface = VoiceSurface(
     _taken.add(words);
     return true;
   },
-  round: () => (page: null, whatChanged: null, partsSent: 0),
+  round: () => const VoiceRound.todo(updatedAt: null),
 );
 final VoiceFieldId _refine = (surface: _surface, kind: VoiceFieldKind.refineNote, id: "page");
 final VoiceFieldId _reject = (surface: _surface, kind: VoiceFieldKind.rejectNote, id: "page");
@@ -106,14 +106,14 @@ void main() {
     final first = VoiceSurface(
       item: "page",
       take: ({required field, required words}) => true,
-      round: () => (page: null, whatChanged: null, partsSent: 0),
+      round: () => const VoiceRound.todo(updatedAt: null),
     );
     final VoiceFieldId field = (surface: first, kind: VoiceFieldKind.note, id: "page");
     await cubit.startRecording(field: field);
     final next = VoiceSurface(
       item: "page",
       take: ({required field, required words}) => true,
-      round: () => (page: null, whatChanged: null, partsSent: 0),
+      round: () => const VoiceRound.todo(updatedAt: null),
     );
     cubit.open(surface: next);
     expect(cubit.state.dictations.keys, [field]);

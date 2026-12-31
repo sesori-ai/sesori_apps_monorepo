@@ -2020,8 +2020,7 @@ void main() {
       expect(find.text("Copy text"), findsOneWidget);
     });
 
-    testWidgets("words go into its note when it is open again", (tester) async {
-      final navigator = await leaveWhileSpeaking(tester);
+    Future<void> openAgain(WidgetTester tester, {required NavigatorState navigator}) async {
       navigator.push(
         MaterialPageRoute<void>(
           builder: (_) => const Scaffold(
@@ -2041,11 +2040,27 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets("words go into its note when it is open again", (tester) async {
+      final navigator = await leaveWhileSpeaking(tester);
+      await openAgain(tester, navigator: navigator);
       expect(find.descendant(of: note, matching: find.text("Transcribing...")), findsOneWidget);
       transcript.complete("at nine");
       await tester.pumpAndSettle();
       expect(notes["dns"], "Added it at nine");
       expect(find.text("Copy text"), findsNothing);
+    });
+
+    testWidgets("words are offered to copy when it is open again and Sesori changed it in place", (tester) async {
+      final navigator = await leaveWhileSpeaking(tester);
+      states.add(loaded(open: [_dns.copyWith(details: "Add it at another host.", updatedAt: 9)]));
+      await tester.pump();
+      await openAgain(tester, navigator: navigator);
+      transcript.complete("at nine");
+      await tester.pumpAndSettle();
+      expect(notes["dns"], "Added it");
+      expect(find.text("Copy text"), findsOneWidget);
     });
   });
 
