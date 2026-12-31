@@ -36,13 +36,13 @@ void main() {
     }
 
     for (final textScale in [1.0, 3.12]) {
-      final short = await chip(text: "Sesori", textScale: textScale);
+      final short = await chip(text: "Anna", textScale: textScale);
       expect(short.radius, greaterThanOrEqualTo(short.size.height / 2), reason: "$textScale");
       expect(short.radius, lessThan(short.size.height / 2 + 1), reason: "$textScale");
     }
 
-    final short = await chip(text: "Sesori", textScale: 3.12);
-    final wrapped = await chip(text: "Customer support", textScale: 3.12);
+    final short = await chip(text: "Anna", textScale: 3.12);
+    final wrapped = await chip(text: "Anna Bell", textScale: 3.12);
     expect(wrapped.size.height, greaterThan(short.size.height * 1.5));
     expect(wrapped.radius, short.radius);
     expect(wrapped.size.width, lessThan(288), reason: "as wide as its longest line");
