@@ -63,12 +63,12 @@ void main() {
   test("Check for updates shows the check running, then up to date for a few seconds", () {
     fakeAsync((async) {
       final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
-      when(() => service.check()).thenAnswer((_) => check.future);
+      when(() => service.check(userStarted: true)).thenAnswer((_) => check.future);
 
       unawaited(cubit.checkForUpdates());
       unawaited(cubit.checkForUpdates());
       expect(cubit.state.check, DesktopUpdateCheckStatus.checking);
-      verify(() => service.check()).called(1);
+      verify(() => service.check(userStarted: true)).called(1);
 
       check.complete(DesktopUpdateCheckOutcome.finished);
       async.flushMicrotasks();
@@ -80,15 +80,19 @@ void main() {
   });
 
   test("a failed check says so, and a found update needs no message", () async {
-    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
+    when(() => service.check(userStarted: true)).thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
     await cubit.checkForUpdates();
     expect(cubit.state.check, DesktopUpdateCheckStatus.failed);
 
-    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
+    when(() => service.check(userStarted: true)).thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
     await cubit.checkForUpdates();
     expect(cubit.state.check, DesktopUpdateCheckStatus.downloadFailed);
 
-    when(() => service.check()).thenAnswer((_) async {
+    when(() => service.check(userStarted: true)).thenAnswer((_) async => DesktopUpdateCheckOutcome.cancelled);
+    await cubit.checkForUpdates();
+    expect(cubit.state.check, DesktopUpdateCheckStatus.idle);
+
+    when(() => service.check(userStarted: true)).thenAnswer((_) async {
       states.add(const DesktopUpdateReady(version: "1.8.5", internalBuildNumber: null));
       return DesktopUpdateCheckOutcome.finished;
     });
@@ -111,7 +115,7 @@ void main() {
 
   test("a package-managed check never claims to be up to date", () async {
     when(() => service.installKind).thenReturn(DesktopInstallKind.linuxPackage);
-    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.finished);
+    when(() => service.check(userStarted: true)).thenAnswer((_) async => DesktopUpdateCheckOutcome.finished);
 
     await cubit.checkForUpdates();
 

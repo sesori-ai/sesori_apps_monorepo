@@ -46,18 +46,18 @@ line per stage, also for a download the background check started: "Downloading�
 while no size is known, "Downloading 12 / 47 MB" with a ring filling over a pale circle, and
 "Finishing up…" while the updater verifies and unpacks it. A failed download or verification says
 "Couldn't download the update. Try again later." for 4 seconds, after a check the user started.
-Velopack installs (Windows and AppImage) report the stages and bytes; Sparkle doesn't yet, so on
-macOS the row still says "Checking for updates…" through the download. The row keeps one height
-through every stage. Once an update
-is ready, **Restart to update** cross-fades into the same row slot, so the rows above stay put; it
+Velopack installs (Windows and AppImage) always report bytes. On macOS a check from the row or the
+app menu reports bytes; the automatic check downloads in the background without a size, and so
+does a check that joins it. When macOS asks for a password first and the user cancels, the row
+goes back to its description. The row keeps one height through every stage. Once an update is ready, **Restart to update** cross-fades into the same row slot, so the rows above stay put; it
 stays while a newer build downloads behind it.
 Internal builds show the build number beside the version ("1.10.0 (build 1066)"); stable builds
 show the version only. Failure signals: the row shows no progress, says
-"Checking for updates…" while a Velopack package downloads, says up to date after a failed check,
+"Checking for updates…" while a package downloads, says up to date after a failed check,
 or the rows jump when a stage or the restart row arrives.
 A remote client's check (`check_for_updates`, see `desktop-bridge-supervision.md`) runs the same
 single `check()` through the background path, so it downloads silently even with Automatic
-updates off; Settings and the app menu keep the interactive path.
+updates off and never asks for a password; Settings and the app menu use the interactive path.
 
 An always-on window never quits, so a ready update is also offered in the main window: a quiet
 **Restart to update** button (brand-coloured icon and label) on the title line, after the
@@ -147,14 +147,17 @@ It never shows its own permission prompt or update window for a normal update; d
 silent. A downloaded update shows **Restart to update**. Once one has downloaded, Sparkle's
 checks resume its waiting installer instead of reading the appcast, so a build published
 meanwhile arrives with the first check after the restart (two restarts). The app menu has
-**Check for Updates…** under About; it opens an alert window with the result (up to date, a
-failure, or the downloaded version with **Restart Now** and **Later**) and becomes **Restart to
-Update** once an update has downloaded. Restart to update stops the helper,
+**Check for Updates…** under About; it shows the main window, opens Settings on General at the
+Sesori updates row and checks there, reusing a Settings window that is already open. Signed out
+there is no Settings, so it shows the window and checks in the background. The item becomes
+**Restart to Update** once an update has downloaded. Sparkle's own window appears only when a
+background update needs the user, such as a password for a folder Sesori can't write to. Restart to update stops the helper,
 then Sparkle installs and relaunches; a plain Quit installs on normal termination.
 Every system quit (Cmd+Q, Dock Quit, logout, Sparkle's own quit request) runs the same exit as
 tray Quit: the helper stops before the app exits. A quit request during a running quit is
 declined at once. A failed helper stop keeps the app running and declines the quit request.
-Failure signals: an unsigned or tampered archive installs, Cmd+Q leaves the helper running,
+Failure signals: an unsigned or tampered archive installs, the app menu's check opens an alert or
+a second Settings window, Cmd+Q leaves the helper running,
 an update prompt appears during a normal writable install, or Restart to update installs without relaunching.
 
 ## Update feed publication

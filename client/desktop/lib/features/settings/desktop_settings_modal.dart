@@ -82,8 +82,27 @@ Future<void> showDesktopSettingsModal({
   context: context,
   initialTab: initialTab,
   bridgePage: const _BridgeOwnPage(),
+  checksForUpdates: false,
   onLogoutCompleted: onLogoutCompleted,
 );
+
+/// The settings window on the update row, checking for updates. A window that
+/// is already open goes there itself.
+void showDesktopUpdateSettings({required BuildContext context, required VoidCallback onLogoutCompleted}) {
+  if (_DesktopSettingsModalState._open case final open?) {
+    open._showUpdates();
+    return;
+  }
+  unawaited(
+    _showDesktopSettings(
+      context: context,
+      initialTab: DesktopSettingsTab.general,
+      bridgePage: const _BridgeOwnPage(),
+      checksForUpdates: true,
+      onLogoutCompleted: onLogoutCompleted,
+    ),
+  );
+}
 
 /// The settings window on its Bridge tab with the Harnesses page already open,
 /// or with [pluginId]'s own page open, whose Back leaves the window.
@@ -95,6 +114,7 @@ Future<void> showDesktopHarnessSettings({
   context: context,
   initialTab: DesktopSettingsTab.bridge,
   bridgePage: _BridgeHarnessesPage(pluginId: pluginId),
+  checksForUpdates: false,
   onLogoutCompleted: onLogoutCompleted,
 );
 
@@ -106,6 +126,7 @@ Future<void> showDesktopComputersSettings({
   context: context,
   initialTab: DesktopSettingsTab.bridge,
   bridgePage: const _BridgeComputersPage(),
+  checksForUpdates: false,
   onLogoutCompleted: onLogoutCompleted,
 );
 
@@ -115,6 +136,9 @@ Future<void> _showDesktopSettings({
 
   /// What the Bridge tab opens on.
   required _BridgePage bridgePage,
+
+  /// Whether the General tab scrolls to its update row and checks.
+  required bool checksForUpdates,
   required VoidCallback onLogoutCompleted,
 }) async {
   final authGate = context.read<AuthGateCubit>();
@@ -158,6 +182,7 @@ Future<void> _showDesktopSettings({
               child: _DesktopSettingsModal(
                 initialTab: initialTab,
                 initialBridgePage: bridgePage,
+                checksForUpdates: checksForUpdates,
                 onClose: close,
                 onLogoutCompleted: () {
                   close();
@@ -195,6 +220,7 @@ class _DesktopSettingsRoute({
 class const _DesktopSettingsModal({
   required final DesktopSettingsTab initialTab,
   required final _BridgePage initialBridgePage,
+  required final bool checksForUpdates,
   required final VoidCallback onClose,
   required final VoidCallback onLogoutCompleted,
 }) extends StatefulWidget {
@@ -203,6 +229,13 @@ class const _DesktopSettingsModal({
 }
 
 class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
+  /// The window on screen, for [showDesktopUpdateSettings].
+  static _DesktopSettingsModalState? _open;
+
+  /// Counts the checks the update row was opened for, until another tab is
+  /// picked, so coming back to it doesn't check again.
+  late int _updateRequests = widget.checksForUpdates ? 1 : 0;
+
   late DesktopSettingsTab _tab = widget.initialTab;
 
   /// What the Bridge tab shows. Picking any tab, including the Bridge tab
@@ -212,6 +245,24 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
   /// What the General tab shows. Picking any tab returns it to its own page,
   /// like [_bridgePage].
   _GeneralPage _generalPage = const _GeneralOwnPage();
+
+  @override
+  void initState() {
+    super.initState();
+    _open = this;
+  }
+
+  @override
+  void dispose() {
+    if (_open == this) _open = null;
+    super.dispose();
+  }
+
+  void _showUpdates() => setState(() {
+    _tab = DesktopSettingsTab.general;
+    _generalPage = const _GeneralOwnPage();
+    _updateRequests++;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -320,6 +371,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
                                             _tab = tab;
                                             _bridgePage = const _BridgeOwnPage();
                                             _generalPage = const _GeneralOwnPage();
+                                            _updateRequests = 0;
                                           }),
                                         ),
                                     ],
@@ -408,6 +460,7 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
     DesktopSettingsTab.general => _DesktopGeneralSettingsTab(
       onClose: widget.onClose,
       page: _generalPage,
+      updateRequests: _updateRequests,
       onShowPage: ({required page}) => setState(() => _generalPage = page),
     ),
     DesktopSettingsTab.bridge => MultiBlocProvider(
@@ -541,6 +594,9 @@ class const _SettingsTabRow({
 class const _DesktopGeneralSettingsTab({
   required final VoidCallback onClose,
   required final _GeneralPage page,
+
+  /// See [DesktopUpdateSection.requests].
+  required final int updateRequests,
   required final void Function({required _GeneralPage page}) onShowPage,
 }) extends StatelessWidget {
   static const _reportIssueKey = ValueKey("report-issue");
@@ -670,6 +726,7 @@ class const _DesktopGeneralSettingsTab({
               BlocProvider(create: (_) => _createSettingsCubit()),
             ],
             child: DesktopGeneralSettingsScreen(
+              updateRequests: updateRequests,
               onReportIssue: () => onShowPage(page: const _GeneralReportIssue()),
               onOpenCheckIns: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.checkIns)),
               onOpenSkills: () => onShowPage(page: const _GeneralListPage(list: _GeneralList.skills)),

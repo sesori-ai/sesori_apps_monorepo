@@ -23,6 +23,7 @@ import "package:sesori_desktop/core/widgets/desktop_escape_dismissal.dart";
 import "package:sesori_desktop/features/auth_gate/auth_gate.dart";
 import "package:sesori_desktop/features/settings/desktop_general_settings_screen.dart";
 import "package:sesori_desktop/features/settings/desktop_settings_modal.dart";
+import "package:sesori_desktop/features/settings/desktop_update_check_request_listener.dart";
 import "package:sesori_desktop/features/settings/desktop_update_section.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -420,7 +421,9 @@ void main() {
                 final shell = buildDesktopRoutes().single as ShellRoute;
                 final gate = (shell.builder ?? fail("no builder"))(context, state, child) as AuthGate;
                 final provider = gate.child as DesktopCockpitCubitProvider;
-                final cockpit = (provider.child as Builder).builder(context) as DesktopCockpitShell;
+                final cockpit = ((provider.child as DesktopUpdateCheckRequestListener).child as Builder).builder(
+                  context,
+                ) as DesktopCockpitShell;
                 return CallbackShortcuts(
                   bindings: {desktopShortcut(key: LogicalKeyboardKey.comma): cockpit.onOpenSettings},
                   child: cockpit.child,
@@ -530,7 +533,7 @@ void main() {
         ),
         BlocProvider(create: (_) => DesktopUpdateCubit(service: desktopUpdateService)),
       ],
-      child: const Scaffold(body: DesktopUpdateSection()),
+      child: const Scaffold(body: DesktopUpdateSection(requests: 0)),
     ),
   );
 
@@ -543,7 +546,7 @@ void main() {
 
   testWidgets("a package install toggles and checks, then Restart to update takes the check's place", (tester) async {
     updateStates.add(const DesktopUpdateManagedBySystem());
-    when(desktopUpdateService.check).thenAnswer((_) async {
+    when(() => desktopUpdateService.check(userStarted: true)).thenAnswer((_) async {
       updateStates.add(const DesktopUpdateReady(version: "1.10.0", internalBuildNumber: 1066));
       return DesktopUpdateCheckOutcome.finished;
     });
@@ -559,7 +562,7 @@ void main() {
     final checkRow = tester.getTopLeft(find.text("Check for updates"));
     await tester.tap(find.text("Check for updates"));
     await tester.pumpAndSettle();
-    verify(desktopUpdateService.check).called(1);
+    verify(() => desktopUpdateService.check(userStarted: true)).called(1);
     // The restart row replaces the check row in place.
     expect(find.text("Check for updates"), findsNothing);
     expect(tester.getTopLeft(find.text("Restart to update")), checkRow);
@@ -701,7 +704,7 @@ void main() {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
     final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
-    when(desktopUpdateService.check).thenAnswer((_) => check.future);
+    when(() => desktopUpdateService.check(userStarted: true)).thenAnswer((_) => check.future);
     await tester.pumpWidget(updateSection());
     await tester.tap(find.text("Check for updates"));
     await tester.pump();
@@ -748,7 +751,8 @@ void main() {
   testWidgets("a failed download says so and offers Check now", (tester) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
-    when(desktopUpdateService.check).thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
+    when(() => desktopUpdateService.check(userStarted: true))
+        .thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
     await tester.pumpWidget(updateSection());
 
     await tester.tap(find.text("Check for updates"));
@@ -765,7 +769,7 @@ void main() {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
     final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
-    when(desktopUpdateService.check).thenAnswer((_) => check.future);
+    when(() => desktopUpdateService.check(userStarted: true)).thenAnswer((_) => check.future);
     await tester.pumpWidget(updateSection());
 
     await tester.tap(find.text("Check for updates"));
@@ -792,7 +796,7 @@ void main() {
         updateStates.add(const DesktopUpdateIdle());
         when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
         final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
-        when(desktopUpdateService.check).thenAnswer((_) => check.future);
+        when(() => desktopUpdateService.check(userStarted: true)).thenAnswer((_) => check.future);
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
@@ -835,7 +839,8 @@ void main() {
   ) async {
     updateStates.add(const DesktopUpdateIdle());
     when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.velopack);
-    when(desktopUpdateService.check).thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
+    when(() => desktopUpdateService.check(userStarted: true))
+        .thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
     await tester.pumpWidget(updateSection());
     expect(find.byType(PregoSwitch), findsOneWidget);
     expect(find.text("Restart to update"), findsNothing);
@@ -849,7 +854,7 @@ void main() {
 
     await tester.tap(find.text("Check for updates"));
     await tester.pumpAndSettle();
-    verify(desktopUpdateService.check).called(1);
+    verify(() => desktopUpdateService.check(userStarted: true)).called(1);
     expect(find.text("Couldn't check for updates. Try again later."), findsOneWidget);
     expect(find.text("Check now"), findsOneWidget);
     expect(tester.getSize(row).height, greaterThanOrEqualTo(idleHeight));
@@ -918,6 +923,49 @@ void main() {
 
     verify(() => textSizeCubit.select(size: DesktopTextSize.larger)).called(1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("the menu's Check for Updates… opens General on the update row and checks, once per request", (
+    tester,
+  ) async {
+    updateStates.add(const DesktopUpdateIdle());
+    when(() => desktopUpdateService.installKind).thenReturn(DesktopInstallKind.macosSparkle);
+    final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
+    when(() => desktopUpdateService.check(userStarted: true)).thenAnswer((_) => check.future);
+    final requests = StreamController<void>.broadcast();
+    addTearDown(requests.close);
+    when(() => desktopUpdateService.checkRequests).thenAnswer((_) => requests.stream);
+    await openWith(
+      tester: tester,
+      show: ({required context}) => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => DesktopUpdateCheckRequestListener(
+            onRequested: ({required context}) =>
+                showDesktopUpdateSettings(context: context, onLogoutCompleted: () => logoutCompletions++),
+            child: const Scaffold(),
+          ),
+        ),
+      ),
+    );
+
+    requests.add(null);
+    await tester.pumpAndSettle();
+    expect(selected(tester: tester, tab: DesktopSettingsTab.general), isTrue);
+    expect(find.text("Checking for updates…").hitTestable(), findsOneWidget);
+    verify(() => desktopUpdateService.check(userStarted: true)).called(1);
+
+    // Coming back to the tab is no new request.
+    await select(tester: tester, tab: DesktopSettingsTab.notifications);
+    await select(tester: tester, tab: DesktopSettingsTab.general);
+    verifyNever(() => desktopUpdateService.check(userStarted: true));
+
+    // A window that is already open goes to the row itself.
+    await select(tester: tester, tab: DesktopSettingsTab.notifications);
+    requests.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text("Checking for updates…").hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey("desktop-settings-tab-general")), findsOneWidget);
+    verify(() => desktopUpdateService.check(userStarted: true)).called(1);
   });
 
   testWidgets("General composes preferences instead of a mobile navigation menu", (tester) async {

@@ -3,29 +3,29 @@ import FlutterMacOS
 import Sparkle
 
 /// Sparkle behind `sesori/sparkle`. Dart supplies the feed and the automatic
-/// check toggle; downloads stay silent (`SUAutomaticallyUpdate`) and a
-/// downloaded update installs when the app quits, or at once with a relaunch
-/// through `installAndRelaunch`. The app menu gets "Check for Updates…", which
-/// reports its result in an alert window and becomes "Restart to Update" once
-/// an update has downloaded; restarting goes back to Dart, which owns every exit.
-final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
+/// check toggle and shows every stage of an update; downloads stay silent
+/// (`SUAutomaticallyUpdate`) and a downloaded update installs when the app
+/// quits, or at once with a relaunch through `installAndRelaunch`. The app menu
+/// gets "Check for Updates…", which becomes "Restart to Update" once an update
+/// has downloaded; Dart answers both.
+final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
   static let shared = SparkleUpdater()
 
   private enum CheckOutcome {
     case upToDate
-    case downloaded(SUAppcastItem)
+    case downloaded
+    case cancelled
     case failed(Error)
   }
 
   private var channel: FlutterMethodChannel?
   private var updater: SPUUpdater?
+  private var userDriver: SparkleUserDriver?
   private var feedURL: String?
-  private var showsBuildNumber = false
-  private var downloadedItem: SUAppcastItem?
+  private var foundItem: SUAppcastItem?
   private var installNow: (() -> Void)?
   private var checkCompletions: [(CheckOutcome) -> Void] = []
   private var menuItem: NSMenuItem?
-  private var menuCheckRunning = false
 
   func attach(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "sesori/sparkle", binaryMessenger: messenger)
@@ -40,12 +40,10 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
     switch call.method {
     case "start":
       guard let feedURL = arguments?["feedUrl"] as? String,
-            let automaticChecks = arguments?["automaticChecks"] as? Bool,
-            let showsBuildNumber = arguments?["showsBuildNumber"] as? Bool else {
-        result(FlutterError(code: "invalid-arguments", message: "start needs feedUrl, automaticChecks and showsBuildNumber", details: nil))
+            let automaticChecks = arguments?["automaticChecks"] as? Bool else {
+        result(FlutterError(code: "invalid-arguments", message: "start needs feedUrl and automaticChecks", details: nil))
         return
       }
-      self.showsBuildNumber = showsBuildNumber
       start(feedURL: feedURL, automaticChecks: automaticChecks, result: result)
     case "setAutomaticChecks":
       guard let enabled = arguments?["enabled"] as? Bool else {
@@ -55,10 +53,16 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
       updater?.automaticallyChecksForUpdates = enabled
       result(nil)
     case "checkNow":
-      check { outcome in
+      guard let userStarted = arguments?["userStarted"] as? Bool else {
+        result(FlutterError(code: "invalid-arguments", message: "checkNow needs userStarted", details: nil))
+        return
+      }
+      check(userStarted: userStarted) { outcome in
         switch outcome {
         case .upToDate, .downloaded:
           result(nil)
+        case .cancelled:
+          result(FlutterError(code: "cancelled", message: "The update was cancelled", details: nil))
         case .failed(let error):
           result(FlutterError(code: "check-failed", message: error.localizedDescription, details: "\(error)"))
         }
@@ -82,16 +86,19 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
   private func start(feedURL: String, automaticChecks: Bool, result: FlutterResult) {
     self.feedURL = feedURL
     let bundle = Bundle.main
+    let userDriver = SparkleUserDriver(hostBundle: bundle, delegate: nil)
+    userDriver.updater = self
     let updater = SPUUpdater(
       hostBundle: bundle,
       applicationBundle: bundle,
-      userDriver: SPUStandardUserDriver(hostBundle: bundle, delegate: nil),
+      userDriver: userDriver,
       delegate: self
     )
     updater.automaticallyChecksForUpdates = automaticChecks
     do {
       try updater.start()
       self.updater = updater
+      self.userDriver = userDriver
       installMenuItem()
       result(nil)
     } catch {
@@ -99,22 +106,30 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
     }
   }
 
-  /// Runs one background check, or joins the update cycle already running,
-  /// and reports how it ended. A downloaded update keeps Sparkle's session
-  /// open until it installs, so checks after it report that update at once.
-  private func check(completion: @escaping (CheckOutcome) -> Void) {
+  /// Runs one check, or joins the update cycle already running, and reports how
+  /// it ended. One the user started downloads at normal priority and tells its
+  /// bytes; Sparkle's background check does neither. A downloaded update keeps
+  /// Sparkle's session open until it installs, so checks after it report that
+  /// update at once.
+  private func check(userStarted: Bool, completion: @escaping (CheckOutcome) -> Void) {
     guard let updater else {
       completion(.failed(NSError(domain: "com.sesori.desktop.updates", code: 1, userInfo: [
         NSLocalizedDescriptionKey: "The updater has not started.",
       ])))
       return
     }
-    if let downloadedItem {
-      completion(.downloaded(downloadedItem))
+    if installNow != nil {
+      completion(.downloaded)
       return
     }
     checkCompletions.append(completion)
-    if !updater.sessionInProgress {
+    if updater.sessionInProgress {
+      return
+    }
+    if userStarted {
+      userDriver?.userStarted = true
+      updater.checkForUpdates()
+    } else {
       updater.checkForUpdatesInBackground()
     }
   }
@@ -129,49 +144,7 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
   }
 
   @objc private func menuItemSelected() {
-    if downloadedItem != nil {
-      channel?.invokeMethod("restartRequested", arguments: nil)
-      return
-    }
-    menuCheckRunning = true
-    check { [weak self] outcome in
-      self?.menuCheckRunning = false
-      self?.showResult(outcome: outcome)
-    }
-  }
-
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    return menuItem !== self.menuItem || !menuCheckRunning
-  }
-
-  /// The menu closes before the check ends, so its result gets its own window.
-  private func showResult(outcome: CheckOutcome) {
-    NSApp.activate(ignoringOtherApps: true)
-    let alert = NSAlert()
-    switch outcome {
-    case .upToDate:
-      let info = Bundle.main.infoDictionary
-      let version = versionLabel(
-        version: info?["CFBundleShortVersionString"] as? String ?? "",
-        build: info?["CFBundleVersion"] as? String ?? ""
-      )
-      alert.messageText = "You're up to date"
-      alert.informativeText = "Sesori \(version) is the newest version."
-      alert.runModal()
-    case .downloaded(let item):
-      alert.messageText = "An update is ready"
-      alert.informativeText = "Sesori \(versionLabel(version: item.displayVersionString, build: item.versionString)) has downloaded. It installs the next time Sesori restarts."
-      alert.addButton(withTitle: "Restart Now")
-      alert.addButton(withTitle: "Later")
-      if alert.runModal() == .alertFirstButtonReturn {
-        channel?.invokeMethod("restartRequested", arguments: nil)
-      }
-    case .failed(let error):
-      alert.alertStyle = .warning
-      alert.messageText = "Couldn't check for updates"
-      alert.informativeText = error.localizedDescription
-      alert.runModal()
-    }
+    channel?.invokeMethod(installNow == nil ? "checkRequested" : "restartRequested", arguments: nil)
   }
 
   /// Approximates Sparkle's SPUSystemNeedsAuthorizationAccessForBundlePath: the bundle and its folder must be
@@ -202,13 +175,37 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
     return group != getegid() && !groups.contains(group)
   }
 
-  /// Internal builds share the product version, so only they name the build.
-  private func versionLabel(version: String, build: String) -> String {
-    return showsBuildNumber ? "\(version) (build \(build))" : version
-  }
-
   func feedURLString(for updater: SPUUpdater) -> String? {
     return feedURL
+  }
+
+  func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+    foundItem = item
+    report(stage: "downloading", bytes: [:])
+  }
+
+  func updater(_ updater: SPUUpdater, willExtractUpdate item: SUAppcastItem) {
+    report(stage: "preparing", bytes: [:])
+  }
+
+  /// Only a check the user started tells its bytes.
+  func downloadAdvanced(received: UInt64, total: UInt64) {
+    report(stage: "downloading", bytes: ["received": Int(received), "total": Int(total)])
+  }
+
+  private func report(stage: String, bytes: [String: Int]) {
+    guard let foundItem else { return }
+    let arguments: [String: Any] = [
+      "version": foundItem.displayVersionString,
+      "build": foundItem.versionString,
+      "stage": stage,
+    ]
+    channel?.invokeMethod("updateProgress", arguments: arguments.merging(bytes) { _, new in new })
+  }
+
+  /// The found update is ready, failed, or waits for an answer in Sparkle's own window.
+  func progressEnded() {
+    channel?.invokeMethod("updateProgressEnded", arguments: nil)
   }
 
   func updater(
@@ -216,31 +213,163 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate, NSMenuItemValidation {
     willInstallUpdateOnQuit item: SUAppcastItem,
     immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
   ) -> Bool {
-    downloadedItem = item
-    installNow = immediateInstallHandler
-    menuItem?.title = "Restart to Update"
-    channel?.invokeMethod("updateDownloaded", arguments: [
-      "version": item.displayVersionString,
-      "build": item.versionString,
-    ])
-    // Returning true keeps the update cycle open, so it never reaches
-    // didFinishUpdateCycleFor; the waiting checks end here.
-    completeChecks(outcome: .downloaded(item))
+    updateReady(installNow: immediateInstallHandler)
     return true
   }
 
+  /// The found update installs once the app quits, or through [installNow].
+  /// Sparkle's update cycle stays open for it, so it never reaches
+  /// didFinishUpdateCycleFor; the waiting checks end here.
+  func updateReady(installNow: @escaping () -> Void) {
+    guard let foundItem else { return }
+    self.installNow = installNow
+    menuItem?.title = "Restart to Update"
+    channel?.invokeMethod("updateDownloaded", arguments: [
+      "version": foundItem.displayVersionString,
+      "build": foundItem.versionString,
+    ])
+    completeChecks(outcome: .downloaded)
+    progressEnded()
+  }
+
   func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
-    if let error = error as NSError?,
-       !(error.domain == SUSparkleErrorDomain && error.code == Int(SUError.noUpdateError.rawValue)) {
+    userDriver?.userStarted = false
+    if let error = error as NSError?, error.domain == SUSparkleErrorDomain {
+      switch error.code {
+      case Int(SUError.noUpdateError.rawValue):
+        completeChecks(outcome: .upToDate)
+      // The user closed the password prompt an install outside their own folders needs.
+      case Int(SUError.installationCanceledError.rawValue):
+        completeChecks(outcome: .cancelled)
+      default:
+        completeChecks(outcome: .failed(error))
+      }
+    } else if let error {
       completeChecks(outcome: .failed(error))
     } else {
       completeChecks(outcome: .upToDate)
     }
+    progressEnded()
   }
 
   private func completeChecks(outcome: CheckOutcome) {
     let completions = checkCompletions
     checkCompletions = []
     completions.forEach { $0(outcome) }
+  }
+}
+
+/// Answers Sparkle without a window for a check the user started: Settings
+/// shows its stages. Everything else, such as an update that waits for the
+/// user's password after a background download, keeps Sparkle's own windows.
+final class SparkleUserDriver: SPUStandardUserDriver {
+  weak var updater: SparkleUpdater?
+  var userStarted = false
+
+  private var received: UInt64 = 0
+  private var total: UInt64 = 0
+  private var reportedPercent: UInt64 = 0
+
+  override func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
+    guard userStarted else { return super.showUserInitiatedUpdateCheck(cancellation: cancellation) }
+  }
+
+  override func showUpdateFound(
+    with appcastItem: SUAppcastItem,
+    state: SPUUserUpdateState,
+    reply: @escaping (SPUUserUpdateChoice) -> Void
+  ) {
+    guard userStarted else {
+      updater?.progressEnded()
+      return super.showUpdateFound(with: appcastItem, state: state, reply: reply)
+    }
+    switch state.stage {
+    case .notDownloaded, .downloaded:
+      reply(.install)
+    // An installer from before this launch already waits, so installing now would quit the app.
+    case .installing:
+      updater?.updateReady(installNow: { reply(.install) })
+    @unknown default:
+      reply(.dismiss)
+    }
+  }
+
+  override func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
+    guard userStarted else { return super.showUpdateReleaseNotes(with: downloadData) }
+  }
+
+  override func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {
+    guard userStarted else { return super.showUpdateReleaseNotesFailedToDownloadWithError(error) }
+  }
+
+  override func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
+    guard userStarted else { return super.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement) }
+    acknowledgement()
+  }
+
+  override func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
+    guard userStarted else { return super.showUpdaterError(error, acknowledgement: acknowledgement) }
+    acknowledgement()
+  }
+
+  override func showDownloadInitiated(cancellation: @escaping () -> Void) {
+    guard userStarted else { return super.showDownloadInitiated(cancellation: cancellation) }
+  }
+
+  override func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
+    guard userStarted else {
+      return super.showDownloadDidReceiveExpectedContentLength(expectedContentLength)
+    }
+    received = 0
+    total = expectedContentLength
+    reportedPercent = 0
+  }
+
+  override func showDownloadDidReceiveData(ofLength length: UInt64) {
+    guard userStarted else { return super.showDownloadDidReceiveData(ofLength: length) }
+    received += length
+    guard total > 0, received * 100 / total > reportedPercent else { return }
+    reportedPercent = received * 100 / total
+    updater?.downloadAdvanced(received: received, total: total)
+  }
+
+  override func showDownloadDidStartExtractingUpdate() {
+    guard userStarted else { return super.showDownloadDidStartExtractingUpdate() }
+  }
+
+  override func showExtractionReceivedProgress(_ progress: Double) {
+    guard userStarted else { return super.showExtractionReceivedProgress(progress) }
+  }
+
+  override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+    guard userStarted else { return super.showReady(toInstallAndRelaunch: reply) }
+    updater?.updateReady(installNow: { reply(.install) })
+  }
+
+  override func showInstallingUpdate(
+    withApplicationTerminated applicationTerminated: Bool,
+    retryTerminatingApplication: @escaping () -> Void
+  ) {
+    guard userStarted else {
+      return super.showInstallingUpdate(
+        withApplicationTerminated: applicationTerminated,
+        retryTerminatingApplication: retryTerminatingApplication
+      )
+    }
+  }
+
+  override func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
+    guard userStarted else {
+      return super.showUpdateInstalledAndRelaunched(relaunched, acknowledgement: acknowledgement)
+    }
+    acknowledgement()
+  }
+
+  override func dismissUpdateInstallation() {
+    guard userStarted else { return super.dismissUpdateInstallation() }
+  }
+
+  override func showUpdateInFocus() {
+    guard userStarted else { return super.showUpdateInFocus() }
   }
 }

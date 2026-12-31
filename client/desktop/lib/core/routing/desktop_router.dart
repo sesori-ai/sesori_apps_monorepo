@@ -11,6 +11,7 @@ import "../../features/sesori/desktop_sesori_chat_opening.dart";
 import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
+import "../../features/settings/desktop_update_check_request_listener.dart";
 import "../widgets/desktop_cockpit_shell.dart";
 import "../widgets/desktop_title_line.dart";
 
@@ -47,29 +48,33 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
   ShellRoute(
     builder: (BuildContext context, GoRouterState state, Widget child) => AuthGate(
       child: DesktopCockpitCubitProvider(
-        child: Builder(
-          // Root overlays must capture AuthGate and the cockpit's session
-          // scope from inside their providers.
-          builder: (context) => DesktopCockpitShell(
-            onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
-            onManageComputers: () => unawaited(
-              showDesktopComputersSettings(
-                context: context,
-                onLogoutCompleted: _goDesktopHome,
+        // Root overlays must capture AuthGate and the cockpit's session
+        // scope from inside their providers.
+        child: DesktopUpdateCheckRequestListener(
+          onRequested: ({required context}) =>
+              showDesktopUpdateSettings(context: context, onLogoutCompleted: _goDesktopHome),
+          child: Builder(
+            builder: (context) => DesktopCockpitShell(
+              onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
+              onManageComputers: () => unawaited(
+                showDesktopComputersSettings(
+                  context: context,
+                  onLogoutCompleted: _goDesktopHome,
+                ),
               ),
-            ),
-            onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
-            onGoBack: () => _goBack(context: context),
-            onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
-            // A route over the page, such as a file preview, keeps its top bar
-            // clear of the title line's controls, as pages do.
-            child: TopBarLeadingClearance(
-              wrap: DesktopTitleLineInset.new,
-              child: Builder(
-                builder: (context) => SessionDetailRouteVisibility(
-                  isVisible: ModalRoute.isCurrentOf(context) ?? false,
-                  child: _withPageFade(context: context, child: child),
+              onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
+              onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
+              onGoBack: () => _goBack(context: context),
+              onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
+              // A route over the page, such as a file preview, keeps its top bar
+              // clear of the title line's controls, as pages do.
+              child: TopBarLeadingClearance(
+                wrap: DesktopTitleLineInset.new,
+                child: Builder(
+                  builder: (context) => SessionDetailRouteVisibility(
+                    isVisible: ModalRoute.isCurrentOf(context) ?? false,
+                    child: _withPageFade(context: context, child: child),
+                  ),
                 ),
               ),
             ),

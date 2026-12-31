@@ -14,7 +14,41 @@ import "../../core/widgets/desktop_restart_locked_reason.dart";
 
 /// Renders [DesktopUpdateCubit]. "Restart to update" exits through
 /// [BridgeControlCubit], which owns every quit.
-class const DesktopUpdateSection({super.key}) extends StatelessWidget {
+class const DesktopUpdateSection({
+  super.key,
+
+  /// Goes up each time Settings opened for this section: it then scrolls into
+  /// view and checks for updates.
+  required final int requests,
+}) extends StatefulWidget {
+  @override
+  State<DesktopUpdateSection> createState() => _DesktopUpdateSectionState();
+}
+
+class _DesktopUpdateSectionState() extends State<DesktopUpdateSection> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.requests > 0) _answerRequest();
+  }
+
+  @override
+  void didUpdateWidget(DesktopUpdateSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.requests > oldWidget.requests) _answerRequest();
+  }
+
+  void _answerRequest() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.5,
+      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+    unawaited(context.read<DesktopUpdateCubit>().checkForUpdates());
+  });
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;

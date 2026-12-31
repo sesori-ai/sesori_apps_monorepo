@@ -15,6 +15,9 @@ import "desktop_update_section.dart";
 /// App-wide preferences, without the mobile settings navigation rows.
 class const DesktopGeneralSettingsScreen({
   super.key,
+
+  /// See [DesktopUpdateSection.requests].
+  required final int updateRequests,
   required final VoidCallback onReportIssue,
   required final VoidCallback onOpenCheckIns,
   required final VoidCallback onOpenSkills,
@@ -128,7 +131,7 @@ class _DesktopGeneralSettingsScreenState() extends State<DesktopGeneralSettingsS
                         ],
                       ),
                     ),
-                    const DesktopUpdateSection(),
+                    DesktopUpdateSection(requests: widget.updateRequests),
                     SettingsAppInfo(
                       // Desktop does not offer the CEO call yet.
                       onBookCall: null,

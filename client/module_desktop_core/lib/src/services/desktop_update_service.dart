@@ -41,7 +41,7 @@ class DesktopUpdateService._create({
   final PublishSubject<void> _remoteRestartRequests = PublishSubject<void>();
   Future<DesktopUpdateCheckOutcome>? _runningCheck;
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
-  StreamSubscription<DesktopUpdateProgress>? _progressSubscription;
+  StreamSubscription<DesktopUpdateProgress?>? _progressSubscription;
 
   DesktopInstallKind get installKind => _updateRepository.installKind;
 
@@ -60,7 +60,10 @@ class DesktopUpdateService._create({
 
   DesktopAutomaticUpdates get currentAutomaticUpdates => _automaticUpdates.value;
 
-  /// Each "Restart to Update" chosen in the macOS app menu or update window;
+  /// Each "Check for Updates…" chosen in the macOS app menu.
+  Stream<void> get checkRequests => _updateRepository.sparkleCheckRequests;
+
+  /// Each "Restart to Update" chosen in the macOS app menu;
   /// only a started Sparkle emits those. `BridgeControlCubit` asks first when
   /// the restart stops something.
   Stream<void> get restartRequests => _updateRepository.sparkleRestartRequests;
@@ -126,24 +129,25 @@ class DesktopUpdateService._create({
   /// The single check: the background trigger and "Check for updates" share
   /// it, and a check that starts while one runs (a Velopack download can take
   /// minutes) joins it. A failure keeps the current state and is only logged.
-  Future<DesktopUpdateCheckOutcome> check() {
+  /// [userStarted] says someone at this computer waits for it, so Sparkle hurries
+  /// and may ask for a password.
+  Future<DesktopUpdateCheckOutcome> check({required bool userStarted}) {
     if (!_canCheck) {
       return Future<DesktopUpdateCheckOutcome>.value(DesktopUpdateCheckOutcome.checkFailed);
     }
-    return _runningCheck ??= _check().whenComplete(() {
+    return _runningCheck ??= _check(userStarted: userStarted).whenComplete(() {
       _runningCheck = null;
       _progress.add(null);
     });
   }
 
-  Future<DesktopUpdateCheckOutcome> _check() async {
+  Future<DesktopUpdateCheckOutcome> _check({required bool userStarted}) async {
     try {
       if (installKind == DesktopInstallKind.macosSparkle) {
         // Sparkle reports a downloaded update on its own stream.
-        await _updateRepository.checkSparkle();
-      } else {
-        _states.add(await _updateRepository.check());
+        return await _updateRepository.checkSparkle(userStarted: userStarted);
       }
+      _states.add(await _updateRepository.check());
       return DesktopUpdateCheckOutcome.finished;
     } on Object catch (error, stackTrace) {
       logw("Failed to check for desktop updates", error, stackTrace);
@@ -171,7 +175,7 @@ class DesktopUpdateService._create({
       case DesktopInstallKind.velopack || DesktopInstallKind.linuxPackage:
         break;
     }
-    final DesktopUpdateCheckOutcome outcome = await check();
+    final DesktopUpdateCheckOutcome outcome = await check(userStarted: false);
     if (_states.value is DesktopUpdateReady) {
       return DesktopUpdateCheckResult.ready;
     }
@@ -201,8 +205,8 @@ class DesktopUpdateService._create({
     if (!_ownsCheckTimer || !_automaticUpdates.value.isEnabled) {
       return;
     }
-    unawaited(check());
-    _checkTimer = Timer.periodic(checkInterval, (_) => unawaited(check()));
+    unawaited(check(userStarted: false));
+    _checkTimer = Timer.periodic(checkInterval, (_) => unawaited(check(userStarted: false)));
   }
 
   /// Records the version this restart leaves from, for [takeUpdatedVersion],

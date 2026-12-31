@@ -12,6 +12,7 @@ import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/features/auth_gate/auth_gate.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
 import "package:sesori_desktop/features/sessions/desktop_session_detail_screen.dart";
+import "package:sesori_desktop/features/settings/desktop_update_check_request_listener.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
@@ -355,7 +356,9 @@ Widget _paneBoundary({required BuildContext context, required GoRouterState stat
   final gate = shell.builder?.call(context, state, child);
   if (gate is! AuthGate) fail("The desktop shell must start with its AuthGate");
   final provider = gate.child as DesktopCockpitCubitProvider;
-  return ((provider.child as Builder).builder(context) as DesktopCockpitShell).child;
+  return (((provider.child as DesktopUpdateCheckRequestListener).child as Builder).builder(
+    context,
+  ) as DesktopCockpitShell).child;
 }
 
 GoRoute _routeWithPath(String path) {
@@ -457,7 +460,8 @@ DesktopCockpitShell _cockpit({required BuildContext context, required GoRouterSt
   final gate = shell.builder?.call(context, state, const SizedBox());
   if (gate is! AuthGate) fail("The desktop shell must start with its AuthGate");
   final provider = gate.child as DesktopCockpitCubitProvider;
-  return (provider.child as Builder).builder(context) as DesktopCockpitShell;
+  return ((provider.child as DesktopUpdateCheckRequestListener).child as Builder).builder(context)
+      as DesktopCockpitShell;
 }
 
 /// A screen a page opens over itself, as the session page opens Prompts:

@@ -29,6 +29,7 @@ void main() {
   late _MockVelopackUpdateApi velopackApi;
   late _MockSparkleUpdateEngine sparkleEngine;
   late StreamController<SparkleDownloadedUpdate> sparkleDownloads;
+  late StreamController<SparkleUpdateStage?> sparkleStages;
 
   setUp(() {
     bundleSource = _FakeInstalledDesktopBundleSource(
@@ -53,6 +54,9 @@ void main() {
     sparkleDownloads = StreamController<SparkleDownloadedUpdate>.broadcast(sync: true);
     addTearDown(sparkleDownloads.close);
     when(() => sparkleEngine.downloadedUpdates).thenAnswer((_) => sparkleDownloads.stream);
+    sparkleStages = StreamController<SparkleUpdateStage?>.broadcast(sync: true);
+    addTearDown(sparkleStages.close);
+    when(() => sparkleEngine.stages).thenAnswer((_) => sparkleStages.stream);
   });
 
   DesktopUpdateService service() => DesktopUpdateService(
@@ -136,7 +140,7 @@ void main() {
         expect(bundleSource.reads, 1);
 
         bundleSource.installed = _linuxBuild.copyWith(sourceSha: "rebuilt");
-        unawaited(updates.check());
+        unawaited(updates.check(userStarted: true));
         async.flushMicrotasks();
         expect(bundleSource.reads, 2);
         expect(updates.currentState, isA<DesktopUpdateReady>());
@@ -159,7 +163,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
       bundleSource.readError = const FormatException("partial manifest");
-      await updates.check();
+      await updates.check(userStarted: true);
       expect(updates.currentState, isA<DesktopUpdateManagedBySystem>());
     });
 
@@ -172,9 +176,9 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
       await updates.start();
-      await updates.check();
+      await updates.check(userStarted: true);
       expect(bundleSource.reads, 0);
-      verifyNever(() => sparkleEngine.checkNow());
+      verifyNever(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted")));
     });
   });
 
@@ -196,11 +200,10 @@ void main() {
         () => sparkleEngine.start(
           feedUri: any(named: "feedUri"),
           automaticChecks: any(named: "automaticChecks"),
-          showsBuildNumber: any(named: "showsBuildNumber"),
         ),
       ).thenAnswer((_) async {});
       when(() => sparkleEngine.setAutomaticChecks(enabled: any(named: "enabled"))).thenAnswer((_) async {});
-      when(() => sparkleEngine.checkNow()).thenAnswer((_) async {});
+      when(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted"))).thenAnswer((_) async {});
       when(() => sparkleEngine.installAndRelaunch()).thenAnswer((_) async {});
     });
 
@@ -212,7 +215,7 @@ void main() {
       await updates.start();
 
       verify(() => feedApi.appcastUri(identity: macBuild)).called(1);
-      verify(() => sparkleEngine.start(feedUri: appcast, automaticChecks: false, showsBuildNumber: true)).called(1);
+      verify(() => sparkleEngine.start(feedUri: appcast, automaticChecks: false)).called(1);
       expect(updates.currentState, isA<DesktopUpdateIdle>());
     });
 
@@ -222,15 +225,15 @@ void main() {
         unawaited(updates.start());
         async.flushMicrotasks();
         async.elapse(DesktopUpdateService.checkInterval * 2);
-        verifyNever(() => sparkleEngine.checkNow());
+        verifyNever(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted")));
 
         unawaited(updates.setAutomaticUpdates(preference: DesktopAutomaticUpdates.disabled));
         async.flushMicrotasks();
         verify(() => sparkleEngine.setAutomaticChecks(enabled: false)).called(1);
 
-        unawaited(updates.check());
+        unawaited(updates.check(userStarted: true));
         async.flushMicrotasks();
-        verify(() => sparkleEngine.checkNow()).called(1);
+        verify(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted"))).called(1);
         unawaited(updates.dispose());
       });
     });
@@ -250,13 +253,65 @@ void main() {
       );
     });
 
+    test("shows each stage Sparkle tells, with the bytes it knows", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.start();
+      final List<String> seen = _recordProgress(updates: updates);
+
+      sparkleStages
+        ..add(const SparkleUpdateDownloading(version: "1.8.5", buildNumber: 25, bytes: null))
+        ..add(const SparkleUpdateDownloading(version: "1.8.5", buildNumber: 25, bytes: (received: 12, total: 47)))
+        ..add(const SparkleUpdatePreparing(version: "1.8.5", buildNumber: 25))
+        ..add(null);
+      await pumpEventQueue();
+
+      expect(seen, ["none", "1.8.5 (25) downloading", "1.8.5 (25) 12/47", "1.8.5 (25) preparing", "none"]);
+    });
+
+    test("tells a failed check, a failed download and a cancelled one apart", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.start();
+
+      when(() => sparkleEngine.checkNow(userStarted: true)).thenAnswer((_) async => throw Exception("offline"));
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.checkFailed);
+
+      when(() => sparkleEngine.checkNow(userStarted: true)).thenAnswer((_) async {
+        sparkleStages.add(
+          const SparkleUpdateDownloading(version: "1.8.5", buildNumber: 25, bytes: (received: 12, total: 47)),
+        );
+        throw Exception("connection lost");
+      });
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.downloadFailed);
+      expect(updates.progress.value, isNull);
+
+      when(() => sparkleEngine.checkNow(userStarted: true)).thenAnswer((_) async {
+        sparkleStages.add(const SparkleUpdatePreparing(version: "1.8.5", buildNumber: 25));
+        throw const SparkleUpdateCancelledException(cause: FormatException("cancelled"));
+      });
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.cancelled);
+      expect(updates.progress.value, isNull);
+      expect(updates.currentState, isA<DesktopUpdateIdle>());
+    });
+
+    test("a remote client's check stays in the background", () async {
+      when(() => sparkleEngine.installNeedsAuthorization()).thenAnswer((_) async => false);
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      await updates.checkForRemote();
+
+      verify(() => sparkleEngine.checkNow(userStarted: false)).called(1);
+    });
+
     group("checkForRemote", () {
       setUp(() {
         when(() => sparkleEngine.installNeedsAuthorization()).thenAnswer((_) async => false);
       });
 
       test("a download Sparkle finds answers ready", () async {
-        when(() => sparkleEngine.checkNow()).thenAnswer((_) async {
+        when(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted"))).thenAnswer((_) async {
           sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
         });
         final updates = service();
@@ -275,7 +330,7 @@ void main() {
       });
 
       test("a failed check answers failed", () async {
-        when(() => sparkleEngine.checkNow()).thenThrow(StateError("offline"));
+        when(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted"))).thenThrow(StateError("offline"));
         final updates = service();
         addTearDown(updates.dispose);
         await updates.start();
@@ -291,7 +346,7 @@ void main() {
         await updates.start();
 
         expect(await updates.checkForRemote(), DesktopUpdateCheckResult.needsAuthorization);
-        verifyNever(() => sparkleEngine.checkNow());
+        verifyNever(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted")));
       });
 
       test("a failing authorization probe fails closed", () async {
@@ -301,7 +356,7 @@ void main() {
         await updates.start();
 
         expect(await updates.checkForRemote(), DesktopUpdateCheckResult.needsAuthorization);
-        verifyNever(() => sparkleEngine.checkNow());
+        verifyNever(() => sparkleEngine.checkNow(userStarted: any(named: "userStarted")));
       });
 
       test("an update already downloaded answers ready without probing", () async {
@@ -347,7 +402,6 @@ void main() {
         () => sparkleEngine.start(
           feedUri: any(named: "feedUri"),
           automaticChecks: any(named: "automaticChecks"),
-          showsBuildNumber: any(named: "showsBuildNumber"),
         ),
       ).thenThrow(StateError("updater failed to start"));
       final updates = service();
@@ -439,7 +493,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(updates.currentState, isA<DesktopUpdateReady>().having((state) => state.version, "version", "1.8.5"));
       verifyInOrder([
@@ -472,7 +526,7 @@ void main() {
       final List<String> seen = _recordProgress(updates: updates);
       await updates.start();
 
-      expect(await updates.check(), DesktopUpdateCheckOutcome.finished);
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.finished);
       await pumpEventQueue();
 
       expect(seen, ["none", "1.8.5 (25) downloading", "1.8.5 (25) 12/47", "1.8.5 (25) preparing", "none"]);
@@ -485,19 +539,19 @@ void main() {
 
       when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenThrow(const SocketException("offline"));
       await updates.start();
-      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.checkFailed);
 
       when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);
       when(() => velopackApi.downloadStagedRelease()).thenThrow(
         const FormatException("wrong checksum"),
       );
-      expect(await updates.check(), DesktopUpdateCheckOutcome.downloadFailed);
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.downloadFailed);
       expect(updates.progress.value, isNull);
       expect(updates.currentState, isA<DesktopUpdateIdle>());
 
       // The next check starts clean.
       when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenThrow(const SocketException("offline"));
-      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.checkFailed);
     });
 
     test("a waiting package stays Ready without a second download while the feed names it", () async {
@@ -505,7 +559,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(updates.currentState, isA<DesktopUpdateReady>().having((state) => state.version, "version", "1.8.5"));
       verify(() => feedApi.fetchFeed(identity: _windowsBuild)).called(1);
@@ -518,7 +572,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(updates.currentState, isA<DesktopUpdateReady>().having((state) => state.version, "version", "1.8.5"));
     });
@@ -528,7 +582,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(updates.currentState, isA<DesktopUpdateReady>().having((state) => state.version, "version", "1.8.5"));
       verify(() => velopackApi.downloadStagedRelease()).called(1);
@@ -544,7 +598,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(
         updates.currentState,
@@ -559,7 +613,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      await updates.check();
+      await updates.check(userStarted: true);
 
       expect(updates.currentState, isA<DesktopUpdateIdle>());
       verifyNever(() => velopackApi.downloadStagedRelease());
@@ -570,7 +624,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
+      expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.checkFailed);
 
       expect(updates.currentState, isA<DesktopUpdateIdle>());
       verifyNever(() => velopackApi.stageFeed(feed: any(named: "feed")));
@@ -582,8 +636,8 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      final Future<DesktopUpdateCheckOutcome> first = updates.check();
-      final Future<DesktopUpdateCheckOutcome> second = updates.check();
+      final Future<DesktopUpdateCheckOutcome> first = updates.check(userStarted: true);
+      final Future<DesktopUpdateCheckOutcome> second = updates.check(userStarted: true);
       feed.complete(_feed);
       await Future.wait([first, second]);
 
@@ -608,7 +662,7 @@ void main() {
       when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
       final updates = service();
       addTearDown(updates.dispose);
-      await updates.check();
+      await updates.check(userStarted: true);
 
       await updates.applyDownloadedUpdate(restart: true);
 
@@ -627,7 +681,7 @@ void main() {
       when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
       final updates = service();
       addTearDown(updates.dispose);
-      await updates.check();
+      await updates.check(userStarted: true);
 
       await updates.applyDownloadedUpdate(restart: false);
 
@@ -654,7 +708,7 @@ void main() {
       ).thenThrow(StateError("updater failed to start"));
       final updates = service();
       addTearDown(updates.dispose);
-      await updates.check();
+      await updates.check(userStarted: true);
 
       await expectLater(updates.applyDownloadedUpdate(restart: false), throwsStateError);
 
@@ -673,7 +727,7 @@ void main() {
       when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer((_) async => null);
       final updates = service();
       addTearDown(updates.dispose);
-      await updates.check();
+      await updates.check(userStarted: true);
 
       await updates.applyDownloadedUpdate(restart: true);
 
@@ -698,7 +752,7 @@ void main() {
       bundleSource.installed = _linuxBuild.copyWith(version: "1.8.5");
       final package = service();
       addTearDown(package.dispose);
-      await package.check();
+      await package.check(userStarted: true);
       expect(package.currentState, isA<DesktopUpdateReady>());
       await package.applyDownloadedUpdate(restart: true);
       await package.applyDownloadedUpdate(restart: false);
