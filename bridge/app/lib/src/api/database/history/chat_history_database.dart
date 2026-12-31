@@ -7,6 +7,7 @@ import "package:path/path.dart" as path;
 import "../../../foundation/data_directory_hardening.dart";
 import "../database_error_interceptor.dart";
 import "chat_history_dao.dart";
+import "chat_search_dao.dart";
 import "tables/history_messages_table.dart";
 import "tables/history_parts_table.dart";
 import "tables/history_sync_state_table.dart";
@@ -33,6 +34,8 @@ class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
   static const fileName = "chat_history.db";
   static const currentSchemaVersion = 1;
 
+  late final ChatSearchDao chatSearchDao = ChatSearchDao(this);
+
   @override
   int get schemaVersion => currentSchemaVersion;
 
@@ -42,6 +45,7 @@ class ChatHistoryDatabase(super.e) extends _$ChatHistoryDatabase {
     beforeOpen: (details) async {
       await customStatement("PRAGMA foreign_keys = ON");
       await chatHistoryDao.ensurePromptIndex();
+      await chatSearchDao.ensureTables();
     },
   );
 

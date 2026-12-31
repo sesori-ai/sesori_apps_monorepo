@@ -68,6 +68,7 @@ import "listeners/agent_outage_listener.dart";
 import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
+import "listeners/chat_search_listener.dart";
 import "listeners/check_in_timer_listener.dart";
 import "listeners/first_session_turn_listener.dart";
 import "listeners/harness_account_removal_listener.dart";
@@ -120,6 +121,7 @@ import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
+import "repositories/chat_search_repository.dart";
 import "repositories/disk_space_repository.dart";
 import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
@@ -297,6 +299,7 @@ import "routing/rewind_session_handler.dart";
 import "routing/routed_request.dart";
 import "routing/routed_request_dispatcher.dart";
 import "routing/run_scheduled_task_now_handler.dart";
+import "routing/search_session_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
@@ -359,6 +362,7 @@ import "services/bridge_startup_retry_service.dart";
 import "services/catalog_import_service.dart";
 import "services/chat_history_reconcile_service.dart";
 import "services/chat_history_service.dart";
+import "services/chat_search_service.dart";
 import "services/check_in_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
@@ -465,6 +469,8 @@ typedef OrchestratorComposition = ({
   SessionUnseenService sessionUnseenService,
   SessionViewTracker sessionViewTracker,
   ChatHistoryService chatHistoryService,
+  ChatSearchService chatSearchService,
+  ChatSearchListener chatSearchListener,
   RunningTurnListener runningTurnListener,
   WaitingPromptService waitingPromptService,
 });
@@ -920,12 +926,18 @@ class Orchestrator({
       readyPluginIds: _pluginLifecycleService.readyPluginIds,
       catalogImportService: catalogImportService,
     );
+    final chatHistoryRepository = ChatHistoryRepository(
+      chatHistoryDao: _chatHistoryDatabase.chatHistoryDao,
+      attachmentSpillStorage: _attachmentSpillStorage,
+      archivedSessionStorage: _archivedSessionStorage,
+    );
+    final chatSearchService = ChatSearchService(
+      chatHistoryRepository: chatHistoryRepository,
+      chatSearchRepository: ChatSearchRepository(chatSearchDao: _chatHistoryDatabase.chatSearchDao),
+      sesoriAgents: _sesoriAgents,
+    );
     final chatHistoryService = ChatHistoryService(
-      chatHistoryRepository: ChatHistoryRepository(
-        chatHistoryDao: _chatHistoryDatabase.chatHistoryDao,
-        attachmentSpillStorage: _attachmentSpillStorage,
-        archivedSessionStorage: _archivedSessionStorage,
-      ),
+      chatHistoryRepository: chatHistoryRepository,
       sessionRepository: sessionRepository,
       attachmentThumbnailBuilder: const AttachmentThumbnailBuilder(),
       bridgeIdProvider: _bridgeRegistrationService,
@@ -1776,6 +1788,7 @@ class Orchestrator({
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
         GetSessionPromptPageHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
+        SearchSessionHandler(chatSearchService: chatSearchService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
         GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
         GetSessionPageHandler(
@@ -2065,6 +2078,7 @@ class Orchestrator({
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
       signInRecheckListener: SignInRecheckListener(pluginLifecycleRepository: _pluginLifecycleRepository),
       voiceSummaryService: voiceSummaryService,
+      chatSearchService: chatSearchService,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
       projectActivityService: projectActivityService,
@@ -2098,6 +2112,11 @@ class Orchestrator({
       sessionRepository: sessionRepository,
       sessionUnseenService: sessionUnseenService,
       sessionViewTracker: sessionViewTracker,
+      chatSearchService: chatSearchService,
+      chatSearchListener: ChatSearchListener(
+        source: chatHistoryRepository.messagesWritten,
+        chatSearchService: chatSearchService,
+      ),
       chatHistoryService: chatHistoryService,
       runningTurnListener: runningTurnListener,
       waitingPromptService: waitingPromptService,
@@ -2268,6 +2287,7 @@ class OrchestratorSession._({
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
   required final SignInRecheckListener _signInRecheckListener,
   required final VoiceSummaryService _voiceSummaryService,
+  required final ChatSearchService _chatSearchService,
   required final SessionUnseenService _sessionUnseenService,
   required final SessionViewTracker _sessionViewTracker,
   required final ProjectActivityService _projectActivityService,
@@ -2801,6 +2821,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _voiceSummaryService.beginShutdown();
+    _chatSearchService.beginShutdown();
     // First, so a tool call or group waiting on the user's Allow ends now
     // instead of holding up the drains below.
     _toolGroupApprovalService.dispose();
@@ -3100,6 +3121,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _voiceSummaryService.beginShutdown();
+    _chatSearchService.beginShutdown();
     _permissionApprovalRetryService.stop();
     if (_cancelRequestedAt == null) {
       _cancelRequestedAt = clock.now();

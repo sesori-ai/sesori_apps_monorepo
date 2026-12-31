@@ -53,6 +53,14 @@ class BridgeRuntime({
     return _composition.chatHistoryReconcileService.reconcile();
   }
 
+  /// Starts to prepare the search of Sesori's chats without waiting for it; a
+  /// failure is only logged.
+  void prepareChatSearch() {
+    // First, so no message written during the comparison is missed.
+    _composition.chatSearchListener.start();
+    _composition.chatSearchService.start();
+  }
+
   BandwidthTracker createBandwidthTracker() {
     return BandwidthTracker(bytesSent: session.bytesSent);
   }
@@ -85,6 +93,8 @@ class BridgeRuntime({
     await step(_composition.catalogHydrationListener.dispose);
     await step(_composition.catalogImportService.dispose);
     await step(_composition.chatHistoryService.dispose);
+    await step(_composition.chatSearchListener.dispose);
+    await step(_composition.chatSearchService.dispose);
     await step(_database.close);
     await step(_chatHistoryDatabase.close);
 

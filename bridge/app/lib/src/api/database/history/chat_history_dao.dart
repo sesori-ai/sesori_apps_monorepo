@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:drift/drift.dart";
 
 import "chat_history_database.dart";
@@ -414,6 +416,33 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         .get();
   }
 
+  /// The text and file parts of [messageIds], without reading the others'
+  /// larger ones into memory.
+  Future<List<HistoryPartsTableData>> getTextAndFileParts({
+    required String sessionId,
+    required List<String> messageIds,
+  }) {
+    return (select(historyPartsTable)
+          ..where(
+            (table) =>
+                table.sessionId.equals(sessionId) &
+                table.messageId.isIn(messageIds) &
+                const CustomExpression<bool>(r"json_extract(part_json, '$.type') IN ('text', 'file')"),
+          )
+          ..orderBy([
+            (table) => OrderingTerm(expression: table.messageId),
+            (table) => OrderingTerm(expression: table.orderIndex),
+          ]))
+        .get();
+  }
+
+  Future<List<HistoryMessagesTableData>> getMessagesById({
+    required String sessionId,
+    required List<String> messageIds,
+  }) => (select(
+    historyMessagesTable,
+  )..where((table) => table.sessionId.equals(sessionId) & table.messageId.isIn(messageIds))).get();
+
   /// The session's parts whose JSON holds one of [markers].
   Future<List<HistoryPartsTableData>> getPartsContaining({
     required String sessionId,
@@ -659,7 +688,8 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     };
   }
 
-  /// Removes every stored row for [sessionIds] in one transaction.
+  /// Removes every stored row for [sessionIds] and their searchable texts in one
+  /// transaction.
   ///
   /// Ids are chunked because each one becomes a bind variable and a session
   /// family is unbounded; SQLite would otherwise reject the statement for a
@@ -675,6 +705,10 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         await (delete(historyPartsTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historyMessagesTable)..where((table) => table.sessionId.isIn(chunk))).go();
         await (delete(historySyncStateTable)..where((table) => table.sessionId.isIn(chunk))).go();
+        await customStatement(
+          "DELETE FROM history_search_texts WHERE session_id IN (SELECT value FROM json_each(?))",
+          [jsonEncode(chunk)],
+        );
       }
     });
   }

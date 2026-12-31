@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:math";
 import "dart:typed_data";
@@ -12,10 +13,12 @@ import "../api/database/history/chat_history_dao.dart";
 import "../api/database/history/chat_history_database.dart";
 import "../api/models/archived_session_file_dto.dart";
 import "mappers/duplicated_shell_title_mapper.dart";
+import "mappers/message_text_mapper.dart";
 import "mappers/prompt_index_mapper.dart";
 import "mappers/prompt_search_mapper.dart";
 import "mappers/summarized_tool_output_mapper.dart";
 import "models/history_window.dart";
+import "models/message_text.dart";
 import "models/stored_session.dart";
 import "models/tool_output_lookup.dart";
 
@@ -59,6 +62,9 @@ typedef SessionPromptPage = ({
   int? newerCursor,
   int total,
 });
+
+/// Messages of a session that were written or removed, with their parts.
+typedef StoredMessagesWritten = ({String sessionId, Set<String> messageIds});
 
 /// Identity of one stored part inside its session.
 typedef StoredPartRef = ({String messageId, String partId});
@@ -125,8 +131,15 @@ class ChatHistoryRepository({
 
   /// How many prompts before a page of them are read first to find its turns.
   static const _earlierPromptsRead = 5;
+  final StreamController<StoredMessagesWritten> _messagesWritten = StreamController.broadcast(sync: true);
+
+  /// The messages of each write that can change their words, once it landed. A
+  /// purge is not one.
+  Stream<StoredMessagesWritten> get messagesWritten => _messagesWritten.stream;
+
   static const _promptIndexMapper = PromptIndexMapper();
   static const _promptSearchMapper = PromptSearchMapper();
+  static const _messageTextMapper = MessageTextMapper();
 
   Future<Uint8List?> readStoredAttachment({
     required AttachmentStorageScope storageScope,
@@ -348,6 +361,7 @@ class ChatHistoryRepository({
         updatedAt: updatedAt,
       ),
     );
+    _messagesWritten.add((sessionId: sessionId, messageIds: {message.id}));
   }
 
   /// Stamps the user message [messageId] with [notSent] in place of its stored
@@ -622,6 +636,7 @@ class ChatHistoryRepository({
         updatedAt: updatedAt,
       ),
     );
+    _messagesWritten.add((sessionId: sessionId, messageIds: {part.messageID}));
   }
 
   Future<MessagePart> _boundPartForTranscriptRetention({
@@ -802,16 +817,18 @@ class ChatHistoryRepository({
     return json;
   }
 
-  Future<void> deleteMessage({required String sessionId, required String messageId}) {
-    return _chatHistoryDao.deleteMessage(sessionId: sessionId, messageId: messageId);
+  Future<void> deleteMessage({required String sessionId, required String messageId}) async {
+    await _chatHistoryDao.deleteMessage(sessionId: sessionId, messageId: messageId);
+    _messagesWritten.add((sessionId: sessionId, messageIds: {messageId}));
   }
 
   Future<void> deletePart({
     required String sessionId,
     required String messageId,
     required String partId,
-  }) {
-    return _chatHistoryDao.deletePart(sessionId: sessionId, messageId: messageId, partId: partId);
+  }) async {
+    await _chatHistoryDao.deletePart(sessionId: sessionId, messageId: messageId, partId: partId);
+    _messagesWritten.add((sessionId: sessionId, messageIds: {messageId}));
   }
 
   /// Replaces the session's transcript with [messages], numbering them in
@@ -1429,33 +1446,44 @@ class ChatHistoryRepository({
     final storedPartsByRef = {
       for (final row in storedPartRows) (messageId: row.messageId, partId: row.partId): row,
     };
+    final removedMessages = [
+      for (final row in storedRows)
+        if (!finalMessages.containsKey(row.messageId)) row,
+    ];
+    final removedParts = [
+      for (final MapEntry(key: ref, value: row) in storedPartsByRef.entries)
+        if (!retainedIds.contains(ref.messageId) && !finalParts.containsKey(ref)) row,
+    ];
+    final changedMessages = [
+      for (final row in finalMessages.values)
+        if (storedById[row.messageId] case final stored
+            when stored == null || stored.seq != row.seq || stored.infoJson != row.infoJson)
+          row,
+    ];
+    final changedParts = [
+      for (final MapEntry(key: ref, value: row) in finalParts.entries)
+        if (storedPartsByRef[ref] case final stored
+            when stored == null || stored.orderIndex != row.orderIndex || stored.partJson != row.partJson)
+          row,
+    ];
     await _chatHistoryDao.applySessionRowChanges(
       sessionId: sessionId,
-      removedMessages: [
-        for (final row in storedRows)
-          if (!finalMessages.containsKey(row.messageId)) row,
-      ],
-      removedParts: [
-        for (final MapEntry(key: ref, value: row) in storedPartsByRef.entries)
-          if (!retainedIds.contains(ref.messageId) && !finalParts.containsKey(ref)) row,
-      ],
-      messages: [
-        for (final row in finalMessages.values)
-          if (storedById[row.messageId] case final stored
-              when stored == null || stored.seq != row.seq || stored.infoJson != row.infoJson)
-            row,
-      ],
-      parts: [
-        for (final MapEntry(key: ref, value: row) in finalParts.entries)
-          if (storedPartsByRef[ref] case final stored
-              when stored == null || stored.orderIndex != row.orderIndex || stored.partJson != row.partJson)
-            row,
-      ],
+      removedMessages: removedMessages,
+      removedParts: removedParts,
+      messages: changedMessages,
+      parts: changedParts,
       retainedMessageIds: retainedIds,
       watermark: watermark,
       backendActivityAt: backendActivityAt,
       syncedAt: syncedAt,
     );
+    _messagesWritten.add((
+      sessionId: sessionId,
+      messageIds: {
+        for (final row in [...removedMessages, ...changedMessages]) row.messageId,
+        for (final row in [...removedParts, ...changedParts]) row.messageId,
+      },
+    ));
     return {
       ...emptyReplyAnchors,
       for (final MapEntry(key: storedId, value: importedIndex) in importedIndexByStoredId.entries)
@@ -1720,7 +1748,44 @@ class ChatHistoryRepository({
     );
   }
 
-  /// Stored rows as the prompt index reads them.
+  /// The words of up to [limit] messages before [before], or of the newest
+  /// ones when it is null, with the ids of all of them and where to go on;
+  /// null there at the start of the transcript.
+  Future<({List<String> messageIds, List<MessageText> texts, int? nextCursor})> getMessageTextsBefore({
+    required String sessionId,
+    required int? before,
+    required int limit,
+  }) async {
+    final rows = await _chatHistoryDao.getMessages(sessionId: sessionId, limit: limit, before: before);
+    return (
+      messageIds: [for (final row in rows) row.messageId],
+      texts: await _textsOf(sessionId: sessionId, rows: rows),
+      nextCursor: rows.length < limit ? null : rows.first.seq,
+    );
+  }
+
+  /// The words of those of [messageIds] that are stored and have some.
+  Future<List<MessageText>> getMessageTexts({required String sessionId, required List<String> messageIds}) async =>
+      await _textsOf(
+        sessionId: sessionId,
+        rows: await _chatHistoryDao.getMessagesById(sessionId: sessionId, messageIds: messageIds),
+      );
+
+  Future<List<MessageText>> _textsOf({
+    required String sessionId,
+    required List<HistoryMessagesTableData> rows,
+  }) async {
+    final parts = await _chatHistoryDao.getTextAndFileParts(
+      sessionId: sessionId,
+      messageIds: [for (final row in rows) row.messageId],
+    );
+    return [
+      for (final (seq: _, :message) in _indexMessages(messageRows: rows, partRows: parts))
+        ?_messageTextMapper.textOf(message: message),
+    ];
+  }
+
+  /// Stored rows with the parts that the prompt index and the search read.
   List<SequencedMessage> _indexMessages({
     required List<HistoryMessagesTableData> messageRows,
     required List<HistoryPartsTableData> partRows,
