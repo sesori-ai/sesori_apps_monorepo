@@ -94,6 +94,11 @@ void main() {
       () => sideChats.askSideQuestion(computer: _computer, sessionId: "chat", sideChatId: null, question: "why?"),
     ),
     ("a side chat's merge", () => sideChats.mergeSideChat(computer: _computer, sessionId: "chat", sideChatId: "1")),
+    (
+      "a tool's output",
+      () => sessions.getToolOutput(computer: _computer, sessionId: "chat", messageId: "1", partId: "1"),
+    ),
+    ("a prompt search", () => sessions.searchPrompts(computer: _computer, sessionId: "chat", query: "why")),
   ]) {
     test("$name is not asked of another computer", () async {
       await ask();
