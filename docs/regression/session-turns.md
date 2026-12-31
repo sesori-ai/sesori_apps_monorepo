@@ -184,7 +184,7 @@ defaults and queued client sends coherent.
 - A turn that failed offers the same small "Continue" button under its red error text while that error is the
   transcript's last message. It sends "Continue where you stopped." like a typed prompt. It shows, dims and answers
   every refused tap by the rules above, and also folds away while auto continuation is on and will continue the turn.
-  A turn the user stopped, a composer replaced by the Check setup notice and a read-only chat offer none; a turn a
+  A turn the user stopped or refused a step of, a composer replaced by the Check setup notice and a read-only chat offer none; a turn a
   bridge stop cut off keeps only the Interrupted line's button. After a reload it follows the error: a harness whose
   history still ends with the failure shows it again. An older bridge sends no kind, so its stopped turns, which show
   as red errors, offer it too.
