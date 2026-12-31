@@ -113,6 +113,10 @@ enum NotificationEventType() {
   // A notification an agent or Sesori sent through notify_user.
   @JsonValue("agent_notification")
   agentNotification,
+  // A push without title or body that takes the notification with its
+  // `collapseKey` back, as a DismissNotificationRequest asks.
+  @JsonValue("notification_dismissed")
+  notificationDismissed,
   // Permanent forward-compatible fallback for event types added by newer peers.
   @JsonValue("unknown")
   unknown,

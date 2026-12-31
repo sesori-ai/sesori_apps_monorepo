@@ -188,6 +188,12 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     // item at its old place, without a label. Remove this note once no supported bridge predates it.
     required int? returnedAt,
 
+    /// The [inboxNotificationId] of its last announcement, so an app can clear
+    /// that notification once the user dealt with the item.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit it, which reads as null; apps then clear only a
+    // notification with the number of the item's filing. Remove the nullability once no supported bridge predates it.
+    required int? notificationId,
+
     /// Which of Sesori's first-run questions this page is, shown as a one-tap
     /// card in the chat's opening. Null for every other page; older bridges
     /// never send it.
@@ -304,6 +310,12 @@ sealed class const SesoriInboxTodo._() with _$SesoriInboxTodo {
     // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit it, which reads as null; apps then keep a returned
     // item at its old place, without a label. Remove this note once no supported bridge predates it.
     required int? returnedAt,
+
+    /// The [inboxNotificationId] of its last announcement, so an app can clear
+    /// that notification once the user dealt with the item.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit it, which reads as null; apps then clear only a
+    // notification with the number of the item's filing. Remove the nullability once no supported bridge predates it.
+    required int? notificationId,
 
     /// When the user's answer went to Sesori or the agent the To-do is for, in UTC
     /// milliseconds, while they have not settled it yet; null otherwise.

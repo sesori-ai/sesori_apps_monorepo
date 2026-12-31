@@ -737,6 +737,9 @@ class FakeLocalNotificationClient() implements LocalNotificationClient {
   Future<void> cancelForSession({required String sessionId}) async {}
 
   @override
+  Future<void> cancelForInboxItem({required int notificationId}) async {}
+
+  @override
   Future<void> cancelAll() async {}
 
   @override
@@ -764,6 +767,7 @@ class FakeLocalNotificationClient() implements LocalNotificationClient {
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {}
 
   @override

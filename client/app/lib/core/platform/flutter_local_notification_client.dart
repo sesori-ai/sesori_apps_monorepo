@@ -155,18 +155,25 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {
-    final id = sessionId == null
-        ? DateTime.now().millisecondsSinceEpoch.remainder(2147483647)
-        : sessionNotificationId(sessionId: sessionId);
+    // An Inbox item's banner has the number its push was sent under, the one a
+    // dismissal names. iOS doesn't tell it to the app, so there it is that of
+    // the filing, which each Inbox load clears once the item was dealt with.
+    final replacingId = switch ((sessionId, inboxItem)) {
+      (final sessionId?, _) => sessionNotificationId(sessionId: sessionId),
+      (null, final inboxItem?) => notificationId ?? inboxNotificationId(itemId: inboxItem.itemId, announcedAt: null),
+      (null, null) => null,
+    };
+    final id = replacingId ?? DateTime.now().millisecondsSinceEpoch.remainder(2147483647);
 
-    // A new notification for a session replaces any older one. On Android a
+    // A new notification for a session or item replaces any older one. On Android a
     // background notification rendered by the OS from an FCM message is posted
     // as (tag, 0); drop it before showing the foreground notification so only
     // the latest remains. iOS replaces automatically because the local
     // notification reuses the same identifier as the FCM apns-collapse-id.
-    if (sessionId != null) {
-      await _cancelAndroidBackgroundNotification(id);
+    if (replacingId != null) {
+      await _cancelAndroidBackgroundNotification(replacingId);
     }
 
     final payload = jsonEncode(
@@ -208,9 +215,12 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
 
   @override
   Future<void> cancelForSession({required String sessionId}) =>
-      _cancelForSession(sessionNotificationId(sessionId: sessionId));
+      _cancelNumber(sessionNotificationId(sessionId: sessionId));
 
-  /// Dismisses every notification for a session, across the surfaces that may
+  @override
+  Future<void> cancelForInboxItem({required int notificationId}) => _cancelNumber(notificationId);
+
+  /// Dismisses the notification of a session or Inbox item, across the surfaces that may
   /// have rendered it:
   ///  - the local plugin (foreground) plus iOS delivered notifications,
   ///    keyed by the integer id: `cancel(id)`.
@@ -219,17 +229,17 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
   ///
   /// Each surface is cancelled independently and best-effort, so a failure on
   /// one is logged and never blocks the other or escapes this operation.
-  Future<void> _cancelForSession(int id) async {
+  Future<void> _cancelNumber(int id) async {
     try {
       await cancel(id: id, tag: null);
     } on Object catch (error, stackTrace) {
-      logw("Failed to cancel foreground notification for session", error, stackTrace);
+      logw("Failed to cancel foreground notification", error, stackTrace);
     }
     await _cancelAndroidBackgroundNotification(id);
   }
 
   /// Android renders background FCM notifications via `notify(tag, 0)`, where the
-  /// tag is the session-scoped id string the auth server sets. Removing
+  /// tag is the id string of the session or Inbox item the auth server sets. Removing
   /// `(tag, 0)` clears that notification. No-op elsewhere: on iOS the
   /// shared integer identifier already covers both foreground and background.
   ///
@@ -242,7 +252,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     try {
       await cancel(id: 0, tag: id.toString());
     } on Object catch (error, stackTrace) {
-      logw("Failed to cancel Android background notification for session", error, stackTrace);
+      logw("Failed to cancel Android background notification", error, stackTrace);
     }
   }
 

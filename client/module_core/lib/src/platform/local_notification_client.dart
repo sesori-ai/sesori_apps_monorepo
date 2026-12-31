@@ -10,6 +10,8 @@ abstract interface class LocalNotificationClient() implements NotificationCancel
 
   Stream<NotificationOpenRequest> get notificationOpenedStream;
 
+  /// Shows a banner. [notificationId] is the number its push was sent under,
+  /// null when there is no push or it doesn't say; only an [inboxItem]'s banner uses it.
   Future<void> show({
     required String title,
     required String body,
@@ -21,6 +23,7 @@ abstract interface class LocalNotificationClient() implements NotificationCancel
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   });
 
   /// Releases platform-client resources and open-event subscriptions.

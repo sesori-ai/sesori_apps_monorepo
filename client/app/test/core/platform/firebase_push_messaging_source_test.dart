@@ -137,6 +137,7 @@ void main() {
 
   test("pushNotificationMessageFromRemoteMessage preserves typed data", () {
     const message = RemoteMessage(
+      collapseKey: "66783357",
       data: {
         "category": "ai_interaction",
         "eventType": "message_posted",
@@ -155,6 +156,7 @@ void main() {
     expect(pushMessage.title, equals("Foreground title"));
     expect(pushMessage.body, equals("Foreground body"));
     expect(pushMessage.data, containsPair("projectId", "proj_2"));
+    expect(pushMessage.collapseKey, "66783357");
   });
 
   test("initialize shares the same in-flight work across concurrent callers", () async {

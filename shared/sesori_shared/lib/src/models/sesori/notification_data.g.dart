@@ -61,6 +61,7 @@ const _$NotificationEventTypeEnumMap = {
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
   NotificationEventType.inboxItem: 'inbox_item',
   NotificationEventType.agentNotification: 'agent_notification',
+  NotificationEventType.notificationDismissed: 'notification_dismissed',
   NotificationEventType.unknown: 'unknown',
 };
 

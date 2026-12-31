@@ -103,6 +103,7 @@ class const DesktopSesoriScreen({
           noteDrafts: getIt<TodoNoteDraftRepository>(),
           fileReferenceOpener: getIt<FileReferenceOpenService>(),
           failureReporter: getIt<FailureReporter>(),
+          notificationCanceller: getIt<NotificationCanceller>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it

@@ -37,6 +37,8 @@ class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsSer
 
 class _MockNoteDrafts() extends Mock implements TodoNoteDraftRepository;
 
+class _MockNotificationCanceller() extends Mock implements NotificationCanceller;
+
 /// The real Inbox, which shows what [spy] says, and keeps notes and sends there.
 class _InboxCubit({
   required final InboxCubit spy,
@@ -50,6 +52,7 @@ class _InboxCubit({
         noteDrafts: _MockNoteDrafts(),
         fileReferenceOpener: MockFileReferenceOpenService(),
         failureReporter: MockFailureReporter(),
+        notificationCanceller: _MockNotificationCanceller(),
       ) {
     emit(spy.state);
     spy.stream.listen(emit);
@@ -123,6 +126,7 @@ SesoriInboxPage _page({
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,
@@ -193,6 +197,7 @@ const _dns = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -224,6 +229,7 @@ const _approval = SesoriInboxTodo(
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
 );
@@ -1515,6 +1521,7 @@ void main() {
       kind: _draft,
       snoozedUntil: DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch,
       returnedAt: null,
+      notificationId: null,
     );
     when(() => cubit.state).thenReturn(
       loaded(open: [report], filter: InboxFilter.snoozed),

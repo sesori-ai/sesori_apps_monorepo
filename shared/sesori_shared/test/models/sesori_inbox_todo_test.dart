@@ -53,6 +53,7 @@ void main() {
     readAt: null,
     snoozedUntil: null,
     returnedAt: null,
+    notificationId: null,
     handedOverAt: null,
     result: null,
   );
@@ -83,6 +84,7 @@ void main() {
       lastReadAt: null,
       snoozedUntil: null,
       returnedAt: null,
+      notificationId: null,
       opening: null,
       handedOverAt: null,
       result: null,

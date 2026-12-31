@@ -124,6 +124,7 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
   returnedAt: (json['returnedAt'] as num?)?.toInt(),
+  notificationId: (json['notificationId'] as num?)?.toInt(),
   opening: $enumDecodeNullable(
     _$SesoriOpeningPageEnumMap,
     json['opening'],
@@ -157,6 +158,7 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) => <Stri
   'lastReadAt': ?instance.lastReadAt,
   'snoozedUntil': ?instance.snoozedUntil,
   'returnedAt': ?instance.returnedAt,
+  'notificationId': ?instance.notificationId,
   'opening': ?_$SesoriOpeningPageEnumMap[instance.opening],
   'handedOverAt': ?instance.handedOverAt,
   'result': ?instance.result,
@@ -274,6 +276,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   lastReadAt: (json['lastReadAt'] as num?)?.toInt(),
   snoozedUntil: (json['snoozedUntil'] as num?)?.toInt(),
   returnedAt: (json['returnedAt'] as num?)?.toInt(),
+  notificationId: (json['notificationId'] as num?)?.toInt(),
   handedOverAt: (json['handedOverAt'] as num?)?.toInt(),
   result: json['result'] as String?,
   kind: _todoKindFromJson(
@@ -296,6 +299,7 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) => <Stri
   'lastReadAt': ?instance.lastReadAt,
   'snoozedUntil': ?instance.snoozedUntil,
   'returnedAt': ?instance.returnedAt,
+  'notificationId': ?instance.notificationId,
   'handedOverAt': ?instance.handedOverAt,
   'result': ?instance.result,
 };

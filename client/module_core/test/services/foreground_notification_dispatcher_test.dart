@@ -74,6 +74,7 @@ void main() {
           data: {"category": "ai_interaction", ...data},
           title: "Weekly planning",
           body: "Which day works best?",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -94,6 +95,7 @@ void main() {
           },
           title: "Weekly planning",
           body: "Agent finished its turn",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -130,6 +132,7 @@ void main() {
           },
           title: "Morning summary",
           body: "Couldn't start this run.",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -163,6 +166,7 @@ void main() {
           },
           title: "Reviewer: Production is down",
           body: "The API returns 500 on every request.",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -197,6 +201,7 @@ void main() {
           },
           title: "Sesori",
           body: "Which photo?",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -295,6 +300,39 @@ void main() {
       }
     });
 
+    for (final (collapseKey, notificationId) in [("66783357", 66783357), ("page-1", null), (null, null)]) {
+      test("the banner of a push with key $collapseKey is shown under $notificationId", () async {
+        await dispatcher.start();
+        pushMessagingSource.emitForegroundMessage(
+          PushNotificationMessage(
+            data: const {
+              "category": "sesori_inbox",
+              "eventType": "inbox_item",
+              "inboxItemId": "page-1",
+              "inboxItemKind": "page",
+              "profileId": "main",
+            },
+            title: "Work",
+            body: "Which colour?",
+            collapseKey: collapseKey,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(localNotificationClient.shownNotificationIds, [notificationId]);
+      });
+    }
+
+    test("a silent push clears the notification it names and shows nothing, whatever the preferences", () async {
+      preferencesService.enabledCategories[NotificationCategory.sesoriInbox] = false;
+      await push(
+        data: {"category": "sesori_inbox", "eventType": "notification_dismissed", "collapseKey": "66783357"},
+      );
+
+      expect(localNotificationClient.cancelledNotificationIds, [66783357]);
+      expect(localNotificationClient.shownNotifications, isEmpty);
+    });
+
     test("disabled category suppresses local notification", () async {
       preferencesService.enabledCategories[NotificationCategory.aiInteraction] = false;
       await dispatcher.start();
@@ -309,6 +347,7 @@ void main() {
           },
           title: "Weekly planning",
           body: "Agent finished its turn",
+          collapseKey: null,
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -336,9 +375,14 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
   final StreamController<NotificationOpenRequest> _notificationOpenedController =
       StreamController<NotificationOpenRequest>.broadcast();
   final List<ShownNotification> shownNotifications = <ShownNotification>[];
+  final List<int?> shownNotificationIds = <int?>[];
+  final List<int> cancelledNotificationIds = <int>[];
 
   @override
   Future<void> cancelForSession({required String sessionId}) async {}
+
+  @override
+  Future<void> cancelForInboxItem({required int notificationId}) async => cancelledNotificationIds.add(notificationId);
 
   @override
   Future<void> cancelAll() async {}
@@ -369,7 +413,9 @@ class RecordingLocalNotificationClient() implements LocalNotificationClient {
     required String? bridgeId,
     required String? agentId,
     required NotificationOpenInboxItem? inboxItem,
+    required int? notificationId,
   }) async {
+    shownNotificationIds.add(notificationId);
     shownNotifications.add(
       ShownNotification(
         title: title,

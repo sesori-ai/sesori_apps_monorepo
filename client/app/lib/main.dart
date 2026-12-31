@@ -8,6 +8,7 @@ import "package:firebase_messaging/firebase_messaging.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -20,6 +21,7 @@ import "core/di/register_module.dart";
 import "core/external_link.dart";
 import "core/platform/firebase/firebase_messaging_static_adapter.dart";
 import "core/platform/firebase_analytics_startup.dart";
+import "core/platform/flutter_local_notification_client.dart";
 import "core/platform/singular_attribution_startup.dart";
 import "core/platform/startup_failure_reporter.dart";
 import "core/routing/app_router.dart";
@@ -34,6 +36,18 @@ const _singularSdkSecretDefine = String.fromEnvironment("SESORI_SINGULAR_SDK_SEC
 @pragma("vm:entry-point")
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final push = PushNotificationMessage(
+    data: message.data,
+    title: null,
+    body: null,
+    collapseKey: message.collapseKey,
+  );
+  if (push.dismissedNotificationId case final notificationId?) {
+    // On Android this runs in an isolate of its own, without the app's services.
+    await FlutterLocalNotificationClient(
+      plugin: FlutterLocalNotificationsPlugin(),
+    ).cancelForInboxItem(notificationId: notificationId);
+  }
 }
 
 void _configureFirebaseSdk({

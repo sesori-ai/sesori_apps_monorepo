@@ -137,6 +137,19 @@ void main() {
       verify(() => mockPlugin.cancel(id: expectedId, tag: null)).called(1);
     });
 
+    test("cancelForInboxItem dismisses that number", () async {
+      when(
+        () => mockPlugin.cancel(
+          id: any(named: "id"),
+          tag: any(named: "tag"),
+        ),
+      ).thenAnswer((_) async {});
+
+      await client.cancelForInboxItem(notificationId: 66783357);
+
+      verify(() => mockPlugin.cancel(id: 66783357, tag: null)).called(1);
+    });
+
     test("cancelForSession swallows plugin cancel failures", () async {
       when(
         () => mockPlugin.cancel(
@@ -187,6 +200,7 @@ void main() {
         bridgeId: null,
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
 
       verify(
@@ -199,6 +213,82 @@ void main() {
         ),
       ).called(1);
     });
+
+    test("an Inbox item's banner uses the number of its filing when its push has none", () async {
+      stubPluginShow();
+
+      await client.show(
+        title: "Test Title",
+        body: "Test Body",
+        category: NotificationCategory.sesoriInbox,
+        sessionId: null,
+        projectId: null,
+        sessionTitle: null,
+        accountId: null,
+        bridgeId: null,
+        agentId: null,
+        inboxItem: const NotificationOpenInboxItem(itemId: "page-1", kind: SesoriInboxItemKind.page, profileId: "main"),
+        notificationId: null,
+      );
+
+      verify(
+        () => mockPlugin.show(
+          id: inboxNotificationId(itemId: "page-1", announcedAt: null),
+          title: any(named: "title"),
+          body: any(named: "body"),
+          notificationDetails: any(named: "notificationDetails"),
+          payload: any(named: "payload"),
+        ),
+      ).called(1);
+    });
+
+    test(
+      "dismissing the filing leaves the banner of an item that came back, dismissing its return removes it",
+      () async {
+        final shown = <int>{};
+        when(
+          () => mockPlugin.show(
+            id: any(named: "id"),
+            title: any(named: "title"),
+            body: any(named: "body"),
+            notificationDetails: any(named: "notificationDetails"),
+            payload: any(named: "payload"),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#id] case final int id) shown.add(id);
+        });
+        when(
+          () => mockPlugin.cancel(
+            id: any(named: "id"),
+            tag: any(named: "tag"),
+          ),
+        ).thenAnswer((invocation) async => shown.remove(invocation.namedArguments[#id]));
+        final returned = inboxNotificationId(itemId: "page-1", announcedAt: DateTime.utc(2026, 12, 31));
+
+        await client.show(
+          title: "Test Title",
+          body: "Test Body",
+          category: NotificationCategory.sesoriInbox,
+          sessionId: null,
+          projectId: null,
+          sessionTitle: null,
+          accountId: null,
+          bridgeId: null,
+          agentId: null,
+          inboxItem: const NotificationOpenInboxItem(
+            itemId: "page-1",
+            kind: SesoriInboxItemKind.page,
+            profileId: "main",
+          ),
+          notificationId: returned,
+        );
+        await client.cancelForInboxItem(notificationId: inboxNotificationId(itemId: "page-1", announcedAt: null));
+        expect(shown, {returned});
+
+        await client.cancelForInboxItem(notificationId: returned);
+        expect(shown, isEmpty);
+      },
+    );
 
     test("without sessionId uses millisecond fallback IDs", () async {
       stubPluginShow();
@@ -214,6 +304,7 @@ void main() {
         bridgeId: null,
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
       await Future<void>.delayed(const Duration(milliseconds: 2));
       await client.show(
@@ -227,6 +318,7 @@ void main() {
         bridgeId: null,
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
 
       final capturedIds = verify(
@@ -257,6 +349,7 @@ void main() {
         bridgeId: "br_workstation",
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
 
       final captured = verify(
@@ -292,6 +385,7 @@ void main() {
         bridgeId: "br_workstation",
         agentId: null,
         inboxItem: null,
+        notificationId: null,
       );
       final payload =
           verify(
@@ -324,6 +418,7 @@ void main() {
         bridgeId: "br_workstation",
         agentId: "agt_reviewer",
         inboxItem: null,
+        notificationId: null,
       );
       final payload =
           verify(
@@ -357,6 +452,7 @@ void main() {
         bridgeId: "br_workstation",
         agentId: null,
         inboxItem: item,
+        notificationId: null,
       );
       final payload =
           verify(

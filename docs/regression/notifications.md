@@ -162,8 +162,17 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - Once the user dealt with an item, the bridge takes its last announcement back with `POST /notifications/dismiss` and
   that announcement's key, also after a restart. Dealt with means answered, done, rejected, withdrawn, sent back or
   snoozed; reading it is not enough. A silent change by Sesori keeps the key. The auth server turns it into a silent push,
-  which apps up to v2.0.3 ignore: there the notification stays, and an item announced twice can show two. A failure is only logged, for an auth server without the route once.
-  A notification sent before the bridge had these keys is not taken back.
+  with which the app clears that notification, open or in the background, and shows nothing; apps up to v2.0.3 ignore it.
+  A failure is only logged, for an auth server without the route once. A notification sent before the bridge had these
+  keys is not taken back.
+- iOS can delay or drop a silent push, so the app also clears the notifications of the handled items an Inbox load
+  brings: that of the filing and that of the last announcement (`notificationId`, which older bridges don't send). Each
+  load clears only what is new since the one before; the first load after a connect clears them all again. Only the
+  profile being viewed and the settled items of its first load are covered, and a notification from between the filing
+  and the last announcement can stay. On Android the app's own banner of an item uses the number its push was sent
+  under. iOS doesn't tell the app that number, so there it uses the filing's: with the app open, a late silent push for
+  the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load.
+  The banner of a `notify_user` notification stays.
 - A `notify_user` notification pushes `<sender>: <title>` (the agent's name, or `Sesori`) and its body under the
   `agent_urgent` or `agent_requested` category with event type `agent_notification`, the sending agent's id (none for
   Sesori) and no session, collapsed per To-do. Unlike other pushes, the bridge waits for the send and reads the
@@ -278,6 +287,8 @@ provider because current payload content leaves the encrypted channel.
   another page is in front.
 - A tap on an Inbox notification leaves the chat in front, opens another profile's Inbox, says an item is gone that
   waits, closes that item's own page or To-do, or opens an item after the user moved on.
+- A handled Inbox item's notification stays after the Inbox loaded, that of an item still waiting disappears, or a
+  silent push shows a banner.
 - A disabled category renders in the foreground, an unknown category is dropped, or a send failure surfaces as a
   failed session action.
 - Payload content or routing metadata differs from the current mapping.

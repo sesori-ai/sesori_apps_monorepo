@@ -204,6 +204,7 @@ class FirebasePushMessagingSource implements PushMessagingSource {
       title: message.notification?.title,
       body: message.notification?.body,
       data: Map.of(message.data),
+      collapseKey: message.collapseKey,
     );
   }
 

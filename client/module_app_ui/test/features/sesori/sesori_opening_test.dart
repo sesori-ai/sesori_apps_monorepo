@@ -1443,6 +1443,7 @@ SesoriInboxPage _inboxPage({
   readAt: null,
   snoozedUntil: null,
   returnedAt: null,
+  notificationId: null,
   handedOverAt: null,
   result: null,
   sentParts: null,

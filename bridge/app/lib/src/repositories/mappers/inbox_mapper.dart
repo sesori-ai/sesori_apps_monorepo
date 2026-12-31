@@ -14,7 +14,8 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriTodoCantDo,
         SesoriTodoDone,
         SesoriTodoOutcome,
-        SesoriTodoOutcomeUnknown;
+        SesoriTodoOutcomeUnknown,
+        inboxNotificationId;
 
 import "../models/question_page.dart";
 import "../models/sesori_agent.dart";
@@ -34,6 +35,7 @@ extension QuestionPageMapper on QuestionPage {
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     returnedAt: returnedAt?.millisecondsSinceEpoch,
+    notificationId: inboxNotificationId(itemId: page.id, announcedAt: announcedAt),
     handedOverAt: handedOverAt?.millisecondsSinceEpoch,
     result: result,
     sentParts: sentParts,
@@ -80,6 +82,7 @@ extension TodoMapper on Todo {
     lastReadAt: lastReadAt?.millisecondsSinceEpoch,
     snoozedUntil: snoozedUntil?.millisecondsSinceEpoch,
     returnedAt: returnedAt?.millisecondsSinceEpoch,
+    notificationId: inboxNotificationId(itemId: id, announcedAt: announcedAt),
     handedOverAt: handedOverAt?.millisecondsSinceEpoch,
     result: result,
     question: switch (question) {
