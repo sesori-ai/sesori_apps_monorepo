@@ -56,7 +56,7 @@ are separate: see [MCP management](mcp-management.md).
 
 ### Signing in in the browser
 
-No released app offers this yet.
+No released app offers this yet. `GET /sesori` says `supportsAddedMcpSignIn: true`; it is missing on older bridges.
 
 - `POST /added-mcp-servers/sign-in/start` with an id of the app's own, for a new server or one in the list, answers the
   page to show and the exact address it returns to on the device that shows it. The app sends the return to
@@ -72,6 +72,13 @@ No released app offers this yet.
   sign-in does not start; a token too long for the store is `signInTooLong`.
 - Signing in again to a server in the list replaces its key or tokens. When its address changed since the start, it is
   `serverChanged` and the tokens are dropped. Changing the address or removing the server deletes them.
+- The bridge renews the access token shortly before it ends, or when the server answers 401; the refused use then runs
+  once more. Uses at the same time share one renewal. The new tokens are stored before they are used, then the old ones
+  are deleted.
+- When the sign-in server says `invalid_grant`, `invalid_client` or `unauthorized_client`, or nothing can be renewed, the
+  server is `signInNeeded` and the user gets one To-do, however many calls fail. Any other failure to renew keeps the
+  tokens and reads as an unreachable server, and a later use tries again.
+- The To-do settles once the user signed in again or the server works, and is withdrawn when the server is removed.
 
 ### In the app
 
@@ -112,6 +119,7 @@ No released app offers this yet.
 - `bridge/app/test/bridge/routing/added_mcp_server_handlers_test.dart`
 - `bridge/app/test/bridge/routing/added_mcp_sign_in_handlers_test.dart`
 - `bridge/app/test/bridge/services/added_mcp_server_service_test.dart`
+- `bridge/app/test/bridge/services/added_mcp_sign_in_renewal_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
 - `bridge/app/test/api/windows_credential_secret_storage_native_test.dart`
 - `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`

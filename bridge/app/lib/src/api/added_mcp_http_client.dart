@@ -13,7 +13,7 @@ import "../models/added_mcp_call.dart";
 class AddedMcpHttpClient({
   required final Uri _address,
 
-  /// Added to every request.
+  /// Added to every request, as they are then.
   required final Map<String, String> _signInHeaders,
   required final int _maxBytes,
   required final Duration _limit,

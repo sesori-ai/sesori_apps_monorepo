@@ -128,6 +128,46 @@ class AddedMcpSignInRepository({required final AddedMcpSignInApi _api, required 
     },
   );
 
+  /// Renews the sign-in to the MCP server at [server]. Null when its sign-in
+  /// server says that it has ended. Any other failure says nothing about the
+  /// sign-in, so it is an [AddedMcpException] of an unreachable server.
+  Future<AddedMcpTokens?> renew({
+    required Uri server,
+    required AddedMcpRegistration registration,
+    required String? clientSecret,
+    required String renewalToken,
+  }) async {
+    final askedAt = _clock.now();
+    try {
+      final answer = await _requestTokens(
+        server: server,
+        registration: registration,
+        clientSecret: clientSecret,
+        fields: {"grant_type": "refresh_token", "refresh_token": renewalToken},
+      );
+      switch (answer.error) {
+        case McpTokenError.invalidGrant || McpTokenError.invalidClient || McpTokenError.unauthorizedClient:
+          Log.i("The sign-in to an added MCP server has ended: ${answer.error?.name}");
+          return null;
+        case McpTokenError.other:
+          throw _unreachable;
+        case null:
+          return _tokensOf(answer: answer, askedAt: askedAt);
+      }
+    } on AddedMcpException catch (error, stackTrace) {
+      Log.w("Renewing the sign-in to an added MCP server failed: ${error.problem}");
+      Error.throwWithStackTrace(_unreachable, stackTrace);
+    } on AddedMcpSignInAddressException catch (_, stackTrace) {
+      Log.w("Renewing the sign-in to an added MCP server failed: its address isn't public");
+      Error.throwWithStackTrace(_unreachable, stackTrace);
+    }
+  }
+
+  static const AddedMcpException _unreachable = AddedMcpException(
+    problem: AddedMcpConnectionProblem(kind: AddedMcpProblemKind.unreachable),
+    callSent: false,
+  );
+
   Future<McpTokenAnswer> _requestTokens({
     required Uri server,
     required AddedMcpRegistration registration,

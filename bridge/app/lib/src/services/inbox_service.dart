@@ -760,6 +760,51 @@ class InboxService({
     return todo;
   }
 
+  /// Files an ordinary To-do the bridge itself asks of the user for the agents
+  /// of [profileId]: [title] with [details].
+  Future<Todo> fileBridgeRequestTodo({
+    required String profileId,
+    required String title,
+    required String details,
+  }) async {
+    final todo = await _todos.add(
+      profileId: profileId,
+      title: title,
+      details: details,
+      summary: null,
+      priority: SesoriInboxPriority.high,
+      forAgentId: null,
+      kind: const TodoOrdinary(),
+    );
+    Log.i("The bridge filed To-do ${todo.id}");
+    await _announce(profileId: profileId, priority: todo.priority, itemId: todo.id, title: title);
+    return todo;
+  }
+
+  /// Withdraws the To-do [todoId] of [fileBridgeRequestTodo] for [reason].
+  /// Does nothing once it settled.
+  Future<void> withdrawBridgeRequestTodo({required String todoId, required String reason}) async {
+    final (withdrawn, toTell) = await _agents.transaction(
+      action: () async => (
+        await _todos.withdraw(id: todoId, reason: reason),
+        // The user may have sent it back to refine.
+        await _work.completeInboxItem(inboxItemId: todoId, note: reason, editor: null),
+      ),
+    );
+    if (withdrawn == null) return;
+    Log.i("The bridge withdrew To-do $todoId");
+    _work.tell(members: toTell);
+    await _emitCounts(profileId: withdrawn.profileId);
+  }
+
+  /// Settles the To-do [todoId], which asked for a sign-in, as done, now that
+  /// the user signed in. Does nothing once it settled.
+  Future<void> settleSignedIn({required String todoId}) => _settleTodo(
+    todoId: todoId,
+    outcome: const TodoOutcomeDone(note: mcpSignedInNote),
+    byUser: false,
+  );
+
   /// Files the notification [sender] sent the user's phone as a To-do in its
   /// profile, so a dismissed push is not lost: [title] with [body] as its
   /// details and [reason] kept for the app to show. Urgent ones are urgent

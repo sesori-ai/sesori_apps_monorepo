@@ -101,16 +101,18 @@ void main() {
     );
     notices = ScriptedSessionNotices();
     storage = FakeOsSecretStorageApi(available: true);
+    final repository = await loadTestAddedMcpServers(
+      database: database,
+      storage: storage,
+    );
     servers = AddedMcpServerService(
-      servers: await loadTestAddedMcpServers(
-        database: database,
-        storage: storage,
-      ),
+      servers: repository,
       connections: AddedMcpConnectionRepository(
         createClient: AddedMcpClient.new,
         useLimit: const Duration(seconds: 10),
         idleLimit: const Duration(minutes: 1),
       ),
+      tokens: testAddedMcpTokens(servers: repository, clock: clock),
       agents: agents,
       notices: notices,
     );

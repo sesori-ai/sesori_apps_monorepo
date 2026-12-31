@@ -226,35 +226,62 @@ class AddedMcpServerRepository._({
     return await serverById(id: server.id) ?? (throw _refused(refusal: AddedMcpRefusal.unknownServer));
   });
 
-  /// Removes the server [id] with its key or tokens.
-  Future<void> remove({required String id}) async {
-    final secretIds = await _dao.transaction(() async {
-      final secretIds = (await serverById(id: id))?.signIn.secretIds;
+  /// Removes the server [id] with its key or tokens. Returns what it was, or
+  /// null when it was gone already.
+  Future<AddedMcpServer?> remove({required String id}) async {
+    final removed = await _dao.transaction(() async {
+      final server = await serverById(id: id);
       await _dao.deleteServer(id: id);
-      return secretIds;
+      return server;
     });
-    if (secretIds != null) await _deleteSecrets(ids: secretIds);
+    if (removed != null) await _deleteSecrets(ids: removed.signIn.secretIds);
+    return removed;
   }
 
-  /// Records what a use of [server] showed. Does nothing when its address or
-  /// sign-in changed since.
-  Future<void> setState({required AddedMcpServer server, required AddedMcpServerState state}) => _whileUnchanged(
-    server: server,
-    write: () => _dao.updateState(id: server.id, state: state),
-  );
+  /// Records what a use of [server] showed, unless its address or sign-in
+  /// changed since. Returns the server as it was before, or null when this
+  /// changed nothing. One that is ready no longer names a To-do.
+  Future<AddedMcpServer?> setState({required AddedMcpServer server, required AddedMcpServerState state}) =>
+      _whileUnchanged<AddedMcpServer?>(
+        server: server,
+        write: (current) async {
+          if (current.state == state) return null;
+          await _dao.updateState(id: server.id, state: state);
+          if (state == AddedMcpServerState.ready) await _dao.updateSignInTodo(serverId: server.id, todoId: null);
+          return current;
+        },
+      );
+
+  /// Records the To-do [todoId] that asks for a new sign-in to [server].
+  /// Returns whether that is still needed.
+  Future<bool> setSignInTodo({required AddedMcpServer server, required String todoId}) async {
+    final isNeeded = await _whileUnchanged(
+      server: server,
+      write: (current) async {
+        if (current.state != AddedMcpServerState.signInNeeded) return false;
+        await _dao.updateSignInTodo(serverId: server.id, todoId: todoId);
+        return true;
+      },
+    );
+    return isNeeded ?? false;
+  }
 
   /// Records how many tools [server] offered. Does nothing when its address or
   /// sign-in changed since.
   Future<void> setToolCount({required AddedMcpServer server, required int toolCount}) => _whileUnchanged(
     server: server,
-    write: () => _dao.updateToolCount(id: server.id, toolCount: toolCount),
+    write: (_) => _dao.updateToolCount(id: server.id, toolCount: toolCount),
   );
 
-  Future<void> _whileUnchanged({required AddedMcpServer server, required Future<void> Function() write}) =>
-      _dao.transaction(() async {
-        final current = await serverById(id: server.id);
-        if (current?.address == server.address && current?.signIn.id == server.signIn.id) await write();
-      });
+  /// Null, without running [write], when its address or sign-in changed.
+  Future<T?> _whileUnchanged<T>({
+    required AddedMcpServer server,
+    required Future<T> Function(AddedMcpServer current) write,
+  }) => _dao.transaction(() async {
+    final current = await serverById(id: server.id);
+    if (current == null || current.address != server.address || current.signIn.id != server.signIn.id) return null;
+    return await write(current);
+  });
 
   Future<void> setToolSetting({
     required String serverId,
@@ -276,6 +303,50 @@ class AddedMcpServerRepository._({
       token: await _readSecret(server: server, id: accessTokenId),
     ),
   };
+
+  /// What renewing the sign-in [signIn] to [server] needs. Throws like
+  /// [signInHeaders].
+  Future<({String renewalToken, String? clientSecret})> renewalSecrets({
+    required AddedMcpServer server,
+    required AddedMcpBrowserSignIn signIn,
+  }) async {
+    final AddedMcpBrowserSignIn(:renewalTokenId, :clientSecretId) = signIn;
+    if (renewalTokenId == null) throw _refused(refusal: AddedMcpRefusal.keyMissing);
+    return (
+      renewalToken: await _readSecret(server: server, id: renewalTokenId),
+      clientSecret: clientSecretId == null ? null : await _readSecret(server: server, id: clientSecretId),
+    );
+  }
+
+  /// Keeps the renewed [tokens] of [signIn] to [server], then deletes those
+  /// they replace. Without a new renewal token the old one stays. Returns the
+  /// server as it is then, which keeps another sign-in the user made since.
+  Future<AddedMcpServer> storeRenewed({
+    required AddedMcpServer server,
+    required AddedMcpBrowserSignIn signIn,
+    required AddedMcpTokens tokens,
+  }) async {
+    final AddedMcpTokens(:access, :renewal, :expiresAt) = tokens;
+    final ids = await _writeSecrets(values: [access, ?renewal]);
+    var unused = ids.toSet();
+    try {
+      await _whileUnchanged(
+        server: server,
+        write: (_) => _dao.updateTokens(
+          serverId: server.id,
+          accessTokenId: ids.first,
+          renewalTokenId: renewal == null ? signIn.renewalTokenId : ids.last,
+          expiresAt: expiresAt?.millisecondsSinceEpoch,
+        ),
+      );
+      final stored = await serverById(id: server.id);
+      if (stored == null) throw _refused(refusal: AddedMcpRefusal.unknownServer);
+      unused = {...ids, ...signIn.secretIds}.difference(stored.signIn.secretIds);
+      return stored;
+    } finally {
+      await _deleteSecrets(ids: unused);
+    }
+  }
 
   static Map<String, String> bearerHeaders({required String token}) => {"Authorization": "Bearer $token"};
 
@@ -364,6 +435,7 @@ class AddedMcpServerRepository._({
           renewalTokenId: renewal == null ? null : ids[1],
           clientSecretId: clientSecret == null ? null : ids.last,
           expiresAt: expiresAt,
+          todoId: null,
         );
     }
   }
@@ -454,6 +526,7 @@ class AddedMcpServerRepository._({
             final expiresAt? => DateTime.fromMillisecondsSinceEpoch(expiresAt, isUtc: true),
             null => null,
           },
+          todoId: signIn.todoId,
         );
     }
   }
@@ -472,7 +545,7 @@ class AddedMcpServerRepository._({
       accessTokenId: signIn.accessTokenId,
       renewalTokenId: signIn.renewalTokenId,
       expiresAt: signIn.expiresAt?.millisecondsSinceEpoch,
-      todoId: null,
+      todoId: signIn.todoId,
     ),
   };
 

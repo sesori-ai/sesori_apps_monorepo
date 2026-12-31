@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/added_mcp_client.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
@@ -40,13 +41,15 @@ void main() {
   late AddedMcpServerService service;
 
   Future<AddedMcpServerService> startService({required OsSecretStorageApi storage}) async {
+    final repository = await loadTestAddedMcpServers(database: database, storage: storage);
     final started = AddedMcpServerService(
-      servers: await loadTestAddedMcpServers(database: database, storage: storage),
+      servers: repository,
       connections: AddedMcpConnectionRepository(
         createClient: AddedMcpClient.new,
         useLimit: const Duration(seconds: 10),
         idleLimit: const Duration(minutes: 1),
       ),
+      tokens: testAddedMcpTokens(servers: repository, clock: clock),
       agents: agents,
       notices: notices,
     );

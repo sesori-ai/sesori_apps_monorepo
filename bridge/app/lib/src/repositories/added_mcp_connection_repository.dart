@@ -83,10 +83,9 @@ class AddedMcpConnectionRepository({
     final target = _targetOf(server: server);
     // One to an earlier address or with an earlier sign-in is never used again.
     if (_connections[server.id] case final open? when open.target != target) unawaited(close(serverId: server.id));
-    final connection = _connections[server.id] ??= _Connection(
-      target: target,
-      client: _createClient(address: server.address, signInHeaders: signInHeaders, limit: _useLimit),
-    );
+    final connection = _connections[server.id] ??= _open(target: target);
+    // Renewed tokens go on the same connection, which others may be using.
+    connection.signInHeaders.addAll(signInHeaders);
     connection.idleTimer?.cancel();
     connection.uses++;
     try {
@@ -99,12 +98,27 @@ class AddedMcpConnectionRepository({
     }
   }
 
+  _Connection _open({required _Target target}) {
+    final signInHeaders = <String, String>{};
+    return _Connection(
+      target: target,
+      signInHeaders: signInHeaders,
+      client: _createClient(address: target.address, signInHeaders: signInHeaders, limit: _useLimit),
+    );
+  }
+
   static _Target _targetOf({required AddedMcpServer server}) => (address: server.address, signInId: server.signIn.id);
 }
 
 typedef _Target = ({Uri address, String? signInId});
 
-class _Connection({required final _Target target, required final AddedMcpClient client}) {
+class _Connection({
+  required final _Target target,
+
+  /// The [client] reads these anew for each request.
+  required final Map<String, String> signInHeaders,
+  required final AddedMcpClient client,
+}) {
   int uses = 0;
   Timer? idleTimer;
 }
