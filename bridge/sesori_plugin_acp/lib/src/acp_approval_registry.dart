@@ -311,28 +311,41 @@ class AcpApprovalRegistry({
     }
   }
 
-  /// What a permission request is about, from its tool call's [title] and
-  /// the [paths] it names as its locations.
+  /// What a permission request is about, from its tool call's [title].
   @protected
-  String permissionSubject({required String title, required String? kind, required List<String> paths}) => title;
+  String permissionSubject({required String title, required String? kind}) => title;
 
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
     final title = _str(toolCall["title"]);
     final subject = title == null
         ? _str(toolCall["toolCallId"])
-        : permissionSubject(title: title, kind: _str(toolCall["kind"]), paths: _paths(toolCall["locations"]));
+        : permissionSubject(title: title, kind: _str(toolCall["kind"]));
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: subject == null ? "permission requested" : markdownCodeBlock(text: subject),
+      description: subject == null
+          ? "permission requested"
+          : markdownCodeBlock(
+              text: [subject, ..._unnamedPaths(toolCall: toolCall, title: subject)].join("\n"),
+            ),
     );
   }
 
-  static List<String> _paths(Object? locations) => [
-    if (locations is List)
-      for (final location in locations)
-        if (location is Map) ?_str(location["path"]),
-  ];
+  /// The files and folders of [toolCall] that [title] doesn't name in full.
+  /// None for a command, where a line below would read as part of it. Later
+  /// lines of a path are indented, so they can't pass for another path.
+  Iterable<String> _unnamedPaths({required Map<String, dynamic> toolCall, required String title}) {
+    if (toolCall["kind"] == "execute") return const [];
+    Set<String> pathsOf(Object? entries) => {
+      if (entries is List)
+        for (final entry in entries) ?_str(_asMap(entry)?["path"]),
+    };
+    final located = pathsOf(toolCall["locations"]);
+    // Only an ACP diff has a path in its content.
+    return (located.isEmpty ? pathsOf(toolCall["content"]) : located)
+        .where((path) => !RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])").hasMatch(title))
+        .map((path) => path.replaceAll("\n", "\n  "));
+  }
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
 
