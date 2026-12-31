@@ -286,6 +286,7 @@ extension GetItInjectableX on _i174.GetIt {
         velopackApi: gh<_i862.VelopackUpdateApi>(),
         sparkleEngine: gh<_i1069.SparkleUpdateEngine>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i68.WindowBoundsService>(
       () => _i68.WindowBoundsService(

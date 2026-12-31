@@ -630,7 +630,7 @@ void main() {
 
     DesktopUpdateDownloading downloading({required DesktopUpdateDownloadBytes? bytes}) =>
         DesktopUpdateDownloading(version: "2.0.4", internalBuildNumber: 1400, bytes: bytes);
-    double? ring() => tester.widget<InstallProgressRing>(find.byType(InstallProgressRing)).fraction;
+    double? ring() => tester.widget<PregoProgressRing>(find.byType(PregoProgressRing)).fraction;
 
     updateProgress.add(downloading(bytes: null));
     await tester.pumpAndSettle();

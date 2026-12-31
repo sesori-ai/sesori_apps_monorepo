@@ -41,6 +41,7 @@ class DesktopUpdateService._create({
   final PublishSubject<void> _remoteRestartRequests = PublishSubject<void>();
   Future<DesktopUpdateCheckOutcome>? _runningCheck;
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
+  StreamSubscription<DesktopUpdateProgress>? _progressSubscription;
 
   DesktopInstallKind get installKind => _updateRepository.installKind;
 
@@ -87,6 +88,7 @@ class DesktopUpdateService._create({
   };
 
   Future<void> start() async {
+    _progressSubscription = _updateRepository.progress.listen(_progress.add);
     try {
       _automaticUpdates.add(await _instanceRepository.readAutomaticUpdates());
     } on Object catch (error, stackTrace) {
@@ -138,7 +140,7 @@ class DesktopUpdateService._create({
         // Sparkle reports a downloaded update on its own stream.
         await _updateRepository.checkSparkle();
       } else {
-        _states.add(await _updateRepository.check(onProgress: _progress.add));
+        _states.add(await _updateRepository.check());
       }
       return DesktopUpdateCheckOutcome.finished;
     } on Object catch (error, stackTrace) {
@@ -273,6 +275,7 @@ class DesktopUpdateService._create({
   Future<void> dispose() async {
     _checkTimer?.cancel();
     await _sparkleSubscription?.cancel();
+    await _progressSubscription?.cancel();
     await _remoteRestartRequests.close();
     await _automaticUpdates.close();
     await _progress.close();

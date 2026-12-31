@@ -1,11 +1,13 @@
 import "package:material_ui/material_ui.dart";
-import "package:theme_prego/module_prego.dart";
 
-/// How far an installation or an update has downloaded: a ring filling over a
-/// pale circle, or the activity spinner while no [fraction] is known.
+import "../../theme/prego_theme.dart";
+import "prego_activity_indicator.dart";
+
+/// How far a download or installation is: a ring filling over a pale circle,
+/// or the activity spinner while no [fraction] is known.
 ///
 /// The ring's stroke reaches 5 pt outside its 20 pt box.
-class const InstallProgressRing({
+class const PregoProgressRing({
   super.key,
   required final double? fraction,
   required final String semanticsLabel,

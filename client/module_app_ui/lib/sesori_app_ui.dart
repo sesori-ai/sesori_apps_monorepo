@@ -132,7 +132,6 @@ export "src/widgets/computer_restart_status.dart";
 export "src/widgets/connection_banner.dart";
 export "src/widgets/defer_until_route_open.dart";
 export "src/widgets/home_computer_button.dart";
-export "src/widgets/install_progress_ring.dart";
 export "src/widgets/markdown_styles.dart";
 export "src/widgets/other_computers_card.dart";
 export "src/widgets/remote_failure_view.dart";

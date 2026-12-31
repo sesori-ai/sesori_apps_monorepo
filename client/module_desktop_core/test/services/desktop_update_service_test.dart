@@ -465,6 +465,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
       final List<String> seen = _recordProgress(updates: updates);
+      await updates.start();
 
       expect(await updates.check(), DesktopUpdateCheckOutcome.finished);
       await pumpEventQueue();
@@ -478,6 +479,7 @@ void main() {
       addTearDown(updates.dispose);
 
       when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenThrow(const SocketException("offline"));
+      await updates.start();
       expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
 
       when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);

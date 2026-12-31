@@ -296,7 +296,7 @@ class const _HarnessOverviewRow({
               height: 44,
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: InstallProgressRing(
+                child: PregoProgressRing(
                   fraction: _downloadFraction(progress: progress),
                   semanticsLabel: _installPhase(context: context, progress: progress),
                 ),

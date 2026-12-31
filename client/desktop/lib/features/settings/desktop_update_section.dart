@@ -224,7 +224,7 @@ class const _ProgressTrailing({super.key, required final DesktopUpdateProgress p
     return Padding(
       // Keeps the ring's stroke inside the row's edge.
       padding: EdgeInsets.all(fraction == null ? 0 : 5),
-      child: InstallProgressRing(
+      child: PregoProgressRing(
         fraction: fraction,
         semanticsLabel: _progressStatus(loc: context.loc, progress: progress),
       ),
