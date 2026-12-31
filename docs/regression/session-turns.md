@@ -444,7 +444,8 @@ defaults and queued client sends coherent.
   stall; a streaming thought shows at once, pinned to its tail. Only active reasoning and provider retry
   statuses shimmer; reduced motion leaves their labels visible without animation.
   Retry history is neutral rather than success-coloured. Active retries keep the
-  complete backend error below a “Retrying” status; terminal errors remain red,
+  complete backend error below a “Retrying” status, unless the newest message
+  shows the retry itself, as on OpenCode; terminal errors remain red,
   leading-aligned and untruncated. Both themes and narrow panes with enlarged text
   must retain readable content and an accessible reasoning disclosure.
 - Claude user prompts appear in the live transcript from the CLI's replayed

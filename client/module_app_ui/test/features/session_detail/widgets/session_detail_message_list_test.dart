@@ -6633,6 +6633,32 @@ void main() {
     expect(_messageKey("user-2"), findsOneWidget);
   });
 
+  testWidgets("a retry the newest message already shows gets no second row", (tester) async {
+    const retry = MessagePart.retry(
+      id: "retry",
+      sessionID: "session-1",
+      messageID: "answer",
+      attempt: 5,
+      retryError: "Unable to connect",
+    );
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: [
+          ..._userMessages(count: 1),
+          _message(messageId: "answer", role: "assistant", text: "").copyWith(parts: [retry]),
+        ],
+        initialStreamingText: const {},
+        initialRetryErrorMessage: "Unable to connect",
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(RetryPartWidget), findsOneWidget);
+    expect(find.byType(RetryErrorMessageCard), findsNothing);
+  });
+
   group("a pinch", () {
     final shortTurns = _turns(count: 20, promptLines: 1, answers: 1, paragraphs: 12);
     Offset center(WidgetTester tester) => tester.getCenter(find.byKey(_listViewKey));

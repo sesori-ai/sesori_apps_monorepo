@@ -1803,7 +1803,9 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         createdAtMs: null,
         child: TranscriptPresenceColumn(
           children: [
-            if (retryErrorMessage != null)
+            // OpenCode also puts the retry in the message itself, with its number.
+            if (retryErrorMessage != null &&
+                !(messages.lastOrNull?.parts.any((part) => part is MessagePartRetry) ?? false))
               RetryErrorMessageCard(key: const ValueKey("session-detail-retry-error"), message: retryErrorMessage),
           ],
         ),
