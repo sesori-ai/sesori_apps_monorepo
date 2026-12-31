@@ -111,8 +111,8 @@ opens it in the system's default app; otherwise it shows a read-only preview.
     until the page has loaded, and switching back to it shows the page where
     it was. Its scripts and in-page anchors work, but the page never
     navigates away: a tapped link the chat would open (web without
-    credentials, or `mailto`) opens outside the app, a script's navigation
-    opens nothing, frames load their own content, any other navigation is
+    credentials, or `mailto`) opens outside the app, any other tapped link
+    answers "This link can't be opened", a script's navigation opens nothing, frames load their own content, any other navigation is
     blocked, and a page that starts loading anyway, such as a submitted form
     on Android, is replaced with the file again, with its scripts off when no
     tap started it. Relative assets beside the file do not load. The page
@@ -188,7 +188,7 @@ opens it in the system's default app; otherwise it shows a read-only preview.
   while it loads, stops above the home indicator with an app-coloured strip
   below it, keeps its last line under the indicator when scrolled to its end,
   shows the added style rule in its source or copy, jumps back to its top when
-  its source is shown and hidden again, a tapped web or `mailto` link in it does nothing, or its script
+  its source is shown and hidden again, a tapped link in it does nothing, or its script
   opens something outside the app without a tap.
 - A remote bridge's path is opened on this computer instead of previewed.
 - The Sesori note shows in a transcript, or a new or resumed Claude Code or Codex

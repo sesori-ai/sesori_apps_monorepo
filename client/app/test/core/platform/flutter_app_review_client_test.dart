@@ -29,7 +29,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     when(() => launcher.launch(any())).thenAnswer((_) async => true);
 
-    await client.openStoreReviewPage();
+    expect(await client.openStoreReviewPage(), isTrue);
 
     verify(() => launcher.launch(_appStore)).called(1);
     verifyNoMoreInteractions(launcher);
@@ -39,7 +39,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     when(() => launcher.launch(any())).thenAnswer((_) async => true);
 
-    await client.openStoreReviewPage();
+    expect(await client.openStoreReviewPage(), isTrue);
 
     verify(() => launcher.launch(_playApp)).called(1);
     verifyNoMoreInteractions(launcher);
@@ -114,9 +114,16 @@ void main() {
       });
       when(() => launcher.launch(_playWeb)).thenAnswer((_) async => true);
 
-      await client.openStoreReviewPage();
+      expect(await client.openStoreReviewPage(), isTrue);
 
       verifyInOrder([() => launcher.launch(_playApp), () => launcher.launch(_playWeb)]);
     }
+  });
+
+  test("says when no store page opened", () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    when(() => launcher.launch(any())).thenAnswer((_) async => false);
+
+    expect(await client.openStoreReviewPage(), isFalse);
   });
 }

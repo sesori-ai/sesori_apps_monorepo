@@ -76,7 +76,7 @@ void main() {
       expect(logs.join("\n"), isNot(contains("private-")));
       if (throws) {
         expect(logs.join("\n"), contains("OS code 42"));
-        expect(logs.join("\n"), contains("external_link.dart"));
+        expect(logs.join("\n"), contains("external_link_opener.dart"));
       }
       verify(() => launcher.launch(uri, mode: UrlLaunchMode.externalApp)).called(1);
     });

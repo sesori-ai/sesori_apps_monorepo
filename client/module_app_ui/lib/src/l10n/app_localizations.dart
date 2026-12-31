@@ -9970,6 +9970,12 @@ abstract class AppLocalizations {
   /// **'Your To-dos are loading. Try again in a moment.'**
   String get sesoriTodoReloading;
 
+  /// Alert after tapping a web, mail or store link that the device failed to open, for example without a browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get externalLinkOpenFailed;
+
   /// Alert after tapping a link whose address the app doesn't open, such as a local file or an unknown scheme.
   ///
   /// In en, this message translates to:

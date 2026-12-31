@@ -16,7 +16,7 @@ class _FakeAppReviewClient({@override required final bool allowsQuestionBeforeRe
   Future<void> requestReview() async => reviewRequests++;
 
   @override
-  Future<void> openStoreReviewPage() async {}
+  Future<bool> openStoreReviewPage() async => true;
 }
 
 class _MockFeedbackRepository() extends Mock implements FeedbackRepository;

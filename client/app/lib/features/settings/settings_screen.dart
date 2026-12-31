@@ -120,7 +120,7 @@ Future<void> _openRateSesori({required BuildContext context}) async {
   );
   switch (outcome) {
     case FeedbackSheetOutcomeLoveLeaveReview():
-      await cubit.requestStoreReview();
+      if (!await cubit.requestStoreReview()) showLinkOpenFailed(navigatorKey: appRootNavigatorKey);
     case FeedbackSheetOutcomeLoveNotNow() || FeedbackSheetOutcomeCouldBeBetter() || FeedbackSheetOutcomeDismissed():
       break;
   }

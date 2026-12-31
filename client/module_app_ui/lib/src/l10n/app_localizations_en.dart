@@ -5936,6 +5936,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoReloading => 'Your To-dos are loading. Try again in a moment.';
 
   @override
+  String get externalLinkOpenFailed => 'Could not open the link';
+
+  @override
   String get sesoriLinkCantOpen => 'This link can\'t be opened';
 
   @override

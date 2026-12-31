@@ -14,6 +14,7 @@ class const _UriLeakingException({required final Uri uri}) implements Exception 
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late _MockUrlLauncher launcher;
   final originalLevel = logLevel;
 
@@ -57,7 +58,7 @@ void main() {
       if (throws) {
         expect(logs.join("\n"), contains("_UriLeakingException"));
         expect(logs.join("\n"), contains("Could not launch"));
-        expect(logs.join("\n"), contains("external_link.dart"));
+        expect(logs.join("\n"), contains("external_link_opener.dart"));
       }
       verify(() => launcher.launch(uri, mode: UrlLaunchMode.externalApp)).called(1);
     });
