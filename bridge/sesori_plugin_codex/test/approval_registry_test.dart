@@ -4,6 +4,7 @@ import "dart:async";
 
 import "package:codex_plugin/codex_plugin.dart";
 import "package:codex_plugin/src/api/models/codex_pending_input.dart";
+import "package:codex_plugin/src/api/parsers/codex_file_change_parser.dart";
 import "package:codex_plugin/src/api/parsers/codex_question_parser.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_question_mapper.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -155,6 +156,81 @@ void main() {
       },
     );
 
+    group("a file change", () {
+      void follow({required String method, required List<Map<String, Object?>> changes}) {
+        final change = const CodexFileChangeParser().parse(
+          notification: CodexServerNotification(
+            method: method,
+            params: {
+              "threadId": "t-2",
+              "turnId": "turn-1",
+              "item": {"id": "i-2", "type": "fileChange", "status": "inProgress", "changes": changes},
+            },
+          ),
+        );
+        if (change == null) fail("the change did not parse");
+        registry.followFileChange(change: change);
+      }
+
+      Future<String> ask({required String? reason}) async {
+        requests.add(
+          CodexServerRequest(
+            id: 44,
+            method: "item/fileChange/requestApproval",
+            params: {"threadId": "t-2", "turnId": "turn-1", "itemId": "i-2", "startedAtMs": 0, "reason": reason},
+          ),
+        );
+        await pump();
+        return (emitted.last as BridgeSsePermissionAsked).description;
+      }
+
+      const changes = [
+        {
+          "path": "/work/a_b_.md",
+          "kind": {"type": "add"},
+          "diff": "a",
+        },
+        {
+          "path": "/work/old.md",
+          "kind": {"type": "update", "move_path": "/work/new.md"},
+          "diff": "",
+        },
+        {
+          "path": "/work/c.md",
+          "kind": {"type": "update", "move_path": null},
+          "diff": "c",
+        },
+        {
+          "path": "/work/d\n.md",
+          "kind": {"type": "delete"},
+          "diff": "",
+        },
+      ];
+
+      test("names every file, then the reason", () async {
+        follow(method: "item/started", changes: changes);
+        const files = "    /work/a_b_.md\n    /work/old.md → /work/new.md\n    /work/c.md\n    /work/d⟨U+000A⟩.md";
+        expect(await ask(reason: null), files);
+        expect(await ask(reason: "write docs"), "$files\n\nwrite docs");
+      });
+
+      test("says so when Codex named no file, or not all, or the change ended", () async {
+        const unknown = "Codex didn't say which files it wants to change";
+        expect(await ask(reason: null), unknown);
+        follow(
+          method: "item/started",
+          changes: [
+            ...changes,
+            {"diff": "x"},
+          ],
+        );
+        expect(await ask(reason: null), unknown);
+        follow(method: "item/started", changes: changes);
+        follow(method: "item/completed", changes: changes);
+        expect(await ask(reason: null), unknown);
+      });
+    });
+
     test(
       "item/fileChange/requestApproval surfaces as PermissionAsked(tool=patch)",
       () async {
@@ -175,7 +251,7 @@ void main() {
         final event = emitted.single as BridgeSsePermissionAsked;
         expect(event.tool, equals("patch"));
         expect(event.sessionID, equals("t-2"));
-        expect(event.description, equals("    write foo.dart"));
+        expect(event.description, equals("Codex didn't say which files it wants to change\n\nwrite foo\\.dart"));
       },
     );
 

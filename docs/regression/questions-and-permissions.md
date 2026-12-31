@@ -72,7 +72,10 @@ reaches the backend so the turn continues.
   sent, then Codex's reason; the needs-you card and push lead with the command's
   first line. The push body is plain text, without code-block indentation,
   fences or code-span backticks. Failure signal: a Codex approval showing only
-  `exec` and a reason. Long details normally scroll above visible actions. When the viewport is
+  `exec` and a reason. A Codex file change approval lists every file it touches, one
+  per line and a move as `old → new`, then Codex's reason; when Codex named no
+  files it says "Codex didn't say which files it wants to change". Failure signal:
+  an internal method name on the card. Long details normally scroll above visible actions. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.
   Keyboard and safe-area insets keep the floating surface clear of system UI.

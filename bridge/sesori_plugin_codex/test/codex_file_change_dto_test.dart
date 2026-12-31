@@ -9,15 +9,21 @@ void main() {
       "status": "completed",
       "changes": [
         {"path": "lib/a.dart", "kind": "update", "diff": "@@ -1 +1 @@"},
+        {
+          "path": "a",
+          "kind": {"type": "update", "move_path": "b"},
+          "diff": "",
+        },
         {"path": 7, "diff": false},
         "not an object",
       ],
     });
 
     expect(item.changes, const [
-      CodexFileChangeEntryDto(path: "lib/a.dart", diff: "@@ -1 +1 @@"),
-      CodexFileChangeEntryDto(path: null, diff: null),
-      CodexFileChangeEntryDto(path: null, diff: null),
+      CodexFileChangeEntryDto(path: "lib/a.dart", diff: "@@ -1 +1 @@", movePath: null),
+      CodexFileChangeEntryDto(path: "a", diff: "", movePath: "b"),
+      CodexFileChangeEntryDto(path: null, diff: null, movePath: null),
+      CodexFileChangeEntryDto(path: null, diff: null, movePath: null),
     ]);
   });
 }

@@ -603,6 +603,10 @@ class CodexPlugin._({
   }
 
   void _enqueueNotification(CodexServerNotification notification) {
+    // Not queued: the approval request that names this change is not either.
+    if (_fileChangeParser.parse(notification: notification) case final change?) {
+      _approvalRegistry?.followFileChange(change: change);
+    }
     // Serialize notification side effects so a terminal rollout drain cannot
     // let session.idle overtake its final tool update.
     _notificationWork = _notificationWork.then((_) => _handleNotification(notification: notification)).catchError((

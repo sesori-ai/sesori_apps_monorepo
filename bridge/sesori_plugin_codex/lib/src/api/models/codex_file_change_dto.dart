@@ -54,18 +54,25 @@ sealed class CodexFileChangeItemDto with _$CodexFileChangeItemDto {
   factory fromJson(Map<String, dynamic> json) => _$CodexFileChangeItemDtoFromJson(json);
 }
 
-/// One `{path, kind, diff}` entry of a `fileChange` item.
+/// One `{path, kind, diff}` entry of a `fileChange` item. [movePath] is where
+/// an update moves the file, when it does.
 @Freezed(fromJson: true, toJson: false)
 sealed class CodexFileChangeEntryDto with _$CodexFileChangeEntryDto {
   const factory({
     @JsonKey(fromJson: _stringOrNull) required String? path,
     @JsonKey(fromJson: _stringOrNull) required String? diff,
+    @JsonKey(name: "kind", fromJson: _movePathFromKind) required String? movePath,
   }) = _CodexFileChangeEntryDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexFileChangeEntryDtoFromJson(json);
 }
 
 String? _stringOrNull(Object? value) => value is String ? value : null;
+
+String? _movePathFromKind(Object? kind) => switch (kind) {
+  {"move_path": final String path} => path,
+  _ => null,
+};
 
 /// An entry that is not an object still counts as a change, with neither a
 /// path nor a diff.
@@ -76,6 +83,6 @@ List<CodexFileChangeEntryDto> _fileChangeEntriesFromJson(Object? value) {
       if (entry case final Map<String, dynamic> json)
         CodexFileChangeEntryDto.fromJson(json)
       else
-        const CodexFileChangeEntryDto(path: null, diff: null),
+        const CodexFileChangeEntryDto(path: null, diff: null, movePath: null),
   ];
 }

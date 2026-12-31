@@ -322,22 +322,44 @@ void main() {
       );
       await firstSummary.future.timeout(const Duration(seconds: 2));
       expect(plugin.getActiveSessionsSummary(), isNotEmpty);
+      // Sent back to back, as Codex does: the request names no file itself.
+      socket.add(
+        jsonEncode({
+          "jsonrpc": "2.0",
+          "method": "item/started",
+          "params": {
+            "threadId": "t-running",
+            "turnId": "turn-1",
+            "item": {
+              "id": "item-1",
+              "type": "fileChange",
+              "status": "inProgress",
+              "changes": [
+                {
+                  "path": "/repo/a.md",
+                  "kind": {"type": "add"},
+                  "diff": "a",
+                },
+              ],
+            },
+          },
+        }),
+      );
       socket.add(
         jsonEncode({
           "jsonrpc": "2.0",
           "id": 99,
-          "method": "item/commandExecution/requestApproval",
+          "method": "item/fileChange/requestApproval",
           "params": {
             "threadId": "t-running",
             "turnId": "turn-1",
             "itemId": "item-1",
-            "command": "ls",
           },
         }),
       );
       await approvalSummary.future.timeout(const Duration(seconds: 2));
       final pending = await plugin.getPendingPermissions(sessionId: "t-running");
-      expect(pending, hasLength(1));
+      expect(pending.single.description, "    /repo/a.md");
 
       final completed = plugin.events
           .where((event) => event is BridgeSseSessionIdle)
