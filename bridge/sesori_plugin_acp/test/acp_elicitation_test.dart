@@ -535,6 +535,67 @@ void main() {
       expect(registry.pendingForSession(sessionId: "session-1"), isEmpty);
     });
 
+    for (final MapEntry(key: name, value: declared) in <String, Map<String, dynamic>>{
+      "write-only text": {"type": "string", "writeOnly": true},
+      "write-only number": {"type": "integer", "writeOnly": true},
+      "a password format": {"type": "string", "format": "password"},
+      "an unknown format": {"type": "string", "format": "private-format"},
+    }.entries) {
+      test("declines a form with $name beside a plain field, without exposing content", () async {
+        final request = form(
+          properties: {
+            "plain": {"type": "string"},
+            "private-key": {...declared, "title": "private-title"},
+          },
+        );
+        expect(
+          const AcpElicitationMapper(customAnswerKeyFor: null).parse(params: request.params),
+          isA<AcpUnsupportedElicitationForm>().having(
+            (form) => form.reason,
+            "reason",
+            "secret field or unsupported text format",
+          ),
+        );
+        requests.add(request);
+        await pump();
+
+        expect(responses.single.$2, const {"action": "decline"});
+        expect(emitted, isEmpty);
+        expect(registry.pendingForSession(sessionId: "session-1"), isEmpty);
+      });
+    }
+
+    test("declines a secret text field that is paired with a choice", () {
+      final request = form(
+        properties: {
+          "choice": {
+            "type": "string",
+            "enum": ["A", "B"],
+          },
+          "other": {"type": "string", "writeOnly": true},
+        },
+      );
+      expect(
+        AcpElicitationMapper(
+          customAnswerKeyFor: ({required choiceKey, required propertyKeys}) => "other",
+        ).parse(params: request.params),
+        isA<AcpUnsupportedElicitationForm>(),
+      );
+    });
+
+    test("asks for text in each format ACP defines", () {
+      final request = form(
+        properties: {
+          for (final format in [null, "email", "uri", "date", "date-time"])
+            "$format": {"type": "string", "format": format, "writeOnly": false},
+        },
+      );
+      expect(
+        const AcpElicitationMapper(customAnswerKeyFor: null).parse(params: request.params),
+        isA<AcpSupportedElicitationForm>().having((form) => form.questions, "questions", hasLength(5)),
+      );
+    });
+
     test("cancels a form that has no resolvable session", () async {
       requests.add(
         form(

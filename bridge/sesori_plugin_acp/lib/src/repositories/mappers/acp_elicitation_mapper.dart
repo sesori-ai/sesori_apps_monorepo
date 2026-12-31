@@ -161,6 +161,13 @@ class const AcpElicitationMapper({required final AcpCustomAnswerKeyResolver? cus
 
     final requestMessage = _bounded(_string(params["message"]) ?? "Input requested");
     final schemaTitle = _bounded(_string(schema["title"]) ?? requestMessage);
+    // Before pairing, which folds a text property into its choice.
+    for (final value in properties.values) {
+      final property = _map(value);
+      if (property != null && !_isReadable(property)) {
+        return const AcpUnsupportedElicitationForm(reason: "secret field or unsupported text format");
+      }
+    }
     final customKeys = _customAnswerKeys(properties: properties);
     final pairedKeys = {
       for (final MapEntry(key: choiceKey, value: customKey) in customKeys.entries)
@@ -218,6 +225,17 @@ class const AcpElicitationMapper({required final AcpCustomAnswerKeyResolver? cus
     }
     return pairs;
   }
+
+  /// Whether an answer may show as plain text: the property isn't declared
+  /// write-only, and its text has no format or one that ACP defines.
+  static bool _isReadable(Map<String, dynamic> property) => switch ((property["writeOnly"], property["type"])) {
+    (null || false, "string") => switch (property["format"]) {
+      null || "email" || "uri" || "date" || "date-time" => true,
+      _ => false,
+    },
+    (null || false, _) => true,
+    _ => false,
+  };
 
   static bool _isChoice(Map<String, dynamic> property) => switch (property["type"]) {
     "string" => property.containsKey("enum") || property.containsKey("oneOf"),

@@ -100,6 +100,9 @@ reaches the backend so the turn continues.
   labels encode back to an array of those values. Duplicate titles remain distinguishable. Unsupported array shapes,
   including unconstrained, nested, and non-string choices, are declined without
   exposing labels or defaults in diagnostics.
+- An ACP form with a field declared `writeOnly`, or with a text `format` other
+  than `email`, `uri`, `date` and `date-time`, is declined as a whole, so a
+  secret field never shows as a readable one.
 - An ACP `number` or `integer` property becomes a custom-text question whose
   text shows its `minimum`/`maximum` bounds and whose numeric `default` is the
   suggested text. The trimmed answer encodes as a finite JSON number; text that
