@@ -20,8 +20,8 @@ class PushDispatcher({
   /// Whether it was logged that the auth server can't take pushes back yet.
   bool _loggedMissingDismiss = false;
 
-  void dispatchImmediateIfApplicable({required SesoriSseEvent event}) {
-    _sendImmediateNotificationIfApplicable(event);
+  void dispatchImmediateIfApplicable({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
+    _sendImmediateNotificationIfApplicable(event: event, permissionAsker: permissionAsker);
   }
 
   /// A scheduled task run that could not start. It names no session, so it
@@ -154,8 +154,11 @@ class PushDispatcher({
     }
   }
 
-  void _sendImmediateNotificationIfApplicable(SesoriSseEvent event) {
-    final notificationData = _contentBuilder.extractNotificationData(event: event);
+  void _sendImmediateNotificationIfApplicable({
+    required SesoriSseEvent event,
+    required PushPermissionAsker? permissionAsker,
+  }) {
+    final notificationData = _contentBuilder.extractNotificationData(event: event, permissionAsker: permissionAsker);
     if (notificationData == null) {
       return;
     }

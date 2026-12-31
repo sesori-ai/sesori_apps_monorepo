@@ -22,11 +22,11 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: questionEvent)?.category,
+        contentBuilder.extractNotificationData(event: questionEvent, permissionAsker: null)?.category,
         NotificationCategory.aiInteraction,
       );
       expect(
-        contentBuilder.extractNotificationData(event: permissionEvent)?.category,
+        contentBuilder.extractNotificationData(event: permissionEvent, permissionAsker: null)?.category,
         NotificationCategory.aiInteraction,
       );
     });
@@ -34,11 +34,17 @@ void main() {
     test("maps installation.update-available to system_update", () {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "1.2.3");
 
-      expect(contentBuilder.extractNotificationData(event: event)?.category, NotificationCategory.systemUpdate);
+      expect(
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.category,
+        NotificationCategory.systemUpdate,
+      );
     });
 
     test("returns null for unsupported events", () {
-      expect(contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat()), isNull);
+      expect(
+        contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat(), permissionAsker: null),
+        isNull,
+      );
     });
   });
 
@@ -51,7 +57,9 @@ void main() {
         questions: [QuestionInfo(question: "Ship it?", header: "Prompt")],
       );
 
-      final data = contentBuilder.extractNotificationData(event: event) ?? fail("expected notification data");
+      final data =
+          contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
+          fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -80,7 +88,9 @@ void main() {
     test("omits session data for non-session events", () {
       const event = SesoriSseEvent.installationUpdateAvailable(version: "2.0.0");
 
-      final data = contentBuilder.extractNotificationData(event: event) ?? fail("expected notification data");
+      final data =
+          contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
+          fail("expected notification data");
       final sessionId = data.session?.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
@@ -231,7 +241,7 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event)?.session,
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.session,
         equals((displaySessionId: "root", ownerSessionId: "child")),
       );
     });
@@ -246,39 +256,9 @@ void main() {
       );
 
       expect(
-        contentBuilder.extractNotificationData(event: event)?.session,
+        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.session,
         equals((displaySessionId: "child", ownerSessionId: "child")),
       );
     });
-  });
-  test("sends a Markdown permission description as plain text", () {
-    const event = SesoriSseEvent.permissionAsked(
-      requestID: "r-1",
-      sessionID: "s-1",
-      displaySessionId: null,
-      tool: "exec",
-      description: "    git commit -m `date`\n    git push\n\nWorking directory: `` /tmp/a`b ``\n\nNeeds network",
-    );
-
-    expect(
-      contentBuilder.extractNotificationData(event: event)?.body,
-      "git commit -m `date`\ngit push\nWorking directory: /tmp/a`b\nNeeds network",
-    );
-  });
-
-  test("keeps every line of a command as it is", () {
-    String? body({required String description}) => contentBuilder
-        .extractNotificationData(
-          event: SesoriSseEvent.permissionAsked(
-            requestID: "r-1",
-            sessionID: "s-1",
-            displaySessionId: null,
-            tool: "exec",
-            description: description,
-          ),
-        )
-        ?.body;
-
-    expect(body(description: "    echo *a* `b`\n    ```\n    [x](y)"), "echo *a* `b`\n```\n[x](y)");
   });
 }

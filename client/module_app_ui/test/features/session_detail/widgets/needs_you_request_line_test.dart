@@ -20,4 +20,14 @@ void main() {
     expect(needsYouRequestLine(text: "    rm *_a_* `b` ~~c~~ [x](y) <b>"), "rm *_a_* `b` ~~c~~ [x](y) <b>");
     expect(needsYouRequestLine(text: "    # one\n    two"), "# one …");
   });
+
+  test("a needs-you card previews the command, not the sentence above it or the description below", () {
+    const command = "cd ~/shop-app && rm -rf ./uploads/*_backup_* && psql -c 'DELETE FROM orders' && echo `date`";
+    const description = "Claude's description: List files in the current directory";
+    expect(needsYouRequestLine(text: "    $command\n\n$description"), "$command …");
+    expect(
+      needsYouRequestLine(text: "Runs outside Claude's sandbox.\n\n    $command\n\n$description"),
+      "$command …",
+    );
+  });
 }

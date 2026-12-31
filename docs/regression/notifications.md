@@ -7,8 +7,7 @@ a question, requested permission, or that a bridge update exists. A finished tur
 per-category preferences, renders foreground messages, and opens the right session on tap. Desktop never registers for
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
-external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
-description, a To-do title, a scheduled task's name, a question page's or To-do's title, or a `notify_user`
+external. Every mobile push's title and body travel in plaintext (for example a question's text, a To-do title, a scheduled task's name, a question page's or To-do's title, or a `notify_user`
 notification's title, body and sender name) outside the end-to-end encrypted channel. The bridge sends every push to
 Sesori's push service (the auth server) whatever the user's settings or devices; the server forwards each push that
 passes its per-device filters to Apple or Google, even if it never reaches the phone (for example a stale token). The
@@ -28,6 +27,10 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   server, and client.
 - Sesori's agents push no question or permission notification; questions and permissions in Sesori's own session
   still push.
+- A permission push names only who asks and the kind of step, for every tool: "Claude Code wants to run a command. Open
+  Sesori to see it.", "… wants to change a file …" or, when the kind isn't certain, "… wants to use a tool …". A request
+  through Sesori's own tools names the agent and, unless it runs a command, says "… needs your approval …". Failure
+  signal: a command, path, file name, description, server name or the harness's tool name in the push.
 - A send failure is logged well enough to separate auth from transport failure and never fails the session flow that
   produced it.
 - Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes. A failing step is
@@ -211,9 +214,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   failure on a later eligible attention request. A failed title lookup or native notification operation is logged and
   cannot fail session work or desktop startup.
 - Mobile payloads carry category, event type, session, project, computer (bridge id) and, for an agent notification,
-  agent identity, and user-visible event content (for an agent notification, its title, body and sender name). Question and
-  permission bodies use backend text; update bodies may include the version. The bridge shortens every push title to
-  200 and body to 500 characters with "...", the auth server's limits, so a long question or permission still sends.
+  agent identity, and user-visible event content (for an agent notification, its title, body and sender name). Question
+  bodies use backend text, permission bodies never do; update bodies may include the version. The bridge shortens every push title to
+  200 and body to 500 characters with "...", the auth server's limits, so a long question still sends.
 
 ## Regression Levels
 

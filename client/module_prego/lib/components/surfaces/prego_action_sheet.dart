@@ -119,7 +119,7 @@ class const _DecisionFlow({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (scrollAll) content else Flexible(child: PregoSingleChildScrollView(controller: null, child: content)),
+              if (scrollAll) content else Flexible(child: _ScrollWithMoreHint(child: content)),
               SizedBox(height: prego.spacing.xl),
               actions,
             ],
@@ -127,6 +127,72 @@ class const _DecisionFlow({
         );
         return scrollAll ? PregoSingleChildScrollView(controller: null, child: body) : body;
       },
+    );
+  }
+}
+
+/// Scrolls [child] with its scrollbar always in sight and, while more follows
+/// below, a fade at the lower edge, so a cut-off request never looks complete.
+class const _ScrollWithMoreHint({required final Widget child}) extends StatefulWidget {
+  @override
+  State<_ScrollWithMoreHint> createState() => _ScrollWithMoreHintState();
+}
+
+class _ScrollWithMoreHintState() extends State<_ScrollWithMoreHint> {
+  final ScrollController _controller = ScrollController();
+  bool _moreBelow = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _update({required ScrollMetrics metrics}) {
+    final moreBelow = metrics.extentAfter > 0;
+    if (moreBelow != _moreBelow) setState(() => _moreBelow = moreBelow);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.prego.colors.bgSurface2;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) => notification.depth == 0 && _update(metrics: notification.metrics),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) => notification.depth == 0 && _update(metrics: notification.metrics),
+        child: Stack(
+          children: [
+            Scrollbar(
+              controller: _controller,
+              thumbVisibility: true,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: PregoSingleChildScrollView(controller: _controller, child: widget.child),
+              ),
+            ),
+            if (_moreBelow)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: context.prego.spacing.x4l,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const Key("action-sheet-more-below"),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [color.withValues(alpha: 0), color],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

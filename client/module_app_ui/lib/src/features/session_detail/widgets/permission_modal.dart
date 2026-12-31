@@ -106,13 +106,17 @@ class const PermissionModal({
       ),
       tooltip: context.loc.sessionDetailCopy,
     );
-    final paragraphStyle = prego.textTheme.code.copyWith(color: prego.colors.textPrimary);
+    // Only what runs is code, and harnesses send it as a code block.
+    final paragraphStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary);
     final description = MarkdownBody(
       data: permission.description,
       selectable: true,
       onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
       builders: {
-        "pre": _WrappingCodeBlockBuilder(padding: prego.spacing.md),
+        "pre": _WrappingCodeBlockBuilder(
+          padding: prego.spacing.md,
+          style: prego.textTheme.code.copyWith(color: prego.colors.textPrimary),
+        ),
         PermissionFieldChangeBuilder.tag: PermissionFieldChangeBuilder(),
       },
       blockSyntaxes: [PermissionFieldChangeSyntax()],
@@ -230,7 +234,8 @@ class const PermissionModal({
 /// Renders a code block (such as the command being approved) wrapped instead
 /// of side-scrolling, so no part of what the user approves sits off-screen. A
 /// long block grows the sheet's own scrollable detail area.
-class _WrappingCodeBlockBuilder({required final double padding}) extends MarkdownElementBuilder {
+class _WrappingCodeBlockBuilder({required final double padding, required final TextStyle style})
+    extends MarkdownElementBuilder {
   @override
   Widget? visitElementAfterWithContext(
     BuildContext context,
@@ -248,14 +253,14 @@ class _WrappingCodeBlockBuilder({required final double padding}) extends Markdow
         diff: code,
         changedWords: _changedWords(metadata: element.attributes["data-metadata"]),
         padding: padding,
-        style: preferredStyle,
+        style: style,
       );
     }
     return SizedBox(
       width: double.infinity,
       child: Padding(
         padding: EdgeInsets.all(padding),
-        child: SelectableText(code, style: preferredStyle),
+        child: SelectableText(code, style: style),
       ),
     );
   }

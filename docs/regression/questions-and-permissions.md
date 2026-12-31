@@ -51,6 +51,16 @@ reaches the backend so the turn continues.
 - Codex requests containing a secret-input question fail explicitly before any
   card is presented. Masked secret entry is not yet supported; these requests
   must never appear as ordinary plain-text input.
+- A Claude Code approval shows what will really run, from the tool's own input:
+  a command whole and first, then "Claude's description: …" in ordinary text; a
+  file's path, for an edit with the old and new lines; for an MCP or any other
+  tool its name and every input value whole, and only the name of a field
+  that is called a secret, such as `password`. Without a
+  readable input it says "Claude didn't say what it wants to run". A command
+  Claude runs without its sandbox has "Runs outside Claude's sandbox." above it,
+  and the needs-you card still starts with the command. A sub-agent's
+  approval does the same. Failure signal: a Claude approval showing only a
+  description, or a command ending in "…".
 - Allow once, allow always, and reject each reach the backend with the meaning
   the user chose. Once is never escalated to a broader grant.
 - A DeepSeek approval names the command it is about, or the file of an edit, on
@@ -74,10 +84,11 @@ reaches the backend so the turn continues.
   signal: `*`, `_` or a backtick missing from a command. The needs-you card shows
   the first line and ends in "…" when more follows. A Codex command approval shows the
   exact command verbatim in such a block, then its working directory when
-  sent, then Codex's reason; the needs-you card and push lead with the command's
-  first line. The push body is plain text, without code-block indentation,
-  fences or code-span backticks. Failure signal: a Codex approval showing only
-  `exec` and a reason. Long details normally scroll above visible actions. When the viewport is
+  sent, then Codex's reason; the needs-you card leads with the command's
+  first line. The push of any approval names only who asks and the kind of step
+  (see `notifications.md`). Failure signal: a Codex approval showing only
+  `exec` and a reason. Long details normally scroll above visible actions,
+  with a scrollbar and, while more follows, a fade at the lower edge. When the viewport is
   cramped relative to the text scale, the whole sheet scrolls so every decision
   remains reachable; enlarged text can cause this breakpoint to be crossed.
   Keyboard and safe-area insets keep the floating surface clear of system UI.
