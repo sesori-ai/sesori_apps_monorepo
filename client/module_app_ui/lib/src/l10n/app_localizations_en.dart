@@ -6364,9 +6364,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSetupDecline => 'Decline';
 
   @override
-  String get sesoriSetupCancelFirst => 'Cancel the try first.';
-
-  @override
   String sesoriSetupKeyNeeded(String server) {
     return '$server asks for a key, but this request is for a server without one. Nothing was added. Decline it and tell Sesori that a key is needed.';
   }

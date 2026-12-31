@@ -251,10 +251,30 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           Padding(
             key: _cancel,
             padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-            child: AddedMcpServerTryingBanner(
-              isTrying: isTrying,
-              cancelKey: const Key("add-mcp-server-cancel"),
-              onCancel: context.read<AddMcpServerCubit>().cancel,
+            child: AnimatedBanner(
+              banner: isTrying
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(top: PregoSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: PregoSpacing.lg,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(loc.settingsMcpServersTrying, textAlign: TextAlign.center, style: note),
+                          ),
+                          PregoButtonsSolid(
+                            key: const Key("add-mcp-server-cancel"),
+                            label: loc.settingsMcpServersCancel,
+                            hierarchy: PregoButtonsSolidHierarchy.secondary,
+                            size: PregoButtonsSolidSize.lg,
+                            fullWidth: true,
+                            onPressed: context.read<AddMcpServerCubit>().cancel,
+                          ),
+                        ],
+                      ),
+                    )
+                  : null,
             ),
           ),
         ],

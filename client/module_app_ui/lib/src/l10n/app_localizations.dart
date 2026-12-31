@@ -10534,12 +10534,6 @@ abstract class AppLocalizations {
   /// **'Decline'**
   String get sesoriSetupDecline;
 
-  /// Alert on a tap on Decline while the computer tries the server.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel the try first.'**
-  String get sesoriSetupCancelFirst;
-
   /// Shown when a server requested without a key wants one.
   ///
   /// In en, this message translates to:

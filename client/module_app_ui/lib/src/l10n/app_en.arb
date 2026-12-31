@@ -4144,8 +4144,6 @@
   "@sesoriSetupAllowChange": {"description": "Button that has the computer try the new address and change the server to it."},
   "sesoriSetupDecline": "Decline",
   "@sesoriSetupDecline": {"description": "Button that turns the request down."},
-  "sesoriSetupCancelFirst": "Cancel the try first.",
-  "@sesoriSetupCancelFirst": {"description": "Alert on a tap on Decline while the computer tries the server."},
   "sesoriSetupKeyNeeded": "{server} asks for a key, but this request is for a server without one. Nothing was added. Decline it and tell Sesori that a key is needed.",
   "@sesoriSetupKeyNeeded": {"description": "Shown when a server requested without a key wants one.", "placeholders": {"server": {"type": "String"}}},
   "sesoriSetupKeyNeededChange": "{server} asks for a key, but this request is for a server without one. Nothing was changed. Decline it and tell Sesori that a key is needed.",

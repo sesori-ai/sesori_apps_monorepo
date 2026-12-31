@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -342,23 +343,80 @@ void main() {
     expect(sheet, findsOneWidget);
   });
 
-  testWidgets("while the computer tries, Cancel stops it and Decline says to cancel first", (tester) async {
-    final running = Completer<McpServerSetupOutcome>();
+  for (final needsKey in [true, false]) {
+    testWidgets("while the computer tries, Cancel takes Decline's place and nothing moves, "
+        "${needsKey ? "with" : "without"} a key", (tester) async {
+      Future<void> frames() async {
+        // The button spins, so nothing ever settles.
+        for (var frame = 0; frame < 30; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      final trying = find.text("Trying the server. This can take up to a minute.");
+      double opacityOf(Finder text) =>
+          tester.widget<AnimatedOpacity>(find.ancestor(of: text, matching: find.byType(AnimatedOpacity)).first).opacity;
+
+      await open(
+        tester,
+        todo: _setup(
+          connection: _web(address: "https://a.example/mcp", needsKey: needsKey),
+        ),
+      );
+      // A failure from before keeps its room too.
+      onAllow(() async => const McpServerSetupTryFailed(problem: AddedMcpServerProblem.keyRefused));
+      if (needsKey) await tester.enterText(keyField, _key);
+      await tap(tester, allowButton);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(declineButton);
+      await tester.pumpAndSettle();
+      final places = [
+        for (final part in [sheet, noteField, allowButton, declineButton]) tester.getRect(part),
+      ];
+      expect(opacityOf(trying), 0);
+
+      final running = Completer<McpServerSetupOutcome>();
+      onAllow(() => running.future);
+      await tester.tap(allowButton);
+      await frames();
+      expect(declineButton, findsNothing);
+      expect(
+        [
+          for (final part in [sheet, noteField, allowButton, cancelButton]) tester.getRect(part),
+        ],
+        places,
+      );
+      expect((opacityOf(trying), opacityOf(problem)), (1, 0));
+
+      await tester.tap(cancelButton);
+      await tester.pumpAndSettle();
+      verify(
+        () => servers.cancelAdd(
+          computer: _computer,
+          attemptId: any(named: "attemptId"),
+        ),
+      ).called(1);
+      expect(cancelButton, findsNothing);
+      expect(tester.getRect(declineButton), places.last);
+      if (needsKey) expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
+      running.complete(const McpServerSetupAnswered());
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets("a tap on Cancel as the try ends doesn't decline the request", (tester) async {
     await open(tester, todo: _setup());
+    final running = Completer<McpServerSetupOutcome>();
     onAllow(() => running.future);
     await tester.enterText(keyField, _key);
     await tap(tester, allowButton);
-    // The button spins, so nothing ever settles: the banner grows, then scrolls
-    // into sight.
-    for (var frame = 0; frame < 60; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(cancelButton.hitTestable(), findsOneWidget);
-    expect(find.text("Trying the server. This can take up to a minute."), findsOneWidget);
-
-    await tester.tap(declineButton);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text("Cancel the try first."), findsOneWidget);
+    final place = tester.getCenter(cancelButton);
+    running.complete(const McpServerSetupTryFailed(problem: AddedMcpServerProblem.unreachable));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(place);
+    await tester.pumpAndSettle();
     verifyNever(
       () => inbox.declineSetup(
         computer: _computer,
@@ -366,19 +424,7 @@ void main() {
         note: any(named: "note"),
       ),
     );
-
-    await tester.tap(cancelButton);
-    await tester.pumpAndSettle();
-    verify(
-      () => servers.cancelAdd(
-        computer: _computer,
-        attemptId: any(named: "attemptId"),
-      ),
-    ).called(1);
-    expect(cancelButton, findsNothing);
-    expect(tester.widget<PregoInputField>(keyField).controller.text, _key);
-    running.complete(const McpServerSetupAnswered());
-    await tester.pumpAndSettle();
+    expect(declineButton, findsOneWidget);
   });
 
   testWidgets("closing the page stops the try", (tester) async {
@@ -513,6 +559,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.ensureVisible(declineButton);
         expect(tester.takeException(), isNull);
+        for (final button in [allowButton, declineButton]) {
+          final label = find.descendant(of: button, matching: find.byType(RichText)).first;
+          expect(tester.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse, reason: "not cut");
+        }
         Navigator.of(tester.element(sheet)).pop();
         await tester.pumpAndSettle();
       }

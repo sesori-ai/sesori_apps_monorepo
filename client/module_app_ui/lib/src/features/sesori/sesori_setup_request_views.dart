@@ -246,7 +246,9 @@ class _SetupFormState() extends State<_SetupForm> {
   final TextEditingController _key = TextEditingController();
   final TextEditingController _note = TextEditingController();
   final GlobalKey _problemPart = GlobalKey();
-  final GlobalKey _cancelPart = GlobalKey();
+
+  /// Why the last answer didn't go through. It keeps its room, unseen, while
+  /// the next one is on its way, so that nothing moves under the user's finger.
   String? _problem;
 
   @override
@@ -268,30 +270,18 @@ class _SetupFormState() extends State<_SetupForm> {
     if (needsKey && _key.text.trim().isEmpty) return _show(problem: context.loc.settingsMcpServersKeyMissing);
     final note = _checkedNote();
     if (note == null) return;
-    _show(problem: null);
     unawaited(context.read<McpServerSetupCubit>().allow(note: note.text, key: needsKey ? _key.text : null));
   }
 
   void _decline() {
-    final cubit = context.read<McpServerSetupCubit>();
-    if (cubit.state is McpServerSetupTrying) {
-      PregoPopupAlertPresenter.of(context).show(
-        title: context.loc.sesoriSetupCancelFirst,
-        content: const PregoPopupAlertContent(),
-        variant: PregoPopupAlertsNotificationsVariant.info,
-      );
-      unawaited(revealGrown(context: context, target: _cancelPart));
-      return;
-    }
     final note = _checkedNote();
     if (note == null) return;
-    _show(problem: null);
-    unawaited(cubit.decline(note: note.text));
+    unawaited(context.read<McpServerSetupCubit>().decline(note: note.text));
   }
 
-  void _show({required String? problem}) {
+  void _show({required String problem}) {
     setState(() => _problem = problem);
-    if (problem != null) unawaited(revealGrown(context: context, target: _problemPart));
+    unawaited(revealGrown(context: context, target: _problemPart));
   }
 
   void _onState({required McpServerSetupState state}) {
@@ -300,9 +290,11 @@ class _SetupFormState() extends State<_SetupForm> {
         _show(
           problem: _setupProblemText(loc: context.loc, request: widget.request, failure: failure),
         );
-      case McpServerSetupTrying():
-        unawaited(revealGrown(context: context, target: _cancelPart));
-      case McpServerSetupEditing() || McpServerSetupDeclining() || McpServerSetupDone() || McpServerSetupClosed():
+      case McpServerSetupEditing() ||
+          McpServerSetupTrying() ||
+          McpServerSetupDeclining() ||
+          McpServerSetupDone() ||
+          McpServerSetupClosed():
         break;
     }
   }
@@ -355,7 +347,10 @@ class _SetupFormState() extends State<_SetupForm> {
                         top: request.needsKey ? PregoSpacing.xl : 0,
                         bottom: request.needsKey ? 0 : PregoSpacing.xl,
                       ),
-                      child: AddedMcpServerProblemText(textKey: const Key("sesori-setup-problem"), text: problem),
+                      child: _FadedInPlace(
+                        isShown: isEditing,
+                        child: AddedMcpServerProblemText(textKey: const Key("sesori-setup-problem"), text: problem),
+                      ),
                     ),
                     null => null,
                   },
@@ -364,7 +359,15 @@ class _SetupFormState() extends State<_SetupForm> {
             ),
             if (request.needsKey) ...[
               const SizedBox(height: PregoSpacing.xl),
-              Text(loc.sesoriSetupKeyPrivacy, style: secondaryStyle),
+              Stack(
+                children: [
+                  _FadedInPlace(
+                    isShown: !isTrying,
+                    child: Text(loc.sesoriSetupKeyPrivacy, style: secondaryStyle),
+                  ),
+                  _TryingLine(isTrying: isTrying, textAlign: TextAlign.start),
+                ],
+              ),
               const SizedBox(height: PregoSpacing.xl),
             ],
             PregoInputField(
@@ -386,25 +389,46 @@ class _SetupFormState() extends State<_SetupForm> {
               hierarchy: PregoButtonsSolidHierarchy.primary,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
+              labelWraps: true,
               isLoading: isTrying,
               onPressed: isEditing && blocked == null ? _allow : null,
             ),
             const SizedBox(height: PregoSpacing.xl),
-            PregoButtonsSolid(
-              key: const Key("sesori-setup-decline"),
-              label: loc.sesoriSetupDecline,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              isLoading: state is McpServerSetupDeclining,
-              onPressed: (isEditing && blocked == null) || isTrying ? _decline : null,
+            AnimatedSwitcher(
+              duration: _fadeDuration(context: context),
+              // A tap that comes as the buttons change still reaches the one it was meant for.
+              transitionBuilder: (child, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (_, child) =>
+                    IgnorePointer(ignoring: animation.status == AnimationStatus.forward, child: child),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: isTrying
+                  ? PregoButtonsSolid(
+                      key: const Key("sesori-setup-cancel"),
+                      label: loc.settingsMcpServersCancel,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.lg,
+                      fullWidth: true,
+                      labelWraps: true,
+                      onPressed: context.read<McpServerSetupCubit>().cancel,
+                    )
+                  : PregoButtonsSolid(
+                      key: const Key("sesori-setup-decline"),
+                      label: loc.sesoriSetupDecline,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.lg,
+                      fullWidth: true,
+                      labelWraps: true,
+                      isLoading: state is McpServerSetupDeclining,
+                      onPressed: isEditing && blocked == null ? _decline : null,
+                    ),
             ),
-            AddedMcpServerTryingBanner(
-              key: _cancelPart,
-              isTrying: isTrying,
-              cancelKey: const Key("sesori-setup-cancel"),
-              onCancel: context.read<McpServerSetupCubit>().cancel,
-            ),
+            // Without a key there is no line to take the place of.
+            if (!request.needsKey) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              _TryingLine(isTrying: isTrying, textAlign: TextAlign.center),
+            ],
             _TodoSendFeedback(send: null, blocked: blocked),
           ],
         ),
@@ -453,4 +477,42 @@ String _setupProblemText({
           return isChange ? loc.sesoriSetupOldAddressStays(text) : text;
       }
   }
+}
+
+Duration _fadeDuration({required BuildContext context}) =>
+    context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+
+/// Says that the computer tries the server, and has its room also before.
+class const _TryingLine({required final bool isTrying, required final TextAlign textAlign}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return _FadedInPlace(
+      isShown: isTrying,
+      child: SizedBox(
+        width: double.infinity,
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            context.loc.settingsMcpServersTrying,
+            textAlign: textAlign,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades [child] in and out, and keeps its room while it can't be seen.
+class const _FadedInPlace({required final bool isShown, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: !isShown,
+    child: AnimatedOpacity(
+      opacity: isShown ? 1 : 0,
+      duration: _fadeDuration(context: context),
+      child: child,
+    ),
+  );
 }
