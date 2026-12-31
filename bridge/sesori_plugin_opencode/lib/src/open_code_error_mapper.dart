@@ -2,6 +2,11 @@
 /// does, so its error row is a stopped row.
 const openCodeAbortedErrorName = "MessageAbortedError";
 
+/// The error of a tool call whose permission the user refused. Unless the
+/// user's `continue_loop_on_deny` setting has OpenCode go on, it ends the turn
+/// there and records no error on the message.
+const openCodePermissionRefusedToolError = "The user rejected permission to use this specific tool call.";
+
 /// The name and message of an OpenCode message error.
 ///
 /// OpenCode's structured errors are `{ "name": ..., "data": { "message": ... } }`,

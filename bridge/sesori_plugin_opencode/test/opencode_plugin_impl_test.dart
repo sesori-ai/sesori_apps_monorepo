@@ -13,6 +13,37 @@ import "package:test/test.dart";
 /// socket I/O rather than on the microtask queue. `pumpEventQueue` bounds the
 /// number of event-loop turns, not delivery, so on a loaded machine it can
 /// return before the bytes land — which is exactly how this suite flaked on CI.
+Map<String, Object> _refusedSessionMessage({
+  required String id,
+  required String role,
+  required List<Map<String, Object>> parts,
+}) => {
+  "info": {
+    "role": role,
+    "id": id,
+    "sessionID": "ses-refused",
+    "agent": "build",
+    "time": {"created": 1, "completed": 2},
+    if (role == "user") ...{
+      "model": {"providerID": "openai", "modelID": "gpt"},
+    } else ...{
+      "parentID": "m-0",
+      "modelID": "gpt",
+      "providerID": "openai",
+      "mode": "primary",
+      "path": {"cwd": "/repo", "root": "/repo"},
+      "cost": 0,
+      "tokens": {
+        "input": 1,
+        "output": 1,
+        "reasoning": 0,
+        "cache": {"read": 0, "write": 0},
+      },
+    },
+  },
+  "parts": parts,
+};
+
 Future<void> _awaitEvents<T>(
   List<BridgeSseEvent> events, {
   required int count,
@@ -602,6 +633,67 @@ void main() {
       );
       expect(plugin.currentWorkState, PluginWorkState.idle);
     });
+
+    for (final (name, after, expected) in const [
+      (
+        "a refused permission that ended the turn ends its reply",
+        <String>[],
+        {"m-1": PluginErrorKind.permissionRefused},
+      ),
+      ("a refused permission the agent went on after adds nothing", ["assistant"], <String, PluginErrorKind>{}),
+      ("a refusal still ends its turn below a later prompt", ["user"], {"m-1": PluginErrorKind.permissionRefused}),
+    ]) {
+      test(name, () async {
+        final toolPart = {
+          "id": "part-1",
+          "sessionID": "ses-refused",
+          "messageID": "m-1",
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call-1",
+          "state": {
+            "status": "error",
+            "input": {"command": "echo fixture"},
+            "error": "The user rejected permission to use this specific tool call.",
+            "time": {"start": 1, "end": 2},
+          },
+        };
+        server.refusedSessionMessages = [
+          _refusedSessionMessage(id: "m-1", role: "assistant", parts: [toolPart]),
+          for (final (index, role) in after.indexed)
+            _refusedSessionMessage(id: "m-${index + 2}", role: role, parts: const []),
+        ];
+        final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
+        await plugin.initialize();
+        addTearDown(plugin.dispose);
+        await server.waitForSseConnection();
+        final events = <BridgeSseEvent>[];
+        plugin.events.listen(events.add);
+        for (final (type, properties) in [
+          ("message.part.updated", {"part": toolPart, "sessionID": "ses-refused", "time": 3}),
+          ("session.idle", {"sessionID": "ses-refused"}),
+        ]) {
+          await server.emitRawSse(
+            jsonEncode({
+              "directory": "/repo",
+              "payload": {"type": type, "properties": properties},
+            }),
+          );
+        }
+        await _awaitEvents<BridgeSseMessageUpdated>(events, count: 1);
+
+        Map<String, PluginErrorKind> refusals({required Iterable<PluginMessage> messages}) => {
+          for (final message in messages)
+            if (message case PluginMessageError(:final id, :final kind)) id: kind,
+        };
+        expect(refusals(messages: events.whereType<BridgeSseMessageUpdated>().map((event) => event.info)), expected);
+        expect(
+          refusals(messages: (await plugin.getSessionMessages("ses-refused")).map((message) => message.info)),
+          expected,
+          reason: "a reload reads the same",
+        );
+      });
+    }
 
     test("a reply the bridge announced is not announced again by OpenCode's own event", () async {
       final plugin = OpenCodePlugin(serverUrl: server.baseUrl, password: null);
@@ -1790,6 +1882,9 @@ class _FakeOpenCodeServer() {
     "s-root": {"type": "idle"},
   };
 
+  /// The transcript of session `ses-refused`.
+  List<Map<String, Object>> refusedSessionMessages = const [];
+
   /// Extra sessions appended to the `GET /session` response, so tests can
   /// stage sessions in directories the fixed fixtures don't cover.
   final List<Map<String, dynamic>> extraSessions = [];
@@ -2277,6 +2372,11 @@ class _FakeOpenCodeServer() {
             ],
           },
         ]);
+        return;
+      }
+
+      if (request.method == "GET" && path == "/session/ses-refused/message") {
+        await _sendJson(request.response, refusedSessionMessages);
         return;
       }
 

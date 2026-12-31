@@ -11,6 +11,7 @@ import "models/openapi/session.g.dart";
 import "models/openapi/session_messages_response_item.g.dart";
 import "models/openapi/session_status.g.dart";
 import "models/openapi/user_message.g.dart";
+import "open_code_error_mapper.dart";
 import "question_info_mapper.dart";
 
 class const PluginModelMapper({
@@ -155,6 +156,30 @@ class const PluginModelMapper({
       parts: _messagePartMapper.applyAttachmentBudget(
         parts: mapped,
         maxAttachmentBytes: _maxTranscriptAttachmentBytes,
+      ),
+    );
+  }
+
+  /// [message], the last reply of its turn, as the row of a turn a refused
+  /// permission ended when one did.
+  PluginMessageWithParts withPermissionRefusal({required PluginMessageWithParts message}) {
+    final info = message.info;
+    final refused = message.parts.any(
+      (part) => part is PluginMessagePartTool && part.state.error == openCodePermissionRefusedToolError,
+    );
+    if (info is! PluginMessageAssistant || !refused) return message;
+    return message.copyWith(
+      info: PluginMessage.error(
+        id: info.id,
+        sessionID: info.sessionID,
+        agent: info.agent,
+        modelID: info.modelID,
+        providerID: info.providerID,
+        variant: info.variant,
+        kind: PluginErrorKind.permissionRefused,
+        errorName: "PermissionRejectedError",
+        errorMessage: openCodePermissionRefusedToolError,
+        time: info.time,
       ),
     );
   }

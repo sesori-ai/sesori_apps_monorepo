@@ -7,7 +7,10 @@ import "package:sesori_shared/sesori_shared.dart" show Harness, maxTranscriptIma
 
 import "../opencode_plugin.dart";
 import "assistant_message_mapper.dart";
+import "models/openapi/tool_part.g.dart";
+import "models/openapi/tool_state_error.g.dart";
 import "models/openapi/user_message.g.dart";
+import "open_code_error_mapper.dart";
 import "opencode_message_id.dart";
 import "prompt_message_tracker.dart";
 import "services/open_code_mcp_authentication_service.dart";
@@ -101,6 +104,10 @@ class OpenCodePlugin._({
   /// arrived; that event would announce it a second time.
   // ponytail: an id whose event is lost in a stream outage stays; one id per such reply.
   final Set<String> _announcedResolutionIds = {};
+
+  /// Sessions whose running turn had a permission refused. Whether that ended
+  /// the turn shows in its last reply once it is idle.
+  final Set<String> _permissionRefusedSessions = {};
 
   /// Builds an OpenCode plugin against the server at [serverUrl].
   ///
@@ -931,6 +938,17 @@ class OpenCodePlugin._({
                 promptId: _promptIdForEvent(canonicalEvent),
               )
               .forEach(_eventBuffer.add);
+          if (canonicalEvent case SseMessagePartUpdated(
+            part: ToolPart(:final sessionID, state: ToolStateError(error: openCodePermissionRefusedToolError)),
+          )) {
+            _permissionRefusedSessions.add(sessionID);
+          } else if (canonicalEvent
+              case SseSessionIdle(
+                :final sessionID,
+              )
+              when _permissionRefusedSessions.remove(sessionID)) {
+            unawaited(_showRefusalEnd(sessionId: sessionID));
+          }
           return;
         case SseParseOutcome.ignoredKnownEvent:
           return;
@@ -995,7 +1013,7 @@ class OpenCodePlugin._({
             (change) async => switch (change.value) {
               PluginSessionStatusIdle() => [
                 BridgeSseSessionIdle(sessionID: change.key),
-                ...await _missedReply(sessionId: change.key),
+                ...await _latestReply(sessionId: change.key),
               ],
               PluginSessionStatusBusy() || PluginSessionStatusRetry() => [
                 BridgeSseSessionStatus(sessionID: change.key, status: change.value),
@@ -1010,7 +1028,12 @@ class OpenCodePlugin._({
     _emitProjectsSummary();
   }
 
-  Future<List<BridgeSseEvent>> _missedReply({required String sessionId}) async {
+  Future<void> _showRefusalEnd({required String sessionId}) async {
+    final events = await _latestReply(sessionId: sessionId);
+    if (!_disposed) events.forEach(_eventBuffer.add);
+  }
+
+  Future<List<BridgeSseEvent>> _latestReply({required String sessionId}) async {
     try {
       final messages = await _service.getMessages(
         sessionId: sessionId,
@@ -1024,7 +1047,7 @@ class OpenCodePlugin._({
       ];
     } catch (error, stack) {
       // The baseline is already in place; a missing reply must not withhold the idle.
-      Log.w("OpenCode reply snapshot failed for $sessionId after a reconnect", error, stack);
+      Log.w("OpenCode reply snapshot failed for $sessionId", error, stack);
       return const [];
     }
   }
