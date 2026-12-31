@@ -204,6 +204,7 @@ void _registerDependencies({
   getIt.registerSingleton<NotificationCanceller>(notificationCanceller);
   getIt.registerSingleton<FailureReporter>(failureReporter);
   getIt.registerSingleton<VoiceTranscriptionService>(voiceTranscriptionService);
+  getIt.registerFactory(() => VoiceDictation.create(service: voiceTranscriptionService));
   getIt.registerSingleton<ComposerDraftRepository>(inMemoryComposerDraftRepository());
   getIt.registerSingleton<SessionLaunchService>(
     inMemorySessionLaunchService(launchRepository: inMemorySessionLaunchRepository()),

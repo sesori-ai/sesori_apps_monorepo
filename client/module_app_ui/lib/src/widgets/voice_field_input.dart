@@ -9,6 +9,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../extensions/build_context_x.dart";
+import "../l10n/app_localizations.dart";
 
 /// A shorter hold is a tap, not speech, and is discarded like the session
 /// composer's.
@@ -28,17 +29,33 @@ const _cancelDisengageRadius = 56.0;
 /// content while it records or transcribes, null when it does neither.
 typedef VoiceFieldBuilder = Widget Function({required Widget microphone, required Widget? status});
 
-/// Dictation for one text field: hold the microphone to speak, release to have
-/// the words written out, or drag onto the X to discard. Reads the
-/// [VoiceInputCubit] provided around it.
+/// Where a [VoiceFieldInput] sits.
+enum VoiceFieldLook() {
+  /// In a composer's row of buttons.
+  composer,
+
+  /// Over a text field, in its corner.
+  corner,
+}
+
+/// The microphone of one text field, and its row while it records: hold to
+/// speak, release to have the words written out, or drag onto the X to
+/// discard. With a mouse, a click starts and the next one stops. Whoever owns
+/// [voice] puts the words in.
 class const VoiceFieldInput({
   super.key,
+  required final VoiceInput voice,
+
+  /// What [voice] is in now.
+  required final VoiceInputState state,
 
   /// Whether the field takes words now.
   required final bool enabled,
 
-  /// Receives the spoken words, trimmed and never empty, to put in the field.
-  required final ValueChanged<String> onWords,
+  required final VoiceFieldLook look,
+
+  /// Runs before a recording starts.
+  required final VoidCallback? onStart,
   required final VoiceFieldBuilder builder,
 }) extends StatefulWidget {
   @override
@@ -62,7 +79,7 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
   Timer? _minimumDurationTimer;
   bool _minimumDurationReached = false;
 
-  VoiceInputCubit get _voice => context.read<VoiceInputCubit>();
+  VoiceInput get _voice => widget.voice;
 
   bool get _isRecording => switch (_voice.state) {
     VoiceInputRecording() || VoiceInputLiveRecording() => true,
@@ -122,13 +139,22 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
   }
 
   /// The system took the touch, for example when a sheet closes under the
-  /// finger, so nothing was meant to be sent for transcription.
+  /// finger or the app leaves the screen.
   void _handlePointerCancel(PointerCancelEvent event) {
-    if (mounted && event.pointer == _holdPointer) _cancelVoice();
+    if (!mounted || event.pointer != _holdPointer) return;
+    switch (widget.look) {
+      // Its words go with the composer.
+      case VoiceFieldLook.composer:
+        _cancelVoice();
+      // The field outlives its screen, so what was said so far is kept.
+      case VoiceFieldLook.corner:
+        unawaited(_release());
+    }
   }
 
-  /// Assistive technologies cannot express the hold, so activation toggles.
-  void _handleSemanticToggle() {
+  /// A mouse clicks, and assistive technologies cannot express the hold, so
+  /// activation toggles.
+  void _toggle() {
     if (_holding) {
       unawaited(_release());
     } else {
@@ -143,6 +169,7 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
       return;
     }
     _holding = true;
+    widget.onStart?.call();
     _minimumDurationReached = false;
     _cancelProgress.value = 0;
     _cancelTargetKey = GlobalKey();
@@ -187,84 +214,25 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
   }
 
   void _handleVoiceState({required VoiceInputState state}) {
-    final loc = context.loc;
     switch (state) {
-      case VoiceInputTranscribing(:final limitReached):
-        // The recording may have stopped by itself, so an assistive toggle must not wait for a release.
+      case VoiceInputStarting() || VoiceInputRecording() || VoiceInputLiveRecording():
+        break;
+      // It can end without a release: at the limit, or when another field starts.
+      case VoiceInputCompleted(:final transcript):
         _endHold();
-        if (limitReached) {
-          _showNotice(message: loc.voiceRecordingLimitReached, variant: PregoPopupAlertsNotificationsVariant.warning);
-        }
-      // Cancelled from elsewhere, as by a recording that starts in another field.
-      case VoiceInputLiveFinishing() || VoiceInputCancelling():
-        _endHold();
-      case VoiceInputCompleted(:final transcript, :final outcome, :final mode):
-        _endHold();
-        _showOutcomeNotice(outcome: outcome, mode: mode);
-        final words = transcript.trim();
-        if (words.isNotEmpty) {
-          widget.onWords(words);
-          unawaited(_playHaptic(play: HapticFeedback.lightImpact));
-        }
-        _voice.acknowledgeOutcome();
-      case VoiceInputStartFailed(:final error):
-        _endHold();
-        if (error is MicrophonePermissionDeniedError) {
-          _showNotice(message: loc.voiceErrorPermission, variant: PregoPopupAlertsNotificationsVariant.warning);
-        } else {
-          _showNotice(message: loc.voiceErrorRecording, variant: PregoPopupAlertsNotificationsVariant.error);
-        }
-        _voice.acknowledgeOutcome();
-      case VoiceInputTranscriptionFailed(:final error):
-        _endHold();
-        _showFailure(error: error);
-        _voice.acknowledgeOutcome();
-      case VoiceInputRetryPending(:final error):
-        // The approved flow drops a recording that could not be transcribed
-        // and invites a fresh one; the field stays as it is.
-        _showFailure(error: error);
-        unawaited(_voice.discard());
+        if (transcript.trim().isNotEmpty) unawaited(_playHaptic(play: HapticFeedback.lightImpact));
       case VoiceInputIdle() ||
-          VoiceInputStarting() ||
-          VoiceInputRecording() ||
-          VoiceInputLiveRecording() ||
+          VoiceInputTranscribing() ||
+          VoiceInputLiveFinishing() ||
+          VoiceInputRetryPending() ||
           VoiceInputRetrying() ||
           VoiceInputRetryCancelling() ||
-          VoiceInputDiscarding():
-        break;
+          VoiceInputDiscarding() ||
+          VoiceInputStartFailed() ||
+          VoiceInputTranscriptionFailed() ||
+          VoiceInputCancelling():
+        _endHold();
     }
-  }
-
-  /// After recording, the limit's notice came when the recording stopped.
-  void _showOutcomeNotice({required VoiceDictationOutcome outcome, required VoiceDictationMode mode}) {
-    final message = switch ((outcome, mode)) {
-      (VoiceDictationOutcome.interrupted, _) => context.loc.voiceDictationCutOff,
-      (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive) =>
-        context.loc.voiceDictationLimitReached,
-      (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
-      (VoiceDictationOutcome.finished, _) => null,
-    };
-    if (message != null) _showNotice(message: message, variant: PregoPopupAlertsNotificationsVariant.warning);
-  }
-
-  void _showFailure({required VoiceTranscriptionError error}) {
-    final loc = context.loc;
-    _showNotice(
-      message: switch (error) {
-        NotAuthenticatedVoiceError() => loc.voiceErrorNotAuthenticated,
-        ServerVoiceError(statusCode: 429) || RetryableServerVoiceError(statusCode: 429) => loc.voiceErrorTooMany,
-        NetworkVoiceError() ||
-        RetryableServerVoiceError() ||
-        MicrophonePermissionDeniedError() ||
-        RecordingFailedError() ||
-        NotRecordingError() ||
-        ServerVoiceError() ||
-        EmptyTranscriptError() ||
-        MissingRecordingArtifactError() ||
-        TranscriptionCancelledError() => loc.voiceErrorTranscription,
-      },
-      variant: PregoPopupAlertsNotificationsVariant.error,
-    );
   }
 
   void _showNotice({required String message, required PregoPopupAlertsNotificationsVariant variant}) =>
@@ -279,11 +247,12 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocListener<VoiceInputCubit, VoiceInputState>(
+  Widget build(BuildContext context) => BlocListener<VoiceInput, VoiceInputState>(
+    bloc: _voice,
     listener: (context, state) => _handleVoiceState(state: state),
     child: widget.builder(
       microphone: _buildMicrophone(),
-      status: switch (context.watch<VoiceInputCubit>().state) {
+      status: switch (widget.state) {
         VoiceInputStarting() || VoiceInputRecording() || VoiceInputLiveRecording() => _buildRecording(),
         VoiceInputTranscribing() || VoiceInputLiveFinishing() || VoiceInputRetrying() => _buildTranscribing(),
         VoiceInputIdle() ||
@@ -300,17 +269,22 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
 
   Widget _buildRecording() {
     final prego = context.prego;
+    final target = PregoVoiceTarget(
+      key: _cancelTargetKey,
+      icon: TablerRegular.x,
+      tone: PregoVoiceTargetTone.destructive,
+      semanticLabel: context.loc.voiceCancelRecording,
+      progress: _cancelProgress,
+      onTap: _cancelVoice,
+    );
     return Row(
       key: const ValueKey("voice-field-recording"),
       children: [
-        PregoVoiceTarget(
-          key: _cancelTargetKey,
-          icon: TablerRegular.x,
-          tone: PregoVoiceTargetTone.destructive,
-          semanticLabel: context.loc.voiceCancelRecording,
-          progress: _cancelProgress,
-          onTap: _cancelVoice,
-        ),
+        switch (widget.look) {
+          VoiceFieldLook.composer => target,
+          // Clear of the field's border.
+          VoiceFieldLook.corner => Transform.scale(scale: 0.8, child: target),
+        },
         const SizedBox(width: PregoSpacing.md),
         Expanded(
           child: PregoVoiceWaveform(
@@ -334,8 +308,11 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
           leadingIcon: TablerRegular.x,
           semanticLabel: loc.voiceCancelTranscription,
           showsTooltip: true,
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.lg,
+          hierarchy: switch (widget.look) {
+            VoiceFieldLook.composer => PregoButtonsSolidHierarchy.secondary,
+            VoiceFieldLook.corner => PregoButtonsSolidHierarchy.tertiary,
+          },
+          size: _buttonSize,
           onPressed: _cancelVoice,
         ),
         const SizedBox(width: PregoSpacing.md),
@@ -348,7 +325,10 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
               loc.voiceTranscribing,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+              style: switch (widget.look) {
+                VoiceFieldLook.composer => prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                VoiceFieldLook.corner => prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+              },
             ),
           ),
         ),
@@ -356,39 +336,125 @@ class _VoiceFieldInputState() extends State<VoiceFieldInput> {
     );
   }
 
+  PregoButtonsSolidSize get _buttonSize => switch (widget.look) {
+    VoiceFieldLook.composer => PregoButtonsSolidSize.lg,
+    VoiceFieldLook.corner => PregoButtonsSolidSize.md,
+  };
+
   Widget _buildMicrophone() {
+    final recording = switch (widget.state) {
+      VoiceInputStarting() || VoiceInputRecording() || VoiceInputLiveRecording() => true,
+      VoiceInputIdle() ||
+      VoiceInputTranscribing() ||
+      VoiceInputLiveFinishing() ||
+      VoiceInputRetryPending() ||
+      VoiceInputRetrying() ||
+      VoiceInputRetryCancelling() ||
+      VoiceInputDiscarding() ||
+      VoiceInputCompleted() ||
+      VoiceInputStartFailed() ||
+      VoiceInputTranscriptionFailed() ||
+      VoiceInputCancelling() => false,
+    };
     final enabled = widget.enabled;
-    return Semantics(
-      button: true,
-      label: context.loc.voiceRecord,
+    final hierarchy = switch (widget.look) {
+      VoiceFieldLook.composer => PregoButtonsSolidHierarchy.secondary,
+      VoiceFieldLook.corner when recording => PregoButtonsSolidHierarchy.primaryAlt,
+      VoiceFieldLook.corner => PregoButtonsSolidHierarchy.tertiary,
+    };
+    final loc = context.loc;
+    return PregoHoldOrClick(
       enabled: enabled,
-      excludeSemantics: true,
-      onTap: enabled ? _handleSemanticToggle : null,
-      // Claims vertical drags that start on the microphone, so a hold that
-      // drifts neither scrolls nor dismisses what the field is on.
-      child: GestureDetector(
-        onVerticalDragStart: (_) {},
-        child: Listener(
-          onPointerDown: enabled ? _handlePointerDown : null,
-          onPointerMove: _handlePointerMove,
-          onPointerUp: _handlePointerUp,
-          onPointerCancel: _handlePointerCancel,
-          child: PregoButtonsSolid.iconOnly(
-            key: const ValueKey("voice-field-microphone"),
-            leadingIcon: TablerRegular.microphone,
-            semanticLabel: null,
-            hierarchy: PregoButtonsSolidHierarchy.secondary,
-            size: PregoButtonsSolidSize.lg,
-            // Keeps the enabled look; the listener drives recording.
-            onPressed: enabled ? _ignoreTap : null,
-          ),
-        ),
+      semanticLabel: recording ? loc.voiceStopRecording : loc.voiceRecord,
+      onToggle: _toggle,
+      onPointerDown: _handlePointerDown,
+      onPointerMove: _handlePointerMove,
+      onPointerUp: _handlePointerUp,
+      onPointerCancel: _handlePointerCancel,
+      clicked: PregoButtonsSolid.iconOnly(
+        key: const ValueKey("voice-field-microphone"),
+        leadingIcon: recording ? TablerRegular.check : TablerRegular.microphone,
+        semanticLabel: recording ? loc.voiceStopRecording : loc.voiceRecord,
+        showsTooltip: true,
+        hierarchy: hierarchy,
+        size: _buttonSize,
+        onPressed: enabled ? _toggle : null,
+      ),
+      held: PregoButtonsSolid.iconOnly(
+        key: const ValueKey("voice-field-microphone"),
+        leadingIcon: TablerRegular.microphone,
+        semanticLabel: null,
+        hierarchy: hierarchy,
+        size: _buttonSize,
+        // Keeps the enabled look; the holding finger drives the recording.
+        onPressed: enabled ? _ignoreTap : null,
       ),
     );
   }
 
   static void _ignoreTap() {}
 }
+
+/// What a dictation that is now in [state] has to tell the user, null for
+/// nothing. A failure that kept its recording says so where that is offered.
+({String message, PregoPopupAlertsNotificationsVariant variant})? voiceNotice({
+  required AppLocalizations loc,
+  required VoiceInputState state,
+}) => switch (state) {
+  VoiceInputTranscribing(limitReached: true) => (
+    message: loc.voiceRecordingLimitReached,
+    variant: PregoPopupAlertsNotificationsVariant.warning,
+  ),
+  VoiceInputCompleted(outcome: VoiceDictationOutcome.interrupted) => (
+    message: loc.voiceDictationCutOff,
+    variant: PregoPopupAlertsNotificationsVariant.warning,
+  ),
+  VoiceInputCompleted(
+    outcome: VoiceDictationOutcome.limitReached,
+    mode: VoiceDictationMode.live || VoiceDictationMode.onDeviceLive,
+  ) =>
+    (message: loc.voiceDictationLimitReached, variant: PregoPopupAlertsNotificationsVariant.warning),
+  VoiceInputStartFailed(error: MicrophonePermissionDeniedError()) => (
+    message: loc.voiceErrorPermission,
+    variant: PregoPopupAlertsNotificationsVariant.warning,
+  ),
+  VoiceInputStartFailed() => (
+    message: loc.voiceErrorRecording,
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  ),
+  VoiceInputTranscriptionFailed(:final error) => (
+    message: voiceFailureMessage(loc: loc, error: error),
+    variant: PregoPopupAlertsNotificationsVariant.error,
+  ),
+  // After recording, the limit's notice came when the recording stopped.
+  VoiceInputCompleted() ||
+  VoiceInputTranscribing() ||
+  VoiceInputIdle() ||
+  VoiceInputStarting() ||
+  VoiceInputRecording() ||
+  VoiceInputLiveRecording() ||
+  VoiceInputLiveFinishing() ||
+  VoiceInputRetryPending() ||
+  VoiceInputRetrying() ||
+  VoiceInputRetryCancelling() ||
+  VoiceInputDiscarding() ||
+  VoiceInputCancelling() => null,
+};
+
+/// Why a recording could not be written out.
+String voiceFailureMessage({required AppLocalizations loc, required VoiceTranscriptionError error}) => switch (error) {
+  NotAuthenticatedVoiceError() => loc.voiceErrorNotAuthenticated,
+  ServerVoiceError(statusCode: 429) || RetryableServerVoiceError(statusCode: 429) => loc.voiceErrorTooMany,
+  MissingRecordingArtifactError() => loc.voiceErrorSavedRecordingMissing,
+  NetworkVoiceError() ||
+  RetryableServerVoiceError() ||
+  MicrophonePermissionDeniedError() ||
+  RecordingFailedError() ||
+  NotRecordingError() ||
+  ServerVoiceError() ||
+  EmptyTranscriptError() ||
+  TranscriptionCancelledError() => loc.voiceErrorTranscription,
+};
 
 /// [value] with the spoken [words] put in at its cursor, or at its end when it
 /// has none, spaced from the text around them. Selected text stays, with the

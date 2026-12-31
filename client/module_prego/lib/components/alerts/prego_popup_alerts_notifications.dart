@@ -123,7 +123,7 @@ class const PregoPopupAlertsNotifications({
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildActions(),
+                          _buildActions(colors),
                           if (onClose case final onClose?) _CloseButton(onPressed: onClose),
                         ],
                       ),
@@ -182,7 +182,7 @@ class const PregoPopupAlertsNotifications({
           ],
           if (_hasActions) ...[
             const SizedBox(height: PregoSpacing.lg),
-            Align(alignment: AlignmentDirectional.centerEnd, child: _buildActions()),
+            Align(alignment: AlignmentDirectional.centerEnd, child: _buildActions(prego.colors)),
           ],
         ],
       ),
@@ -194,13 +194,15 @@ class const PregoPopupAlertsNotifications({
     style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textPrimary),
   );
 
-  Widget _buildActions() => Row(
+  Widget _buildActions(PregoColors colors) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       if (secondaryAction case final action?)
         PregoButtonsSolid(
           label: action.label,
           hierarchy: PregoButtonsSolidHierarchy.tertiary,
+          // The hierarchy's own is too faint on this card.
+          labelColor: colors.textPrimary,
           size: PregoButtonsSolidSize.sm,
           onPressed: action.onPressed,
         ),
@@ -352,6 +354,11 @@ final class PregoPopupAlertPresenter._({
 
   void dismiss() {
     _presentations[_overlay]?.dismiss(immediately: false);
+  }
+
+  /// Dismisses the alert [title], unless another one has replaced it.
+  void dismissTitled({required String title}) {
+    if (_presentations[_overlay]?.alert?.title == title) dismiss();
   }
 }
 

@@ -39,7 +39,10 @@ import "../../../helpers/test_helpers.dart";
 
 class MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
+  @override
+  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+}
 
 class MockComposerAttachmentDispatcher() extends Mock implements ComposerAttachmentDispatcher;
 
@@ -419,6 +422,7 @@ void main() {
     );
 
     GetIt.instance.registerSingleton<VoiceTranscriptionService>(voiceTranscriptionService);
+    GetIt.instance.registerFactory(() => VoiceDictation.create(service: voiceTranscriptionService));
 
     attachmentDispatcher = MockComposerAttachmentDispatcher();
     GetIt.instance.registerSingleton<ComposerAttachmentDispatcher>(attachmentDispatcher);
@@ -613,8 +617,7 @@ void main() {
           BlocProvider<ChatInputModeCubit>(create: (_) => StubChatInputModeCubit()),
           BlocProvider<VoiceInputCubit>(
             create: (_) => VoiceInputCubit(
-              service: voiceTranscriptionService,
-              session: voiceSession,
+              dictation: VoiceDictation(service: voiceTranscriptionService, session: voiceSession),
             ),
           ),
         ],

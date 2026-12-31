@@ -221,6 +221,7 @@ class AdaptiveSessionRouterTestHarness() {
     getIt.registerSingleton<SessionInteractionCalculator>(const SessionInteractionCalculator());
     getIt.registerSingleton<NotificationCanceller>(notificationCanceller);
     getIt.registerSingleton<VoiceTranscriptionService>(voiceTranscriptionService);
+    getIt.registerFactory(() => VoiceDictation.create(service: voiceTranscriptionService));
     getIt.registerSingleton<ComposerDraftRepository>(inMemoryComposerDraftRepository());
     getIt.registerLazySingleton<NewSessionSelectionTracker>(NewSessionSelectionTracker.new);
     getIt.registerLazySingleton<SessionLaunchRepository>(inMemorySessionLaunchRepository);

@@ -7,6 +7,8 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/markdown_styles.dart";
+import "../../../widgets/voice_fields.dart";
+import "../../../widgets/voice_text_field.dart";
 import "../file_preview/file_reference_code_syntax.dart";
 import "../widgets/request_option_tile.dart";
 import "question_page_image.dart";
@@ -129,28 +131,43 @@ class const QuestionPageTextField({
   required final bool isFlagged,
   required final int minLines,
   required final ValueChanged<String> onChanged,
+
+  /// Which text of the page it is, for the words spoken into it.
+  required final VoiceFieldId voiceField,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final hasVoice = VoiceFieldsScope.maybeOf(context) != null;
+    final box = Padding(
+      // With a microphone, one line is as tall as its touch target.
+      padding: hasVoice
+          ? const EdgeInsetsDirectional.fromSTEB(12, 13, 12 + voiceFieldEndRoom, 13)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: TextField(
+        controller: controller,
+        readOnly: !enabled,
+        minLines: minLines,
+        maxLines: 8,
+        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+        decoration: InputDecoration(hintText: hint, border: InputBorder.none, isCollapsed: true),
+        onChanged: onChanged,
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: prego.colors.bgSecondary,
         borderRadius: BorderRadius.circular(PregoRadius.lg),
         border: Border.all(color: isFlagged ? prego.colors.borderError : prego.colors.borderSecondary),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: TextField(
-          controller: controller,
-          readOnly: !enabled,
-          minLines: minLines,
-          maxLines: 8,
-          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
-          decoration: InputDecoration(hintText: hint, border: InputBorder.none, isCollapsed: true),
-          onChanged: onChanged,
-        ),
-      ),
+      child: hasVoice
+          ? VoiceTextField(
+              field: voiceField,
+              enabled: enabled,
+              fill: prego.colors.bgSecondary,
+              box: box,
+            )
+          : box,
     );
   }
 }
@@ -160,6 +177,7 @@ class const QuestionPageTextField({
 /// needs, and for a choice question a note.
 class const QuestionPageQuestion({
   super.key,
+  required final VoiceSurface voiceSurface,
   required final PageQuestion question,
 
   /// Its place on the page, such as "2" or "1.2".
@@ -356,6 +374,7 @@ class const QuestionPageQuestion({
             isFlagged: issue != null,
             minLines: 3,
             onChanged: (text) => cubit.setText(questionId: question.id, text: text),
+            voiceField: (surface: voiceSurface, kind: VoiceFieldKind.answer, id: question.id),
           ),
           PageSecretInput(:final form, :final retention) when form != PageSecretForm.unknown => QuestionPageSecretField(
             question: question,
@@ -384,6 +403,7 @@ class const QuestionPageQuestion({
                 isFlagged: false,
                 minLines: 1,
                 onChanged: (note) => cubit.setQuestionNote(questionId: question.id, note: note),
+                voiceField: (surface: voiceSurface, kind: VoiceFieldKind.questionNote, id: question.id),
               ),
             ),
           ),

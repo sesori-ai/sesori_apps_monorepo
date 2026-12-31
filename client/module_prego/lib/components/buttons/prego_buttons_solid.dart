@@ -139,6 +139,7 @@ class PregoButtonsSolid extends StatefulWidget {
     this.fullWidth = false,
     this.contentAtStart = false,
     this.labelWraps = false,
+    this.labelColor,
   }) : assert(
          hierarchy != PregoButtonsSolidHierarchy.primaryAlt || type == PregoButtonsSolidType.regular,
          'primaryAlt only supports the brand tone — Figma defines no destructive/warning variant for it.',
@@ -185,6 +186,7 @@ class PregoButtonsSolid extends StatefulWidget {
        fullWidth = false,
        contentAtStart = false,
        labelWraps = false,
+       labelColor = null,
        label = null,
        trailingIcon = null,
        labelTrailing = null;
@@ -259,6 +261,10 @@ class PregoButtonsSolid extends StatefulWidget {
   /// For a button whose words must always show in full, such as a screen's
   /// main choice at large text sizes.
   final bool labelWraps;
+
+  /// The colour of an enabled regular [PregoButtonsSolidHierarchy.tertiary]
+  /// label, for a surface its own is too faint on.
+  final Color? labelColor;
 
   @override
   State<PregoButtonsSolid> createState() => _PregoButtonsSolidState();
@@ -816,7 +822,7 @@ class _PregoButtonsSolidState() extends State<PregoButtonsSolid> {
       PregoButtonsSolidHierarchy.primaryAlt => colors.textPrimaryOnWhite,
       // Secondary text colour does not change on hover (only background does).
       PregoButtonsSolidHierarchy.secondary => _pointer ? colors.textPrimary : colors.textSecondary,
-      PregoButtonsSolidHierarchy.tertiary => colors.textTertiary,
+      PregoButtonsSolidHierarchy.tertiary => widget.labelColor ?? colors.textTertiary,
       PregoButtonsSolidHierarchy.link => isHovered ? colors.textBrandSecondaryHover : colors.textBrandSecondary,
     };
   }

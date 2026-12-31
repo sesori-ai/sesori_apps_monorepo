@@ -10,7 +10,10 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
+  @override
+  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+}
 
 PendingPage _pageWith({required int questions}) => PendingPage(
   id: "page-1",

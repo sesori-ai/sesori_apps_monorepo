@@ -24,7 +24,10 @@ class _MockRepository() extends Mock implements SesoriOpeningRepository;
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
-class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
+  @override
+  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+}
 
 class _MockConnectionService() extends Mock implements ConnectionService;
 

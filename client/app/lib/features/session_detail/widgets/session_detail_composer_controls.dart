@@ -15,12 +15,8 @@ class const MobileSessionDetailComposerControls({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final service = getIt<VoiceTranscriptionService>();
     return BlocProvider(
-      create: (_) => VoiceInputCubit(
-        service: service,
-        session: service.createSession(allowLive: true),
-      ),
+      create: (_) => VoiceInputCubit(dictation: getIt<VoiceDictation>()),
       child: MobileComposerPresentationScope(
         child: SessionDetailComposerControls(
           projectId: projectId,

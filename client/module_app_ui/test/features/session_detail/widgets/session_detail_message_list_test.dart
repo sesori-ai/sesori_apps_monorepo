@@ -648,7 +648,10 @@ Future<void> _pumpPointerTurns(
   await tester.pumpAndSettle();
 }
 
-class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
+class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
+  @override
+  final VoiceSurface voiceSurface = VoiceSurface(item: "page", take: ({required field, required words}) => false);
+}
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 

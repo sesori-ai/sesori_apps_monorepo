@@ -197,6 +197,29 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   sent, the page settles while it is open, the page opens as settled, the user signs out or the app quits. Signing out
   drops unsent answers too. A list that loads never drops a note, so an unopened page answered elsewhere and given back
   still shows it.
+- Typed answers, the note under a question, "Anything else?", the Refine message and the Reject note each have a
+  microphone in their corner; a secret never does. On the phone the user holds it to speak, lets go to finish and drags
+  onto the X to cancel; under a pointer a click starts and the next one stops. A screen reader starts and stops with a
+  tap each. Holding never scrolls the page or drags the sheet, and speaking takes no focus.
+- Spoken words go in at the field's cursor, or at its end without one, never over typed text, and are never sent by
+  themselves. Submit, Send, Refine and Reject say "Finish recording first." while the user speaks or the words are
+  written out, and "Retry or discard your recording first." while a saved recording waits. That hint goes by itself,
+  and at once when the user retries or discards.
+- Speaking into another field finishes the first one into its own field, as does closing a sheet or leaving the app.
+  Another window over the desktop app does not stop it.
+- Words go only into the page they were spoken on, in the same round. Those for a question that left it go to "Anything
+  else?", as do those for a choice's note once the question takes text. After the user leaves a page that still waits,
+  its words go into its unsent text. Words that come after it settled or began a new round are offered with "Copy text",
+  which stays until the user copies or closes it, whatever alerts come meanwhile. Signing out drops what is being said,
+  saved recordings and offered words.
+- Accepted limitation (owner, 2026-12-30), not a bug: words for a page that was left and opened again before they
+  arrived are offered with "Copy text", although the page is open. So are those of a saved recording retried after its
+  page was left and opened again, however much later. No words are lost. The open page has its own copy of the unsent
+  text, and merging into it is not worth the code.
+- Without a network the field keeps the recording with Retry and Discard, at 320 px and large text too. With its field
+  gone, as in a closed Refine sheet, "Recording saved" shows the same two above the app, which moves down for it, so it
+  covers no button or field. The card and its room ease in and out, at once with reduced motion. The page it is for
+  still can't be sent. The server's limit says "Too many recordings in a short time. Wait a minute, then try again."
 - "Submit and skip the rest" in the "…" menu ends a partly answered page with the answers it has. The menu shows it
   only while some, not all, questions are answered. Sesori and the page's agent read a question left out of this or any
   other submit as "skipped by the user": to be asked again only when they can't go on without it. Once the page is

@@ -42,7 +42,9 @@ void main() {
   });
 
   test("uses the composer-owned session injected at composition", () async {
-    final cubit = VoiceInputCubit(service: service, session: session);
+    final cubit = VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    );
 
     expect(cubit.amplitudeStream, isA<Stream<double>>());
     await cubit.close();
@@ -50,7 +52,9 @@ void main() {
 
   blocTest<VoiceInputCubit, VoiceInputState>(
     "starts, transcribes, acknowledges, and keeps orchestration behind the service",
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) async {
       await cubit.startRecording();
       await cubit.stopAndTranscribe(limitReached: false);
@@ -82,7 +86,9 @@ void main() {
         ),
       );
     },
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) => cubit.startRecording(),
     expect: () => [
       const VoiceInputState.starting(),
@@ -100,7 +106,9 @@ void main() {
       when(() => service.stopAndTranscribe(session: session))
           .thenThrow(VoiceTranscriptionError.networkError(innerError: null));
     },
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) async {
       await cubit.startRecording();
       await cubit.stopAndTranscribe(limitReached: false);
@@ -124,7 +132,9 @@ void main() {
         VoiceTranscriptionError.retryableServerError(statusCode: 503, innerError: null),
       );
     },
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) async {
       await cubit.startRecording();
       await cubit.stopAndTranscribe(limitReached: false);
@@ -152,7 +162,9 @@ void main() {
         VoiceTranscriptionError.serverError(statusCode: 400, innerError: null),
       );
     },
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) async {
       await cubit.startRecording();
       await cubit.stopAndTranscribe(limitReached: false);
@@ -171,7 +183,9 @@ void main() {
       VoiceTranscriptionError.networkError(innerError: null),
     );
     when(() => service.retry(session: session)).thenAnswer((_) => retryCompleter.future);
-    final cubit = VoiceInputCubit(service: service, session: session);
+    final cubit = VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    );
     addTearDown(cubit.close);
     await cubit.startRecording();
     await cubit.stopAndTranscribe(limitReached: false);
@@ -193,7 +207,9 @@ void main() {
       VoiceTranscriptionError.networkError(innerError: null),
     );
     when(() => service.retry(session: session)).thenAnswer((_) => retryCompleter.future);
-    final cubit = VoiceInputCubit(service: service, session: session);
+    final cubit = VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    );
     addTearDown(cubit.close);
     await cubit.startRecording();
     await cubit.stopAndTranscribe(limitReached: false);
@@ -215,15 +231,27 @@ void main() {
 
   blocTest<VoiceInputCubit, VoiceInputState>(
     "discards a retained recording and returns to idle",
-    seed: () => VoiceInputState.retryPending(error: VoiceTranscriptionError.networkError(innerError: null)),
-    build: () => VoiceInputCubit(service: service, session: session),
-    act: (cubit) => cubit.discard(),
+    setUp: () =>
+        when(() => service.stopAndTranscribe(session: session))
+            .thenThrow(VoiceTranscriptionError.networkError(innerError: null)),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
+    act: (cubit) async {
+      await cubit.startRecording();
+      await cubit.stopAndTranscribe(limitReached: false);
+      await cubit.discard();
+    },
+    // Up to the recording that waits for a retry.
+    skip: 4,
     expect: () => const [VoiceInputState.discarding(), VoiceInputState.idle()],
     verify: (_) => verify(() => service.discard(session: session)).called(1),
   );
 
   test("maximum duration auto-stops through the Cubit with its reason preserved", () async {
-    final cubit = VoiceInputCubit(service: service, session: session);
+    final cubit = VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    );
     addTearDown(cubit.close);
     await cubit.startRecording();
 
@@ -244,7 +272,9 @@ void main() {
 
   blocTest<VoiceInputCubit, VoiceInputState>(
     "cancels active work and returns to idle",
-    build: () => VoiceInputCubit(service: service, session: session),
+    build: () => VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    ),
     act: (cubit) async {
       await cubit.startRecording();
       await cubit.cancel();
@@ -277,7 +307,9 @@ void main() {
           (_) async => liveResult(transcript: "hello world", outcome: VoiceDictationOutcome.finished),
         );
       },
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         liveEvents.add(const VoiceLiveWordsChanged(words: hello));
@@ -299,7 +331,9 @@ void main() {
     test("words that arrive during the finish keep updating it", () async {
       final finishing = Completer<VoiceDictationResult>();
       when(() => service.stopAndTranscribe(session: session)).thenAnswer((_) => finishing.future);
-      final cubit = VoiceInputCubit(service: service, session: session);
+      final cubit = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      );
       addTearDown(cubit.close);
       await cubit.startRecording();
       final stop = cubit.stopAndTranscribe(limitReached: false);
@@ -320,7 +354,9 @@ void main() {
         setUp: () {
           when(() => service.stopAndTranscribe(session: session)).thenThrow(error);
         },
-        build: () => VoiceInputCubit(service: service, session: session),
+        build: () => VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: session),
+        ),
         act: (cubit) async {
           await cubit.startRecording();
           await cubit.stopAndTranscribe(limitReached: false);
@@ -342,7 +378,9 @@ void main() {
           (_) async => liveResult(transcript: "words", outcome: VoiceDictationOutcome.finished),
         );
       },
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         maxDurationController.add(null);
@@ -368,7 +406,9 @@ void main() {
           (_) async => liveResult(transcript: "words", outcome: VoiceDictationOutcome.interrupted),
         );
       },
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         await cubit.stopAndTranscribe(limitReached: true);
@@ -385,7 +425,9 @@ void main() {
 
     blocTest<VoiceInputCubit, VoiceInputState>(
       "a fallback while held turns into a recording",
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         liveEvents.add(const VoiceLiveFellBack());
@@ -396,7 +438,9 @@ void main() {
     test("a fallback that lands after the release turns into transcribing, and its words land in the box", () async {
       final finishing = Completer<VoiceDictationResult>();
       when(() => service.stopAndTranscribe(session: session)).thenAnswer((_) => finishing.future);
-      final cubit = VoiceInputCubit(service: service, session: session);
+      final cubit = VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      );
       addTearDown(cubit.close);
       await cubit.startRecording();
       final stop = cubit.stopAndTranscribe(limitReached: false);
@@ -424,7 +468,9 @@ void main() {
 
     blocTest<VoiceInputCubit, VoiceInputState>(
       "a session that ends while held completes with its outcome",
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         liveEvents.add(
@@ -452,7 +498,9 @@ void main() {
 
       blocTest<VoiceInputCubit, VoiceInputState>(
         "a session that ends while held completes from the plain recording",
-        build: () => VoiceInputCubit(service: service, session: session),
+        build: () => VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: session),
+        ),
         act: (cubit) async {
           await cubit.startRecording();
           liveEvents.add(
@@ -476,7 +524,9 @@ void main() {
 
       blocTest<VoiceInputCubit, VoiceInputState>(
         "a session that fails while held reports the failure",
-        build: () => VoiceInputCubit(service: service, session: session),
+        build: () => VoiceInputCubit(
+          dictation: VoiceDictation(service: service, session: session),
+        ),
         act: (cubit) async {
           await cubit.startRecording();
           liveEvents.add(VoiceLiveFailed(error: VoiceTranscriptionError.recordingFailed(innerError: "engine")));
@@ -488,7 +538,9 @@ void main() {
 
     blocTest<VoiceInputCubit, VoiceInputState>(
       "a session that fails while held reports the failure with no retry",
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         liveEvents.add(VoiceLiveFailed(error: VoiceTranscriptionError.networkError(innerError: null)));
@@ -499,7 +551,9 @@ void main() {
 
     blocTest<VoiceInputCubit, VoiceInputState>(
       "an event for a dictation already cancelled changes nothing",
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) async {
         await cubit.startRecording();
         await cubit.cancel();
@@ -528,14 +582,18 @@ void main() {
       setUp: () {
         when(() => service.isLive(session: session)).thenReturn(false);
       },
-      build: () => VoiceInputCubit(service: service, session: session),
+      build: () => VoiceInputCubit(
+        dictation: VoiceDictation(service: service, session: session),
+      ),
       act: (cubit) => cubit.startRecording(),
       expect: () => const [VoiceInputState.starting(), VoiceInputState.recording()],
     );
   });
 
   test("close synchronously invalidates before asynchronous cleanup", () async {
-    final cubit = VoiceInputCubit(service: service, session: session);
+    final cubit = VoiceInputCubit(
+      dictation: VoiceDictation(service: service, session: session),
+    );
 
     await cubit.close();
 

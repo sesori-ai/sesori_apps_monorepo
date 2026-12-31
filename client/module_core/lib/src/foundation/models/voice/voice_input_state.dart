@@ -1,8 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
-import "../../foundation/models/voice/voice_dictation_outcome.dart";
-import "../../foundation/models/voice/voice_live.dart";
-import "../../foundation/models/voice/voice_transcription_error.dart";
+import "voice_dictation_outcome.dart";
+import "voice_live.dart";
+import "voice_transcription_error.dart";
 
 part "voice_input_state.freezed.dart";
 

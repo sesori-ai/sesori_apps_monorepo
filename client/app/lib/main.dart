@@ -455,98 +455,104 @@ class const _SesoriAppShell() extends StatelessWidget {
       builder: (context, child) => MaterialUiCompatibilityBridge(
         // ignore: deprecated_member_use
         child: CupertinoUiCompatibilityBridge(
-          child: BlocProvider(
-            // Provides the connection cubit app-wide (above the router) so every
-            // screen's `ConnectionBanner.maybeFor` can watch it. There is no visual
-            // overlay any more — the bridge-offline and connection-lost states
-            // surface as an inline banner in each screen's top navigation.
-            create: (_) => ConnectionOverlayCubit(
-              getIt<ConnectionService>(),
-              getIt<RegisteredBridgesService>(),
-              bridgeRestartTracker: getIt<BridgeRestartTracker>(),
+          child: VoiceFieldsScope(
+            createCubit: () => VoiceFieldsCubit(
+              service: getIt<VoiceTranscriptionService>(),
+              authSession: getIt<AuthSession>(),
             ),
             child: BlocProvider(
-              create: (_) => SseToastCubit(
-                connectionService: getIt<ConnectionService>(),
-                routeSource: getIt<RouteSource>(),
-                chatService: getIt<SesoriChatService>(),
+              // Provides the connection cubit app-wide (above the router) so every
+              // screen's `ConnectionBanner.maybeFor` can watch it. There is no visual
+              // overlay any more — the bridge-offline and connection-lost states
+              // surface as an inline banner in each screen's top navigation.
+              create: (_) => ConnectionOverlayCubit(
+                getIt<ConnectionService>(),
+                getIt<RegisteredBridgesService>(),
+                bridgeRestartTracker: getIt<BridgeRestartTracker>(),
               ),
-              child: SseToastListener(
-                navigatorKey: appRootNavigatorKey,
-                child: MultiBlocProvider(
-                  providers: [
-                    // App-wide so every "how to update" action opens the steps
-                    // for the kind of bridge that is connected.
-                    BlocProvider(
-                      create: (_) => BridgeKindCubit(connectionService: getIt<ConnectionService>()),
-                    ),
-                    // App-wide, so the Settings gear's dot and the Bridge
-                    // settings row share one offer.
-                    BlocProvider(
-                      create: (_) => DesktopRestartOfferCubit(
-                        connectionService: getIt<ConnectionService>(),
-                        repository: getIt<DesktopUpdateOfferRepository>(),
-                        sseEventTracker: getIt<SseEventTracker>(),
-                        activeBridgeLocality: getIt<ActiveBridgeLocality>(),
-                        productAnalyticsService: getIt<ProductAnalyticsService>(),
-                        bridgeRestartTracker: getIt<BridgeRestartTracker>(),
+              child: BlocProvider(
+                create: (_) => SseToastCubit(
+                  connectionService: getIt<ConnectionService>(),
+                  routeSource: getIt<RouteSource>(),
+                  chatService: getIt<SesoriChatService>(),
+                ),
+                child: SseToastListener(
+                  navigatorKey: appRootNavigatorKey,
+                  child: MultiBlocProvider(
+                    providers: [
+                      // App-wide so every "how to update" action opens the steps
+                      // for the kind of bridge that is connected.
+                      BlocProvider(
+                        create: (_) => BridgeKindCubit(connectionService: getIt<ConnectionService>()),
                       ),
-                    ),
-                    BlocProvider(
-                      create: (_) => HostUpdateCubit(
-                        connectionService: getIt<ConnectionService>(),
-                        repository: getIt<HostUpdateRepository>(),
-                        activeBridgeLocality: getIt<ActiveBridgeLocality>(),
-                        bridgeRestartTracker: getIt<BridgeRestartTracker>(),
-                        hostRestartService: getIt<HostRestartService>(),
-                      ),
-                    ),
-                    BlocProvider(
-                      create: (_) => FeedbackPromptCubit(
-                        routeSource: getIt<RouteSource>(),
-                        feedbackPromptService: getIt<FeedbackPromptService>(),
-                        appReviewClient: getIt<AppReviewClient>(),
-                        productAnalyticsService: getIt<ProductAnalyticsService>(),
-                      ),
-                    ),
-                    BlocProvider(
-                      create: (_) => FounderCallPromptCubit(founderCallService: getIt<FounderCallService>()),
-                    ),
-                    BlocProvider(
-                      create: (_) => FeedbackSheetCubit(
-                        appReviewClient: getIt<AppReviewClient>(),
-                        feedbackRepository: getIt<FeedbackRepository>(),
-                        feedbackPromptService: getIt<FeedbackPromptService>(),
-                        productAnalyticsService: getIt<ProductAnalyticsService>(),
-                        source: FeedbackSource.automatic,
-                      ),
-                    ),
-                  ],
-                  child: FeedbackPromptListener(
-                    navigatorKey: appRootNavigatorKey,
-                    voiceInputScopeBuilder: ({required child}) => FeedbackVoiceInputScope(child: child),
-                    child: FounderCallPromptListener(
-                      navigatorKey: appRootNavigatorKey,
-                      openExternalLink: openExternalLink,
-                      // Archives, launches and their alerts live in the router's
-                      // signed-in SessionScope.
-                      child: BlocProvider(
-                        create: (_) => ComputerAlertCubit(
-                          registeredBridgesService: getIt<RegisteredBridgesService>(),
+                      // App-wide, so the Settings gear's dot and the Bridge
+                      // settings row share one offer.
+                      BlocProvider(
+                        create: (_) => DesktopRestartOfferCubit(
+                          connectionService: getIt<ConnectionService>(),
+                          repository: getIt<DesktopUpdateOfferRepository>(),
+                          sseEventTracker: getIt<SseEventTracker>(),
                           activeBridgeLocality: getIt<ActiveBridgeLocality>(),
-                          selectedComputerService: getIt<SelectedComputerService>(),
+                          productAnalyticsService: getIt<ProductAnalyticsService>(),
+                          bridgeRestartTracker: getIt<BridgeRestartTracker>(),
                         ),
-                        child: ComputerAlerts(
-                          navigatorKey: appRootNavigatorKey,
-                          onSwitchComputer: ({required bridgeId, required source}) => unawaited(
-                            getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source),
+                      ),
+                      BlocProvider(
+                        create: (_) => HostUpdateCubit(
+                          connectionService: getIt<ConnectionService>(),
+                          repository: getIt<HostUpdateRepository>(),
+                          activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                          bridgeRestartTracker: getIt<BridgeRestartTracker>(),
+                          hostRestartService: getIt<HostRestartService>(),
+                        ),
+                      ),
+                      BlocProvider(
+                        create: (_) => FeedbackPromptCubit(
+                          routeSource: getIt<RouteSource>(),
+                          feedbackPromptService: getIt<FeedbackPromptService>(),
+                          appReviewClient: getIt<AppReviewClient>(),
+                          productAnalyticsService: getIt<ProductAnalyticsService>(),
+                        ),
+                      ),
+                      BlocProvider(
+                        create: (_) => FounderCallPromptCubit(founderCallService: getIt<FounderCallService>()),
+                      ),
+                      BlocProvider(
+                        create: (_) => FeedbackSheetCubit(
+                          appReviewClient: getIt<AppReviewClient>(),
+                          feedbackRepository: getIt<FeedbackRepository>(),
+                          feedbackPromptService: getIt<FeedbackPromptService>(),
+                          productAnalyticsService: getIt<ProductAnalyticsService>(),
+                          source: FeedbackSource.automatic,
+                        ),
+                      ),
+                    ],
+                    child: FeedbackPromptListener(
+                      navigatorKey: appRootNavigatorKey,
+                      voiceInputScopeBuilder: ({required child}) => FeedbackVoiceInputScope(child: child),
+                      child: FounderCallPromptListener(
+                        navigatorKey: appRootNavigatorKey,
+                        openExternalLink: openExternalLink,
+                        // Archives, launches and their alerts live in the router's
+                        // signed-in SessionScope.
+                        child: BlocProvider(
+                          create: (_) => ComputerAlertCubit(
+                            registeredBridgesService: getIt<RegisteredBridgesService>(),
+                            activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                            selectedComputerService: getIt<SelectedComputerService>(),
                           ),
-                          child: ImageActionsScope(
-                            imageSaver: getIt.get<ImageSaver>,
-                            imageClipboard: getIt.get<ImageClipboard>,
-                            imageSharer: getIt.get<ImageSharer>,
-                            canShareImages: true,
-                            child: child ?? const SizedBox.shrink(),
+                          child: ComputerAlerts(
+                            navigatorKey: appRootNavigatorKey,
+                            onSwitchComputer: ({required bridgeId, required source}) => unawaited(
+                              getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source),
+                            ),
+                            child: ImageActionsScope(
+                              imageSaver: getIt.get<ImageSaver>,
+                              imageClipboard: getIt.get<ImageClipboard>,
+                              imageSharer: getIt.get<ImageSharer>,
+                              canShareImages: true,
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

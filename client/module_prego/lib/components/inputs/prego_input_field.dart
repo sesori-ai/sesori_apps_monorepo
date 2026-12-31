@@ -26,6 +26,10 @@ const double _inputVerticalPadding = 10.0;
 /// from the field's trailing edge, matching the design.
 const double _trailingSlotSize = 44.0;
 
+/// Draws over a [PregoInputField]'s box, given to [builder], in the [endRoom]
+/// the text leaves free at its end. The error stays below, outside the box.
+typedef PregoInputFieldOverlay = ({double endRoom, Widget Function({required Widget box}) builder});
+
 /// A labelled text field.
 ///
 /// The label sits above the field. Validation follows the standard [FormField]
@@ -91,6 +95,9 @@ class const PregoInputField({
   /// gesture handling and semantics, so the whole touch target responds rather
   /// than just the glyph.
   final Widget? trailing,
+
+  /// Draws something over the field's box, such as a microphone in its corner.
+  final PregoInputFieldOverlay? overlay,
 }) extends StatelessWidget {
   /// Edge length of the [trailing] slot. Interactive trailing content should
   /// size itself to this so it meets the minimum touch target.
@@ -105,6 +112,40 @@ class const PregoInputField({
     final multiline = maxLines > 1;
     final radius = multiline ? PregoRadius.lg : PregoRadius.full;
 
+    final overlay = this.overlay;
+    final hintStyle = prego.textTheme.textMd.regular.copyWith(color: colors.textTertiary);
+    final textStyle = prego.textTheme.textMd.regular.copyWith(color: colors.textPrimary);
+    final errorStyle = prego.textTheme.textSm.regular.copyWith(color: colors.textErrorPrimary);
+    final decoration = InputDecoration(
+      hintText: hintText,
+      hintStyle: hintStyle,
+      filled: true,
+      fillColor: enabled ? colors.bgSurface3 : colors.bgDisabledSubtle,
+      isDense: true,
+      contentPadding: EdgeInsetsDirectional.fromSTEB(
+        _inputHorizontalPadding,
+        _inputVerticalPadding,
+        _inputHorizontalPadding + (overlay?.endRoom ?? 0),
+        _inputVerticalPadding,
+      ),
+      // Without it, the desktop theme's compact density and smaller type
+      // would shrink a one-line field below 44pt.
+      suffixIcon:
+          trailing ?? (multiline ? null : const SizedBox(width: _inputHorizontalPadding, height: _trailingSlotSize)),
+      // Reserve the full touch target rather than Material's 48pt suffix
+      // minimum, which would stretch the pill past its 44pt height.
+      suffixIconConstraints: BoxConstraints(
+        minWidth: trailing == null ? 0 : _trailingSlotSize,
+        minHeight: _trailingSlotSize,
+      ),
+      enabledBorder: _border(radius: radius, color: colors.borderPrimary),
+      focusedBorder: _border(radius: radius, color: colors.borderBrand),
+      errorBorder: _border(radius: radius, color: colors.borderError),
+      focusedErrorBorder: _border(radius: radius, color: colors.borderError),
+      disabledBorder: _border(radius: radius, color: colors.borderDisabled),
+      errorStyle: errorStyle,
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,64 +154,93 @@ class const PregoInputField({
           Text(label, style: labelStyle),
           const SizedBox(height: PregoSpacing.sm),
         ],
-        TextFormField(
-          controller: controller,
-          enabled: enabled,
-          obscureText: obscureText,
-          autocorrect: autocorrect,
-          autofocus: autofocus,
-          keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
-          textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),
-          minLines: minLines,
-          maxLines: maxLines,
-          textCapitalization: textCapitalization,
-          autofillHints: autofillHints,
-          inputFormatters: inputFormatters,
-          focusNode: focusNode,
-          validator: validator,
-          onFieldSubmitted: onSubmitted,
-          onChanged: onChanged,
-          // Re-validate as the user fixes a rejected value, but don't scold
-          // them mid-typing before the first submit. onUserInteractionIfError
-          // only auto-validates once the field already carries an error (raised
-          // by the enclosing Form's submit-time validate()), so a first pass is
-          // never flagged keystroke-by-keystroke.
-          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-          style: prego.textTheme.textMd.regular.copyWith(color: colors.textPrimary),
-          cursorColor: colors.borderBrand,
-          decoration: InputDecoration(
-            hintText: hintText,
-            hintStyle: prego.textTheme.textMd.regular.copyWith(
-              color: colors.textTertiary,
-            ),
-            filled: true,
-            fillColor: enabled ? colors.bgSurface3 : colors.bgDisabledSubtle,
-            isDense: true,
-            contentPadding: const EdgeInsetsDirectional.symmetric(
-              horizontal: _inputHorizontalPadding,
-              vertical: _inputVerticalPadding,
-            ),
-            // Without it, the desktop theme's compact density and smaller type
-            // would shrink a one-line field below 44pt.
-            suffixIcon:
-                trailing ??
-                (multiline ? null : const SizedBox(width: _inputHorizontalPadding, height: _trailingSlotSize)),
-            // Reserve the full touch target rather than Material's 48pt suffix
-            // minimum, which would stretch the pill past its 44pt height.
-            suffixIconConstraints: BoxConstraints(
-              minWidth: trailing == null ? 0 : _trailingSlotSize,
-              minHeight: _trailingSlotSize,
-            ),
-            enabledBorder: _border(radius: radius, color: colors.borderPrimary),
-            focusedBorder: _border(radius: radius, color: colors.borderBrand),
-            errorBorder: _border(radius: radius, color: colors.borderError),
-            focusedErrorBorder: _border(radius: radius, color: colors.borderError),
-            disabledBorder: _border(radius: radius, color: colors.borderDisabled),
-            errorStyle: prego.textTheme.textSm.regular.copyWith(
-              color: colors.textErrorPrimary,
+        if (overlay == null)
+          TextFormField(
+            controller: controller,
+            enabled: enabled,
+            obscureText: obscureText,
+            autocorrect: autocorrect,
+            autofocus: autofocus,
+            keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
+            textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),
+            minLines: minLines,
+            maxLines: maxLines,
+            textCapitalization: textCapitalization,
+            autofillHints: autofillHints,
+            inputFormatters: inputFormatters,
+            focusNode: focusNode,
+            validator: validator,
+            onFieldSubmitted: onSubmitted,
+            onChanged: onChanged,
+            // Re-validate as the user fixes a rejected value, but don't scold
+            // them mid-typing before the first submit. onUserInteractionIfError
+            // only auto-validates once the field already carries an error (raised
+            // by the enclosing Form's submit-time validate()), so a first pass is
+            // never flagged keystroke-by-keystroke.
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+            style: textStyle,
+            cursorColor: colors.borderBrand,
+            decoration: decoration,
+          )
+        else
+          // Not a TextFormField, which draws the error in the same box as the text.
+          FormField<String>(
+            enabled: enabled,
+            validator: (_) => validator?.call(controller.text),
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+            builder: (field) => ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                // Text put in from outside, like spoken words, can also clear the error.
+                final error = field.hasError ? validator?.call(controller.text) : null;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    overlay.builder(
+                      box: TextField(
+                        controller: controller,
+                        enabled: enabled,
+                        obscureText: obscureText,
+                        autocorrect: autocorrect,
+                        autofocus: autofocus,
+                        keyboardType: keyboardType ?? (multiline ? TextInputType.multiline : null),
+                        textInputAction: textInputAction ?? (multiline ? TextInputAction.newline : null),
+                        minLines: minLines,
+                        maxLines: maxLines,
+                        textCapitalization: textCapitalization,
+                        autofillHints: autofillHints,
+                        inputFormatters: inputFormatters,
+                        focusNode: focusNode,
+                        onSubmitted: onSubmitted,
+                        onChanged: (value) {
+                          field.didChange(value);
+                          onChanged?.call(value);
+                        },
+                        style: textStyle,
+                        cursorColor: colors.borderBrand,
+                        decoration: error == null
+                            ? decoration
+                            : decoration.copyWith(
+                                enabledBorder: decoration.errorBorder,
+                                focusedBorder: decoration.focusedErrorBorder,
+                              ),
+                      ),
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          _inputHorizontalPadding,
+                          PregoSpacing.xs,
+                          _inputHorizontalPadding,
+                          0,
+                        ),
+                        child: Semantics(liveRegion: true, child: Text(error, style: errorStyle)),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
-        ),
       ],
     );
   }
