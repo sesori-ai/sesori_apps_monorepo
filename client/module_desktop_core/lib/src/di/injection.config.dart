@@ -207,6 +207,15 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i639.ControlChannelApi>(
       () => _i639.ControlChannelApi(server: gh<_i464.ControlChannelServer>()),
     );
+    gh.lazySingleton<_i945.DesktopComputerTargetOrchestrator>(
+      () => _i945.DesktopComputerTargetOrchestrator(
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+        selectedComputerService: gh<_i948.SelectedComputerService>(),
+        computerSwitchDispatcher: gh<_i948.ComputerSwitchDispatcher>(),
+        authSession: gh<_i948.AuthSession>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i209.BridgeProcessRepository>(
       () => _i209.BridgeProcessRepository(
         processApi: gh<_i874.BridgeProcessApi>(),
@@ -235,14 +244,6 @@ extension GetItInjectableX on _i174.GetIt {
         api: gh<_i828.DesktopInstanceApi>(),
         storage: gh<_i155.DesktopInstanceStorage>(),
       ),
-    );
-    gh.lazySingleton<_i945.DesktopComputerTargetOrchestrator>(
-      () => _i945.DesktopComputerTargetOrchestrator(
-        statusTracker: gh<_i227.BridgeStatusTracker>(),
-        selectedComputerService: gh<_i948.SelectedComputerService>(),
-        authSession: gh<_i948.AuthSession>(),
-      ),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i404.DesktopAttentionService>(
       () => _i404.DesktopAttentionService(

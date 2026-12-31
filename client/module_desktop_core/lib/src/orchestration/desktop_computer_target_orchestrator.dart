@@ -17,6 +17,7 @@ import "../trackers/bridge_status_tracker.dart";
 class DesktopComputerTargetOrchestrator({
   required final BridgeStatusTracker _statusTracker,
   required final SelectedComputerService _selectedComputerService,
+  required final ComputerSwitchDispatcher _computerSwitchDispatcher,
   required final AuthSession _authSession,
 }) {
   StreamSubscription<String?>? _localIdSubscription;
@@ -52,7 +53,7 @@ class DesktopComputerTargetOrchestrator({
   void _followLocalComputer(String? bridgeId) {
     // A cleared id (logout) leaves the target to the logout's own reset.
     if (bridgeId == null) return;
-    unawaited(_selectedComputerService.followLocalComputer(bridgeId: bridgeId));
+    unawaited(_computerSwitchDispatcher.followLocalComputer(bridgeId: bridgeId));
   }
 
   @disposeMethod

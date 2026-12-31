@@ -918,6 +918,9 @@ class FakeSelectedComputerService() implements SelectedComputerService {
   Future<void> ensureInitialTarget({required String? localBridgeId}) async {}
 
   @override
+  bool followingLeavesComputer({required String bridgeId}) => false;
+
+  @override
   Future<void> followLocalComputer({required String bridgeId}) async {}
 
   @override

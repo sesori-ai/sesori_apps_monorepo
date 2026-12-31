@@ -15,6 +15,8 @@ class _MockActiveBridgeLocality() extends Mock implements ActiveBridgeLocality;
 
 class _MockRegisteredBridgesService() extends Mock implements RegisteredBridgesService;
 
+class _MockRouteDispatcher() extends Mock implements RouteDispatcher;
+
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
 const AuthUser _user = AuthUser(
@@ -202,13 +204,18 @@ void main() {
       ).thenAnswer((_) async {});
       final registeredBridges = _MockRegisteredBridgesService();
       when(() => registeredBridges.bridges).thenAnswer((_) => BehaviorSubject.seeded(const <BridgeSummary>[]));
+      final selection = SelectedComputerService(
+        connectionService: connectionService,
+        activeBridgeLocality: _MockActiveBridgeLocality(),
+        registeredBridgesService: registeredBridges,
+        productAnalyticsService: _MockProductAnalyticsService(),
+      );
       final orchestrator = DesktopComputerTargetOrchestrator(
         statusTracker: statusTracker,
-        selectedComputerService: SelectedComputerService(
-          connectionService: connectionService,
-          activeBridgeLocality: _MockActiveBridgeLocality(),
-          registeredBridgesService: registeredBridges,
-          productAnalyticsService: _MockProductAnalyticsService(),
+        selectedComputerService: selection,
+        computerSwitchDispatcher: ComputerSwitchDispatcher(
+          selectedComputerService: selection,
+          routeDispatcher: _MockRouteDispatcher(),
         ),
         authSession: authSession,
       );
