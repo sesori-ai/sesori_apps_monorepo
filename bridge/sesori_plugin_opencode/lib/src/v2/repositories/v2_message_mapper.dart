@@ -375,9 +375,12 @@ class const V2MessageMapper() {
       _ => (PluginToolStatus.unknown, null, null, const <ToolContent>[], null),
     };
     final text = content.whereType<ToolTextContent>().map((part) => part.text);
+    final shown = metadata == null ? null : V2ToolPresentationFields.fromJson(metadata);
+    // OpenCode completes a shell call whatever its command's exit code was.
+    final commandFailed = isShellTool(name: toolName) && (shown?.exit ?? 0) != 0;
     return PluginToolState(
-      status: status,
-      title: metadata == null ? null : V2ToolPresentationFields.fromJson(metadata).title,
+      status: status == PluginToolStatus.completed && commandFailed ? PluginToolStatus.error : status,
+      title: shown?.title,
       shellCommand: input == null || !isShellTool(name: toolName)
           ? null
           : V2ToolPresentationFields.fromJson(input).command,

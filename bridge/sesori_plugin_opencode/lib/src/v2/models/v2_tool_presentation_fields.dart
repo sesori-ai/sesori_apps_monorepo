@@ -10,9 +10,14 @@ sealed class V2ToolPresentationFields with _$V2ToolPresentationFields {
   const factory({
     @JsonKey(fromJson: _textOrNull) required String? command,
     @JsonKey(fromJson: _textOrNull) required String? title,
+
+    /// The exit code of the command a shell call ran, once it exited.
+    @JsonKey(fromJson: _numOrNull) required num? exit,
   }) = _V2ToolPresentationFields;
 
   factory fromJson(Map<String, dynamic> json) => _$V2ToolPresentationFieldsFromJson(json);
 }
 
 String? _textOrNull(Object? value) => value is String ? value : null;
+
+num? _numOrNull(Object? value) => value is num ? value : null;

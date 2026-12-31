@@ -16,27 +16,28 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$V2ToolPresentationFields {
 
-@JsonKey(fromJson: _textOrNull) String? get command;@JsonKey(fromJson: _textOrNull) String? get title;
+@JsonKey(fromJson: _textOrNull) String? get command;@JsonKey(fromJson: _textOrNull) String? get title;/// The exit code of the command a shell call ran, once it exited.
+@JsonKey(fromJson: _numOrNull) num? get exit;
 
 
 
 @override
 bool operator ==(Object other) {
   final _this = this as V2ToolPresentationFields;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ToolPresentationFields&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.title, _this.title) || other.title == _this.title));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ToolPresentationFields&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.exit, _this.exit) || other.exit == _this.exit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as V2ToolPresentationFields;
-  return Object.hash(runtimeType,_this.command,_this.title);
+  return Object.hash(runtimeType,_this.command,_this.title,_this.exit);
 }
 
 @override
 String toString() {
   final _this = this as V2ToolPresentationFields;
-  return 'V2ToolPresentationFields(command: ${_this.command}, title: ${_this.title})';
+  return 'V2ToolPresentationFields(command: ${_this.command}, title: ${_this.title}, exit: ${_this.exit})';
 }
 
 
@@ -50,29 +51,31 @@ String toString() {
 @JsonSerializable(createToJson: false)
 
 class _V2ToolPresentationFields implements V2ToolPresentationFields {
-  const _V2ToolPresentationFields({@JsonKey(fromJson: _textOrNull) required this.command, @JsonKey(fromJson: _textOrNull) required this.title});
+  const _V2ToolPresentationFields({@JsonKey(fromJson: _textOrNull) required this.command, @JsonKey(fromJson: _textOrNull) required this.title, @JsonKey(fromJson: _numOrNull) required this.exit});
   factory _V2ToolPresentationFields.fromJson(Map<String, dynamic> json) => _$V2ToolPresentationFieldsFromJson(json);
 
 @override@JsonKey(fromJson: _textOrNull) final  String? command;
 @override@JsonKey(fromJson: _textOrNull) final  String? title;
+/// The exit code of the command a shell call ran, once it exited.
+@override@JsonKey(fromJson: _numOrNull) final  num? exit;
 
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ToolPresentationFields&&(identical(other.command, command) || other.command == command)&&(identical(other.title, title) || other.title == title));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ToolPresentationFields&&(identical(other.command, command) || other.command == command)&&(identical(other.title, title) || other.title == title)&&(identical(other.exit, exit) || other.exit == exit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,command,title);
+    return Object.hash(runtimeType,command,title,exit);
 }
 
 @override
 String toString() {
-    return 'V2ToolPresentationFields(command: $command, title: $title)';
+    return 'V2ToolPresentationFields(command: $command, title: $title, exit: $exit)';
 }
 
 

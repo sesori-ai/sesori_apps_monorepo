@@ -15,11 +15,33 @@ class GrokEventMapper({
   required super.childSessions,
   required final GrokCompactionTracker compactionTracker,
 }) extends AcpEventMapper {
+  static const _terminalToolName = "run_terminal_command";
+
   /// The `spawn_subagent` call and the `subagent_spawned` notification share
   /// no id, so the call renders nothing and the notification owns the tile.
   @override
   bool isSubagentSpawnToolCall({required Map<String, dynamic> update}) =>
       GrokSessionProtocol.isSpawnSubagentUpdate(update: update);
+
+  /// Grok reports a command `completed` whatever its exit code was.
+  @override
+  Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) {
+    final update = params["update"];
+    if (update is! Map<String, dynamic>) return params;
+    if (update
+        case {
+          "status": "completed",
+          "rawOutput": {"exit_code": final int exitCode},
+          "_meta": {"x.ai/tool": {"name": _terminalToolName}},
+        }
+        when exitCode != 0) {
+      return {
+        ...params,
+        "update": {...update, "status": "failed"},
+      };
+    }
+    return params;
+  }
 
   @override
   String? shellCommandForToolUpdate({required Map<String, dynamic> update}) {
@@ -27,7 +49,7 @@ class GrokEventMapper({
     final input = update["rawInput"];
     if (meta is! Map<String, dynamic> || input is! Map<String, dynamic>) return null;
     try {
-      if (GrokToolCallMetaDto.fromJson(meta).tool?.name != "run_terminal_command") return null;
+      if (GrokToolCallMetaDto.fromJson(meta).tool?.name != _terminalToolName) return null;
       final command = GrokTerminalInputDto.fromJson(input).command?.trim();
       return command == null || command.isEmpty ? null : command;
     } on Object catch (error, stackTrace) {

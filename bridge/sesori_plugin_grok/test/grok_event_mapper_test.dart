@@ -5,6 +5,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:grok_plugin/src/api/models/grok_session_notification_dto.dart";
 import "package:grok_plugin/src/grok_event_mapper.dart";
 import "package:grok_plugin/src/trackers/grok_compaction_tracker.dart";
+import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
 import "package:test/test.dart";
@@ -322,6 +323,45 @@ void main() {
       final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
       expect(part, isA<PluginMessagePartTool>());
       expect((part as PluginMessagePartTool).sesoriTool, isNull);
+    });
+
+    test("a finished command that exited with an error shows as failed", () {
+      for (final (status, metaName, exitCode, expected) in [
+        ("completed", "run_terminal_command", 0, PluginToolStatus.completed),
+        ("completed", "run_terminal_command", 3, PluginToolStatus.error),
+        ("completed", "run_terminal_command", null, PluginToolStatus.completed),
+        ("in_progress", "run_terminal_command", 3, PluginToolStatus.running),
+        ("completed", "read_file", 3, PluginToolStatus.completed),
+      ]) {
+        final events = mapper.map(
+          AcpNotification(
+            method: "session/update",
+            params: {
+              "sessionId": _root,
+              "update": {
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": "call-$status-$metaName-$exitCode",
+                "kind": "execute",
+                "status": status,
+                "content": const [
+                  {
+                    "type": "content",
+                    "content": {"type": "text", "text": "Fixture output"},
+                  },
+                ],
+                "rawOutput": {"type": "Bash", "exit_code": exitCode},
+                "_meta": {
+                  "x.ai/tool": {"name": metaName, "kind": "execute"},
+                },
+              },
+            },
+          ),
+        );
+        final state = events.whereType<BridgeSseMessagePartUpdated>().single.part.asTool.state;
+        final reason = "$status $metaName $exitCode";
+        expect(state.status, expected, reason: reason);
+        expect(state.error ?? state.output, "Fixture output", reason: reason);
+      }
     });
 
     test("a use_tool call to a Sesori MCP tool is marked", () {

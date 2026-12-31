@@ -485,6 +485,40 @@ void main() {
     }
   });
 
+  test("a shell call whose command exited with an error shows as failed, with its output", () {
+    for (final (name, metadata, expected) in <(String, Map<String, dynamic>, PluginToolStatus)>[
+      ("shell", {"exit": 0}, PluginToolStatus.completed),
+      ("shell", {"exit": 3}, PluginToolStatus.error),
+      ("shell", {"status": "running"}, PluginToolStatus.completed),
+      ("fixture_tool", {"exit": 3}, PluginToolStatus.completed),
+    ]) {
+      final result = mapped(
+        json: assistant(
+          content: <Object>[
+            <String, dynamic>{
+              "type": "tool",
+              "id": "tool-1",
+              "name": name,
+              "time": <String, int>{"created": 1},
+              "state": <String, dynamic>{
+                "status": "completed",
+                "input": <String, dynamic>{"command": "sh check.sh"},
+                "metadata": metadata,
+                "content": <Object>[
+                  <String, dynamic>{"type": "text", "text": "Fixture output"},
+                ],
+              },
+            },
+          ],
+        ),
+      );
+      final state = result.parts.single.asTool.state;
+      expect(state.status, expected, reason: "$name $metadata");
+      expect(state.output, "Fixture output");
+      expect(state.error, isNull);
+    }
+  });
+
   test("preserves user attachment order and bounds inline image candidates", () {
     final result = mapped(
       json: <String, dynamic>{
