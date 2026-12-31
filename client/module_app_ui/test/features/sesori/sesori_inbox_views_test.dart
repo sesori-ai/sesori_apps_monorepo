@@ -3040,6 +3040,12 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(320));
         }
         if (answers.isEmpty) expect(find.byKey(const Key("sesori-approval-unsupported")), findsOneWidget);
+        if (answers.contains("allow-for-time")) {
+          final stop = find.text("You can stop it in Settings › Secrets.");
+          await tester.ensureVisible(stop);
+          await tester.pumpAndSettle();
+          expect(stop.hitTestable(), findsOneWidget, reason: "it scrolls with the request at this size");
+        }
       }
     });
 
