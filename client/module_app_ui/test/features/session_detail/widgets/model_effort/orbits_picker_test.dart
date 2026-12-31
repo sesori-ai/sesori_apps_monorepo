@@ -36,6 +36,7 @@ OrbitGeometry _geometry({required ModelOrbits orbits}) => OrbitGeometry(
   accountRect: null,
   // Only dots are located through this geometry.
   nameLengths: [for (final _ in orbits.rings) 0],
+  wordLengths: [for (final _ in orbits.levels) 23],
 );
 
 Future<_Harness> _open(
@@ -95,9 +96,30 @@ Future<_Harness> _open(
 }
 
 void main() {
+  setUpAll(() async {
+    // The test font is wider than the app's, which the corner pills are made for.
+    final font = FontLoader(PregoTextTheme.fontFamily)
+      ..addFont(rootBundle.load("packages/theme_prego/assets/fonts/SatoshiPrego/SatoshiPrego-Medium.otf"));
+    await font.load();
+  });
+
   final orbits = claudeOrbits(totalModels: 4, current: opus, currentLevel: EffortLevel.high);
   final geometry = _geometry(orbits: orbits);
   final picker = find.byType(OrbitsPicker);
+
+  testWidgets("the corner pills keep their text inside at the largest text size", (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(
+      tester,
+      orbits: claudeOrbits(totalModels: 4, current: opus, currentLevel: EffortLevel.high),
+      accountLabel: "Work",
+    );
+    // An overflowing pill fails the test on its own.
+    for (final label in ["Fast", "Work"]) {
+      expect(tester.getSize(find.text(label)).height, lessThanOrEqualTo(36));
+    }
+  });
 
   testWidgets("a tap on a dot picks that model and level and closes", (tester) async {
     final harness = await _open(tester, orbits: orbits);

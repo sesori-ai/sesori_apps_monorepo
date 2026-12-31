@@ -407,7 +407,7 @@ final class OrbitsPainter({
         );
       }
       final label = labels.rays[levelIndex];
-      final start = geometry.pointAt(radius: radii.first + OrbitGeometry.labelGap * geometry.scale, angle: angle);
+      final start = geometry.pointAt(radius: geometry.wordRadii[levelIndex], angle: angle);
       canvas
         ..save()
         ..translate(start.dx, start.dy)
@@ -546,14 +546,7 @@ final class OrbitsPainter({
   }
 
   void _paintAllModels(Canvas canvas) {
-    final pill = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: geometry.allModelsCenter,
-        width: OrbitGeometry.allModelsPillSize.width,
-        height: OrbitGeometry.allModelsPillSize.height,
-      ),
-      Radius.circular(OrbitGeometry.allModelsPillSize.height / 2),
-    );
+    final pill = geometry.allModelsPill;
     final isHot = hot == const OrbitAllModelsTarget();
     canvas
       ..drawRRect(pill, Paint()..color = isHot ? palette.track : palette.bead)

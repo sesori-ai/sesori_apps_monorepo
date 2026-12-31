@@ -75,7 +75,7 @@ final class OrbitGeometry({
   required final Offset origin,
 
   /// The size of the overlay the picker fills.
-  required Size size,
+  required final Size size,
 
   /// Where the fast-mode toggle sits, or null when there is none.
   required final Rect? fastToggleRect,
@@ -86,17 +86,41 @@ final class OrbitGeometry({
   /// How long each ring's drawn name runs along its arc, by its index in
   /// [ModelOrbits.rings], so the name can be picked where it is drawn.
   required final List<double> nameLengths,
+
+  /// How long each ray's drawn level word runs, by its level's index in
+  /// [ModelOrbits.levels], so the word stays inside the overlay.
+  required final List<double> wordLengths,
 }) {
   /// How much the rings shrank to fit the overlay, 1 when they fit. Only a
   /// small overlay shrinks them, such as a narrow or a landscape phone.
-  final double scale = math.min(
+  late final double scale = [
     1.0,
     math.min(size.width - origin.dx - _edgeMargin, origin.dy - _edgeMargin) /
         (_baseRadii[math.max(0, orbits.rings.length - 1)] + rayOverhang + _labelRoom),
-  );
+    for (final radius in _lastWordRadii)
+      math.max(_minWordScale, (radius - _minWordGap) / _baseRadii[math.max(0, orbits.rings.length - 1)]),
+  ].reduce(math.min);
 
   /// Each ray's angle, by its level's index in [ModelOrbits.levels].
   final List<double> rayAngles = rayAnglesFor(levelCount: orbits.levels.length);
+
+  /// The furthest out each ray's word can start and still end inside the
+  /// overlay.
+  late final List<double> _lastWordRadii = [
+    for (final (index, angle) in rayAngles.indexed)
+      math.min(
+            (size.width - origin.dx - _wordMargin) / math.cos(angle * math.pi / 180),
+            (origin.dy - _wordMargin) / math.sin(angle * math.pi / 180),
+          ) -
+          wordLengths[index],
+  ];
+
+  /// Where each ray's word starts: [_wordGap] past the outermost ring, or
+  /// closer when the word would leave the overlay.
+  late final List<double> wordRadii = [
+    for (final radius in _lastWordRadii)
+      math.max(ringRadii.first + _minWordGap, math.min(ringRadii.first + _wordGap * scale, radius)),
+  ];
 
   /// Whether the "All N models" pill shows.
   final bool showsAllModels = orbits.totalModels > orbits.rings.length;
@@ -151,10 +175,21 @@ final class OrbitGeometry({
   /// How far the innermost and outermost patches reach past their ring.
   static const double _edgeBandReach = 34;
 
-  /// How far past the outermost ring the rays reach, and where their labels
-  /// start.
+  /// How far past the outermost ring the rays reach.
   static const double rayOverhang = 12;
-  static const double labelGap = 20;
+
+  /// How far past the outermost ring the level words start, and the least that
+  /// keeps them clear of its dots.
+  static const double _wordGap = 20;
+  static const double _minWordGap = 12;
+
+  /// Level words shrink the rings no further than this, so the dots stay big
+  /// enough to pick on a very low overlay.
+  static const double _minWordScale = .6;
+
+  /// Room between a level word and the overlay's edge, half the word's height
+  /// included.
+  static const double _wordMargin = 6;
 
   /// How far inside the innermost ring the rays start.
   static const double rayInset = 18;
@@ -281,13 +316,19 @@ final class OrbitGeometry({
     height: _allModelsTouchSize.height,
   );
 
+  /// The "All N models" pill as drawn.
+  RRect get allModelsPill => RRect.fromRectAndRadius(
+    Rect.fromCenter(center: allModelsCenter, width: allModelsPillSize.width, height: allModelsPillSize.height),
+    Radius.circular(allModelsPillSize.height / 2),
+  );
+
   /// What [point] lands on, or null for empty space.
   OrbitTarget? hitTest(Offset point) {
     final fastToggle = fastToggleRect;
     if (fastToggle != null && fastToggle.contains(point)) return const OrbitFastToggleTarget();
     final account = accountRect;
     if (account != null && account.contains(point)) return const OrbitAccountTarget();
-    if (showsAllModels && allModelsTouchRect.contains(point)) return const OrbitAllModelsTarget();
+    if (showsAllModels && allModelsPill.contains(point)) return const OrbitAllModelsTarget();
     final dx = point.dx - origin.dx;
     final dy = origin.dy - point.dy;
     final radius = math.sqrt(dx * dx + dy * dy);
@@ -305,8 +346,11 @@ final class OrbitGeometry({
           return OrbitLevelTarget(ringIndex: ringIndex, levelIndex: levelIndex);
         }
       }
-      return null;
+      break;
     }
+    // Shrunk rings reach into the pill's touch area, so around the drawn pill
+    // the dots and names come first.
+    if (showsAllModels && allModelsTouchRect.contains(point)) return const OrbitAllModelsTarget();
     return null;
   }
 }
