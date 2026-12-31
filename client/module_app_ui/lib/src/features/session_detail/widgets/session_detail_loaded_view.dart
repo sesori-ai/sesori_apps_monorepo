@@ -448,6 +448,7 @@ class SessionDetailLoadedView extends StatelessWidget {
       onLoadOlderMessages: state.olderMessagesCursor == null
           ? null
           : context.read<SessionDetailCubit>().loadOlderMessages,
+      promptBefore: state.promptBeforeOldest,
       promptIndex: state.promptIndex,
       onLoadThrough: context.read<SessionDetailCubit>().loadMessagesThrough,
       onCancelQueuedMessage: readOnly ? null : context.read<SessionDetailCubit>().cancelQueuedMessage,

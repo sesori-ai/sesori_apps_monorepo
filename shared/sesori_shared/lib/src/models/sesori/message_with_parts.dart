@@ -3,6 +3,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "message.dart";
 import "message_part.dart";
 import "session.dart";
+import "session_prompt_index.dart";
 
 part "message_with_parts.freezed.dart";
 
@@ -34,6 +35,10 @@ sealed class MessageWithPartsResponse with _$MessageWithPartsResponse {
     /// message in [messages], so the client can number prompts absolutely.
     // COMPATIBILITY 2026-09-26 (v1.9.1): older bridges omit this count, so the client shows no prompt numbers. Retire when every supported bridge sends it.
     required int? userMessagesBefore,
+
+    /// The newest prompt older than the oldest message in [messages].
+    // COMPATIBILITY 2026-12-31 (v2.0.3): older bridges omit this, so the client asks for the whole prompt index as it opens a session. Make it required once every supported bridge sends it.
+    required SessionPromptBefore? promptBefore,
 
     /// The harness's user-presentable explanation of why the session can no
     /// longer be continued, shown as-is. Null means nothing restricts it.

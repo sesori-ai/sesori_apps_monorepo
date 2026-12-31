@@ -223,6 +223,7 @@ void main() {
       expect(second.messages.single.info.id, "m1");
       expect(second.nextCursor, isNull, reason: "the start of the transcript ends paging");
       expect(second.userMessagesBefore, 0);
+      expect(second.promptBefore, const SessionPromptBefore.none());
     });
 
     test("an export that cannot reach the backend is recorded as store-only", () async {

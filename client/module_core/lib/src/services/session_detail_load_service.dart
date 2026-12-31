@@ -105,6 +105,7 @@ class SessionDetailLoadService({
         messages: data.messages,
         olderMessagesCursor: data.nextCursor,
         userMessagesBefore: data.userMessagesBefore,
+        promptBefore: data.promptBefore,
       ),
       ErrorResponse(:final error) => () {
         logw("Failed to load older messages: ${error.toString()}");
@@ -280,6 +281,7 @@ class SessionDetailLoadService({
           messages: messagesPage.messages,
           olderMessagesCursor: messagesPage.nextCursor,
           userMessagesBefore: messagesPage.userMessagesBefore,
+          promptBefore: messagesPage.promptBefore,
           awaitingHarnessSync: messagesPage.awaitingHarnessSync,
           cannotContinueMessage: messagesPage.cannotContinueMessage,
           pendingQuestions: pendingQuestions,
@@ -523,6 +525,10 @@ class const SessionDetailSnapshot({
   /// from a bridge that does not count them.
   required final int? userMessagesBefore,
 
+  /// The newest prompt older than [messages]; null from a bridge that does not
+  /// send it.
+  required final SessionPromptBefore? promptBefore,
+
   /// Whether the bridge answered from a store it knows is behind the harness,
   /// so [messages] may be missing the newest ones. Only a store-only read, or
   /// a read the harness could not backfill because it cannot restore the
@@ -568,7 +574,12 @@ class const SessionDetailSnapshot({
 
 /// One page of history plus the cursor for the page before it and how many
 /// user messages precede it, when the bridge counts them.
-typedef SessionMessagePage = ({List<MessageWithParts> messages, int? olderMessagesCursor, int? userMessagesBefore});
+typedef SessionMessagePage = ({
+  List<MessageWithParts> messages,
+  int? olderMessagesCursor,
+  int? userMessagesBefore,
+  SessionPromptBefore? promptBefore,
+});
 
 typedef _PluginCapabilities = ({
   bool? supportsPromptAttachments,

@@ -25,7 +25,8 @@ mixin _$MessageWithPartsResponse {
 /// every other read backfills from the harness before serving.
  bool get awaitingHarnessSync;/// How many of the session's user messages are older than the oldest
 /// message in [messages], so the client can number prompts absolutely.
- int? get userMessagesBefore;/// The harness's user-presentable explanation of why the session can no
+ int? get userMessagesBefore;/// The newest prompt older than the oldest message in [messages].
+ SessionPromptBefore? get promptBefore;/// The harness's user-presentable explanation of why the session can no
 /// longer be continued, shown as-is. Null means nothing restricts it.
  String? get cannotContinueMessage;
 /// Create a copy of MessageWithPartsResponse
@@ -41,20 +42,20 @@ $MessageWithPartsResponseCopyWith<MessageWithPartsResponse> get copyWith => _$Me
 @override
 bool operator ==(Object other) {
   final _this = this as MessageWithPartsResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MessageWithPartsResponse&&const DeepCollectionEquality().equals(other.messages, _this.messages)&&(identical(other.nextCursor, _this.nextCursor) || other.nextCursor == _this.nextCursor)&&(identical(other.replayedPromptDefaults, _this.replayedPromptDefaults) || other.replayedPromptDefaults == _this.replayedPromptDefaults)&&(identical(other.awaitingHarnessSync, _this.awaitingHarnessSync) || other.awaitingHarnessSync == _this.awaitingHarnessSync)&&(identical(other.userMessagesBefore, _this.userMessagesBefore) || other.userMessagesBefore == _this.userMessagesBefore)&&(identical(other.cannotContinueMessage, _this.cannotContinueMessage) || other.cannotContinueMessage == _this.cannotContinueMessage));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MessageWithPartsResponse&&const DeepCollectionEquality().equals(other.messages, _this.messages)&&(identical(other.nextCursor, _this.nextCursor) || other.nextCursor == _this.nextCursor)&&(identical(other.replayedPromptDefaults, _this.replayedPromptDefaults) || other.replayedPromptDefaults == _this.replayedPromptDefaults)&&(identical(other.awaitingHarnessSync, _this.awaitingHarnessSync) || other.awaitingHarnessSync == _this.awaitingHarnessSync)&&(identical(other.userMessagesBefore, _this.userMessagesBefore) || other.userMessagesBefore == _this.userMessagesBefore)&&(identical(other.promptBefore, _this.promptBefore) || other.promptBefore == _this.promptBefore)&&(identical(other.cannotContinueMessage, _this.cannotContinueMessage) || other.cannotContinueMessage == _this.cannotContinueMessage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MessageWithPartsResponse;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.messages),_this.nextCursor,_this.replayedPromptDefaults,_this.awaitingHarnessSync,_this.userMessagesBefore,_this.cannotContinueMessage);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.messages),_this.nextCursor,_this.replayedPromptDefaults,_this.awaitingHarnessSync,_this.userMessagesBefore,_this.promptBefore,_this.cannotContinueMessage);
 }
 
 @override
 String toString() {
   final _this = this as MessageWithPartsResponse;
-  return 'MessageWithPartsResponse(messages: ${_this.messages}, nextCursor: ${_this.nextCursor}, replayedPromptDefaults: ${_this.replayedPromptDefaults}, awaitingHarnessSync: ${_this.awaitingHarnessSync}, userMessagesBefore: ${_this.userMessagesBefore}, cannotContinueMessage: ${_this.cannotContinueMessage})';
+  return 'MessageWithPartsResponse(messages: ${_this.messages}, nextCursor: ${_this.nextCursor}, replayedPromptDefaults: ${_this.replayedPromptDefaults}, awaitingHarnessSync: ${_this.awaitingHarnessSync}, userMessagesBefore: ${_this.userMessagesBefore}, promptBefore: ${_this.promptBefore}, cannotContinueMessage: ${_this.cannotContinueMessage})';
 }
 
 
@@ -65,7 +66,7 @@ abstract mixin class $MessageWithPartsResponseCopyWith<$Res>  {
   factory $MessageWithPartsResponseCopyWith(MessageWithPartsResponse value, $Res Function(MessageWithPartsResponse) _then) = _$MessageWithPartsResponseCopyWithImpl;
 @useResult
 $Res call({
- List<MessageWithParts> messages, int? nextCursor, SessionPromptDefaults? replayedPromptDefaults, bool awaitingHarnessSync, int? userMessagesBefore, String? cannotContinueMessage
+ List<MessageWithParts> messages, int? nextCursor, SessionPromptDefaults? replayedPromptDefaults, bool awaitingHarnessSync, int? userMessagesBefore, SessionPromptBefore? promptBefore, String? cannotContinueMessage
 });
 
 
@@ -82,14 +83,15 @@ class _$MessageWithPartsResponseCopyWithImpl<$Res>
 
 /// Create a copy of MessageWithPartsResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? nextCursor = freezed,Object? replayedPromptDefaults = freezed,Object? awaitingHarnessSync = null,Object? userMessagesBefore = freezed,Object? cannotContinueMessage = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? nextCursor = freezed,Object? replayedPromptDefaults = freezed,Object? awaitingHarnessSync = null,Object? userMessagesBefore = freezed,Object? promptBefore = freezed,Object? cannotContinueMessage = freezed,}) {
   return _then(MessageWithPartsResponse(
 messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
 as List<MessageWithParts>,nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
 as int?,replayedPromptDefaults: freezed == replayedPromptDefaults ? _self.replayedPromptDefaults : replayedPromptDefaults // ignore: cast_nullable_to_non_nullable
 as SessionPromptDefaults?,awaitingHarnessSync: null == awaitingHarnessSync ? _self.awaitingHarnessSync : awaitingHarnessSync // ignore: cast_nullable_to_non_nullable
 as bool,userMessagesBefore: freezed == userMessagesBefore ? _self.userMessagesBefore : userMessagesBefore // ignore: cast_nullable_to_non_nullable
-as int?,cannotContinueMessage: freezed == cannotContinueMessage ? _self.cannotContinueMessage : cannotContinueMessage // ignore: cast_nullable_to_non_nullable
+as int?,promptBefore: freezed == promptBefore ? _self.promptBefore : promptBefore // ignore: cast_nullable_to_non_nullable
+as SessionPromptBefore?,cannotContinueMessage: freezed == cannotContinueMessage ? _self.cannotContinueMessage : cannotContinueMessage // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -114,7 +116,7 @@ $SessionPromptDefaultsCopyWith<$Res>? get replayedPromptDefaults {
 @JsonSerializable()
 
 class _MessageWithPartsResponse implements MessageWithPartsResponse {
-  const _MessageWithPartsResponse({required  List<MessageWithParts> messages, required this.nextCursor, required this.replayedPromptDefaults, this.awaitingHarnessSync = false, required this.userMessagesBefore, required this.cannotContinueMessage}): _messages = messages;
+  const _MessageWithPartsResponse({required  List<MessageWithParts> messages, required this.nextCursor, required this.replayedPromptDefaults, this.awaitingHarnessSync = false, required this.userMessagesBefore, required this.promptBefore, required this.cannotContinueMessage}): _messages = messages;
   factory _MessageWithPartsResponse.fromJson(Map<String, dynamic> json) => _$MessageWithPartsResponseFromJson(json);
 
  final  List<MessageWithParts> _messages;
@@ -137,6 +139,8 @@ class _MessageWithPartsResponse implements MessageWithPartsResponse {
 /// How many of the session's user messages are older than the oldest
 /// message in [messages], so the client can number prompts absolutely.
 @override final  int? userMessagesBefore;
+/// The newest prompt older than the oldest message in [messages].
+@override final  SessionPromptBefore? promptBefore;
 /// The harness's user-presentable explanation of why the session can no
 /// longer be continued, shown as-is. Null means nothing restricts it.
 @override final  String? cannotContinueMessage;
@@ -154,18 +158,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MessageWithPartsResponse&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.nextCursor, nextCursor) || other.nextCursor == nextCursor)&&(identical(other.replayedPromptDefaults, replayedPromptDefaults) || other.replayedPromptDefaults == replayedPromptDefaults)&&(identical(other.awaitingHarnessSync, awaitingHarnessSync) || other.awaitingHarnessSync == awaitingHarnessSync)&&(identical(other.userMessagesBefore, userMessagesBefore) || other.userMessagesBefore == userMessagesBefore)&&(identical(other.cannotContinueMessage, cannotContinueMessage) || other.cannotContinueMessage == cannotContinueMessage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MessageWithPartsResponse&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.nextCursor, nextCursor) || other.nextCursor == nextCursor)&&(identical(other.replayedPromptDefaults, replayedPromptDefaults) || other.replayedPromptDefaults == replayedPromptDefaults)&&(identical(other.awaitingHarnessSync, awaitingHarnessSync) || other.awaitingHarnessSync == awaitingHarnessSync)&&(identical(other.userMessagesBefore, userMessagesBefore) || other.userMessagesBefore == userMessagesBefore)&&(identical(other.promptBefore, promptBefore) || other.promptBefore == promptBefore)&&(identical(other.cannotContinueMessage, cannotContinueMessage) || other.cannotContinueMessage == cannotContinueMessage));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_messages),nextCursor,replayedPromptDefaults,awaitingHarnessSync,userMessagesBefore,cannotContinueMessage);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_messages),nextCursor,replayedPromptDefaults,awaitingHarnessSync,userMessagesBefore,promptBefore,cannotContinueMessage);
 }
 
 @override
 String toString() {
-    return 'MessageWithPartsResponse(messages: $messages, nextCursor: $nextCursor, replayedPromptDefaults: $replayedPromptDefaults, awaitingHarnessSync: $awaitingHarnessSync, userMessagesBefore: $userMessagesBefore, cannotContinueMessage: $cannotContinueMessage)';
+    return 'MessageWithPartsResponse(messages: $messages, nextCursor: $nextCursor, replayedPromptDefaults: $replayedPromptDefaults, awaitingHarnessSync: $awaitingHarnessSync, userMessagesBefore: $userMessagesBefore, promptBefore: $promptBefore, cannotContinueMessage: $cannotContinueMessage)';
 }
 
 
@@ -176,7 +180,7 @@ abstract mixin class _$MessageWithPartsResponseCopyWith<$Res> implements $Messag
   factory _$MessageWithPartsResponseCopyWith(_MessageWithPartsResponse value, $Res Function(_MessageWithPartsResponse) _then) = __$MessageWithPartsResponseCopyWithImpl;
 @override @useResult
 $Res call({
- List<MessageWithParts> messages, int? nextCursor, SessionPromptDefaults? replayedPromptDefaults, bool awaitingHarnessSync, int? userMessagesBefore, String? cannotContinueMessage
+ List<MessageWithParts> messages, int? nextCursor, SessionPromptDefaults? replayedPromptDefaults, bool awaitingHarnessSync, int? userMessagesBefore, SessionPromptBefore? promptBefore, String? cannotContinueMessage
 });
 
 
@@ -193,14 +197,15 @@ class __$MessageWithPartsResponseCopyWithImpl<$Res>
 
 /// Create a copy of MessageWithPartsResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? nextCursor = freezed,Object? replayedPromptDefaults = freezed,Object? awaitingHarnessSync = null,Object? userMessagesBefore = freezed,Object? cannotContinueMessage = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? nextCursor = freezed,Object? replayedPromptDefaults = freezed,Object? awaitingHarnessSync = null,Object? userMessagesBefore = freezed,Object? promptBefore = freezed,Object? cannotContinueMessage = freezed,}) {
   return _then(_MessageWithPartsResponse(
 messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
 as List<MessageWithParts>,nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
 as int?,replayedPromptDefaults: freezed == replayedPromptDefaults ? _self.replayedPromptDefaults : replayedPromptDefaults // ignore: cast_nullable_to_non_nullable
 as SessionPromptDefaults?,awaitingHarnessSync: null == awaitingHarnessSync ? _self.awaitingHarnessSync : awaitingHarnessSync // ignore: cast_nullable_to_non_nullable
 as bool,userMessagesBefore: freezed == userMessagesBefore ? _self.userMessagesBefore : userMessagesBefore // ignore: cast_nullable_to_non_nullable
-as int?,cannotContinueMessage: freezed == cannotContinueMessage ? _self.cannotContinueMessage : cannotContinueMessage // ignore: cast_nullable_to_non_nullable
+as int?,promptBefore: freezed == promptBefore ? _self.promptBefore : promptBefore // ignore: cast_nullable_to_non_nullable
+as SessionPromptBefore?,cannotContinueMessage: freezed == cannotContinueMessage ? _self.cannotContinueMessage : cannotContinueMessage // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

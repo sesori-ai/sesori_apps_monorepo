@@ -169,6 +169,7 @@ void main() {
           messages: <MessageWithParts>[],
           nextCursor: null,
           userMessagesBefore: null,
+          promptBefore: null,
           replayedPromptDefaults: null,
           cannotContinueMessage: null,
         ),
@@ -766,6 +767,7 @@ void main() {
         nextCursor: 2,
         replayedPromptDefaults: null,
         userMessagesBefore: 1,
+        promptBefore: null,
         cannotContinueMessage: null,
       );
 

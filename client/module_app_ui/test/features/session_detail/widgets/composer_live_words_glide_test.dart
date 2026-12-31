@@ -1036,6 +1036,7 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
     launchHandoff: null,
     olderMessagesCursor: null,
     userMessagesBeforeOldest: null,
+    promptBeforeOldest: null,
     promptIndex: null,
     streamingText: const {},
     sessionStatus: sessionStatus,

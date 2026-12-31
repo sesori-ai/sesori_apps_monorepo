@@ -79,6 +79,7 @@ void main() {
           nextCursor: null,
           replayedPromptDefaults: null,
           userMessagesBefore: null,
+          promptBefore: null,
           cannotContinueMessage: null,
         ),
       ),

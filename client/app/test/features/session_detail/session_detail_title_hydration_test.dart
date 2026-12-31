@@ -72,6 +72,7 @@ SessionDetailLoadResult _loadedResult({required bool isArchived, required bool o
       messages: const [],
       olderMessagesCursor: null,
       userMessagesBefore: null,
+      promptBefore: null,
       awaitingHarnessSync: false,
       pendingQuestions: const [],
       pendingPermissions: const [],
@@ -105,6 +106,7 @@ SessionDetailLoadResult _loadedResultWithCanonicalTitle(String title) {
       messages: const [],
       olderMessagesCursor: null,
       userMessagesBefore: null,
+      promptBefore: null,
       awaitingHarnessSync: false,
       pendingQuestions: const [],
       pendingPermissions: const [],
@@ -138,6 +140,7 @@ SessionDetailLoadResult _loadedResultWithPendingQuestion() {
       messages: [],
       olderMessagesCursor: null,
       userMessagesBefore: null,
+      promptBefore: null,
       awaitingHarnessSync: false,
       pendingQuestions: [
         PendingQuestion(

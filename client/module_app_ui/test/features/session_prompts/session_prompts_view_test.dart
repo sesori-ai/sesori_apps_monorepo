@@ -86,6 +86,7 @@ Future<({List<String> taps, List<String> closes})> _pump(
   required List<TranscriptPromptEntry> entries,
   required String? anchor,
   VoidCallback? onLoadEarlier,
+  bool isLoadingAll = false,
   bool isLoadEarlierBusy = false,
   bool autofocusSearch = false,
   bool isIndexed = false,
@@ -128,6 +129,7 @@ Future<({List<String> taps, List<String> closes})> _pump(
           anchorMessageId: anchor,
           maxWidth: null,
           onLoadEarlier: onLoadEarlier,
+          isLoadingAll: isLoadingAll,
           isLoadEarlierBusy: isLoadEarlierBusy,
           autofocusSearch: autofocusSearch,
           onPromptTap: ({required messageId}) => taps.add(messageId),
@@ -501,6 +503,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Today"), findsNothing);
       expect(find.text("No matches in the prompts loaded so far"), findsOneWidget);
+    });
+
+    testWidgets("every prompt arriving joins above a short list without moving a row", (tester) async {
+      final control = find.byKey(const Key("session-prompts-load-earlier"));
+      final loaded = _parityPrompts(from: 38, to: 40);
+      await _pump(tester, entries: loaded, anchor: "p38", onLoadEarlier: () {}, isLoadingAll: true);
+      expect(find.byType(PregoActivityIndicator), findsOneWidget);
+      expect(control, findsNothing);
+      final top = _topOf(tester, "p38");
+
+      await _pump(
+        tester,
+        entries: _parityPrompts(from: 0, to: 40),
+        anchor: "p38",
+        onLoadEarlier: null,
+        isIndexed: true,
+      );
+      expect(_topOf(tester, "p38"), top);
+      expect(_topOf(tester, "p37"), lessThan(top));
+      expect(find.byType(PregoActivityIndicator), findsNothing);
+    });
+
+    testWidgets("Load earlier prompts comes back when the whole list could not load", (tester) async {
+      final loaded = _parityPrompts(from: 38, to: 40);
+      await _pump(tester, entries: loaded, anchor: "p38", onLoadEarlier: () {}, isLoadingAll: true);
+      final top = _topOf(tester, "p38");
+      await _pump(tester, entries: loaded, anchor: "p38", onLoadEarlier: () {});
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key("session-prompts-load-earlier")), findsOneWidget);
+      expect(_topOf(tester, "p38"), top);
     });
 
     testWidgets("Load earlier prompts heads the list, calls the loader and waits while it runs", (tester) async {

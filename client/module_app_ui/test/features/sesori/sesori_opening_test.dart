@@ -1663,6 +1663,7 @@ SessionDetailLoaded _state({
   messages: messages,
   olderMessagesCursor: olderMessagesCursor,
   userMessagesBeforeOldest: 0,
+  promptBeforeOldest: null,
   promptIndex: null,
   streamingText: streamingText,
   sessionStatus: status,

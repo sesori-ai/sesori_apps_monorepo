@@ -44,6 +44,7 @@ const _loaded = SessionDetailState.loaded(
   launchHandoff: null,
   olderMessagesCursor: null,
   userMessagesBeforeOldest: null,
+  promptBeforeOldest: null,
   promptIndex: null,
   streamingText: {},
   sessionStatus: SessionStatus.idle(),

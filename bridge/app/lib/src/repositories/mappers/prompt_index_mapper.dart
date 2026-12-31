@@ -38,10 +38,7 @@ class const PromptIndexMapper() {
       final messageId = message.info.id;
       final createdAt = message.info.time?.created;
       final preview = _previewOf(text: message.promptText);
-      final invocation = switch (message.info) {
-        MessageUser(:final invocation) => invocation,
-        MessageAssistant() || MessageError() => null,
-      };
+      final invocation = _invocationOf(info: message.info);
       entries.add(switch (openerIdByMessageId[messageId]) {
         final openerId? when openerId != messageId => SessionPromptIndexEntry.followUp(
           messageId: messageId,
@@ -64,6 +61,32 @@ class const PromptIndexMapper() {
     }
     return entries;
   }
+
+  /// The first of [userMessages] the transcript shows. They are the user
+  /// messages right before a page, newest first, of [userMessagesBefore] in all.
+  SessionPromptBefore promptBefore({
+    required Iterable<SequencedMessage> userMessages,
+    required int userMessagesBefore,
+  }) {
+    for (final (index, (:seq, :message)) in userMessages.indexed) {
+      if (!message.hasRenderableUserContent) continue;
+      final info = message.info;
+      return SessionPromptBefore.prompt(
+        messageId: info.id,
+        seq: seq,
+        number: userMessagesBefore - index,
+        createdAt: info.time?.created,
+        preview: _previewOf(text: message.promptText),
+        invocation: _invocationOf(info: info),
+      );
+    }
+    return const SessionPromptBefore.none();
+  }
+
+  CommandInvocation? _invocationOf({required Message info}) => switch (info) {
+    MessageUser(:final invocation) => invocation,
+    MessageAssistant() || MessageError() => null,
+  };
 
   /// [text] without leading whitespace, cut to [promptIndexPreviewLength] code
   /// units without splitting a surrogate pair; null when nothing is left.

@@ -39,8 +39,14 @@ class ChatHistoryArchiveVersionException({
 
 /// One page of stored history, oldest-first, plus the cursor for the next
 /// older page (null when the caller has reached the start of the transcript)
-/// and how many of the session's user messages are older than the page.
-typedef ChatHistoryPage = ({List<MessageWithParts> messages, int? nextCursor, int userMessagesBefore});
+/// and how many of the session's user messages are older than the page, with the
+/// newest of them the transcript shows.
+typedef ChatHistoryPage = ({
+  List<MessageWithParts> messages,
+  int? nextCursor,
+  int userMessagesBefore,
+  SessionPromptBefore promptBefore,
+});
 
 /// Identity of one stored part inside its session.
 typedef StoredPartRef = ({String messageId, String partId});
@@ -219,6 +225,22 @@ class ChatHistoryRepository({
         storageScope: storageScope,
         nextCursor: nextCursor,
         userMessagesBefore: rows.userMessagesBefore,
+        promptBefore: _promptIndexMapper.promptBefore(
+          userMessages: [
+            for (final row in rows.userRowsBefore.messages)
+              (
+                seq: row.seq,
+                message: MessageWithParts(
+                  info: Message.fromJson(jsonDecodeMap(row.infoJson)),
+                  parts: [
+                    for (final part in rows.userRowsBefore.parts)
+                      if (part.messageId == row.messageId) _indexPart(json: jsonDecodeMap(part.partJson)),
+                  ],
+                ),
+              ),
+          ],
+          userMessagesBefore: rows.userMessagesBefore,
+        ),
         attachmentProjection: attachmentProjection,
         toolOutputDelivery: toolOutputDelivery,
       ),
@@ -231,6 +253,7 @@ class ChatHistoryRepository({
     required AttachmentStorageScope storageScope,
     required int? nextCursor,
     required int userMessagesBefore,
+    required SessionPromptBefore promptBefore,
     required MessageAttachmentProjection attachmentProjection,
     required ToolOutputDelivery toolOutputDelivery,
   }) async {
@@ -252,7 +275,12 @@ class ChatHistoryRepository({
           toolOutputDelivery: toolOutputDelivery,
         ),
     ];
-    return (messages: messages, nextCursor: nextCursor, userMessagesBefore: userMessagesBefore);
+    return (
+      messages: messages,
+      nextCursor: nextCursor,
+      userMessagesBefore: userMessagesBefore,
+      promptBefore: promptBefore,
+    );
   }
 
   /// A rehydrated message as every transcript page delivers it.
@@ -1610,6 +1638,20 @@ class ChatHistoryRepository({
       ],
       nextCursor: nextCursor,
       userMessagesBefore: userMessagesBefore,
+      promptBefore: _promptIndexMapper.promptBefore(
+        userMessages: ordered.reversed
+            .where((entry) => page.isNotEmpty && entry.seq < page.first.seq && entry.info is MessageUser)
+            .map(
+              (entry) => (
+                seq: entry.seq,
+                message: MessageWithParts(
+                  info: entry.info,
+                  parts: [for (final part in entry.parts) _indexPart(json: part)],
+                ),
+              ),
+            ),
+        userMessagesBefore: userMessagesBefore,
+      ),
     );
   }
 

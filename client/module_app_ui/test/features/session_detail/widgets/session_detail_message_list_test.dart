@@ -42,6 +42,7 @@ class const _SessionDetailMessageListHarness({
   final String? initialRetryErrorMessage,
   final Future<void> Function()? onLoadOlderMessages,
   final List<SessionPromptIndexEntry>? initialPromptIndex,
+  final SessionPromptBefore? promptBefore,
   final Future<LoadThroughOutcome> Function({required String messageId, required int seq})? onLoadThrough,
   final TargetPlatform? platform,
 
@@ -359,6 +360,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           },
           projectId: widget.projectId,
           onLoadOlderMessages: _hasOlderMessages ? widget.onLoadOlderMessages : null,
+          promptBefore: widget.promptBefore,
           promptIndex: _promptIndex,
           onLoadThrough:
               widget.onLoadThrough ?? ({required messageId, required seq}) async => const LoadThroughFailed(),
@@ -8289,6 +8291,7 @@ void main() {
       Future<_SessionDetailMessageListHarnessState> pumpPartial(
         WidgetTester tester, {
         required List<SessionPromptIndexEntry>? index,
+        SessionPromptBefore? promptBefore,
         Future<LoadThroughOutcome> Function({required String messageId, required int seq})? onLoadThrough,
       }) async {
         await tester.pumpWidget(
@@ -8298,6 +8301,7 @@ void main() {
             topInset: _topInset,
             onLoadOlderMessages: () async {},
             initialPromptIndex: index,
+            promptBefore: promptBefore,
             onLoadThrough: onLoadThrough,
           ),
         );
@@ -8317,6 +8321,31 @@ void main() {
         expect(pinOf(tester, "u0"), isNotNull);
         expect(
           find.descendant(of: previewOf("u0"), matching: find.textContaining("Preview u0", findRichText: true)),
+          findsOneWidget,
+        );
+        expect(pins(tester).fade.value, 1, reason: "a pin there from the start shows at once");
+      });
+
+      testWidgets("pins the prompt sent with the page, without any index", (tester) async {
+        await pumpPartial(
+          tester,
+          index: null,
+          promptBefore: const SessionPromptBefore.prompt(
+            messageId: "u0",
+            seq: 0,
+            number: 1,
+            createdAt: null,
+            preview: "Plan the bakery menu",
+            invocation: null,
+          ),
+        );
+
+        expect(pinOf(tester, "u0"), isNotNull);
+        expect(
+          find.descendant(
+            of: previewOf("u0"),
+            matching: find.textContaining("Plan the bakery menu", findRichText: true),
+          ),
           findsOneWidget,
         );
         expect(pins(tester).fade.value, 1, reason: "a pin there from the start shows at once");

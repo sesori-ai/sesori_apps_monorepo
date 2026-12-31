@@ -15,13 +15,23 @@ typedef PagedHistoryRows = ({
 
   /// How many of the session's user messages are older than [messages].
   int userMessagesBefore,
+
+  /// The newest user messages older than [messages], newest first.
+  UserMessageRows userRowsBefore,
 });
+
+/// User messages' stored rows and their parts.
+typedef UserMessageRows = ({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts});
 
 @DriftAccessor(tables: [HistoryMessagesTable, HistoryPartsTable, HistorySyncStateTable])
 class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistoryDatabase> with _$ChatHistoryDaoMixin {
   /// Keeps a row whose message has role `user`. The role lives only inside
   /// `info_json`, so typed Drift cannot express it.
   static const _isUserMessageSql = r"json_extract(info_json, '$.role') = 'user'";
+
+  /// How many user messages before a page are read to find the prompt before
+  /// it. The transcript hides only the rare one without text or a known file.
+  static const _precedingUserMessages = 10;
 
   Future<HistorySyncStateTableData?> getSyncState({required String sessionId}) {
     return (select(historySyncStateTable)..where((table) => table.sessionId.equals(sessionId))).getSingleOrNull();
@@ -84,7 +94,15 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       final userMessagesBefore = limit == null || messages.isEmpty
           ? 0
           : await countUserMessagesBefore(sessionId: sessionId, seq: messages.first.seq);
-      return (syncState: syncState, messages: messages, parts: parts, userMessagesBefore: userMessagesBefore);
+      return (
+        syncState: syncState,
+        messages: messages,
+        parts: parts,
+        userMessagesBefore: userMessagesBefore,
+        userRowsBefore: userMessagesBefore == 0
+            ? (messages: const <HistoryMessagesTableData>[], parts: const <HistoryPartsTableData>[])
+            : await _getUserMessagesBefore(sessionId: sessionId, seq: messages.first.seq),
+      );
     });
   }
 
@@ -139,6 +157,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
           messages: messages,
           parts: parts,
           userMessagesBefore: await countUserMessagesBefore(sessionId: sessionId, seq: throughSeq),
+          userRowsBefore: await _getUserMessagesBefore(sessionId: sessionId, seq: throughSeq),
         ),
         hasOlder: older != null,
       );
@@ -150,7 +169,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
   ///
   /// Parts are selected through a subquery on the same rows, which keeps a
   /// long session clear of SQLite's bound-variable limit.
-  Future<({List<HistoryMessagesTableData> messages, List<HistoryPartsTableData> parts})> getUserMessageRows({
+  Future<UserMessageRows> getUserMessageRows({
     required String sessionId,
   }) {
     const isUser = CustomExpression<bool>(_isUserMessageSql);
@@ -186,6 +205,26 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       readsFrom: {historyMessagesTable},
     ).getSingle();
     return row.read<int>("c");
+  }
+
+  /// The [_precedingUserMessages] newest user messages below [seq], newest
+  /// first, with their parts.
+  Future<UserMessageRows> _getUserMessagesBefore({required String sessionId, required int seq}) async {
+    final messages =
+        await (select(historyMessagesTable)
+              ..where(
+                (table) =>
+                    table.sessionId.equals(sessionId) &
+                    table.seq.isSmallerThanValue(seq) &
+                    const CustomExpression<bool>(_isUserMessageSql),
+              )
+              ..orderBy([(table) => OrderingTerm(expression: table.seq, mode: OrderingMode.desc)])
+              ..limit(_precedingUserMessages))
+            .get();
+    return (
+      messages: messages,
+      parts: await getParts(sessionId: sessionId, messageIds: [for (final row in messages) row.messageId]),
+    );
   }
 
   Future<bool> hasUserPrompt({required String sessionId, required String promptId}) async {

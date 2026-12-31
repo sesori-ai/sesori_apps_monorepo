@@ -16,6 +16,30 @@ sealed class SessionPromptIndexResponse with _$SessionPromptIndexResponse {
   factory fromJson(Map<String, dynamic> json) => _$SessionPromptIndexResponseFromJson(json);
 }
 
+/// The user prompt right before a page of messages, sent with the page so the
+/// app can name the prompt its oldest messages belong to without
+/// [SessionPromptIndexResponse].
+@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+sealed class SessionPromptBefore with _$SessionPromptBefore {
+  /// No prompt the transcript renders is older than the page.
+  @FreezedUnionValue("none")
+  const factory none() = SessionPromptBeforeNone;
+
+  /// The newest rendered prompt older than the page; its fields are as in
+  /// [SessionPromptIndexEntry].
+  @FreezedUnionValue("prompt")
+  const factory prompt({
+    required String messageId,
+    required int seq,
+    required int number,
+    required int? createdAt,
+    required String? preview,
+    required CommandInvocation? invocation,
+  }) = SessionPromptBeforePage;
+
+  factory fromJson(Map<String, dynamic> json) => _$SessionPromptBeforeFromJson(json);
+}
+
 /// One user prompt the transcript renders, kinded by the shared
 /// `splitPromptTurns` rule.
 ///

@@ -56,6 +56,10 @@ class const SessionPromptsView({
   /// the session's start has loaded or [prompts] lists every prompt.
   required final VoidCallback? onLoadEarlier,
 
+  /// Whether the list of every prompt is on its way, which shows a spinner in
+  /// place of [onLoadEarlier].
+  required final bool isLoadingAll,
+
   /// Whether that page is loading or the transcript is refreshing, either of
   /// which disables [onLoadEarlier].
   required final bool isLoadEarlierBusy,
@@ -102,16 +106,18 @@ typedef _ShownGroup = ({DateTime? day, double shown, List<_Row> rows});
 typedef _Frame = ({List<_ShownGroup> groups, double grown, bool grouped});
 
 /// Every prompt row's top and height in the scrolling list, where each day
-/// starts and ends with how tall its pinned heading is, and the list's whole
-/// height.
+/// starts and ends with how tall its pinned heading is, the height above the
+/// first day, and the list's whole height.
 typedef _Layout = ({
+  double lead,
   Map<String, ({double top, double extent})> rows,
   List<({double start, double end, double header})> groups,
   double total,
 });
 
-/// The fixed heights the list is laid out from.
-typedef _Extents = ({double row, double excerpt, double header, double loadEarlier, double trailing});
+/// The fixed heights the list is laid out from. A list shorter than [fill]
+/// rests at its foot; 0 lets it start at the top.
+typedef _Extents = ({double row, double excerpt, double header, double loadEarlier, double trailing, double fill});
 
 /// A search change still settling: how much of each row showed and how grown
 /// the rows were as it began, and the match each row showed then, which the
@@ -150,6 +156,11 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
   /// Runs each search change from 0 to 1; it rests at 1.
   late final AnimationController _filter = AnimationController(vsync: this, duration: _kFilterDuration, value: 1)
     ..addListener(_settleFilter);
+
+  /// Whether the list opened with earlier prompts still to come. It then rests
+  /// at its foot, where a full list opens too, so they join above without
+  /// moving a row.
+  late final bool _opensAtFoot = _view.onLoadEarlier != null;
 
   /// The last build's extents, for the list's arithmetic between builds.
   _Extents? _extents;
@@ -273,7 +284,18 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
   }
 
   static _Layout _layoutOf({required _Frame frame, required bool loadsEarlier, required _Extents extents}) {
-    var top = loadsEarlier ? extents.loadEarlier : 0.0;
+    final content = [
+      for (final group in frame.groups) ...[
+        if (frame.grouped) extents.header * group.shown,
+        for (final row in group.rows) _rowExtent(row: row, frame: frame, extents: extents),
+      ],
+    ].fold(extents.trailing, (total, extent) => total + extent);
+    // A search's matches start at the top instead.
+    final lead = math.max(
+      loadsEarlier ? extents.loadEarlier : 0.0,
+      (extents.fill - content) * (1 - frame.grown),
+    );
+    var top = lead;
     final rows = <String, ({double top, double extent})>{};
     final groups = <({double start, double end, double header})>[];
     for (final group in frame.groups) {
@@ -287,7 +309,7 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
       }
       groups.add((start: start, end: top, header: header));
     }
-    return (rows: rows, groups: groups, total: top + extents.trailing);
+    return (lead: lead, rows: rows, groups: groups, total: top + extents.trailing);
   }
 
   /// Where the rows start showing when the list is scrolled to [pixels]: below
@@ -665,10 +687,12 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
           (reservesRetry ? retryExtent : 0) +
           PregoSpacing.xl * 2 +
           padding.bottom,
+      fill: _opensAtFoot ? constraints.maxHeight : 0.0,
     );
+    final layout = _layoutOf(frame: frame, loadsEarlier: loadEarlier != null, extents: extents);
     final scrollController = _scrollController ??= ScrollController(
       initialScrollOffset: _initialOffset(
-        layout: _layoutOf(frame: frame, loadsEarlier: loadEarlier != null, extents: extents),
+        layout: layout,
         grouped: frame.grouped,
         highlightedId: highlightedId,
         headerExtent: extents.header,
@@ -703,22 +727,38 @@ class _PromptsListState() extends State<_PromptsList> with SingleTickerProviderS
     return CustomScrollView(
       controller: scrollController,
       slivers: [
-        if (loadEarlier != null)
+        if (layout.lead > 0)
           SliverToBoxAdapter(
-            child: SizedBox(
-              height: extents.loadEarlier,
-              child: Center(
-                child: TextButton(
-                  key: const Key("session-prompts-load-earlier"),
-                  // The label and padding the extent above is measured with.
-                  style: ButtonStyle(
-                    textStyle: WidgetStatePropertyAll(loadEarlierLabelStyle),
-                    padding: const WidgetStatePropertyAll(_kLoadEarlierPadding),
-                  ),
-                  onPressed: _view.isLoadEarlierBusy ? null : loadEarlier,
-                  child: Text(loc.transcriptPromptsLoadEarlier, textAlign: TextAlign.center),
-                ),
-              ),
+            child: Container(
+              height: layout.lead,
+              alignment: Alignment.bottomCenter,
+              child: loadEarlier == null
+                  ? null
+                  : SizedBox(
+                      height: extents.loadEarlier,
+                      child: AnimatedSwitcher(
+                        duration: _kFilterDuration,
+                        child: _view.isLoadingAll
+                            ? const Center(
+                                child: SizedBox.square(
+                                  dimension: PregoIconSize.md,
+                                  child: PregoActivityIndicator(color: null),
+                                ),
+                              )
+                            : Center(
+                                child: TextButton(
+                                  key: const Key("session-prompts-load-earlier"),
+                                  // The label and padding the extent above is measured with.
+                                  style: ButtonStyle(
+                                    textStyle: WidgetStatePropertyAll(loadEarlierLabelStyle),
+                                    padding: const WidgetStatePropertyAll(_kLoadEarlierPadding),
+                                  ),
+                                  onPressed: _view.isLoadEarlierBusy ? null : loadEarlier,
+                                  child: Text(loc.transcriptPromptsLoadEarlier, textAlign: TextAlign.center),
+                                ),
+                              ),
+                      ),
+                    ),
             ),
           ),
         for (final group in frame.groups)

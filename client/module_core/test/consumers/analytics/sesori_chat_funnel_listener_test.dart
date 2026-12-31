@@ -184,6 +184,7 @@ class _Harness({
       messages: messages,
       olderMessagesCursor: null,
       userMessagesBefore: null,
+      promptBefore: null,
       awaitingHarnessSync: false,
       pendingQuestions: const <PendingQuestion>[],
       pendingPermissions: const <PendingPermission>[],

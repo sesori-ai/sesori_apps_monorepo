@@ -67,15 +67,22 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// the bridge does not count them, and then no prompt shows a number.
     required int? userMessagesBeforeOldest,
 
+    /// The newest prompt older than [messages]. Null when the bridge does not
+    /// send it, and then [promptIndex] names it.
+    required SessionPromptBefore? promptBeforeOldest,
+
     /// Whether a load-older request is in flight, so the action is not
     /// re-issued while it runs.
     @Default(false) bool isLoadingOlderMessages,
 
     /// Every prompt in the session's history, oldest first, so the Prompts
-    /// screen can list the ones not loaded yet. Null until it arrives, when
-    /// the bridge predates it or its fetch failed, and when the transcript
-    /// already loaded the whole history.
+    /// screen can list the ones not loaded yet; the screen opening fetches it.
+    /// Null until it arrives, when the bridge predates it or its fetch failed,
+    /// and when the transcript already loaded the whole history.
     required List<SessionPromptIndexEntry>? promptIndex,
+
+    /// Whether [promptIndex] is on its way.
+    @Default(false) bool isLoadingPromptIndex,
 
     /// The fetched output of summary tool parts the user expanded. It
     /// outlives a refresh, which brings the summaries back, so an expanded

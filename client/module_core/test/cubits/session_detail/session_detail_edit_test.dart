@@ -511,6 +511,7 @@ SessionDetailSnapshot _snapshot({required List<MessageWithParts> messages, requi
       messages: messages,
       olderMessagesCursor: null,
       userMessagesBefore: null,
+      promptBefore: null,
       awaitingHarnessSync: false,
       pendingQuestions: const [],
       pendingPermissions: const [],

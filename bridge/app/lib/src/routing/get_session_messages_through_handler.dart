@@ -42,6 +42,7 @@ class GetSessionMessagesThroughHandler({required final ChatHistoryService _chatH
       replayedPromptDefaults: page.replayedPromptDefaults,
       awaitingHarnessSync: page.awaitingHarnessSync,
       userMessagesBefore: page.userMessagesBefore,
+      promptBefore: page.promptBefore,
       cannotContinueMessage: page.cannotContinueMessage,
     );
   }

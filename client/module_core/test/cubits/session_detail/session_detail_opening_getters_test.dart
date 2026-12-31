@@ -207,6 +207,7 @@ SessionDetailLoaded _state({
     messages: messages,
     olderMessagesCursor: null,
     userMessagesBeforeOldest: userMessagesBeforeOldest,
+    promptBeforeOldest: null,
     promptIndex: null,
     streamingText: streamingText,
     sessionStatus: const SessionStatus.idle(),

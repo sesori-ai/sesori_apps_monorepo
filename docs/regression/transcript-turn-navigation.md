@@ -105,21 +105,22 @@ stored or sent to the bridge.
   a bubble pin does, and screen readers hear it labelled with the run's name,
   as the row is. An unloaded opener whose index entry names a run pins as its
   card too.
-- When the loaded messages start inside a turn whose prompt is not loaded, and
-  the bridge sent the prompt index, that prompt pins above them in the same
-  bubble, showing the index's preview: the start of its text, else its first
-  attachment's name, up to 300 characters (UTF-16 code units), cut at the
-  compact height. While the reader is detached, the pin comes from the index
-  as it stood when the messages froze, never from a prompt sent since. The pin
-  fades in as the index arrives, and it stays while a refresh fetches the
-  index again. A tap loads
+- When the loaded messages start inside a turn whose prompt is not loaded, that
+  prompt pins above them in the same bubble, from the first frame, showing the
+  preview the bridge sends with each page of messages: the start of its text,
+  else its first attachment's name, up to 300 characters (UTF-16 code units),
+  cut at the compact height. While the reader is detached, the pin stays the
+  one of the messages on screen, never a prompt sent since. An older page
+  brings the prompt before it. An older bridge sends no such prompt: there the
+  pin comes from the prompt index, fades in as that arrives and stays while a
+  refresh fetches it again. A tap loads
   the transcript through that prompt, showing a spinner beside the pin only
   after about 150 ms, then glides back to it as for a loaded prompt. A failure
   shows a popup naming why ("Couldn't open this prompt", no longer in the
   session, or the transcript refreshed) and keeps the pin. Once the prompt loads, by the tap or by scrolling
   back, its pin crossfades from the preview to its own copy, the bubble easing
   between the two sizes, so a long prompt that pins its end changes visibly
-  but never snaps. Without an index nothing pins there.
+  but never snaps. With neither, nothing pins there.
 - The phone bar and the desktop toolbar carry a "Prompts" button, before the
   menu, on a loaded session. It arrives as the session loads and leaves with the
   transcript over 200 ms, materializing in the phone bar's glass and fading in the
@@ -142,14 +143,20 @@ stored or sent to the bridge.
   since index entries carry the run's `invocation`. Without a name (an older
   bridge, or a harness that doesn't name runs) the row shows the prompt's text
   as before. Search still matches the prompt's text.
-- While the session has earlier messages, the app also asks the bridge for the
-  session's prompt index, after each load and refresh. Once it arrives the list
+- Opening the screen while the session has earlier messages asks the bridge for
+  the session's prompt index, and so does a refresh while it is open; opening a
+  session asks for none (only an older bridge, which does not send the prompt
+  before a page, is still asked after each load and refresh). Meanwhile the
+  prompt before the loaded messages heads the list as an unloaded row, under a
+  spinner in the place of "Load earlier prompts". A list shorter than the screen
+  rests at the screen's foot, so the prompts join above it and no row on screen
+  moves. Once the index arrives the list
   holds every prompt of the session, unloaded ones included with their number,
   time and first line, ends with "{n} prompts" ("{n} matches" while searching)
   and has no "Load earlier prompts". A refresh drops the index until it is fetched again: a screen
   opened meanwhile lists the loaded prompts, and an open screen keeps its rows
   until the new index joins them. Without one — an older bridge or a failed request — the list
-  stays the loaded prompts only, as below.
+  stays the loaded prompts and the one before them, as below.
 - A tap on an unloaded row loads the transcript from that prompt to the loaded
   part. After 150 ms its row shows a spinner; once the messages land the screen
   closes onto the prompt exactly as for a loaded row. A tap on another row
@@ -180,8 +187,8 @@ stored or sent to the bridge.
   running as it opened. That lists the transcript's prompts afresh, with the
   rows on screen kept in place. Before then, a new prompt arriving or another
   transcript change does not move or add rows.
-- While the session has earlier messages and no prompt index, "Load earlier
-  prompts" heads the list.
+- While the session has earlier messages and no prompt index, and none is on
+  its way, "Load earlier prompts" heads the list.
   It loads the transcript's next older page, is disabled while that runs or
   while the transcript refreshes, and disappears once the session's start has
   loaded. At a large text size or a narrow width its label wraps and shows

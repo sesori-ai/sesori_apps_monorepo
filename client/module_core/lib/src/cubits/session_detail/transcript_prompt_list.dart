@@ -117,8 +117,12 @@ class const TranscriptPromptListBuilder() {
     /// the bridge did not say, which leaves every row unnumbered.
     required int? userMessagesBefore,
 
+    /// The newest prompt older than [messages], listed before the loaded ones
+    /// until [index] lists them all.
+    required SessionPromptBefore? promptBefore,
+
     /// The bridge's prompt index over the whole history, or null to list only
-    /// the loaded prompts. When present it decides every listed prompt's
+    /// the loaded prompts and [promptBefore]. When present it decides every listed prompt's
     /// kind, number and time, since it folds the whole history while
     /// [turns] can misread the loaded range's first prompt.
     required List<SessionPromptIndexEntry>? index,
@@ -129,7 +133,29 @@ class const TranscriptPromptListBuilder() {
     required int? olderMessagesCursor,
   }) {
     final loaded = _loadedEntries(messages: messages, turns: turns, userMessagesBefore: userMessagesBefore);
-    if (index == null) return TranscriptPromptList(entries: List.unmodifiable(loaded), isIndexed: false);
+    if (index == null) {
+      final before = switch (promptBefore) {
+        SessionPromptBeforePage(
+          :final messageId,
+          :final seq,
+          :final number,
+          :final createdAt,
+          :final preview,
+          :final invocation,
+        ) =>
+          TranscriptPromptOpener(
+            messageId: messageId,
+            text: _rowText(invocation: invocation, text: preview),
+            invocation: invocation,
+            source: TranscriptPromptUnloaded(seq: seq, preview: preview),
+            createdAt: createdAt,
+            dayKey: createdAt == null ? null : _dayOf(createdAt: createdAt),
+            number: number,
+          ),
+        SessionPromptBeforeNone() || null => null,
+      };
+      return TranscriptPromptList(entries: List.unmodifiable([?before, ...loaded]), isIndexed: false);
+    }
 
     final loadedById = {for (final entry in loaded) entry.messageId: entry};
     final entries = <TranscriptPromptEntry>[];
@@ -190,20 +216,38 @@ class const TranscriptPromptListBuilder() {
   }
 
   /// The unloaded prompt to pin above the rendered messages [turns] split,
-  /// while they start inside its turn: the last [index] entry before the first
-  /// prompt they hold. Null without an index, or when they start with a prompt
-  /// or at the start of the history.
+  /// while they start inside its turn: [promptBefore] them, or, from a bridge
+  /// that does not send it, the last [index] entry before the first prompt they
+  /// hold. Null when they start with a prompt or at the start of the history.
   ///
   /// It reads where the rendered messages start rather than the transcript's
   /// cursor, so a list still showing what it froze while the reader scrolled
   /// back pins the prompt above what it shows.
-  SessionPromptIndexEntry? pinAbove({
+  SessionPromptBeforePage? pinAbove({
     required TranscriptTurns turns,
+    required SessionPromptBefore? promptBefore,
     required List<SessionPromptIndexEntry>? index,
   }) {
-    if (index == null || turns.turns.firstOrNull is! TranscriptPartialTurn) return null;
-    final firstLoaded = index.indexWhere((entry) => turns.turnIndexByMessageId.containsKey(entry.messageId));
-    return (firstLoaded < 0 ? index : index.take(firstLoaded)).lastOrNull;
+    if (turns.turns.firstOrNull is! TranscriptPartialTurn) return null;
+    switch (promptBefore) {
+      case final SessionPromptBeforePage before:
+        return before;
+      case SessionPromptBeforeNone():
+        return null;
+      case null:
+        if (index == null) return null;
+        final firstLoaded = index.indexWhere((entry) => turns.turnIndexByMessageId.containsKey(entry.messageId));
+        final entry = (firstLoaded < 0 ? index : index.take(firstLoaded)).lastOrNull;
+        if (entry == null) return null;
+        return SessionPromptBeforePage(
+          messageId: entry.messageId,
+          seq: entry.seq,
+          number: entry.number,
+          createdAt: entry.createdAt,
+          preview: entry.preview,
+          invocation: entry.invocation,
+        );
+    }
   }
 
   List<TranscriptPromptEntry> _loadedEntries({

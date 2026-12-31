@@ -27,11 +27,41 @@ void main() {
         nextCursor: 7,
         replayedPromptDefaults: null,
         userMessagesBefore: 12,
+        promptBefore: null,
         cannotContinueMessage: null,
       );
 
       expect(response.toJson()["userMessagesBefore"], 12);
       expect(MessageWithPartsResponse.fromJson(response.toJson()).userMessagesBefore, 12);
+    });
+
+    test("an older bridge payload carries no prompt before the page", () {
+      expect(MessageWithPartsResponse.fromJson(const {"messages": <Object?>[]}).promptBefore, isNull);
+    });
+
+    test("round-trips the prompt before the page", () {
+      for (final before in const [
+        SessionPromptBefore.none(),
+        SessionPromptBefore.prompt(
+          messageId: "m1",
+          seq: 4,
+          number: 1,
+          createdAt: 1000,
+          preview: "Plan the bakery menu",
+          invocation: null,
+        ),
+      ]) {
+        final response = MessageWithPartsResponse(
+          messages: const [],
+          nextCursor: 7,
+          replayedPromptDefaults: null,
+          userMessagesBefore: 1,
+          promptBefore: before,
+          cannotContinueMessage: null,
+        );
+
+        expect(MessageWithPartsResponse.fromJson(response.toJson()).promptBefore, before);
+      }
     });
 
     test("round-trips replayed prompt defaults", () {
@@ -44,6 +74,7 @@ void main() {
         nextCursor: null,
         replayedPromptDefaults: defaults,
         userMessagesBefore: 0,
+        promptBefore: null,
         cannotContinueMessage: null,
       );
 
@@ -57,6 +88,7 @@ void main() {
         replayedPromptDefaults: null,
         awaitingHarnessSync: true,
         userMessagesBefore: 0,
+        promptBefore: null,
         cannotContinueMessage: "This session can't be continued.",
       );
 

@@ -94,6 +94,7 @@ SessionDetailLoaded _loadedState({required List<MessageWithParts> messages}) {
     launchHandoff: null,
     olderMessagesCursor: null,
     userMessagesBeforeOldest: null,
+    promptBeforeOldest: null,
     promptIndex: null,
     streamingText: const {},
     sessionStatus: const SessionStatus.idle(),

@@ -157,16 +157,19 @@ void main() {
     test("each page counts the user messages older than it", () async {
       final firstIds = <String>[];
       final counts = <int>[];
+      final prompts = <String?>[];
       int? cursor;
       do {
         final page = await history.service.getSessionMessages(sessionId: "ses_a", limit: 3, before: cursor);
         firstIds.add(page.messages.first.info.id);
         counts.add(page.userMessagesBefore);
+        prompts.add(_previewOf(page.promptBefore));
         cursor = page.nextCursor;
       } while (cursor != null);
 
       expect(firstIds, ["m8", "m5", "m2", "m1"]);
       expect(counts, [4, 2, 1, 0], reason: "newest, middle, older and first page");
+      expect(prompts, ["text of m7", "text of m3", "text of m1", null]);
     });
 
     test("an unlimited read counts nothing before it", () async {
@@ -174,6 +177,7 @@ void main() {
 
       expect(page.messages, hasLength(10));
       expect(page.userMessagesBefore, 0);
+      expect(page.promptBefore, const SessionPromptBefore.none());
     });
 
     test("an empty page counts nothing", () async {
@@ -215,6 +219,17 @@ void main() {
           expect(page.messages.map((message) => message.info.id), ["m3", "m4", "m5", "m6", "m7"]);
           expect(page.nextCursor, seqs[2], reason: "m1 and m2 are older");
           expect(page.userMessagesBefore, 1, reason: "only m1 is an older user message");
+          expect(
+            page.promptBefore,
+            SessionPromptBefore.prompt(
+              messageId: "m1",
+              seq: seqs[0],
+              number: 1,
+              createdAt: 1,
+              preview: "text of m1",
+              invocation: null,
+            ),
+          );
         });
       }
 
@@ -249,7 +264,49 @@ void main() {
         expect(archived?.messages, stored.messages);
         expect(archived?.nextCursor, stored.nextCursor);
         expect(archived?.userMessagesBefore, stored.userMessagesBefore);
+        expect(archived?.promptBefore, stored.promptBefore);
       });
+    });
+
+    test("the prompt before a page skips the ones the transcript hides", () async {
+      final transcript = [
+        _messageWithParts(id: "shown"),
+        MessageWithParts(
+          info: _message(id: "bare"),
+          parts: const [],
+        ),
+        MessageWithParts(
+          info: _message(id: "empty"),
+          parts: const [MessagePart.text(id: "empty-p1", sessionID: "ses_a", messageID: "empty", text: "")],
+        ),
+        MessageWithParts(
+          info: _message(id: "unknown"),
+          parts: const [
+            MessagePart.file(
+              id: "unknown-p1",
+              sessionID: "ses_a",
+              messageID: "unknown",
+              attachment: MessageAttachment.unknown(),
+            ),
+          ],
+        ),
+        _nonUserWithParts(
+          message: _assistant(id: "reply", sender: MessageSender.agent),
+        ),
+      ];
+      final hidden = createTestChatHistory(sessionRepository: _FakeSessionRepository(transcript: transcript));
+      await hidden.service.backfillSession(sessionId: "ses_a");
+      final page = await hidden.service.getSessionMessages(sessionId: "ses_a", limit: 1);
+
+      expect(page.messages.single.info.id, "reply");
+      expect(page.userMessagesBefore, 4);
+      expect(
+        page.promptBefore,
+        isA<SessionPromptBeforePage>()
+            .having((prompt) => prompt.messageId, "messageId", "shown")
+            .having((prompt) => prompt.number, "number", 1),
+        reason: "hidden prompts take a number, as in the prompt index",
+      );
     });
 
     test("a session with only assistant messages counts no users", () async {
@@ -295,6 +352,11 @@ void main() {
     });
   });
 }
+
+String? _previewOf(SessionPromptBefore prompt) => switch (prompt) {
+  SessionPromptBeforePage(:final preview) => preview,
+  SessionPromptBeforeNone() => null,
+};
 
 Message _message({required String id}) => Message.user(
   invocation: null,
