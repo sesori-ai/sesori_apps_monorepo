@@ -108,6 +108,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           create: (_) => DesktopRestartOfferCubit(
             connectionService: getIt<ConnectionService>(),
             repository: getIt<DesktopUpdateOfferRepository>(),
+            restartImpactRepository: getIt<RestartImpactRepository>(),
             sseEventTracker: getIt<SseEventTracker>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
@@ -118,6 +119,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           create: (_) => HostUpdateCubit(
             connectionService: getIt<ConnectionService>(),
             repository: getIt<HostUpdateRepository>(),
+            restartImpactRepository: getIt<RestartImpactRepository>(),
             activeBridgeLocality: getIt<ActiveBridgeLocality>(),
             bridgeRestartTracker: getIt<BridgeRestartTracker>(),
             hostRestartService: getIt<HostRestartService>(),

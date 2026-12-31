@@ -56,6 +56,7 @@ import 'package:sesori_dart_core/src/api/product_analytics_preference_api.dart'
     as _i560;
 import 'package:sesori_dart_core/src/api/project_api.dart' as _i734;
 import 'package:sesori_dart_core/src/api/pull_request_watch_api.dart' as _i675;
+import 'package:sesori_dart_core/src/api/restart_impact_api.dart' as _i891;
 import 'package:sesori_dart_core/src/api/secrets_api.dart' as _i248;
 import 'package:sesori_dart_core/src/api/sesori_api.dart' as _i581;
 import 'package:sesori_dart_core/src/api/session_api.dart' as _i603;
@@ -244,6 +245,8 @@ import 'package:sesori_dart_core/src/repositories/pull_request_watch_repository.
     as _i403;
 import 'package:sesori_dart_core/src/repositories/registered_bridges_store.dart'
     as _i217;
+import 'package:sesori_dart_core/src/repositories/restart_impact_repository.dart'
+    as _i474;
 import 'package:sesori_dart_core/src/repositories/secrets_repository.dart'
     as _i747;
 import 'package:sesori_dart_core/src/repositories/sesori_funnel_store.dart'
@@ -906,6 +909,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i675.PullRequestWatchApi>(
       () => _i675.PullRequestWatchApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i891.RestartImpactApi>(
+      () => _i891.RestartImpactApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i248.SecretsApi>(
       () => _i248.SecretsApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -1090,6 +1096,9 @@ extension GetItInjectableX on _i174.GetIt {
             gh<_i674.PluginAuthenticationBrowserService>(),
         activeBridgeLocality: gh<_i1023.ActiveBridgeLocality>(),
       ),
+    );
+    gh.lazySingleton<_i474.RestartImpactRepository>(
+      () => _i474.RestartImpactRepository(api: gh<_i891.RestartImpactApi>()),
     );
     gh.lazySingleton<_i386.DesktopLinkEmailService>(
       () => _i386.DesktopLinkEmailService(

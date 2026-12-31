@@ -15,6 +15,7 @@ import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/bridge_restart.dart";
 import "../../repositories/models/desktop_update_offer_result.dart";
+import "../../repositories/restart_impact_repository.dart";
 import "../../services/bridge_restart_tracker.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/product_analytics_service.dart";
@@ -36,6 +37,7 @@ import "desktop_restart_offer_state.dart";
 class DesktopRestartOfferCubit({
   required final ConnectionService _connectionService,
   required final DesktopUpdateOfferRepository _repository,
+  required final RestartImpactRepository _restartImpactRepository,
   required final SseEventTracker _sseEventTracker,
   required final ActiveBridgeLocality _activeBridgeLocality,
   required final ProductAnalyticsService _productAnalyticsService,
@@ -92,6 +94,20 @@ class DesktopRestartOfferCubit({
 
   /// The computer an action started now is for, taken before asking to confirm.
   OnlyComputer get computer => _connectionService.currentComputer;
+
+  /// What a restart of [computer] would stop right now, null when it can't
+  /// say. The offer is busy meanwhile.
+  Future<RestartImpact?> restartImpact({required OnlyComputer computer}) async {
+    final target = _targets;
+    _busy = true;
+    _emitState();
+    final impact = await _restartImpactRepository.read(computer: computer);
+    if (!isClosed && target == _targets) {
+      _busy = false;
+      _emitState();
+    }
+    return impact;
+  }
 
   /// Asks the bridge to restart Desktop into its update at [timing].
   Future<DesktopRestartRequestOutcome> restart({

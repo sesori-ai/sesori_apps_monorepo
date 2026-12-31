@@ -22,6 +22,19 @@ class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState
   }
 }
 
+const _nothing = RestartImpact(
+  commandCount: 0,
+  commandNames: [],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: true,
+);
+
 const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42);
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
@@ -38,7 +51,10 @@ DesktopRestartOfferState _scheduled({required bool busy}) =>
     DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: busy);
 
 void main() {
-  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+  setUpAll(() {
+    registerFallbackValue(const OnlyComputer(bridgeId: null));
+    registerFallbackValue(DesktopRestartTiming.now);
+  });
 
   late _MockDesktopRestartOfferCubit cubit;
   late _MockComputerSwitcherCubit computers;
@@ -57,6 +73,7 @@ void main() {
     );
     states = StreamController<DesktopRestartOfferState>.broadcast();
     addTearDown(states.close);
+    when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => null);
   });
 
   void stubState(DesktopRestartOfferState state) => whenListen(cubit, states.stream, initialState: state);
@@ -134,13 +151,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
-    expect(find.text("Restarting now interrupts 2 running sessions."), findsOneWidget);
+    expect(find.text("Commands that are still running may stop."), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_now")), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_dismiss")), findsOneWidget);
-
-    // The count follows the computer while the sheet is open.
-    await emit(tester, _ready(running: 1, busy: false));
-    expect(find.text("Restarting now interrupts 1 running session."), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
     await tester.pumpAndSettle();
@@ -223,6 +236,67 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets("a restart that loses nothing asks nothing", (tester) async {
+    stubState(_ready(running: 2, busy: false));
+    when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => _nothing);
+    when(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.now,
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);
+    await pumpRow(tester, offline: false);
+
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("desktop_restart_dismiss")), findsNothing);
+    verify(
+      () => cubit.restart(
+        timing: DesktopRestartTiming.now,
+        computer: any(named: "computer"),
+      ),
+    ).called(1);
+  });
+
+  testWidgets("a scheduled restart opens its sheet even when nothing is lost", (tester) async {
+    stubState(_scheduled(busy: false));
+    when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => _nothing);
+    await pumpRow(tester, offline: false);
+
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("desktop_restart_cancel_scheduled")), findsOneWidget);
+    verifyNever(
+      () => cubit.restart(
+        timing: any(named: "timing"),
+        computer: any(named: "computer"),
+      ),
+    );
+  });
+
+  testWidgets("an answer that arrives after the app moved to another computer does nothing", (tester) async {
+    final answer = Completer<RestartImpact?>();
+    stubState(_ready(running: 0, busy: false));
+    when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
+    await pumpRow(tester, offline: false);
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pump();
+
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "other"));
+    answer.complete(_nothing);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
+    verifyNever(
+      () => cubit.restart(
+        timing: any(named: "timing"),
+        computer: any(named: "computer"),
+      ),
+    );
+  });
+
   testWidgets("restarting while the sheet animates out leaves Settings open", (tester) async {
     stubState(_ready(running: 0, busy: false));
     when(
@@ -288,9 +362,13 @@ void main() {
 
     expect(button(tester, "desktop_restart_cancel").onPressed, isNull);
     expect(row(tester).busy, isTrue);
+    expect(row(tester).onTap, isNull);
 
+    // The sheet can be open when a request starts.
+    await emit(tester, _scheduled(busy: false));
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
+    await emit(tester, _scheduled(busy: true));
     expect(button(tester, "desktop_restart_now").onPressed, isNull);
     expect(button(tester, "desktop_restart_cancel_scheduled").onPressed, isNull);
     expect(button(tester, "desktop_restart_dismiss").onPressed, isNotNull);

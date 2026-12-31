@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "restart_impact_lines.dart";
 
 const Duration _switchDuration = Duration(milliseconds: 200);
 
@@ -38,7 +39,7 @@ class const DesktopRestartRow({
             : loc.settingsDesktopRestartReady(_versionLabel(loc: loc, update: update)),
         const Icon(TablerRegular.chevron_right, key: ValueKey("chevron")),
         busy,
-        () => unawaited(_openSheet(context: context)),
+        busy ? null : () => unawaited(_askToRestart(context: context)),
       ),
       DesktopRestartOfferScheduled(:final busy) => (
         loc.settingsDesktopRestartScheduled,
@@ -50,7 +51,7 @@ class const DesktopRestartRow({
           onPressed: busy || offline ? null : () => unawaited(_cancelScheduled(context: context)),
         ),
         busy,
-        () => unawaited(_openSheet(context: context)),
+        busy ? null : () => unawaited(_askToRestart(context: context)),
       ),
       // Each stage of the restart names itself; the row has nothing to do
       // until it is over.
@@ -209,13 +210,35 @@ enum _RestartChoice() {
   cancelScheduled,
 }
 
-Future<void> _openSheet({required BuildContext context}) async {
+/// Restarts at once when the restart loses nothing; otherwise the sheet says
+/// what it stops first. A scheduled restart always opens the sheet, which can
+/// cancel it.
+Future<void> _askToRestart({required BuildContext context}) async {
   final cubit = context.read<DesktopRestartOfferCubit>();
   final computer = cubit.computer;
+  final impact = await cubit.restartImpact(computer: computer);
+  // The app may have moved to another computer meanwhile.
+  if (!context.mounted || cubit.computer.bridgeId != computer.bridgeId) return;
+  switch (cubit.state) {
+    case DesktopRestartOfferReady() when impact?.stopsNothing ?? false:
+      return _run(
+        context: context,
+        choice: _RestartChoice.now,
+        request: () => cubit.restart(computer: computer, timing: DesktopRestartTiming.now),
+      );
+    case DesktopRestartOfferReady() || DesktopRestartOfferScheduled():
+      break;
+    // The offer went while the bridge answered; the row already says so.
+    case DesktopRestartOfferHidden() || DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated():
+      return;
+  }
   final choice = await showPregoModal<_RestartChoice>(
     context: context,
     title: context.loc.settingsDesktopRestartSheetTitle,
-    builder: (sheetContext) => BlocProvider.value(value: cubit, child: const _DesktopRestartSheetBody()),
+    builder: (sheetContext) => BlocProvider.value(
+      value: cubit,
+      child: _DesktopRestartSheetBody(impact: impact),
+    ),
   );
   if (choice == null || !context.mounted) return;
   await _run(
@@ -259,30 +282,27 @@ Future<void> _run({
   }
 }
 
-/// The confirm sheet. It follows the cubit, so the running count stays
-/// current and it closes when the offer goes.
-class const _DesktopRestartSheetBody() extends StatelessWidget {
+/// The confirm sheet: what a restart stops, [impact], as it was when the sheet
+/// opened. It follows the cubit, so it closes when the offer goes.
+class const _DesktopRestartSheetBody({required final RestartImpact? impact}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
     final state = context.watch<DesktopRestartOfferCubit>().state;
-    final (String? lead, int runningSessionCount, bool scheduled, bool busy) = switch (state) {
-      DesktopRestartOfferReady(:final update, :final runningSessionCount, :final busy) => (
+    final (String? lead, bool scheduled, bool busy) = switch (state) {
+      DesktopRestartOfferReady(:final update, :final busy) => (
         loc.settingsDesktopRestartSheetReady(_versionLabel(loc: loc, update: update)),
-        runningSessionCount,
         false,
         busy,
       ),
-      DesktopRestartOfferScheduled(:final update, :final runningSessionCount, :final busy) => (
+      DesktopRestartOfferScheduled(:final update, :final busy) => (
         loc.settingsDesktopRestartSheetScheduled(_versionLabel(loc: loc, update: update)),
-        runningSessionCount,
         true,
         busy,
       ),
       DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => (
         null,
-        0,
         false,
         true,
       ),
@@ -306,14 +326,10 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (lead != null) Text(lead, style: bodyStyle),
-            const SizedBox(height: PregoSpacing.sm),
-            Text(
-              loc.settingsDesktopRestartSheetRunning(runningSessionCount),
-              key: const Key("desktop_restart_running"),
-              style: bodyStyle,
-            ),
+            const SizedBox(height: PregoSpacing.lg),
+            RestartImpactLines(impact: impact),
             if (!scheduled) ...[
-              const SizedBox(height: PregoSpacing.sm),
+              const SizedBox(height: PregoSpacing.lg),
               Text(loc.settingsDesktopRestartSheetIdleRule, style: bodyStyle),
             ],
             const SizedBox(height: PregoSpacing.x2l),

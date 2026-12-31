@@ -11,6 +11,8 @@ import "../../helpers/test_helpers.dart";
 
 class _MockDesktopUpdateOfferRepository() extends Mock implements DesktopUpdateOfferRepository;
 
+class _MockRestartImpactRepository() extends Mock implements RestartImpactRepository;
+
 class _Locality({required final String? localId}) implements ActiveBridgeLocality {
   @override
   bool isLocalBridge({required String bridgeId}) => bridgeId == localId;
@@ -42,6 +44,7 @@ void main() {
   setUpAll(registerAllFallbackValues);
 
   late _MockDesktopUpdateOfferRepository repository;
+  late _MockRestartImpactRepository impacts;
   late MockConnectionService connection;
   late MockSseEventTracker tracker;
   late MockProductAnalyticsService analytics;
@@ -52,6 +55,7 @@ void main() {
 
   setUp(() {
     repository = _MockDesktopUpdateOfferRepository();
+    impacts = _MockRestartImpactRepository();
     connection = MockConnectionService();
     tracker = MockSseEventTracker();
     analytics = stubbedProductAnalyticsService();
@@ -73,6 +77,7 @@ void main() {
     final cubit = DesktopRestartOfferCubit(
       connectionService: connection,
       repository: repository,
+      restartImpactRepository: impacts,
       sseEventTracker: tracker,
       activeBridgeLocality: _Locality(localId: localId),
       productAnalyticsService: analytics,
@@ -111,6 +116,20 @@ void main() {
   const scheduledState = DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: false);
 
   group("who gets the offer", () {
+    test("the offer is busy while the bridge says what a restart stops", () async {
+      final answer = Completer<RestartImpact?>();
+      when(() => impacts.read(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
+      final cubit = create();
+      await pumpEventQueue();
+      Matcher busy(bool busy) => isA<DesktopRestartOfferReady>().having((offer) => offer.busy, "busy", busy);
+
+      final asked = cubit.restartImpact(computer: cubit.computer);
+      expect(cubit.state, busy(true));
+      answer.complete(null);
+      expect(await asked, isNull);
+      expect(cubit.state, busy(false));
+    });
+
     test("a remote Desktop bridge with a ready update offers it", () async {
       final cubit = create();
       await pumpEventQueue();

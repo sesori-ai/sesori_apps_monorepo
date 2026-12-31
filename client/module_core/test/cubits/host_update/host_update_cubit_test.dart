@@ -11,6 +11,8 @@ import "../../helpers/test_helpers.dart";
 
 class _MockHostUpdateRepository() extends Mock implements HostUpdateRepository;
 
+class _MockRestartImpactRepository() extends Mock implements RestartImpactRepository;
+
 class _Locality({required final String? localId}) implements ActiveBridgeLocality {
   @override
   bool isLocalBridge({required String bridgeId}) => bridgeId == localId;
@@ -53,6 +55,7 @@ void main() {
   setUpAll(registerAllFallbackValues);
 
   late _MockHostUpdateRepository repository;
+  late _MockRestartImpactRepository impacts;
   late MockConnectionService connection;
   late StreamController<SseEvent> events;
   late BehaviorSubject<ConnectionStatus> statuses;
@@ -62,6 +65,7 @@ void main() {
 
   setUp(() {
     repository = _MockHostUpdateRepository();
+    impacts = _MockRestartImpactRepository();
     connection = MockConnectionService();
     events = StreamController<SseEvent>.broadcast();
     statuses = BehaviorSubject<ConnectionStatus>.seeded(_connected());
@@ -92,6 +96,7 @@ void main() {
     final cubit = HostUpdateCubit(
       connectionService: connection,
       repository: repository,
+      restartImpactRepository: impacts,
       activeBridgeLocality: _Locality(localId: localId),
       bridgeRestartTracker: restartService,
       hostRestartService: hostRestart,

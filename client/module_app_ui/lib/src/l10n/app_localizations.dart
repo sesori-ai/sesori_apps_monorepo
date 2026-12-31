@@ -1504,11 +1504,95 @@ abstract class AppLocalizations {
   /// **'Sesori Desktop restarts into {version} once no session has run for 15 minutes.'**
   String settingsDesktopRestartSheetScheduled(String version);
 
-  /// How many running sessions a restart now would interrupt on the connected computer; updates live.
+  /// Restart sheet line for a computer whose Sesori can't say what a restart stops.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No sessions are running.} =1{Restarting now interrupts 1 running session.} other{Restarting now interrupts {count} running sessions.}}'**
-  String settingsDesktopRestartSheetRunning(int count);
+  /// **'Commands that are still running may stop.'**
+  String get restartImpactUnknown;
+
+  /// Restart sheet line: the shell commands running in the background that a restart ends, when none can be named.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restarting stops 1 command. It doesn\'t start again by itself.} other{Restarting stops {count} commands. They don\'t start again by themselves.}}'**
+  String restartImpactCommands(int count);
+
+  /// Restart sheet line: the shell commands running in the background that a restart ends. names is restartImpactNamesAnd, restartImpactNamesAndMore or one command.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restarting stops 1 command: {names}. It doesn\'t start again by itself.} other{Restarting stops {count} commands: {names}. They don\'t start again by themselves.}}'**
+  String restartImpactNamedCommands(int count, String names);
+
+  /// Restart sheet line: the sub-agents a restart stops, all of which their agents may resume.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sub-agent stops. Its agent may be able to pick it up again.} other{{count} sub-agents stop. Their agents may be able to pick them up again.}}'**
+  String restartImpactResumableSubAgents(int count);
+
+  /// Restart sheet line: the sub-agents a restart stops, when some can't be resumed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sub-agent stops. Its agent may have to start it again.} other{{count} sub-agents stop. Their agents may have to start them again.}}'**
+  String restartImpactSubAgents(int count);
+
+  /// Restart sheet line: approvals and questions that wait for the user and are lost in a restart.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 request waiting for your answer goes away. The agent has to ask again.} other{{count} requests waiting for your answer go away. The agents have to ask again.}}'**
+  String restartImpactRequests(int count);
+
+  /// Restart sheet line: the secrets the user chose to keep only until a restart.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 secret kept only until a restart: you\'ll have to enter it again.} other{{count} secrets kept only until a restart: you\'ll have to enter them again.}}'**
+  String restartImpactSecrets(int count);
+
+  /// Restart sheet line: the scheduled scripts running now. names is built like in restartImpactNamedCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 scheduled job stops: {names}.} other{{count} scheduled jobs stop: {names}.}}'**
+  String restartImpactScheduledJobs(int count, String names);
+
+  /// Restart sheet line, after the commands a restart stops: tools at work that don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesOr.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands running in {harnesses} may stop too. Sesori can\'t see them.'**
+  String restartImpactUnseenToo(String harnesses);
+
+  /// Like restartImpactUnseenToo, when no other command is listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands running in {harnesses} may stop. Sesori can\'t see them.'**
+  String restartImpactUnseen(String harnesses);
+
+  /// Last restart sheet line, when no agent is in the middle of a turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s agents go on by themselves.'**
+  String get restartImpactAgentsGoOn;
+
+  /// Last restart sheet line, while an agent is in the middle of a turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents go on after the restart and repeat the step they were in.'**
+  String get restartImpactAgentsRepeatStep;
+
+  /// Joins the two names in a restart sheet line.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String restartImpactNamesAnd(String first, String last);
+
+  /// Names in a restart sheet line, then how many aren't named, such as "flutter test, npm run dev and 3 more".
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {count} more'**
+  String restartImpactNamesAndMore(String names, int count);
+
+  /// Joins tool names in a restart sheet line; first can already be a comma-separated list.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} or {last}'**
+  String restartImpactNamesOr(String first, String last);
 
   /// Explains the Restart when idle button in the restart sheet.
   ///
@@ -1705,8 +1789,14 @@ abstract class AppLocalizations {
   /// Intro of the restart sheet when the app can restart a command-line bridge that systemd brings back.
   ///
   /// In en, this message translates to:
-  /// **'Sesori Bridge {version} is installed on {computerName}. Restarting stops the sessions running there, and systemd starts the bridge again on the new version.'**
+  /// **'Sesori Bridge {version} is installed on {computerName}.'**
   String settingsHostRestartSheetRestartableIntro(String version, String computerName);
+
+  /// Ends the restart sheet of a bridge that systemd starts again, below what the restart stops.
+  ///
+  /// In en, this message translates to:
+  /// **'systemd starts the bridge again on the new version.'**
+  String get settingsHostRestartSheetRestartableAfter;
 
   /// Button that restarts a command-line bridge into its installed update.
   ///

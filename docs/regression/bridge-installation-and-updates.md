@@ -147,8 +147,20 @@ client's update steps shown wherever a feature needs a newer bridge.
     (`GET /desktop-update` answers 404), or for the Desktop surface's own local bridge,
     which keeps Desktop's own update row. The row stays, dimmed, while the connection is
     reconnecting or offline, and clears when the client changes computer or disconnects.
-  - Tapping the row opens a sheet that shows how many sessions are running now, with
-    **Restart now**, **Restart when idle** and **Cancel**.
+  - Tapping the row shows it busy while the computer says what a restart stops
+    (`GET /restart-impact`, at most 5 seconds). When nothing would be lost, the restart
+    starts at once, without a sheet; a running agent turn is no loss. Otherwise a sheet
+    lists what stops as it was at the tap, with **Restart now**, **Restart when idle**
+    and **Cancel**. With a restart already scheduled the sheet always opens.
+    - One line each, only for what there is, in this order: background commands (at most two
+      by name, then "and 3 more"), sub-agents and whether their agents may resume them,
+      requests waiting for an answer, secrets kept only until a restart, running scheduled jobs,
+      and the working tools whose commands Sesori can't see. The last line says Sesori's agents
+      go on by themselves, or repeat the step they were in while one is mid-turn.
+    - A computer too old to say, or that doesn't answer in time, gets the sheet with "Commands
+      that are still running may stop."
+    - Failure signal: a restart without a sheet while a background command runs; an answer that
+      arrives after switching computers opening a sheet or restarting anything.
     - **Restart now** asks Desktop to restart at once. The row's title then eases from
       **Restart to update** to "Restarting to update", and the row's height stays. If the
       restart fails, **Restart to update** comes back. The subtitle names each
@@ -258,15 +270,17 @@ client's update steps shown wherever a feature needs a newer bridge.
     unknown `Restart=` or `RemainAfterExit=` value is logged as an error and answers no;
     a scope, a sub-cgroup, a missing unit or a failing `systemctl` (logged with its
     exit code and stderr) answers no. A supervised bridge never qualifies.
-    - The restartable row's sheet says systemd starts the bridge again on the new
-      version, with **Restart now** and **Cancel**. **Restart now** sends
+    - The restartable row asks what a restart stops and restarts at once when that is
+      nothing, like the Sesori Desktop row above. Otherwise its sheet lists the same lines and
+      says systemd starts the bridge again on the new version, with **Restart now** and
+      **Cancel**. **Restart now** sends
       `POST /host-update/restart`, which answers 202 and exits the bridge with code 0
       a second later, so the 202 leaves first. A bridge that can't restart answers 409
       (or an older one 404) and the client shows "This bridge can't restart from here
       any more. Restart it on that computer."; any other failure shows "Couldn't
       restart the bridge. Try again."
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
-- `GET /restart-impact` answers what a restart of the bridge would stop right now. No client shows it yet;
+- `GET /restart-impact` answers what a restart of the bridge would stop right now, for the two restart sheets above;
   a bridge older than it answers 404. It stops and changes nothing.
   - Background commands are counted, and at most two named in a short form: the program's name, plus a known
     harmless task ("flutter test") or the project script it runs ("npm run dev", "make release"). Nothing after

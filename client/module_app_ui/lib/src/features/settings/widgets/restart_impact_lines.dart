@@ -1,0 +1,82 @@
+import "package:material_ui/material_ui.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/prego_icon_text_line.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../../extensions/build_context_x.dart";
+import "../../../l10n/app_localizations.dart";
+
+/// What a restart stops, one line each, in the restart sheets. A null
+/// [impact] is a bridge that couldn't say.
+class const RestartImpactLines({super.key, required final RestartImpact? impact}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: PregoSpacing.sm,
+    children: [
+      for (final (icon, text) in _lines(loc: context.loc)) PregoIconTextLine(icon: icon, iconLabel: null, text: text),
+    ],
+  );
+
+  List<(IconData, String)> _lines({required AppLocalizations loc}) {
+    final impact = this.impact;
+    if (impact == null) return [(TablerRegular.eye_off, loc.restartImpactUnknown)];
+    return [
+      if (impact.commandCount > 0)
+        (
+          TablerRegular.terminal_2,
+          impact.commandNames.isEmpty
+              ? loc.restartImpactCommands(impact.commandCount)
+              : loc.restartImpactNamedCommands(
+                  impact.commandCount,
+                  _names(loc: loc, names: impact.commandNames, count: impact.commandCount),
+                ),
+        ),
+      if (impact.subAgentCount > 0)
+        (
+          TablerRegular.sitemap,
+          impact.subAgentsResumable
+              ? loc.restartImpactResumableSubAgents(impact.subAgentCount)
+              : loc.restartImpactSubAgents(impact.subAgentCount),
+        ),
+      if (impact.requestCount > 0) (TablerRegular.message_circle, loc.restartImpactRequests(impact.requestCount)),
+      if (impact.secretCount > 0) (TablerRegular.key, loc.restartImpactSecrets(impact.secretCount)),
+      if (impact.scheduledJobCount > 0)
+        (
+          TablerRegular.calendar_event,
+          loc.restartImpactScheduledJobs(
+            impact.scheduledJobCount,
+            _names(loc: loc, names: impact.scheduledJobNames, count: impact.scheduledJobCount),
+          ),
+        ),
+      if (impact.unseenPluginIds.map(PregoBrandLogo.displayNameFor).toList() case final harnesses
+          when harnesses.isNotEmpty)
+        (
+          TablerRegular.eye_off,
+          impact.commandCount > 0
+              ? loc.restartImpactUnseenToo(_anyOf(loc: loc, names: harnesses))
+              : loc.restartImpactUnseen(_anyOf(loc: loc, names: harnesses)),
+        ),
+      (
+        TablerRegular.robot,
+        impact.agentTurnRunning ? loc.restartImpactAgentsRepeatStep : loc.restartImpactAgentsGoOn,
+      ),
+    ];
+  }
+
+  /// [names], then how many of [count] they leave out.
+  static String _names({required AppLocalizations loc, required List<String> names, required int count}) {
+    final more = count - names.length;
+    if (more > 0) return loc.restartImpactNamesAndMore(names.join(", "), more);
+    return switch (names) {
+      [...final first, final last] when first.isNotEmpty => loc.restartImpactNamesAnd(first.join(", "), last),
+      _ => names.join(),
+    };
+  }
+
+  static String _anyOf({required AppLocalizations loc, required List<String> names}) => switch (names) {
+    [...final first, final last] when first.isNotEmpty => loc.restartImpactNamesOr(first.join(", "), last),
+    _ => names.join(),
+  };
+}
