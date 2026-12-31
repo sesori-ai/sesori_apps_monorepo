@@ -7,6 +7,7 @@ import "package:http/testing.dart";
 import "package:opencode_plugin/src/models/open_code_mcp_login_challenge.dart";
 import "package:opencode_plugin/src/open_code_raw_http_client.dart";
 import "package:opencode_plugin/src/v2/api/opencode_v2_api.dart";
+import "package:opencode_plugin/src/v2/models/v2_mcp_authentication.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
@@ -553,6 +554,117 @@ void main() {
       fixture.status = "complete";
       async.elapse(const Duration(milliseconds: 5));
       expect(second.events.last, isA<PluginMcpAuthenticationCompleted>());
+    });
+  });
+
+  group("failures keep OpenCode's route and status, never its answer:", () {
+    const answer = "Unable to reach https://private.fixture.invalid/mcp";
+    const route = "/api/integration/{id}/connect/oauth";
+    http.Response failure({required int code}) => http.Response(answer, code);
+    List<String> captureLogs() {
+      final logs = <String>[];
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      Log.sink = logs.add;
+      return logs;
+    }
+
+    void expectLogged({required String text, required String failure}) {
+      expect(text, contains("(OpenCodeApiException: $failure)"));
+      expect(text, isNot(contains("private.fixture.invalid")));
+    }
+
+    for (final code in [400, 500]) {
+      test("start $code", () async {
+        final logs = captureLogs();
+        final fixture = _Fixture(
+          override: (request) => request.method == "POST" ? Future.value(failure(code: code)) : null,
+        );
+        final observation = _Observation(operation: await fixture.begin());
+        expect(
+          await observation.terminal.future,
+          isA<PluginMcpAuthenticationFailed>().having(
+            (event) => "${event.cause}",
+            "logged cause",
+            "OpenCode MCP authentication failed (OpenCodeApiException: POST $route failed with status $code)",
+          ),
+        );
+        expect(logs.join(), isNot(contains("private.fixture.invalid")));
+      });
+    }
+
+    test("status check", () async {
+      final logs = captureLogs();
+      var failing = true;
+      final fixture = _Fixture(
+        override: (request) => failing && request.method == "GET" && request.url.path.endsWith("/attempt-fixture")
+            ? Future.value(failure(code: 503))
+            : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      await observation.challenge.future;
+      while (!logs.any((line) => line.contains("MCP status failed"))) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expectLogged(text: logs.join(), failure: "GET $route/{id} failed with status 503");
+      failing = false;
+    });
+
+    test("cleanup when the runtime stops", () async {
+      final logs = captureLogs();
+      final fixture = _Fixture(
+        override: (request) => request.method == "DELETE" ? Future.value(failure(code: 500)) : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      await observation.challenge.future;
+      await fixture.service.dispose();
+      expect(logs.join(), contains("Runtime MCP cleanup uncertain"));
+      expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+    });
+
+    test("cleanup of an unusable challenge", () async {
+      final logs = captureLogs();
+      var failing = true;
+      final fixture = _Fixture(
+        override: (request) => switch (request.method) {
+          "POST" => Future.value(_attempt(mode: "code")),
+          "DELETE" when failing => Future.value(failure(code: 500)),
+          _ => null,
+        },
+      );
+      _Observation(operation: await fixture.begin());
+      while (!logs.any((line) => line.contains("Invalid MCP challenge cleanup failed"))) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+      failing = false;
+    });
+
+    test("cleanup of a late start", () {
+      fakeAsync((async) {
+        final logs = captureLogs();
+        final response = Completer<http.Response>();
+        final fixture = _Fixture(
+          override: (request) => switch (request.method) {
+            "POST" => response.future,
+            "DELETE" => Future.value(failure(code: 500)),
+            _ => null,
+          },
+        );
+        unawaited(fixture.begin().then((operation) => _Observation(operation: operation)));
+        async.elapse(const Duration(seconds: 90));
+        response.complete(_attempt(mode: "auto"));
+        async.flushMicrotasks();
+        expect(logs.join(), contains("Late MCP start cleanup failed"));
+        expectLogged(text: logs.join(), failure: "DELETE $route/{id} failed with status 500");
+      });
+    });
+
+    test("any other error shows its type only", () {
+      expect(
+        "${const V2McpAuthenticationException(innerError: FormatException(answer))}",
+        "OpenCode MCP authentication failed (FormatException)",
+      );
     });
   });
 

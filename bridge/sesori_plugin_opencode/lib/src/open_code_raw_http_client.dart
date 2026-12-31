@@ -222,6 +222,14 @@ class OpenCodeApiException(final String endpoint, final int statusCode, {String?
     final body => body,
   };
 
+  /// The failure without what may name an MCP server or its address: OpenCode's
+  /// answer is left out and names and ids in the path become `{id}`.
+  String get routeFailure =>
+      "OpenCodeApiException: ${endpoint.replaceAllMapped(_idSegment, (match) => "${match[1]}{id}")} "
+      "failed with status $statusCode";
+
+  static final _idSegment = RegExp("(/(?:mcp|integration|oauth|credential)/)[^/]+");
+
   @override
   String toString() {
     final bodySuffix = switch (responseBody) {

@@ -342,6 +342,30 @@ void main() {
     });
   });
 
+  for (final code in [400, 500]) {
+    test("a failed start keeps OpenCode's route and status, never its answer or the server's name: $code", () async {
+      final logs = <String>[];
+      final previous = Log.sink;
+      addTearDown(() => Log.sink = previous);
+      Log.sink = logs.add;
+      final fixture = _Fixture(
+        override: (request) => request.method == "POST"
+            ? Future.value(http.Response("Unable to reach https://private.fixture.invalid/mcp", code))
+            : null,
+      );
+      final observation = _Observation(operation: await fixture.begin());
+      expect(
+        await observation.terminal.future,
+        isA<PluginMcpAuthenticationFailed>().having(
+          (event) => "${event.cause}",
+          "logged cause",
+          "OpenCode MCP authentication failed (OpenCodeApiException: POST /mcp/{id}/auth failed with status $code)",
+        ),
+      );
+      expect(logs.join(), isNot(contains("private.fixture.invalid")));
+    });
+  }
+
   test("explicit native start rejection closes with failure", () async {
     final fixture = _Fixture(
       override: (request) => request.method == "POST" ? Future.value(http.Response("Fixture rejection", 400)) : null,
