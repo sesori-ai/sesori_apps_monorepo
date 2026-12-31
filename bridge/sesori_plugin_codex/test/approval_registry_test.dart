@@ -489,8 +489,8 @@ void main() {
 
     test("a request for more access names all of it", () async {
       const lasts =
-          "This lasts until Codex finishes its answer. Always approve keeps it for this chat until it's idle for "
-          "10 minutes or Codex restarts.";
+          "This lasts until Codex finishes its answer. "
+          "Always approve keeps it until this chat has been idle for a while or Codex restarts.";
       Future<String> ask({required Map<String, Object?> permissions, required String? reason}) async {
         requests.add(
           CodexServerRequest(
