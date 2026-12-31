@@ -1620,6 +1620,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                           detached: () => !_follow.following,
                           rowsLeaving: () => _leavingRows.isNotEmpty,
                           onCarriedToNewestEnd: _follow.reattach,
+                          continuesBelow: widget.window != null,
                           reverse: true,
                           controller: _follow.scrollController,
                           padding: EdgeInsetsDirectional.only(

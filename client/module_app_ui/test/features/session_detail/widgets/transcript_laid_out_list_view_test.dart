@@ -42,6 +42,7 @@ void main() {
                   detached: () => detached,
                   rowsLeaving: () => rowsLeaving,
                   onCarriedToNewestEnd: () => carriedToNewestEnd++,
+                  continuesBelow: false,
                   itemBuilder: (context, index) =>
                       SizedBox(key: ValueKey(index), height: 50, child: Text("row $index")),
                 ),
@@ -158,6 +159,7 @@ void main() {
               detached: () => true,
               rowsLeaving: () => false,
               onCarriedToNewestEnd: () {},
+              continuesBelow: false,
               itemBuilder: (context, index) => Padding(
                 padding: const EdgeInsets.only(bottom: 300),
                 child: index == 0

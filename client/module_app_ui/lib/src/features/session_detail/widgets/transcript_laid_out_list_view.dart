@@ -21,6 +21,9 @@ import "package:material_ui/material_ui.dart";
 /// back to that end, [onCarriedToNewestEnd] runs after the frame. While
 /// [rowsLeaving] says rows are folding away, the topmost row in view stays
 /// where it is on screen too, unless the fold carries the list back to that end.
+///
+/// With [continuesBelow] the newest row is not the end of the chat, so rows
+/// joining below it leave it in place even while it is in view.
 class TranscriptLaidOutListView({
   super.key,
   super.reverse,
@@ -35,6 +38,7 @@ class TranscriptLaidOutListView({
   required final ValueGetter<bool> detached,
   required final ValueGetter<bool> rowsLeaving,
   required final VoidCallback onCarriedToNewestEnd,
+  required final bool continuesBelow,
 }) extends ListView {
   this : super.builder();
 
@@ -47,6 +51,7 @@ class TranscriptLaidOutListView({
       detached: detached,
       rowsLeaving: rowsLeaving,
       onCarriedToNewestEnd: onCarriedToNewestEnd,
+      continuesBelow: continuesBelow,
     ),
   );
 
@@ -220,6 +225,7 @@ class const _RowsHeldInPlace({
   required final ValueGetter<bool> detached,
   required final ValueGetter<bool> rowsLeaving,
   required final VoidCallback onCarriedToNewestEnd,
+  required final bool continuesBelow,
 }) extends SliverList {
   @override
   RenderSliverList createRenderObject(BuildContext context) => switch (context) {
@@ -228,6 +234,7 @@ class const _RowsHeldInPlace({
       detached: detached,
       rowsLeaving: rowsLeaving,
       onCarriedToNewestEnd: onCarriedToNewestEnd,
+      continuesBelow: continuesBelow,
     ),
     _ => throw StateError("A sliver list builds under its own element."),
   };
@@ -238,7 +245,8 @@ class const _RowsHeldInPlace({
       renderObject
         ..detached = detached
         ..rowsLeaving = rowsLeaving
-        ..onCarriedToNewestEnd = onCarriedToNewestEnd;
+        ..onCarriedToNewestEnd = onCarriedToNewestEnd
+        ..continuesBelow = continuesBelow;
     }
   }
 }
@@ -258,6 +266,7 @@ class _RenderRowsHeldInPlace({
   required var ValueGetter<bool> detached,
   required var ValueGetter<bool> rowsLeaving,
   required var VoidCallback onCarriedToNewestEnd,
+  required var bool continuesBelow,
 }) extends RenderSliverList {
   RenderBox? _heldRow;
   double? _heldOffset;
@@ -272,6 +281,7 @@ class _RenderRowsHeldInPlace({
     if (_heldRow case final held? when identical(held, firstChild) && childScrollOffset(held) == null) {
       _place(row: held, offset: _heldOffset);
     }
+    if (continuesBelow) _startFromHeldRow();
     super.performLayout();
     if (geometry?.scrollOffsetCorrection == null && _putHeldRowBack()) super.performLayout();
     final listCorrection = geometry?.scrollOffsetCorrection;
@@ -282,7 +292,12 @@ class _RenderRowsHeldInPlace({
         return;
       }
     }
-    final first = firstChild;
+    var first = firstChild;
+    // The rows of a live chat's end are empty here and stay the first ones, so
+    // the row to hold is the first the reader can see.
+    while (continuesBelow && first != null && paintExtentOf(first) == 0) {
+      first = childAfter(first);
+    }
     _heldRow = first;
     _heldOffset = first == null ? null : childScrollOffset(first);
     _readerRow = switch ((listCorrection, _readerRow)) {
@@ -341,6 +356,17 @@ class _RenderRowsHeldInPlace({
     final RenderViewportBase viewport => viewport.offset.pixels,
     _ => 0.0,
   };
+
+  /// Drops the rows built below the first row, so layout starts from that row
+  /// where it was and builds the ones below it as the reader scrolls there.
+  void _startFromHeldRow() {
+    final held = _heldRow;
+    if (held == null || held.parent != this || childScrollOffset(held) == _heldOffset) return;
+    for (var child = firstChild; child != null && !identical(child, held); child = childAfter(child)) {
+      _place(row: child, offset: null);
+    }
+    _place(row: held, offset: _heldOffset);
+  }
 
   bool _putHeldRowBack() {
     final held = _heldRow;
