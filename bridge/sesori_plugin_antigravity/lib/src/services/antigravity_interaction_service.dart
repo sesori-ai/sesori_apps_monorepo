@@ -1,4 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../foundation/antigravity_identity.dart";
@@ -97,19 +98,34 @@ class AntigravityInteractionService({
         AntigravityPermissionToolKind.fetch ||
         AntigravityPermissionToolKind.other => kind.name,
       },
-      description: acpPermissionText(
-        title: title.trim().isEmpty ? "${AntigravityIdentity.displayName} didn't say what it wants to do." : title,
-        kind: kind?.name,
+      description: _description(toolCall: input.toolCall),
+      allowOptionId: allows.single.optionId,
+      rejectOptionId: rejects.singleOrNull?.optionId,
+    );
+  }
+
+  String _description({required AntigravityPermissionToolDto toolCall}) {
+    const unsaid = "${AntigravityIdentity.displayName} didn't say what it wants to do.";
+    final title = toolCall.title ?? "";
+    return switch (toolCall.name) {
+      AntigravityPermissionToolName.callMcpTool => markdownCodeBlock(
+        text: switch (toolCall.rawInput) {
+          AntigravityPermissionMcpCallDto(:final serverName?, :final toolName?, :final arguments?) =>
+            approvalToolCallLines(server: serverName, tool: toolName, arguments: arguments).join("\n"),
+          _ => unsaid,
+        },
+      ),
+      null || AntigravityPermissionToolName.unknown => acpPermissionText(
+        title: title.trim().isEmpty ? unsaid : title,
+        kind: toolCall.kind?.name,
         paths: [
-          for (final AntigravityPermissionPathDto(:path) in [...?input.toolCall.locations, ...?input.toolCall.content])
+          for (final AntigravityPermissionPathDto(:path) in [...?toolCall.locations, ...?toolCall.content])
             if (path != null && path.isNotEmpty) path,
         ],
         arguments: const {},
         changes: const [],
       ),
-      allowOptionId: allows.single.optionId,
-      rejectOptionId: rejects.singleOrNull?.optionId,
-    );
+    };
   }
 
   void replyPermission({required AntigravityInteraction payload, required PluginPermissionReply reply}) {

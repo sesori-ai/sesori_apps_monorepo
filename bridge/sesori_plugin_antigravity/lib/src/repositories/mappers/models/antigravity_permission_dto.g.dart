@@ -56,6 +56,15 @@ _AntigravityPermissionToolDto _$AntigravityPermissionToolDtoFromJson(
           )
           .toList(),
     ),
+    name: $checkedConvert(
+      'name',
+      (v) => $enumDecodeNullable(
+        _$AntigravityPermissionToolNameEnumMap,
+        v,
+        unknownValue: AntigravityPermissionToolName.unknown,
+      ),
+    ),
+    rawInput: $checkedConvert('rawInput', (v) => _mcpCallOrNull(v)),
   );
   return val;
 });
@@ -72,6 +81,31 @@ const _$AntigravityPermissionToolKindEnumMap = {
   AntigravityPermissionToolKind.other: 'other',
   AntigravityPermissionToolKind.unknown: 'unknown',
 };
+
+const _$AntigravityPermissionToolNameEnumMap = {
+  AntigravityPermissionToolName.callMcpTool: 'call_mcp_tool',
+  AntigravityPermissionToolName.unknown: 'unknown',
+};
+
+_AntigravityPermissionMcpCallDto _$AntigravityPermissionMcpCallDtoFromJson(
+  Map json,
+) => $checkedCreate(
+  '_AntigravityPermissionMcpCallDto',
+  json,
+  ($checkedConvert) {
+    final val = _AntigravityPermissionMcpCallDto(
+      serverName: $checkedConvert('ServerName', (v) => _textOrNull(v)),
+      toolName: $checkedConvert('ToolName', (v) => _textOrNull(v)),
+      arguments: $checkedConvert('Arguments', (v) => _fieldsOrNull(v)),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'serverName': 'ServerName',
+    'toolName': 'ToolName',
+    'arguments': 'Arguments',
+  },
+);
 
 _AntigravityPermissionPathDto _$AntigravityPermissionPathDtoFromJson(
   Map json,
