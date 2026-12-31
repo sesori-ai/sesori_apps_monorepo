@@ -395,6 +395,37 @@ void main() {
     expect(service.workState, PluginWorkState.unknown);
   });
 
+  test("a reconnect declines a form nobody can answer here, in the folder it waits in", () async {
+    await service.coldStart();
+    await service.sendPrompt(
+      sessionId: root.id,
+      promptId: null,
+      parts: const [PluginPromptPart.text(text: "Go")],
+      agent: null,
+      model: null,
+      variant: null,
+    );
+    repository.active = {root.id};
+    repository.loaded = {worktree, root.directory};
+    repository.folderForms = {
+      root.directory: [
+        FormInfo.fromJson(const <String, dynamic>{
+          "id": "frm_link",
+          "sessionID": "global",
+          "fields": <Object>[
+            <String, dynamic>{"type": "external", "key": "elicitation", "url": "https://notes.example.com/in"},
+          ],
+        }),
+      ],
+    };
+    await service.coldStart();
+    await pumpEventQueue();
+    expect(
+      repository.calls.where((call) => call.startsWith("cancel:")),
+      ["cancel:global/frm_link in ${root.directory}"],
+    );
+  });
+
   test("input-only children surface under an idle root with their native ownership", () async {
     await service.coldStart();
     final events = await service.handleEvent(
@@ -802,6 +833,9 @@ class FakeRepository() implements OpenCodeV2Repository {
   Set<String> loaded = {project, worktree};
   List<PermissionRequest> permissions = [];
   List<FormInfo> forms = [];
+
+  /// The forms of MCP servers, which name no session, by folder.
+  Map<String, List<FormInfo>> folderForms = {};
   final calls = <String>[];
   final latest = <V2MessageFilter, PluginMessageWithParts>{};
   PluginMessageWithParts? message;
@@ -831,6 +865,17 @@ class FakeRepository() implements OpenCodeV2Repository {
   }
 
   @override
+  Future<void> sendPrompt({
+    required String sessionId,
+    required String? promptId,
+    required List<PluginPromptPart> parts,
+  }) async => calls.add("prompt:$sessionId");
+
+  @override
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async =>
+      calls.add("cancel:$sessionId/$formId in $directory");
+
+  @override
   Future<Set<String>> getLoadedDirectories() async {
     calls.add("loaded");
     return loaded;
@@ -848,7 +893,10 @@ class FakeRepository() implements OpenCodeV2Repository {
   Future<List<FormInfo>> getPendingForms({required String directory}) async {
     calls.add("forms:$directory");
     if (pendingFailure case final failure?) throw failure;
-    return forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)).toList();
+    return [
+      ...forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)),
+      ...?folderForms[directory],
+    ];
   }
 
   @override

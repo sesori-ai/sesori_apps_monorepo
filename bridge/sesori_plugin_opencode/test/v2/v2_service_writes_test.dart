@@ -9,7 +9,6 @@ import "package:opencode_plugin/src/v2/models/openapi/form_reply.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/permission_request.g.dart";
 import "package:opencode_plugin/src/v2/models/openapi/session_info.g.dart";
 import "package:opencode_plugin/src/v2/models/v2_event.g.dart";
-import "package:opencode_plugin/src/v2/models/v2_event.g.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
 import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
