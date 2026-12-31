@@ -69,10 +69,19 @@ locks the controls (bridge turning on or off, sign-out, launch at login change, 
 greys out, and a tap shows the reason in its tooltip instead of restarting. The Settings row
 answers a locked tap the same way, with the same reason. The button is absent while no update
 is ready, on DEB/RPM until a new bundle is installed, and on development builds.
-After the click the button shows a spinner (a still one with reduced motion) and "Stopping 2
+Every way to it here (this button, the Settings row, the tray and the macOS menu) first asks this
+computer's own bridge what a restart stops (`restart_impact_request` over the control channel, at
+most 5 seconds; the Settings row is busy meanwhile). When that is nothing, or the bridge is off,
+Sesori restarts at once. Otherwise the window comes up with **Restart to update?**, which lists what
+stops as the phone's sheet does (see `bridge-installation-and-updates.md`), with **Restart now** and
+**Cancel**; a bridge that can't say gets "Commands that are still running may stop." A restart
+asked for on another device was confirmed there and asks nothing here. Quit while the bridge still
+answers quits. Failure signals: a restart from the tray that ends a background command without a
+question, two questions at once, or a question about the other computer the window shows.
+After the restart starts the button shows a spinner (a still one with reduced motion) and "Stopping 2
 agents…" (live count; "Restarting…" with none running), and page toolbars follow its new width.
-The Settings row says the same, with "They continue after the restart. Then Sesori installs
-<version> and reopens." Another click on either answers "Already restarting. Sesori reopens on
+The Settings row says the same, with "Sesori's agents go on after the restart. Then Sesori
+installs <version> and reopens." Another click on either answers "Already restarting. Sesori reopens on
 its own." in the tooltip. After the relaunch into the update, the connection pill says "Updated
 to Sesori <version> · Starting the bridge…" with a spinner until the app connects or the start
 ends, then "Updated to Sesori <version>" for 5 seconds. A bridge left off shows only the latter.

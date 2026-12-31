@@ -519,7 +519,7 @@ void main() {
       updateStates.add(const DesktopUpdateReady(version: "1.10.0", internalBuildNumber: 1066));
       return DesktopUpdateCheckOutcome.finished;
     });
-    when(bridgeControl.restartToUpdate).thenAnswer((_) async {});
+    when(bridgeControl.askToRestartToUpdate).thenAnswer((_) async {});
     await tester.pumpWidget(updateSection());
     expect(find.text("Restart to update"), findsNothing);
 
@@ -539,7 +539,7 @@ void main() {
 
     await tester.tap(find.text("Restart to update"));
     await tester.pump();
-    verify(bridgeControl.restartToUpdate).called(1);
+    verify(bridgeControl.askToRestartToUpdate).called(1);
   });
 
   testWidgets("while the controls are locked, Restart to update says why instead of restarting", (tester) async {
@@ -561,7 +561,7 @@ void main() {
         otherBridgeSurvived: false,
       ),
     );
-    when(bridgeControl.restartToUpdate).thenAnswer((_) async {});
+    when(bridgeControl.askToRestartToUpdate).thenAnswer((_) async {});
     await tester.pumpWidget(updateSection());
     await tester.pumpAndSettle();
     const reason = "Wait for the bridge to finish turning on or off, then restart.";
@@ -570,13 +570,13 @@ void main() {
     await tester.tap(find.text("Restart to update"));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text(reason), findsOneWidget);
-    verifyNever(bridgeControl.restartToUpdate);
+    verifyNever(bridgeControl.askToRestartToUpdate);
     await tester.pumpAndSettle(const Duration(seconds: 2));
   });
 
   for (final (agents, title, subtitle) in [
-    (2, "Stopping 2 agents…", "They continue after the restart. Then Sesori installs 2.0.1 and reopens."),
-    (1, "Stopping 1 agent…", "It continues after the restart. Then Sesori installs 2.0.1 and reopens."),
+    (2, "Stopping 2 agents…", "Sesori's agents go on after the restart. Then Sesori installs 2.0.1 and reopens."),
+    (1, "Stopping 1 agent…", "Sesori's agents go on after the restart. Then Sesori installs 2.0.1 and reopens."),
     (0, "Restarting…", "Sesori closes and reopens with version 2.0.1."),
   ]) {
     testWidgets("after the click with $agents agents the row reads $title; another click says why", (
@@ -618,7 +618,7 @@ void main() {
       await tester.tap(find.text(title));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text("Already restarting. Sesori reopens on its own."), findsOneWidget);
-      verifyNever(bridgeControl.restartToUpdate);
+      verifyNever(bridgeControl.askToRestartToUpdate);
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
   }
