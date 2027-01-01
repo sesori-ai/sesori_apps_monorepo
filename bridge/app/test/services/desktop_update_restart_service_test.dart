@@ -40,16 +40,22 @@ const _nothing = RestartImpact(
 );
 
 /// A harness that can't tell about its commands is open and idle.
-const RestartHold _cursorOpen = (impact: _nothing, sessionCount: 0, silentPluginIds: ["cursor"]);
+const RestartHold _cursorOpen = (
+  impact: _nothing,
+  sessionCount: 0,
+  silentPluginIds: ["cursor"],
+  activityIncomplete: false,
+);
 final RestartHold _cursorWorks = (
   impact: _nothing.copyWith(unseenPluginIds: ["cursor"]),
   sessionCount: 0,
   silentPluginIds: ["cursor"],
+  activityIncomplete: false,
 );
 const _waitsForCursor = RestartWait(impact: _nothing, sessionCount: 0, quietPluginIds: ["cursor"]);
 
-RestartHold _holds({RestartImpact impact = _nothing, int sessionCount = 0}) =>
-    (impact: impact, sessionCount: sessionCount, silentPluginIds: const []);
+RestartHold _holds({RestartImpact impact = _nothing, int sessionCount = 0, bool activityIncomplete = false}) =>
+    (impact: impact, sessionCount: sessionCount, silentPluginIds: const [], activityIncomplete: activityIncomplete);
 
 void main() {
   group("DesktopUpdateRestartService", () {
@@ -234,6 +240,53 @@ void main() {
         service.provideRestartHold(hold: () async => _holds());
         async.elapse(DesktopUpdateRestartService.checkInterval * 2);
         expect(restartsSent(), 1);
+      });
+    });
+
+    test("an activity read that could not be established keeps the request waiting", () {
+      fakeAsync((async) {
+        hold = _holds(activityIncomplete: true);
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.elapse(const Duration(days: 2));
+        expect(restartsSent(), 0);
+
+        hold = _holds();
+        async.elapse(DesktopUpdateRestartService.checkInterval);
+        expect(restartsSent(), 1);
+      });
+    });
+
+    test("a check re-reads when activity changes mid-read instead of acting on a stale snapshot", () {
+      fakeAsync((async) {
+        final firstRead = Completer<RestartHold>();
+        var reads = 0;
+        service.provideRestartHold(
+          hold: () {
+            reads++;
+            // The first read hangs; by the time it answers a turn has started.
+            return reads == 1 ? firstRead.future : Future.value(_holds(sessionCount: 1));
+          },
+        );
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.flushMicrotasks();
+
+        // A new turn starts while the first read is still in flight, then the
+        // now-stale read answers "nothing to lose".
+        service.handleActivityChanged();
+        firstRead.complete(_holds());
+        async.flushMicrotasks();
+
+        // The stale snapshot must not restart; the re-read sees the running turn.
+        expect(restartsSent(), 0);
+        expect(
+          service.currentOffer,
+          const DesktopUpdateOffer.restartWhenIdle(
+            update: _update,
+            waitingFor: RestartWait(impact: _nothing, sessionCount: 1, quietPluginIds: []),
+          ),
+        );
       });
     });
 

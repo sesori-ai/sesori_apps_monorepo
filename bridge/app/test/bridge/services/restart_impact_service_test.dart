@@ -200,6 +200,18 @@ void main() {
     expect(hold.impact.unseenPluginIds, ["cursor"]);
   });
 
+  test("an activity read that failed marks the hold incomplete so the restart keeps waiting", () async {
+    final complete = await _hold(
+      works: [_work(impact: const PluginRestartStops(backgroundCommands: []))],
+    );
+    expect(complete.activityIncomplete, isFalse);
+
+    final incomplete = await _hold(
+      works: [_work(impact: const PluginRestartStops(backgroundCommands: []), activityReadFailed: true)],
+    );
+    expect(incomplete.activityIncomplete, isTrue);
+  });
+
   test("counts the bridge's own approvals, secrets and scripts", () async {
     final impact = await _impact(works: const [], approvals: 2, secrets: 1, scripts: ["Nightly backup", "B", "C"]);
 
@@ -248,7 +260,14 @@ PluginRestartWork _work({
   String pluginId = "claude",
   bool subAgentsResumable = true,
   List<ActiveSession> sessions = const [],
-}) => (pluginId: pluginId, impact: impact, subAgentsResumable: subAgentsResumable, sessions: sessions);
+  bool activityReadFailed = false,
+}) => (
+  pluginId: pluginId,
+  impact: impact,
+  subAgentsResumable: subAgentsResumable,
+  sessions: sessions,
+  activityReadFailed: activityReadFailed,
+);
 
 Future<RestartImpact> _impact({
   required List<PluginRestartWork> works,

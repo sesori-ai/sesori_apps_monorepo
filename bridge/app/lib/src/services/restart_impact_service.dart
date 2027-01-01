@@ -15,7 +15,14 @@ import "secret_service.dart";
 /// What a restart waits for when it must lose nothing. [sessionCount] are the
 /// running sessions nobody goes on with afterwards; [silentPluginIds] the
 /// harnesses that can't tell about their commands, at work or not.
-typedef RestartHold = ({RestartImpact impact, int sessionCount, List<String> silentPluginIds});
+/// [activityIncomplete] is true when a plugin's activity read failed, so the
+/// snapshot may be missing running work and a restart must keep waiting.
+typedef RestartHold = ({
+  RestartImpact impact,
+  int sessionCount,
+  List<String> silentPluginIds,
+  bool activityIncomplete,
+});
 
 /// Works out what a restart of the bridge would stop right now.
 class RestartImpactService({
@@ -49,7 +56,9 @@ class RestartImpactService({
     final silentPluginIds = <String>[];
     var sessionCount = 0;
     var agentTurnRunning = false;
+    var activityIncomplete = false;
     for (final work in await _sessions.restartImpacts()) {
+      if (work.activityReadFailed) activityIncomplete = true;
       final running = work.sessions.where((session) => _runningCalculator.isRunning(session: session));
       switch (work.impact) {
         case PluginRestartGoesOn():
@@ -92,7 +101,12 @@ class RestartImpactService({
       unseenPluginIds: unseenPluginIds,
       agentTurnRunning: agentTurnRunning,
     );
-    return (impact: impact, sessionCount: sessionCount, silentPluginIds: silentPluginIds);
+    return (
+      impact: impact,
+      sessionCount: sessionCount,
+      silentPluginIds: silentPluginIds,
+      activityIncomplete: activityIncomplete,
+    );
   }
 
   /// A session that waits for the user has at least one request, also when the

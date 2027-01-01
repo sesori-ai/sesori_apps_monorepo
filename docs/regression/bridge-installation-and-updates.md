@@ -191,9 +191,9 @@ client's update steps shown wherever a feature needs a newer bridge.
       on a switch to another computer, and reads as an ordinary offline computer when that
       computer was last seen more than 2 minutes after the restart started.
     - **Restart when idle** waits until a restart loses nothing: no background command, no
-      sub-agent, no request waiting for an answer, no running scheduled job, and no turn in a
-      chat that is neither Sesori's nor an agent's. Turns of Sesori and its agents don't hold it
-      up, since they go on afterwards, and neither do secrets kept only until a restart, which
+      sub-agent, waiting request, scheduled job or unrelated chat turn that the restart would
+      stop. Turns of Sesori and its agents don't hold it up, since they go on afterwards, and
+      neither do secrets kept only until a restart, which
       would hold it up for good. A tool that can't tell about its commands (Cursor, for example)
       must also be quiet for 15 minutes, counted from the request or from its last work.
       With nothing in the way it restarts at once. The bridge looks at the request, whenever a

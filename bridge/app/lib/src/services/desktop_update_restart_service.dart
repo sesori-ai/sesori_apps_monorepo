@@ -40,6 +40,10 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   Timer? _checkTimer;
   bool _checking = false;
 
+  /// Set while a check is reading if activity changed meanwhile, so the check
+  /// reads again before acting on a snapshot that is already stale.
+  bool _recheckWanted = false;
+
   /// Since when each harness that can't tell about its commands is quiet.
   final Map<String, DateTime> _quietSince = {};
 
@@ -76,7 +80,11 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// Looks at once when sessions start or stop working while a request waits.
   void handleActivityChanged() {
-    if (_checkTimer != null) unawaited(_check());
+    if (_checkTimer == null) return;
+    // A check already reading must read again: its snapshot predates this
+    // change and could otherwise restart into a turn that just started.
+    _recheckWanted = true;
+    unawaited(_check());
   }
 
   /// Restarts Desktop into its ready update now, or once the restart loses
@@ -134,14 +142,21 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     if (_checking) return;
     _checking = true;
     try {
-      final hold = await _restartHold?.call().timeout(checkInterval);
-      // Canceled or restarted meanwhile.
-      if (hold == null || _checkTimer == null) return;
-      final wait = _waitFor(hold: hold);
-      if (wait == null) {
-        _onIdle();
-      } else if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
-        _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait));
+      while (true) {
+        _recheckWanted = false;
+        final hold = await _restartHold?.call().timeout(checkInterval);
+        // Canceled or restarted meanwhile.
+        if (hold == null || _checkTimer == null) return;
+        // Activity changed while reading, so this snapshot is stale: read again
+        // before it can restart into a turn that started during the read.
+        if (_recheckWanted) continue;
+        final wait = _waitFor(hold: hold);
+        if (wait == null) {
+          _onIdle();
+        } else if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
+          _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait));
+        }
+        return;
       }
     } on Object catch (error, stackTrace) {
       Log.w("[desktop-update] could not work out what a waiting restart would stop", error, stackTrace);
@@ -152,7 +167,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// What still holds the restart up; null when nothing does.
   RestartWait? _waitFor({required RestartHold hold}) {
-    final (:impact, :sessionCount, :silentPluginIds) = hold;
+    final (:impact, :sessionCount, :silentPluginIds, :activityIncomplete) = hold;
     final now = clock.now();
     final workingPluginIds = impact.unseenPluginIds;
     _quietSince.removeWhere(
@@ -165,7 +180,13 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
           pluginId,
     ];
     // A secret kept until a restart would hold it up for good, so it doesn't.
-    final losesNothing = impact.copyWith(secretCount: 0).stopsNothing && sessionCount == 0 && quietPluginIds.isEmpty;
+    // An activity read that couldn't be established keeps waiting: the snapshot
+    // may be missing a running turn, so it is never treated as "loses nothing".
+    final losesNothing =
+        !activityIncomplete &&
+        impact.copyWith(secretCount: 0).stopsNothing &&
+        sessionCount == 0 &&
+        quietPluginIds.isEmpty;
     return losesNothing
         ? null
         : RestartWait(impact: impact, sessionCount: sessionCount, quietPluginIds: quietPluginIds);
