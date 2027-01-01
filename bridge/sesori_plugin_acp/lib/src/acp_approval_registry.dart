@@ -323,8 +323,31 @@ class AcpApprovalRegistry({
         : permissionSubject(title: title, kind: _str(toolCall["kind"]));
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: subject == null ? "permission requested" : markdownCodeBlock(text: subject),
+      description: subject == null
+          ? "permission requested"
+          : markdownCodeBlock(
+              text: _withPaths(toolCall: toolCall, title: subject),
+            ),
     );
+  }
+
+  /// [title], and below it the files and folders of [toolCall] that it doesn't
+  /// name in full. None for a command, where a line below would read as part of
+  /// it. Later lines of a path are indented, so they can't pass for another one.
+  String _withPaths({required Map<String, dynamic> toolCall, required String title}) {
+    if (toolCall["kind"] == "execute") return title;
+    Set<String> pathsOf(Object? entries) => {
+      if (entries is List)
+        for (final entry in entries) ?_str(_asMap(entry)?["path"]),
+    };
+    var text = title;
+    // Only an ACP diff has a path in its content.
+    for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
+      final shown = path.replaceAll("\n", "\n  ");
+      final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
+      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : "$text\n$shown";
+    }
+    return text;
   }
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;

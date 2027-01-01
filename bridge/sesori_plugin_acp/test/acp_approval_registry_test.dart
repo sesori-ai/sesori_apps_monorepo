@@ -59,6 +59,113 @@ void main() {
       expect(asked.allowAlways, isTrue);
     });
 
+    test("an approval names each file its title leaves out, once", () async {
+      List<Map<String, String>> at(List<String> paths) => [
+        for (final path in paths) {"path": path},
+      ];
+      for (final (toolCall, lines) in [
+        (
+          {
+            "title": "Edit file",
+            "kind": "edit",
+            "locations": at(["/w/a.txt", "/w/a.txt", "/w/b\nc"]),
+          },
+          [
+            "Edit file",
+            "/w/a.txt",
+            "/w/b",
+            "  c",
+          ],
+        ),
+        (
+          {
+            "title": "Edit `/w/a.txt`",
+            "kind": "edit",
+            "locations": at(["/w/a.txt"]),
+          },
+          ["Edit `/w/a.txt`"],
+        ),
+        (
+          {
+            "title": "Edit /w/a.txt.bak",
+            "kind": "edit",
+            "locations": at(["/w/a.txt"]),
+          },
+          [
+            "Edit /w/a.txt.bak",
+            "/w/a.txt",
+          ],
+        ),
+        (
+          {
+            "title": "Edit a.txt",
+            "locations": at([]),
+            "content": [
+              {"type": "diff", "path": "/w/a.txt"},
+            ],
+          },
+          [
+            "Edit a.txt",
+            "/w/a.txt",
+          ],
+        ),
+        (
+          {
+            "title": "Edit",
+            "locations": at(["/w/a"]),
+            "content": [
+              {"type": "diff", "path": "/w/b"},
+            ],
+          },
+          ["Edit", "/w/a", "/w/b"],
+        ),
+        (
+          {
+            "title": "npm test",
+            "kind": "execute",
+            "locations": at(["/w"]),
+          },
+          ["npm test"],
+        ),
+        (
+          {
+            "title": "Edit /w/a\n/w/b",
+            "kind": "edit",
+            "locations": at(["/w/a\n/w/b"]),
+          },
+          ["Edit /w/a", "  /w/b"],
+        ),
+        ({"title": "cd /w\nls", "kind": "execute"}, ["cd /w", "ls"]),
+        (
+          {
+            "title": "Think",
+            "locations": "none",
+            "content": [
+              1,
+              {"type": "content"},
+            ],
+          },
+          ["Think"],
+        ),
+      ]) {
+        emitted.clear();
+        requests.add(
+          AcpServerRequest(
+            id: 7,
+            method: "session/request_permission",
+            params: {"sessionId": "s1", "toolCall": toolCall, "options": const <Object>[]},
+          ),
+        );
+        await pump();
+        expect(
+          emitted.whereType<BridgeSsePermissionAsked>().single.description,
+          [
+            for (final line in lines) "    $line",
+          ].join("\n"),
+        );
+      }
+    });
+
     test("permission without allow_always hides Always live and pending", () async {
       requests.add(
         const AcpServerRequest(

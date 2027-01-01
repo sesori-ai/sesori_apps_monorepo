@@ -194,6 +194,10 @@ reaches the backend so the turn continues.
   unambiguous warning-free `allow_once` and an optional warning-free `reject_once`. Persistent `allow_always` choices
   are always excluded as a separate policy, and any choice of any kind with non-null `agy.security.warning` metadata is
   independently excluded. Invalid or ambiguous input cancels instead of guessing, escalating, or leaving hidden work.
+- An ACP approval shows the harness's own title. Below it, one line each, stand
+  the files and folders the request names and the title doesn't, such as the
+  path below Copilot's "Create file". A command gets no such line. Failure
+  signal: a file approval that names no file although the request does.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
   call. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps
