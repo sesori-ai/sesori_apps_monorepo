@@ -73,19 +73,22 @@ class CopilotApprovalRegistry({
       {"diff": final String diff} when !diff.contains(RegExp(r"^--- a/dev/null$", multiLine: true)) => diff,
       _ => "",
     };
-    return [
-      for (final hunk in diff.split(RegExp("^@@.*\n", multiLine: true)).skip(1))
-        ...approvalChangeLines(
-          before: [
-            for (final line in hunk.split("\n"))
-              if (line.startsWith(RegExp("[ -]"))) line.substring(1),
-          ].join("\n"),
-          after: [
-            for (final line in hunk.split("\n"))
-              if (line.startsWith(RegExp("[ +]"))) line.substring(1),
-          ].join("\n"),
-          onlyChanged: true,
-        ),
-    ];
+    return approvalChangeLines(
+      changes: [
+        for (final hunk in diff.split(RegExp("^@@.*\n", multiLine: true)).skip(1))
+          (
+            path: null,
+            before: [
+              for (final line in hunk.split("\n"))
+                if (line.startsWith(RegExp("[ -]"))) "${line.substring(1)}\n",
+            ].join(),
+            after: [
+              for (final line in hunk.split("\n"))
+                if (line.startsWith(RegExp("[ +]"))) "${line.substring(1)}\n",
+            ].join(),
+          ),
+      ],
+      onlyChanged: true,
+    );
   }
 }

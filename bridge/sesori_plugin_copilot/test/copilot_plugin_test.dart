@@ -433,7 +433,7 @@ void main() {
               {"path": "/work/a.txt"},
             ],
           },
-          description: "    Edit file\n    /work/a.txt\n    - hi *a*\n    + ho *a*\n    + -- y",
+          description: "    Edit file\n    /work/a.txt\n      one\n    - hi *a*\n    + ho *a*\n      \n    @@\n      x\n    + -- y\n      ",
         ),
         (
           toolCall: {

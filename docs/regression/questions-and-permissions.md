@@ -219,9 +219,16 @@ reaches the backend so the turn continues.
   secret-named ones hidden; for Copilot the server's name comes first. An edit
   whose request holds the old and the new text shows the lines it takes out
   (`-`) and puts in (`+`), as Claude Code's does; a new file only its path.
+  Where that text is the whole file or holds lines around the change, only the
+  lines that differ show, with two equal ones around them and `@@` between
+  separate places. Every harness's approval shows at most 200 removed and 200
+  added lines, and 1,000 characters of a line. A cut one says where it left out
+  how many changed lines, and ends with the counts of the whole change ("up to"
+  when the file has too many changes to compare to its end).
   Failure signal: a file approval that names no file although the request does,
-  a cut command, a server's tool without its arguments, or an edit of an
-  existing file by Copilot, Grok or Hermes without its change.
+  a cut command, a server's tool without its arguments, an edit of an existing
+  file by Copilot, Grok or Hermes without its change, or a shortened change
+  that doesn't say so.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
   call. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps

@@ -333,25 +333,16 @@ class AcpApprovalRegistry({
     final diffs = [
       if (toolCall["content"] case final List<dynamic> content)
         for (final entry in content)
-          if (entry case {"type": "diff", "path": final String path})
-            (
-              path: path,
-              lines: switch (entry) {
-                {"oldText": final String before, "newText": final String after} => approvalChangeLines(
-                  before: before,
-                  after: after,
-                  onlyChanged: true,
-                ),
-                _ => const <String>[],
-              },
-            ),
+          if (entry case {"type": "diff", "path": final String path}) (path: path, entry: entry),
     ];
-    return [
-      for (final (:path, :lines) in diffs) ...[
-        if (diffs.length > 1 && lines.isNotEmpty) path.replaceAll("\n", "\n  "),
-        ...lines,
+    return approvalChangeLines(
+      changes: [
+        for (final (:path, :entry) in diffs)
+          if (entry case {"oldText": final String before, "newText": final String after})
+            (path: diffs.length > 1 ? path.replaceAll("\n", "\n  ") : null, before: before, after: after),
       ],
-    ];
+      onlyChanged: true,
+    );
   }
 
   /// A command the title doesn't hold in full stands in its place: Oh My Pi

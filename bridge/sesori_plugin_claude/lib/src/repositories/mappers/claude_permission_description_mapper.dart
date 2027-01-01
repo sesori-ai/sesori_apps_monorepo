@@ -53,7 +53,7 @@ abstract final class ClaudePermissionDescriptionMapper() {
       text: [
         path,
         if (fields case {"old_string": final String before, "new_string": final String after})
-          ...approvalChangeLines(before: before, after: after, onlyChanged: false),
+          ...approvalChangeLines(changes: [(path: null, before: before, after: after)], onlyChanged: false),
         if (fields["replace_all"] == true) "replace_all: true",
       ].join("\n"),
     );

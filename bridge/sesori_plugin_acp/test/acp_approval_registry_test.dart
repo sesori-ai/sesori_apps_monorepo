@@ -128,7 +128,7 @@ void main() {
               {"type": "diff", "path": "/w/a.txt", "oldText": "a\n*b*\nc\n", "newText": "a\n+B\nc\n"},
             ],
           },
-          ["Approve edit: /w/a.txt", "- *b*", "+ +B"],
+          ["Approve edit: /w/a.txt", "  a", "- *b*", "+ +B", "  c"],
         ),
         (
           {

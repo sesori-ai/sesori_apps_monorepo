@@ -53,7 +53,7 @@ class GrokApprovalRegistry({
   @override
   List<String> permissionChanges({required Map<String, dynamic> toolCall}) => switch (toolCall["rawInput"]) {
     {"old_string": final String before, "new_string": final String after} && final Map<dynamic, dynamic> input => [
-      ...approvalChangeLines(before: before, after: after, onlyChanged: false),
+      ...approvalChangeLines(changes: [(path: null, before: before, after: after)], onlyChanged: false),
       if (input["replace_all"] == true) "replace_all: true",
     ],
     _ => const [],
