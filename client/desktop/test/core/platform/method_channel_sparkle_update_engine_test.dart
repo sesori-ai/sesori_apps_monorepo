@@ -25,10 +25,9 @@ void main() {
     await engine.start(
       feedUri: Uri.parse("https://updates.example/appcast.xml"),
       automaticChecks: false,
-      showsBuildNumber: true,
     );
     await engine.setAutomaticChecks(enabled: true);
-    await engine.checkNow();
+    await engine.checkNow(userStarted: true);
     await engine.installAndRelaunch();
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
       channel.name,
@@ -46,13 +45,59 @@ void main() {
       <String, Object>{
         "feedUrl": "https://updates.example/appcast.xml",
         "automaticChecks": false,
-        "showsBuildNumber": true,
       },
       <String, Object>{"enabled": true},
-      null,
+      <String, Object>{"userStarted": true},
       null,
     ]);
     expect(downloads.map((update) => (update.version, update.buildNumber)), [("1.8.5", 1066)]);
     expect(restartRequests, 1);
+  });
+
+  test("relays each stage of a found update and the menu's check requests", () async {
+    final engine = MethodChannelSparkleUpdateEngine.forTesting(channel: channel);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == "checkNow" ? throw PlatformException(code: "cancelled") : null,
+    );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
+    );
+    await engine.start(feedUri: Uri.parse("https://updates.example/appcast.xml"), automaticChecks: true);
+    final List<String> seen = <String>[];
+    engine.stages.listen(
+      (stage) => seen.add(
+        switch (stage) {
+          SparkleUpdateDownloading(:final version, :final buildNumber, :final bytes) =>
+            "$version $buildNumber ${bytes?.received}/${bytes?.total}",
+          SparkleUpdatePreparing(:final version, :final buildNumber) => "$version $buildNumber preparing",
+          null => "ended",
+        },
+      ),
+    );
+    engine.checkRequests.listen((_) => seen.add("check requested"));
+
+    for (final call in const [
+      MethodCall("updateProgress", {"stage": "downloading", "version": "1.8.5", "build": "1066"}),
+      MethodCall("updateProgress", {
+        "stage": "downloading",
+        "version": "1.8.5",
+        "build": "1066",
+        "received": 12,
+        "total": 47,
+      }),
+      MethodCall("updateProgress", {"stage": "preparing", "version": "1.8.5", "build": "1066"}),
+      MethodCall("updateProgressEnded"),
+      MethodCall("checkRequested"),
+    ]) {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(call),
+        (_) {},
+      );
+    }
+
+    expect(seen, ["1.8.5 1066 null/null", "1.8.5 1066 12/47", "1.8.5 1066 preparing", "ended", "check requested"]);
+    await expectLater(engine.checkNow(userStarted: true), throwsA(isA<SparkleUpdateCancelledException>()));
   });
 }

@@ -10,6 +10,7 @@ import "../api/velopack_update_api.dart";
 import "../foundation/models/desktop_bundle_identity.dart";
 import "../foundation/models/desktop_install_kind.dart";
 import "../foundation/models/desktop_release_channel.dart";
+import "../foundation/models/desktop_update_check_outcome.dart";
 import "../foundation/models/desktop_update_progress.dart";
 import "../foundation/models/desktop_update_state.dart";
 import "../foundation/platform/installed_desktop_bundle_source.dart";
@@ -80,8 +81,14 @@ class DesktopUpdateRepository._create({
     _ => initialState(),
   };
 
-  /// How far the newer version Velopack found is.
-  Stream<DesktopUpdateProgress> get progress => _velopackProgress.stream;
+  /// How far the newer version a check found is; Sparkle also reports null
+  /// once there is none on its way.
+  Stream<DesktopUpdateProgress?> get progress => switch (installKind) {
+    DesktopInstallKind.macosSparkle => _sparkleProgress,
+    DesktopInstallKind.velopack ||
+    DesktopInstallKind.linuxPackage ||
+    DesktopInstallKind.development => _velopackProgress.stream,
+  };
 
   Future<void> relaunchInstalledPackage() => _relaunchApi.relaunchInstalledPackage();
 
@@ -90,15 +97,35 @@ class DesktopUpdateRepository._create({
     (update) => _ready(version: update.version, buildNumber: update.buildNumber),
   );
 
-  /// Each "Restart to Update" chosen in the macOS app menu or update window.
+  Stream<DesktopUpdateProgress?> get _sparkleProgress => _sparkleEngine.stages.map(
+    (stage) => switch (stage) {
+      SparkleUpdateDownloading(:final version, :final buildNumber, :final bytes) => DesktopUpdateDownloading(
+        version: version,
+        internalBuildNumber: _internalBuildNumber(buildNumber: buildNumber),
+        bytes: switch (bytes) {
+          (:final received, :final total) => DesktopUpdateDownloadBytes(received: received, total: total),
+          null => null,
+        },
+      ),
+      SparkleUpdatePreparing(:final version, :final buildNumber) => DesktopUpdatePreparing(
+        version: version,
+        internalBuildNumber: _internalBuildNumber(buildNumber: buildNumber),
+      ),
+      null => null,
+    },
+  );
+
+  /// Each "Restart to Update" chosen in the macOS app menu.
   Stream<void> get sparkleRestartRequests => _sparkleEngine.restartRequests;
+
+  /// Each "Check for Updates…" chosen in the macOS app menu.
+  Stream<void> get sparkleCheckRequests => _sparkleEngine.checkRequests;
 
   /// Starts Sparkle on this install's appcast; Sparkle schedules its own checks.
   Future<void> startSparkle({required bool automaticChecks}) => switch (_bundleSource.compiledIdentity) {
     final DesktopBundleIdentity identity => _sparkleEngine.start(
       feedUri: _feedApi.appcastUri(identity: identity),
       automaticChecks: automaticChecks,
-      showsBuildNumber: _bundleSource.channel == DesktopReleaseChannel.internal,
     ),
     null => throw StateError("A source build has no update feed"),
   };
@@ -106,9 +133,16 @@ class DesktopUpdateRepository._create({
   Future<void> setSparkleAutomaticChecks({required bool enabled}) =>
       _sparkleEngine.setAutomaticChecks(enabled: enabled);
 
-  /// Completes when Sparkle's check ends and throws when it failed. Sparkle
+  /// Completes when Sparkle's check ends, throwing when it failed. Sparkle
   /// reports a downloaded update on [sparkleDownloads], not here.
-  Future<void> checkSparkle() => _sparkleEngine.checkNow();
+  Future<DesktopUpdateCheckOutcome> checkSparkle({required bool userStarted}) async {
+    try {
+      await _sparkleEngine.checkNow(userStarted: userStarted);
+      return DesktopUpdateCheckOutcome.finished;
+    } on SparkleUpdateCancelledException {
+      return DesktopUpdateCheckOutcome.cancelled;
+    }
+  }
 
   /// Whether installing a Sparkle update needs an administrator's
   /// authorization (see [SparkleUpdateEngine.installNeedsAuthorization]).
@@ -190,11 +224,14 @@ class DesktopUpdateRepository._create({
 
   DesktopUpdateReady _ready({required String version, required int buildNumber}) => DesktopUpdateReady(
     version: version,
-    internalBuildNumber: _bundleSource.channel == DesktopReleaseChannel.internal ? buildNumber : null,
+    internalBuildNumber: _internalBuildNumber(buildNumber: buildNumber),
   );
 
   @disposeMethod
   Future<void> dispose() => _velopackProgress.close();
+
+  int? _internalBuildNumber({required int buildNumber}) =>
+      _bundleSource.channel == DesktopReleaseChannel.internal ? buildNumber : null;
 
   static final RegExp _internalPackVersion = RegExp(r"^(.+)-internal\.(\d+)$");
 }

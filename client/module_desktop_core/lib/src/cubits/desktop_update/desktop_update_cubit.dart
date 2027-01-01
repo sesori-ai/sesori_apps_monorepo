@@ -96,7 +96,7 @@ class DesktopUpdateCubit({required final DesktopUpdateService service}) extends 
     }
     _checkResultTimer?.cancel();
     _emitCheck(check: DesktopUpdateCheckStatus.checking);
-    final DesktopUpdateCheckOutcome outcome = await _service.check();
+    final DesktopUpdateCheckOutcome outcome = await _service.check(userStarted: true);
     if (isClosed) {
       return;
     }
@@ -110,6 +110,7 @@ class DesktopUpdateCubit({required final DesktopUpdateService service}) extends 
     _emitCheck(
       check: switch (outcome) {
         DesktopUpdateCheckOutcome.finished => DesktopUpdateCheckStatus.upToDate,
+        DesktopUpdateCheckOutcome.cancelled => DesktopUpdateCheckStatus.idle,
         DesktopUpdateCheckOutcome.checkFailed => DesktopUpdateCheckStatus.failed,
         DesktopUpdateCheckOutcome.downloadFailed => DesktopUpdateCheckStatus.downloadFailed,
       },

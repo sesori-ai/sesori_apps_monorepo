@@ -72,6 +72,7 @@ void main() {
     when(() => update.currentState).thenReturn(const DesktopUpdateIdle());
     when(() => update.restartRequests).thenAnswer((_) => const Stream.empty());
     when(() => update.remoteRestartRequests).thenAnswer((_) => const Stream.empty());
+    when(() => update.checkRequests).thenAnswer((_) => const Stream.empty());
     when(() => instance.focusRequests).thenAnswer((_) => const Stream.empty());
     when(launchAtLogin.isEnabled).thenAnswer((_) async => false);
     when(relay.recoverFromRefusal).thenAnswer((_) async {});
