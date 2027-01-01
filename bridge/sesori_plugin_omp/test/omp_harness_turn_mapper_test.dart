@@ -37,6 +37,25 @@ void main() {
     }
   });
 
+  test("drops OMP's own notice about a background command, not a message that only mentions one", () {
+    for (final notice in [
+      "Background job bash-1 finished after 1m15s: sleep 75; echo done",
+      "Background job bash-1 failed (exit code 3) after 2.1s\nBackground job bash-2 was cancelled after 4s",
+      "Background job bash-1 (npm start) is still running. Its output matched /ready/:\nready",
+      "Supervised process web has since ended. Its output matched /ready/:\nready",
+      "Supervised process web exited with exit code 1.",
+    ]) {
+      expect(kept(user(parts: [text(notice)])), isFalse, reason: notice);
+    }
+    for (final typed in [
+      "Background job bash-1 finished, what did it print?",
+      "Why did you say: Background job bash-1 finished after 3s",
+      "Supervised process web is gone",
+    ]) {
+      expect(kept(user(parts: [text(typed)])), isTrue, reason: typed);
+    }
+  });
+
   test("drops a user turn whose every text part is a harness block", () {
     final message = user(
       parts: [

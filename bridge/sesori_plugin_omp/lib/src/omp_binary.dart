@@ -28,10 +28,15 @@ abstract final class OmpBinary() {
   /// `<tool>: <subject>` without it. Older releases already default to on.
   static const Map<String, String> _environment = {"PI_INTENT_TRACING": "1"};
 
-  /// Set unless the user set it. Over ACP a bash call that asks for a terminal
-  /// (`pty: true`) crashes on OMP 19.8.6; with this OMP runs the command without
-  /// one and says so in the result.
-  static const Map<String, String> overridableEnvironment = {"PI_NO_PTY": "1"};
+  /// Set unless the user set it.
+  ///
+  /// `PI_NO_PTY`: over ACP a bash call that asks for a terminal (`pty: true`)
+  /// crashes before OMP 19.8.13; with this OMP runs the command without one and
+  /// says so in the result.
+  ///
+  /// `PI_NO_TITLE`: from 19.9.0 OMP names ACP sessions with extra requests to
+  /// the user's model. Sesori names its chats itself.
+  static const Map<String, String> overridableEnvironment = {"PI_NO_PTY": "1", "PI_NO_TITLE": "1"};
 
   static AcpLaunchSpec launchSpec({
     required String binary,
