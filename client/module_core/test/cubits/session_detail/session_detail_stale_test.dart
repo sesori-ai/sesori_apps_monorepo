@@ -12,6 +12,7 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/logging/logging.dart";
 import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
+import "package:sesori_dart_core/src/repositories/models/permission_reply_result.dart";
 import "package:sesori_dart_core/src/repositories/session_repository.dart";
 import "package:sesori_dart_core/src/services/queued_prompt_take_back_service.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
@@ -94,7 +95,7 @@ void main() {
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
         ),
-      ).thenAnswer((_) async => ApiResponse<void>.success(null));
+      ).thenAnswer((_) async => ApiResponse.success(PermissionReplyResult.settled));
       when(
         () => mockSessionApi.listCommands(
           projectId: any(named: "projectId"),

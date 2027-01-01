@@ -29,6 +29,7 @@ import "package:sesori_dart_core/src/foundation/models/session_interaction_state
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_dart_core/src/platform/lifecycle_source.dart";
 import "package:sesori_dart_core/src/repositories/models/agent_account_switch.dart";
+import "package:sesori_dart_core/src/repositories/models/permission_reply_result.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_discovery_snapshot.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_abort_rejected_exception.dart";
@@ -146,7 +147,7 @@ void main() {
           sessionId: any(named: "sessionId"),
           reply: any(named: "reply"),
         ),
-      ).thenAnswer((_) async => ApiResponse<void>.success(null));
+      ).thenAnswer((_) async => ApiResponse.success(PermissionReplyResult.settled));
 
       delegateSessionRepository(
         repository: mockSessionRepository,
@@ -1280,7 +1281,7 @@ void main() {
         expect(await cubit.replyToQuestion(requestId: "question", sessionId: sessionId, answers: const []), isFalse);
         expect(
           await cubit.replyToPermission(requestId: "permission", sessionId: sessionId, reply: PermissionReply.once),
-          isFalse,
+          isNull,
         );
         verifyNever(
           () => mockPermissionRepository.replyToPermission(

@@ -54,6 +54,18 @@ class HermesPlugin({
       );
 
   @override
+  Future<void> replyToPermission({
+    required String requestId,
+    required String sessionId,
+    required PluginPermissionReply reply,
+  }) async {
+    if (_hermesApprovalRegistry?.endOf(requestId: requestId) case final end?) {
+      throw PluginPermissionEndedException(operation: "replyToPermission", end: end);
+    }
+    await super.replyToPermission(requestId: requestId, sessionId: sessionId, reply: reply);
+  }
+
+  @override
   void handleAgentNotification(AcpNotification notification) {
     super.handleAgentNotification(notification);
     _hermesApprovalRegistry?.followSessionUpdate(params: notification.params);

@@ -3371,6 +3371,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionReplyFailed => 'Failed to send permission response. Please try again.';
 
   @override
+  String get permissionReplyTooLate => 'Too late: nobody answered in time, so this step wasn\'t run';
+
+  @override
+  String get permissionReplyTooLateOrRefused => 'Too late: refused or not answered in time, so this step wasn\'t run';
+
+  @override
   String get needsYouAnswer => 'Answer';
 
   @override

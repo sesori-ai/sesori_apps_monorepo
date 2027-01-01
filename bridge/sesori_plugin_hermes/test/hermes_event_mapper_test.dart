@@ -447,6 +447,13 @@ void main() {
           "terminal failed: BLOCKED: Command denied.",
         ),
         (
+          "a command the user refused",
+          "failed",
+          "terminal failed: BLOCKED: Command denied by user. The user has NOT consented to this action. Do NOT retry this command.",
+          null,
+          "You didn't allow this step",
+        ),
+        (
           "a command nobody approved in time",
           "failed",
           "terminal failed: BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command.",
@@ -467,6 +474,40 @@ void main() {
           expect((state.shellCommand, state.output, state.error), ("echo a; echo b", output, error));
         });
       }
+
+      test("a file edit refused or not answered in time says so, and no other failed edit", () {
+        PluginToolState edit({required String text}) {
+          send(
+            update: {"sessionUpdate": "tool_call", "toolCallId": "e", "title": "write_file: a: b.txt", "kind": "edit"},
+          );
+          final events = send(
+            update: {
+              "sessionUpdate": "tool_call_update",
+              "toolCallId": "e",
+              "status": "failed",
+              "content": content(text: text),
+            },
+          );
+          return events
+              .whereType<BridgeSseMessagePartUpdated>()
+              .map((event) => event.part)
+              .whereType<PluginMessagePartTool>()
+              .last
+              .state;
+        }
+
+        const refused = "Edit approval denied by ACP client; file was not modified.";
+        expect(
+          edit(text: "write_file failed for a: b.txt: $refused").error,
+          "Not run: refused or not answered in time",
+        );
+        for (final other in [
+          "write_file failed for a.txt: $refused Or was it?",
+          "write_file failed for a.txt: No space",
+        ]) {
+          expect(edit(text: other).error, other);
+        }
+      });
 
       test("the close of an approval adds no row", () {
         for (final id in ["perm-check-1", "edit-approval-1"]) {

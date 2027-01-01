@@ -5608,6 +5608,18 @@ abstract class AppLocalizations {
   /// **'Failed to send permission response. Please try again.'**
   String get permissionReplyFailed;
 
+  /// Notice after an answer to a permission request that the agent had stopped waiting for.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late: nobody answered in time, so this step wasn\'t run'**
+  String get permissionReplyTooLate;
+
+  /// Notice after an answer to a permission request that had already ended, when the agent does not say whether someone refused it elsewhere or nobody answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Too late: refused or not answered in time, so this step wasn\'t run'**
+  String get permissionReplyTooLateOrRefused;
+
   /// No description provided for @needsYouAnswer.
   ///
   /// In en, this message translates to:

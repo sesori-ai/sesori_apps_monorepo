@@ -138,7 +138,7 @@ void main() {
       Future<void> close({required String id, required String status}) => update(
         update: {"sessionUpdate": "tool_call_update", "toolCallId": id, "status": status},
       );
-      Future<void> ask({required int number, required String command}) async {
+      Future<void> request({required int number, required Map<String, dynamic> toolCall}) async {
         fake.emit({
           "jsonrpc": "2.0",
           "id": number,
@@ -149,19 +149,55 @@ void main() {
               {"kind": "allow_once", "name": "Allow once", "optionId": "allow_once"},
               {"kind": "reject_once", "name": "Deny", "optionId": "deny"},
             ],
-            "toolCall": {
-              "toolCallId": "perm-check-$number",
-              "title": command,
-              "rawInput": {"command": command, "description": ""},
-            },
+            "toolCall": toolCall,
           },
         });
         await pump();
       }
 
+      Future<void> ask({required int number, required String command}) => request(
+        number: number,
+        toolCall: {
+          "toolCallId": "perm-check-$number",
+          "title": command,
+          "rawInput": {"command": command, "description": ""},
+        },
+      );
+      Future<void> reply({required String requestId}) =>
+          plugin.replyToPermission(requestId: requestId, sessionId: "s1", reply: PluginPermissionReply.once);
+      Matcher endedAs(PluginPermissionEnd end) =>
+          isA<PluginPermissionEndedException>().having((error) => error.end, "end", end);
+
       Future<int> open() async => (await plugin.getPendingPermissions(sessionId: "s1")).length;
 
       setUp(connect);
+
+      const deniedEdit = "write_file failed for a.txt: Edit approval denied by ACP client; file was not modified.";
+      Future<void> askEdit({required String id, required int number}) async {
+        await update(
+          update: {
+            "sessionUpdate": "tool_call",
+            "toolCallId": id,
+            "title": "write_file: a.txt",
+            "kind": "edit",
+            "locations": [
+              {"path": "a.txt"},
+            ],
+          },
+        );
+        await request(
+          number: number,
+          toolCall: {
+            "toolCallId": "edit-approval-$number",
+            "title": "Approve edit: /repo/a.txt",
+            "kind": "edit",
+            "rawInput": {
+              "tool": "write_file",
+              "arguments": {"path": "a.txt", "content": "new"},
+            },
+          },
+        );
+      }
 
       test("goes away when nobody answered in time", () async {
         await start(id: "a", command: "rm -rf a");
@@ -169,11 +205,14 @@ void main() {
         await start(id: "b", command: "rm -rf b");
         await ask(number: 2, command: "rm -rf b");
 
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
         await end(id: "a", status: "failed", text: unanswered);
 
         final left = await plugin.getPendingPermissions(sessionId: "s1");
         expect(left.single.description, contains("rm -rf b"));
-        expect(fake.written.where((frame) => frame["id"] == 1 && frame["method"] == null), isEmpty);
+        await expectLater(reply(requestId: asked.first.id), throwsA(endedAs(PluginPermissionEnd.unanswered)));
+        await reply(requestId: left.single.id);
+        expect(fake.written.where((frame) => frame["method"] == null).map((frame) => frame["id"]), [2]);
       });
 
       test("stays when a command only prints that sentence or fails otherwise", () async {
@@ -197,14 +236,67 @@ void main() {
         expect(await open(), 2);
       });
 
+      test("goes away for a file edit that was refused or not answered in time", () async {
+        await askEdit(id: "e", number: 1);
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
+        await end(
+          id: "e",
+          status: "failed",
+          text: deniedEdit,
+        );
+        expect(await open(), 0);
+        await expectLater(
+          reply(requestId: asked.single.id),
+          throwsA(endedAs(PluginPermissionEnd.refusedOrUnanswered)),
+        );
+      });
+
+      test("names the user's own refusal of a file edit, and no other edit", () async {
+        final events = <BridgeSseEvent>[];
+        final subscription = plugin.events.listen(events.add);
+        addTearDown(subscription.cancel);
+        await askEdit(id: "e", number: 1);
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
+        await plugin.replyToPermission(
+          requestId: asked.single.id,
+          sessionId: "s1",
+          reply: PluginPermissionReply.reject,
+        );
+        await end(id: "e", status: "failed", text: deniedEdit);
+        Matcher fails({required String error}) =>
+            isA<PluginMessagePartTool>().having((part) => part.state.error, "error", error);
+        expect(
+          events.whereType<BridgeSseMessagePartUpdated>().last.part,
+          fails(error: "You didn't allow this step"),
+        );
+
+        await askEdit(id: "e2", number: 2);
+        await end(id: "e2", status: "failed", text: deniedEdit);
+        expect(
+          events.whereType<BridgeSseMessagePartUpdated>().last.part,
+          fails(error: "Not run: refused or not answered in time"),
+        );
+      });
+
+      test("says nothing about an approval that only closed with its turn", () async {
+        await ask(number: 1, command: "rm -rf a");
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
+        await close(id: "perm-check-1", status: "failed");
+        expect(await open(), 0);
+        await reply(requestId: asked.single.id);
+      });
+
       test("goes away when it was answered elsewhere, and only that one", () async {
+        await start(id: "a", command: "rm -rf a");
         await ask(number: 1, command: "rm -rf a");
         await ask(number: 2, command: "rm -rf b");
         await close(id: "perm-check-1", status: "pending");
         expect(await open(), 2);
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
         await close(id: "perm-check-1", status: "failed");
         final left = await plugin.getPendingPermissions(sessionId: "s1");
         expect(left.single.description, contains("rm -rf b"));
+        await expectLater(reply(requestId: asked.first.id), throwsA(endedAs(PluginPermissionEnd.answeredElsewhere)));
       });
     });
 

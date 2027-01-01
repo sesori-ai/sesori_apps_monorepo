@@ -17,6 +17,23 @@ ToolStateFull _state({required PluginMessagePart part}) =>
     (part.toShared(sessionId: "s") as MessagePartTool).state as ToolStateFull;
 
 void main() {
+  test("a step that is no shell command shows why it was not run, and no other error", () {
+    for (final (error, shown) in [
+      ("Not run: refused or not answered in time", "Not run: refused or not answered in time"),
+      ("write_file failed for a.txt: No space", null),
+    ]) {
+      final state = PluginToolState(
+        status: PluginToolStatus.error,
+        title: "write_file: a.txt",
+        shellCommand: null,
+        output: null,
+        error: error,
+        attachments: const [],
+      ).toShared(retainSummary: false);
+      expect(state.error, shown);
+    }
+  });
+
   for (final failed in [false, true]) {
     test("Claude Agent outcome survives common projection failed=$failed", () {
       final prompt = "😀" * (maxToolOutputLength + 2);

@@ -166,6 +166,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
   Object? throwOnGetMessagesError;
   Object? throwOnDeleteSessionError;
   Object? createSessionError;
+  Exception? replyToPermissionError;
   Object? throwOnArchiveSessionError;
   Object? deleteWorkspaceError;
   Completer<void>? archiveSessionCompleter;
@@ -430,6 +431,7 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     lastReplyToPermissionRequestId = requestId;
     lastReplyToPermissionSessionId = sessionId;
     lastReplyToPermissionReply = reply;
+    if (replyToPermissionError case final error?) throw error;
   }
 
   @override

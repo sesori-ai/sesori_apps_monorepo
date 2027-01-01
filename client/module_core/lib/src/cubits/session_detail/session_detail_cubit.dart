@@ -37,6 +37,7 @@ import "../../platform/notification_canceller.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../repositories/models/agent_account_switch.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
+import "../../repositories/models/permission_reply_result.dart";
 import "../../repositories/models/plugin_management_result.dart";
 import "../../repositories/models/session_abort_not_accepted_exception.dart";
 import "../../repositories/models/session_abort_rejected_exception.dart";
@@ -5084,9 +5085,9 @@ class SessionDetailCubit(
     required String requestId,
     required String sessionId,
     required List<ReplyAnswer> answers,
-  }) {
+  }) async {
     final reportQuestionOutcome = !_isTypedInteraction(requestId: requestId);
-    return _submitReply(
+    final reply = await _submitReply(
       requestId: requestId,
       sessionId: sessionId,
       archivedAction: "reply to a question",
@@ -5098,10 +5099,11 @@ class SessionDetailCubit(
         sessionId: sessionId,
         answers: answers,
       ),
-      reportSuccess: () {
+      reportSuccess: (_) {
         if (reportQuestionOutcome) _reportProductEvent(event: const ProductAnalyticsEvent.sessionQuestionAnswered());
       },
     );
+    return reply != null;
   }
 
   Future<bool> rejectQuestion(String requestId) async {
@@ -5115,7 +5117,7 @@ class SessionDetailCubit(
     final ownerSessionId = current is SessionDetailLoaded
         ? (current.pendingQuestions.firstWhereOrNull((q) => q.id == requestId)?.sessionID ?? _sessionId)
         : _sessionId;
-    return await _submitReply(
+    final reply = await _submitReply(
       requestId: requestId,
       sessionId: _sessionId,
       archivedAction: "reject a question",
@@ -5123,18 +5125,21 @@ class SessionDetailCubit(
       resolve: _onQuestionResolved,
       submit: () =>
           _sessionRepository.rejectQuestion(computer: computer, requestId: requestId, sessionId: ownerSessionId),
-      reportSuccess: () {
+      reportSuccess: (_) {
         if (reportQuestionOutcome) _reportProductEvent(event: const ProductAnalyticsEvent.sessionQuestionRejected());
       },
       checkArchived: false,
     );
+    return reply != null;
   }
 
-  Future<bool> replyToPermission({
+  /// What became of the [reply], or null when it failed and the request shows
+  /// again.
+  Future<PermissionReplyResult?> replyToPermission({
     required String requestId,
     required String sessionId,
     required PermissionReply reply,
-  }) => _submitReply(
+  }) async => (await _submitReply(
     requestId: requestId,
     sessionId: sessionId,
     archivedAction: "reply to a permission",
@@ -5146,23 +5151,27 @@ class SessionDetailCubit(
       sessionId: sessionId,
       reply: reply,
     ),
-    reportSuccess: () => _reportProductEvent(
-      event: ProductAnalyticsEvent.sessionPermissionAnswered(decision: _analyticsPermissionDecision(reply: reply)),
-    ),
-  );
+    reportSuccess: (result) {
+      if (result != PermissionReplyResult.settled) return;
+      _reportProductEvent(
+        event: ProductAnalyticsEvent.sessionPermissionAnswered(decision: _analyticsPermissionDecision(reply: reply)),
+      );
+    },
+  ))?.data;
 
-  Future<bool> _submitReply({
+  /// The bridge's answer, or null when the reply did not go through.
+  Future<({T data})?> _submitReply<T>({
     required String requestId,
     required String sessionId,
     required String archivedAction,
     required String failureAction,
     required void Function(String requestId) resolve,
-    required Future<ApiResponse<void>> Function() submit,
-    required void Function() reportSuccess,
+    required Future<ApiResponse<T>> Function() submit,
+    required void Function(T data) reportSuccess,
     bool checkArchived = true,
   }) async {
-    if (_refuseWhenInteractionBlocked(action: archivedAction)) return false;
-    if (checkArchived && _refuseWhenArchived(action: archivedAction)) return false;
+    if (_refuseWhenInteractionBlocked(action: archivedAction)) return null;
+    if (checkArchived && _refuseWhenArchived(action: archivedAction)) return null;
     final asked = state;
     resolve(requestId);
     final notificationCanceller = _notificationCanceller;
@@ -5170,10 +5179,12 @@ class SessionDetailCubit(
       unawaited(notificationCanceller.cancelForSession(sessionId: sessionId));
     }
     try {
-      final result = await submit();
-      if (result case ErrorResponse(:final error)) throw error;
-      reportSuccess();
-      return true;
+      final data = switch (await submit()) {
+        SuccessResponse(:final data) => data,
+        ErrorResponse(:final error) => throw error,
+      };
+      reportSuccess(data);
+      return (data: data);
     } on Object catch (error, stackTrace) {
       loge("Failed to $failureAction $requestId", error, stackTrace);
       // A sub-agent's request belongs to the turn of the session on screen;
@@ -5181,7 +5192,7 @@ class SessionDetailCubit(
       unawaited(_feedbackPromptService.recordFailure(sessionId: _sessionId));
       _putBackRequest(requestId: requestId, asked: asked);
       await _loadMessages(isReload: true);
-      return false;
+      return null;
     }
   }
 
