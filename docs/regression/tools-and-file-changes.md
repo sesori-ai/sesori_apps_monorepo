@@ -382,6 +382,9 @@ sub-agent parts.
   code, a refused one as failed without a reason, which Cursor doesn't send.
   A DeepSeek shell step shows its command and output, and a refused one
   DeepSeek's reason as plain text, live and after a bridge restart.
+  A Copilot shell step shows its command and output without Copilot's closing
+  `shellId` line. One that exits with an error shows as failed with its output
+  and exit code, a refused one with Copilot's reason, live and after a restart.
   See `docs/HARNESS_CAPABILITIES.md` for unverified command-source gaps.
 - Backend vocabulary stays in the owning plugin. Attachments use client-safe
   sources: local paths never cross, unsafe URLs degrade to metadata.

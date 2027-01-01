@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "api/copilot_catalog_probe_api.dart";
 import "copilot_approval_registry.dart";
 import "copilot_binary.dart";
+import "copilot_event_mapper.dart";
 import "copilot_identity.dart";
 import "repositories/copilot_catalog_repository.dart";
 import "services/copilot_session_options_service.dart";
@@ -62,7 +63,7 @@ class CopilotPlugin._({
       launchSpec: launchSpec,
       launchDirectory: launchDirectory,
       childSessionTracker: childSessionTracker,
-      eventMapper: AcpEventMapper(
+      eventMapper: CopilotEventMapper(
         launchDirectory: launchDirectory,
         pluginId: CopilotPluginIdentity.id,
         configurationTracker: configurationTracker,
