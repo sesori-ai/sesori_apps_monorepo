@@ -10,7 +10,10 @@ import "support/codex_plugin_test_factory.dart";
 
 void main() {
   test("the descriptor declares side questions and the plugin answers them", () {
-    expect(const CodexPluginDescriptor(desktopAppCliCandidates: null).supportsSideQuestions, isTrue);
+    expect(
+      const CodexPluginDescriptor(desktopAppCliCandidates: null, newerMacAppCliCandidates: null).supportsSideQuestions,
+      isTrue,
+    );
     final plugin = createInjectedCodexPlugin(
       serverUrl: "ws://127.0.0.1:0",
       environment: const {},

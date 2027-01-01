@@ -21,6 +21,19 @@ void main() {
       ]);
     });
 
+    test("newer macOS apps keep the CLI in a bundle of its own", () {
+      const cli = "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
+      expect(
+        codexNewerMacAppCliCandidates(environment: const {"HOME": "/Users/dev"}, os: PlatformOs.macos),
+        [
+          "/Applications/ChatGPT.app/$cli",
+          "/Applications/Codex.app/$cli",
+          "/Users/dev/Applications/ChatGPT.app/$cli",
+          "/Users/dev/Applications/Codex.app/$cli",
+        ].map(p.normalize),
+      );
+    });
+
     test("macOS omits user Applications without a home directory", () {
       final candidates = codexDesktopAppCliCandidates(
         environment: const {},

@@ -25,7 +25,7 @@ const _forkId = "01a1e0f0-0000-7000-8000-0000000000f0";
 void main() {
   test("the descriptor declares rewind and fork and the plugin implements them", () {
     expect(
-      const CodexPluginDescriptor(desktopAppCliCandidates: null).sessionBranching,
+      const CodexPluginDescriptor(desktopAppCliCandidates: null, newerMacAppCliCandidates: null).sessionBranching,
       {PluginSessionBranching.rewind, PluginSessionBranching.fork},
     );
     final plugin = createInjectedCodexPlugin(
