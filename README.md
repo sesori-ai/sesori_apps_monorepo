@@ -99,7 +99,7 @@ You need a plan or account for the tool you pick; OpenCode has free models. Seso
 |---|---|
 | **One chat** | Ask Sesori by text or voice. It creates agents and gives them the work. |
 | **Agents** | Each has its own name, work list, instructions and skills. Stop, pause or resume any of them. |
-| **One Inbox** | Question pages and To-dos in one list, sorted by priority. Answer from your phone or computer. |
+| **One Inbox** | Question pages and To-dos in one list, newest first. Answer from your phone or computer. |
 | **Duties and Calendar** | Recurring work runs on a schedule, or when a check spots something new. |
 | **Check-ins** | Sesori keeps work moving on its own, within a daily limit you set. |
 | **Pull requests** | Agents watch their pull requests and handle reviews and failing checks. |
