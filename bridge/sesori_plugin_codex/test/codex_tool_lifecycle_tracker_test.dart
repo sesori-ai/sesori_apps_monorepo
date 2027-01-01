@@ -171,6 +171,52 @@ void main() {
     expect(afterResult.last.output, "You didn't allow this step");
   });
 
+  test("a file change the user refused through its card shows the step was not allowed", () {
+    final target = tracker();
+    target.observeRolloutLine(
+      threadId: "thread-1",
+      line: CodexRolloutLineDto.fromJson({
+        "type": "response_item",
+        "payload": {
+          "type": "custom_tool_call",
+          "call_id": "call-patch",
+          "name": "exec",
+          "input":
+              'const patch = "*** Begin Patch\\n*** Add File: marker.txt\\n+ALPHA\\n*** End Patch";\n'
+              "text(await tools.apply_patch(patch));\n",
+          "internal_chat_message_metadata_passthrough": {
+            "turn_id": "turn-1",
+          },
+        },
+      }),
+    );
+    target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _fileChangeNotification(
+        method: "item/started",
+        itemId: "exec-file-1",
+        turnId: "turn-1",
+        status: "inProgress",
+      ),
+    );
+    // The user rejected this file-change item's approval card: our own certain
+    // signal, recorded by its app-server item id before the declined event arrives.
+    target.markUserRefused(threadId: "thread-1", itemId: "exec-file-1");
+
+    final declined = target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _fileChangeNotification(
+        method: "item/completed",
+        itemId: "exec-file-1",
+        turnId: "turn-1",
+        status: "declined",
+      ),
+    );
+
+    expect(declined?.status, PluginToolStatus.error);
+    expect(declined?.output, permissionRefusedNotRunText);
+  });
+
   for (final (arguments, agentCount) in [
     ('{"targets":["agent-1","agent-2"],"timeout_ms":30000}', 2),
     ('{"timeout_ms":30000}', null),
