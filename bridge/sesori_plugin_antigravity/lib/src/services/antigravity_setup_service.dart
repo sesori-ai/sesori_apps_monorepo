@@ -108,10 +108,14 @@ class AntigravitySetupService({
   }) {
     try {
       return switch (_profile.inspect(geminiHome: geminiHome)) {
-        AntigravityAuthenticationHint.tokenPresent => PluginSetupReady.versioned(runtimeVersion: runtimeVersion),
+        AntigravityAuthenticationHint.tokenPresent => PluginSetupReady.versioned(
+          runtimeVersion: runtimeVersion,
+          newerRuntimeVersion: null,
+        ),
         AntigravityAuthenticationHint.authenticationRequired => PluginSetupAuthenticationRequired.versioned(
           actionHint: "Log in from Sesori.",
           runtimeVersion: runtimeVersion,
+          newerRuntimeVersion: null,
         ),
       };
     } on Object catch (error, stackTrace) {

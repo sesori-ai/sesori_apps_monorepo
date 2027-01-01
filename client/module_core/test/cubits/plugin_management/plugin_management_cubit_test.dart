@@ -2096,6 +2096,7 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
         displayName: "One",
         state: PluginSetupState.ready,
         runtimeVersion: null,
+        newerRuntimeVersion: null,
         actionHint: null,
       ),
       runtimeState: PluginRuntimeState.dormant,

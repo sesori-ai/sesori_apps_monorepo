@@ -304,7 +304,7 @@ void main() {
         environment: const {},
         stateDirectory: state.path,
       ),
-      const PluginSetupReady.versioned(runtimeVersion: AntigravityRelease.agentVersion),
+      const PluginSetupReady.versioned(runtimeVersion: AntigravityRelease.agentVersion, newerRuntimeVersion: null),
     );
     expect(token.readAsStringSync(), "synthetic-not-json-token-content");
     expect(processes.launches, hasLength(2));

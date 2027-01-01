@@ -92,7 +92,13 @@ void main() {
       stateDirectory: "/state",
     );
 
-    expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.80"));
+    expect(
+      result,
+      const PluginSetupReady.versioned(
+        runtimeVersion: "1.0.80",
+        newerRuntimeVersion: CopilotRuntimeManifest.targetVersion,
+      ),
+    );
   });
 
   test("reports an outdated PATH runtime without falling back to managed", () async {

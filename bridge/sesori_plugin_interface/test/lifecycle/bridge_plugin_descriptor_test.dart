@@ -111,12 +111,24 @@ void main() {
       expect(setup, const PluginSetupReady());
     });
 
+    test('a newer version is part of a versioned setup state', () {
+      const current = PluginSetupReady.versioned(runtimeVersion: "1.2.3", newerRuntimeVersion: null);
+      const behind = PluginSetupReady.versioned(runtimeVersion: "1.2.3", newerRuntimeVersion: "1.3.0");
+
+      expect(behind.newerRuntimeVersion, "1.3.0");
+      expect(behind, isNot(current));
+    });
+
     test('versioned setup states retain only the selected runtime version', () {
-      expect(const PluginSetupReady.versioned(runtimeVersion: "1.2.3").runtimeVersion, "1.2.3");
+      expect(
+        const PluginSetupReady.versioned(runtimeVersion: "1.2.3", newerRuntimeVersion: null).runtimeVersion,
+        "1.2.3",
+      );
       expect(
         const PluginSetupAuthenticationRequired.versioned(
           actionHint: "Sign in.",
           runtimeVersion: "2.3.4",
+          newerRuntimeVersion: null,
         ).runtimeVersion,
         "2.3.4",
       );

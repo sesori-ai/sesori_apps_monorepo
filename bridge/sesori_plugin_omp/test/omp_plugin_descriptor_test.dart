@@ -136,7 +136,13 @@ void main() {
         stateDirectory: "/state",
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "17.3.8"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "17.3.8",
+          newerRuntimeVersion: OmpRuntimeManifest.targetVersion,
+        ),
+      );
       expect(processes.arguments, [
         const ["--version"],
         const ["models", "--json"],
@@ -198,8 +204,20 @@ void main() {
         stateDirectory: "/state",
       );
 
-      expect(unparsable, const PluginSetupReady.versioned(runtimeVersion: "17.3.8"));
-      expect(failed, const PluginSetupReady.versioned(runtimeVersion: "17.3.8"));
+      expect(
+        unparsable,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "17.3.8",
+          newerRuntimeVersion: OmpRuntimeManifest.targetVersion,
+        ),
+      );
+      expect(
+        failed,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "17.3.8",
+          newerRuntimeVersion: OmpRuntimeManifest.targetVersion,
+        ),
+      );
     });
 
     test("uses the shared token-based version parsing", () async {
@@ -215,7 +233,13 @@ void main() {
         stateDirectory: "/state",
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "17.3.8"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "17.3.8",
+          newerRuntimeVersion: OmpRuntimeManifest.targetVersion,
+        ),
+      );
     });
 
     test("reports an installable missing runtime after PATH and managed probes", () async {

@@ -138,6 +138,7 @@ class const _HarnessControlCard({
     final showExternal = !supportsLifecycle && !capabilities.contains(PluginManagementCapability.unknown);
     final setupReady = plugin.setup.state == PluginSetupState.ready;
     final runtimeVersion = plugin.setup.runtimeVersion;
+    final newerRuntimeVersion = plugin.setup.newerRuntimeVersion;
     final enabled = plugin.runtimeState.isEnabled;
     final showOperational = setupReady && enabled;
     // The advertised capability is authoritative; unavailable does not imply an update.
@@ -245,6 +246,7 @@ class const _HarnessControlCard({
         "status",
         _FactRow(
           title: loc.harnessesStatusLabel,
+          note: null,
           value: _HarnessStatus(plugin: plugin, install: install, overview: false),
         ),
       ),
@@ -257,7 +259,21 @@ class const _HarnessControlCard({
             title: Text(failureReason),
           ),
         ),
-      if (runtimeVersion != null) ("version", _FactRow(title: loc.harnessesVersionLabel, value: Text(runtimeVersion))),
+      if (runtimeVersion != null)
+        (
+          "version",
+          // Eases to its new height when the note comes or goes.
+          PregoAnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOutCubic,
+            alignment: AlignmentDirectional.topStart,
+            child: _FactRow(
+              title: loc.harnessesVersionLabel,
+              note: newerRuntimeVersion == null ? null : loc.harnessesNewerVersion(newerRuntimeVersion),
+              value: Text(runtimeVersion),
+            ),
+          ),
+        ),
       if (actionHint != null)
         (
           "action_hint",
@@ -967,13 +983,23 @@ class const _HarnessInstallation({
   }
 }
 
-class const _FactRow({required final String title, required final Widget value}) extends StatelessWidget {
+class const _FactRow({
+  required final String title,
+
+  /// A quiet line under [title].
+  required final String? note,
+  required final Widget value,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => PregoGroupedRow(
       iconDot: null,
       minHeight: 52,
       title: Text(title),
+      subtitle: switch (note) {
+        final note? => Text(note),
+        null => null,
+      },
       trailing: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: constraints.maxWidth * .55),
         child: DefaultTextStyle(

@@ -37,7 +37,7 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.18.19"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.18.19", newerRuntimeVersion: null));
       expect(processes.spawnedExecutables, ["opencode"]);
       expect(processes.spawnedArguments, [
         const ["--version"],
@@ -108,7 +108,7 @@ void main() {
 
       expect(
         result,
-        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw),
+        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw, newerRuntimeVersion: null),
       );
       expect(processes.spawnedExecutables, ["opencode", managedBinaryPath]);
     });

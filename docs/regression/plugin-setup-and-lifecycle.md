@@ -716,6 +716,11 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   A harness that changes group closes in the section it left while opening in the section it
   joined, and an emptied section closes with its last row rather than disappearing under it;
   reduced motion keeps the same result without the transition.
+- A harness below the minimum version (`runtimeOutdated`) reads Needs an update with the warning dot, in the overview and
+  on its page, where the setup hint stays. When the bridge reports a `newerRuntimeVersion`, the page's Version row adds
+  "‹version› is available." and "Update it the way you installed it." below the label; the row eases to its new height.
+  The overview never shows that line, and there is no button, badge or push for it. An older bridge omits the field, so
+  nothing shows.
 - Harness names and the separate download target open details without starting installation;
   detail installs only from its "Install ‹harness›" button. The page shows any setup hint the
   bridge sends, without reading its text. The harness's plugin sends none when it isn't installed and

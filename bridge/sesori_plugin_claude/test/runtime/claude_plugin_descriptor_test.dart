@@ -213,7 +213,13 @@ void main() {
         stateDirectory: "/state",
       );
 
-      expect(status, const PluginSetupReady.versioned(runtimeVersion: "2.1.237"));
+      expect(
+        status,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "2.1.237",
+          newerRuntimeVersion: ClaudePluginDescriptor.targetVersion,
+        ),
+      );
       expect(processes.arguments, [
         const ["--version"],
         const ["auth", "status"],
@@ -223,6 +229,27 @@ void main() {
         const {"PATH": "/bin"},
       ]);
     });
+
+    for (final (version, newer) in const [
+      ("2.1.221", ClaudePluginDescriptor.targetVersion),
+      (ClaudePluginDescriptor.targetVersion, null),
+      ("99.0.0", null),
+      ("unreadable", null),
+    ]) {
+      test("a signed-out $version hears of ${newer ?? "nothing"}", () async {
+        final status = await const ClaudePluginDescriptor().inspectSetup(
+          config: config,
+          processes: _ProcessService([
+            _ProbeProcess(stdoutText: "$version (Claude Code)\n", exitCode: Future.value(0)),
+            _ProbeProcess(stdoutText: jsonEncode({"loggedIn": false}), exitCode: Future.value(0)),
+          ]),
+          environment: const {"PATH": "/bin"},
+          stateDirectory: "/state",
+        );
+
+        expect(status.newerRuntimeVersion, newer);
+      });
+    }
 
     test("reports runtime missing when the PATH command cannot spawn", () async {
       final pathDirectory = await Directory.systemTemp.createTemp("claude-missing-path");

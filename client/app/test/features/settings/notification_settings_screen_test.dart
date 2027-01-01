@@ -138,6 +138,22 @@ void main() {
     ).called(1);
   });
 
+  testWidgets("Setup reminders keeps the stored system update preference", (tester) async {
+    when(() => service.getAll()).thenAnswer(
+      (_) async => _preferences.copyWith(toggles: {..._preferences.toggles, NotificationCategory.systemUpdate: false}),
+    );
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.text("System updates"), findsNothing);
+    final toggle = find.byKey(const ValueKey("notification_preference_switch_systemUpdate"));
+    expect(tester.widget<PregoSwitch>(toggle).value, isFalse);
+
+    await tester.tap(find.text("Setup reminders"));
+    await tester.pumpAndSettle();
+    verify(() => service.setEnabled(category: NotificationCategory.systemUpdate, enabled: true)).called(1);
+  });
+
   testWidgets("row announces a single labelled toggle to assistive tech", (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(_app());

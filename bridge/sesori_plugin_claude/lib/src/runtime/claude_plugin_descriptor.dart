@@ -400,6 +400,9 @@ final class const ClaudePluginDescriptor({
       );
     }
     final runtimeVersion = version.toString();
+    final newerRuntimeVersion = version.compareTo(SemanticVersion.parse(value: targetVersion)) < 0
+        ? targetVersion
+        : null;
 
     final CommandResult authResult;
     try {
@@ -419,7 +422,7 @@ final class const ClaudePluginDescriptor({
     try {
       final status = ClaudeAuthStatusDto.fromJson(jsonDecodeMap(authResult.stdout));
       return switch (status.loggedIn) {
-        true => PluginSetupReady.versioned(runtimeVersion: runtimeVersion),
+        true => PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion),
         // Trusted even behind a custom base URL: without credentials the CLI
         // refuses to send any request, gateway or not. Gateway credentials
         // (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `apiKeyHelper`) already
@@ -427,6 +430,7 @@ final class const ClaudePluginDescriptor({
         false => PluginSetupAuthenticationRequired.versioned(
           actionHint: "Log in from Sesori, or run `claude auth login` on this machine.",
           runtimeVersion: runtimeVersion,
+          newerRuntimeVersion: newerRuntimeVersion,
         ),
         null => PluginSetupUnknown.versioned(
           actionHint: "Claude Code authentication could not be determined. Run `claude auth status` locally and retry.",

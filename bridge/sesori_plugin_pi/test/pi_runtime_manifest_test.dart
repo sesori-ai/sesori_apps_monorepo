@@ -82,4 +82,13 @@ void main() {
       "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-darwin-arm64.tar.gz",
     );
   });
+
+  test("names the target only to a copy behind it", () {
+    RuntimeVersion? newerThan(String installed) =>
+        manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+    expect(newerThan("0.99.0")?.raw, PiRuntimeManifest.targetVersion);
+    expect(newerThan(PiRuntimeManifest.targetVersion), isNull);
+    expect(newerThan("99.0.0"), isNull);
+  });
 }

@@ -73,5 +73,16 @@ void main() {
         greaterThanOrEqualTo(0),
       );
     });
+
+    test("names the target only to a copy behind it", () {
+      RuntimeVersion? newerThan(String installed) =>
+          manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+      expect(newerThan("2.0.0")?.raw, OpenCodeRuntimeManifest.targetVersion);
+      expect(newerThan(OpenCodeRuntimeManifest.targetVersion), isNull);
+      expect(newerThan("99.0.0"), isNull);
+      // 1.x is a release line of its own, not an old 2.x.
+      expect(newerThan("1.18.19"), isNull);
+    });
   });
 }

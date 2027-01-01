@@ -28,7 +28,16 @@ final class const ManagedRuntimeSelected({
   required final String binaryPath,
   required final ManagedRuntimeSource source,
   required final RuntimeVersion version,
-}) extends ManagedRuntimeSelection;
+}) extends ManagedRuntimeSelection {
+  /// The newer version to tell the user about when their own copy is behind.
+  /// Sesori's managed copy never has one, since Sesori updates it itself.
+  String? newerVersion({required RuntimeManifest manifest}) => switch (source) {
+    ManagedRuntimeSource.explicit ||
+    ManagedRuntimeSource.path ||
+    ManagedRuntimeSource.fallback => manifest.newerVersionThan(installed: version)?.raw,
+    ManagedRuntimeSource.managed => null,
+  };
+}
 
 sealed class const ManagedRuntimeNotSelected() extends ManagedRuntimeSelection {
   ManagedRuntimeRejection get primaryRejection;

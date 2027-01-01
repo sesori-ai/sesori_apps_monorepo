@@ -250,6 +250,7 @@ final class const OmpPluginDescriptor({
         processes: processes,
         environment: environment,
         runtimeVersion: version.raw,
+        newerRuntimeVersion: selection.newerVersion(manifest: manifest),
       ),
       ManagedRuntimeNotSelected() => const ManagedRuntimeSetupStatusMapper().map(
         manifest: manifest,
@@ -270,6 +271,7 @@ final class const OmpPluginDescriptor({
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) async {
     final commandExecutor = _commandExecutor(processes: processes);
     final CommandResult result;
@@ -292,10 +294,13 @@ final class const OmpPluginDescriptor({
         runtimeVersion: runtimeVersion,
       );
     }
-    if (!_listedNoModels(result)) return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    if (!_listedNoModels(result)) {
+      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
+    }
     return PluginSetupAuthenticationRequired.versioned(
       actionHint: "Run `omp` on this machine and log into a provider, then retry setup detection.",
       runtimeVersion: runtimeVersion,
+      newerRuntimeVersion: newerRuntimeVersion,
     );
   }
 

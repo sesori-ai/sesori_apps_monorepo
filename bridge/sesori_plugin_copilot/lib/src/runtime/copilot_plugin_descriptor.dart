@@ -223,7 +223,10 @@ final class const CopilotPluginDescriptor({
           abortSignal: StartAbortSignal.never,
         );
     return switch (selection) {
-      ManagedRuntimeSelected(:final version) => PluginSetupReady.versioned(runtimeVersion: version.raw),
+      ManagedRuntimeSelected(:final version) => PluginSetupReady.versioned(
+        runtimeVersion: version.raw,
+        newerRuntimeVersion: selection.newerVersion(manifest: manifest),
+      ),
       ManagedRuntimeExplicitNotSelected(:final primaryRejection) => _explicitSetupStatus(
         rejection: primaryRejection,
       ),

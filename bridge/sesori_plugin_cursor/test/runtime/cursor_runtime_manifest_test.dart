@@ -77,4 +77,16 @@ void main() {
       "/state/cursor/2026.12.29-c9d2c23/cursor-agent",
     );
   });
+
+  test("names the target only to a copy behind it", () {
+    RuntimeVersion? newerThan(String installed) =>
+        manifest.newerVersionThan(installed: CalendarRuntimeVersion.parse(value: installed));
+
+    expect(newerThan("2026.09.23-86fc751")?.raw, CursorRuntimeManifest.targetVersion);
+    expect(newerThan(CursorRuntimeManifest.targetVersion), isNull);
+    expect(newerThan("2099.01.01-abc1234"), isNull);
+    // Builds are compared by date only, so another build of the same day is equal.
+    final targetDay = CursorRuntimeManifest.targetVersion.split("-").first;
+    expect(newerThan("$targetDay-0000000"), isNull);
+  });
 }

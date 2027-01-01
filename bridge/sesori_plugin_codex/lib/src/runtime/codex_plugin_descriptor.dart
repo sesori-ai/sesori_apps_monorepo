@@ -541,6 +541,7 @@ class const CodexPluginDescriptor({
     }
     final executable = selectedRuntime.binaryPath;
     final runtimeVersion = selectedRuntime.version.raw;
+    final newerRuntimeVersion = selectedRuntime.newerVersion(manifest: manifest);
     final executor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
       processes: processes,
@@ -569,6 +570,7 @@ class const CodexPluginDescriptor({
       return PluginSetupAuthenticationRequired.versioned(
         actionHint: "Sign in to Codex, then retry setup detection.",
         runtimeVersion: runtimeVersion,
+        newerRuntimeVersion: newerRuntimeVersion,
       );
     }
     // Every signed-in mode prints "Logged in using …", except API-key auth,
@@ -576,7 +578,7 @@ class const CodexPluginDescriptor({
     // releases printed "Logged in using an API key - …").
     final signedIn = statusOutput.contains("logged in") || statusOutput.contains("api key configured");
     if (loginResult.exitCode == 0 && signedIn) {
-      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
     }
     return PluginSetupUnknown.versioned(
       actionHint: "Codex authentication could not be determined. Run `codex login status` locally and retry.",

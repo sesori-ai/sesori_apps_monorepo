@@ -151,7 +151,13 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.148.0"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.148.0",
+          newerRuntimeVersion: CodexRuntimeManifest.targetVersion,
+        ),
+      );
       expect(processes.spawnedExecutables, ["codex", "codex"]);
       expect(processes.spawnedArguments, [
         const ["--version"],
@@ -235,7 +241,7 @@ void main() {
         stateDirectory: stateDir.path,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.140.0"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.140.0", newerRuntimeVersion: null));
       expect(processes.spawnedExecutables.last, supersededPath);
     });
 
@@ -296,7 +302,7 @@ void main() {
 
       expect(
         result,
-        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw),
+        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw, newerRuntimeVersion: null),
       );
       expect(processes.spawnedExecutables, ["codex", managedBinaryPath, managedBinaryPath]);
     });
@@ -330,7 +336,13 @@ void main() {
             stateDirectory: stateDirectory,
           );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.148.0"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.148.0",
+          newerRuntimeVersion: CodexRuntimeManifest.targetVersion,
+        ),
+      );
       expect(processes.spawnedExecutables, ["codex", appCli, appCli]);
     });
 
@@ -363,7 +375,10 @@ void main() {
 
         expect(
           await inspect(processes, stateDirectory: stateDirectory),
-          const PluginSetupReady.versioned(runtimeVersion: "0.177.4"),
+          const PluginSetupReady.versioned(
+            runtimeVersion: "0.177.4",
+            newerRuntimeVersion: CodexRuntimeManifest.targetVersion,
+          ),
         );
         expect(processes.spawnedExecutables, ["codex", olderAppCli, newerAppCli, newerAppCli]);
       });
@@ -497,7 +512,7 @@ void main() {
 
       expect(
         result,
-        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw),
+        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw, newerRuntimeVersion: null),
       );
       expect(processes.spawnedExecutables, ["codex", appCli, managedBinaryPath, managedBinaryPath]);
     });
@@ -649,6 +664,7 @@ void main() {
         const PluginSetupAuthenticationRequired.versioned(
           actionHint: "Sign in to Codex, then retry setup detection.",
           runtimeVersion: "0.148.0",
+          newerRuntimeVersion: CodexRuntimeManifest.targetVersion,
         ),
       );
       expect(processes.spawnedArguments, [
@@ -683,7 +699,13 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.167.2"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.167.2",
+          newerRuntimeVersion: CodexRuntimeManifest.targetVersion,
+        ),
+      );
     });
 
     test("reports unknown without exposing ambiguous authentication output", () async {

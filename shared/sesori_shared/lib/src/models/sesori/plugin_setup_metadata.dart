@@ -23,6 +23,11 @@ sealed class PluginSetupMetadata with _$PluginSetupMetadata {
     // runtimeVersion; null means that peer did not report the selected harness
     // runtime. Remove the nullable fallback when those bridges are unsupported.
     required String? runtimeVersion,
+    // COMPATIBILITY 2027-01-02 (v2.0.4): Older bridge payloads omit
+    // newerRuntimeVersion, so no update line shows. Null also means there is
+    // nothing newer to tell, so it stays nullable; remove only this note when
+    // those bridges are unsupported.
+    required String? newerRuntimeVersion,
     required String? actionHint,
   }) = _PluginSetupMetadata;
 

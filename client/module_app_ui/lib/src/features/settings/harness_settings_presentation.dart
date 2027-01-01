@@ -66,6 +66,9 @@ enum _StatusTone() {
   /// The harness can't run until the user acts.
   error,
 
+  /// The harness is too old to run until the user updates it.
+  outdated,
+
   /// Anything else, which the words explain.
   neutral;
 
@@ -73,6 +76,7 @@ enum _StatusTone() {
     _StatusTone.ready || _StatusTone.working => colors.fgSuccessPrimary,
     _StatusTone.installing => colors.fgBrandPrimary,
     _StatusTone.error => colors.fgErrorPrimary,
+    _StatusTone.outdated => colors.fgWarningPrimary,
     _StatusTone.neutral => colors.textTertiary,
   };
 }
@@ -94,7 +98,8 @@ enum _StatusTone() {
       tone: _StatusTone.neutral,
     ),
     // The bridge offers no runtime update action; the user updates the harness.
-    PluginSetupState.runtimeOutdated ||
+    // The same words as the first setup's row.
+    PluginSetupState.runtimeOutdated => (label: loc.sesoriFirstRunOutdated, tone: _StatusTone.outdated),
     PluginSetupState.unavailable => (label: loc.harnessesSetupUnavailable, tone: _StatusTone.neutral),
     // The same words as the signed-out login's row in Accounts.
     PluginSetupState.authenticationRequired => (label: loc.harnessAccountsSignedOut, tone: _StatusTone.neutral),

@@ -117,6 +117,7 @@ const _unsupportedPlugin = PluginManagementMetadata(
     displayName: "One",
     state: PluginSetupState.ready,
     runtimeVersion: null,
+    newerRuntimeVersion: null,
     actionHint: null,
   ),
   runtimeState: PluginRuntimeState.dormant,

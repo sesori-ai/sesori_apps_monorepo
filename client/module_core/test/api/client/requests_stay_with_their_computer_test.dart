@@ -159,6 +159,7 @@ const _managementPlugin = PluginManagementMetadata(
     displayName: "Codex",
     state: PluginSetupState.ready,
     runtimeVersion: "0.42.0",
+    newerRuntimeVersion: null,
     actionHint: null,
   ),
   runtimeState: PluginRuntimeState.active,

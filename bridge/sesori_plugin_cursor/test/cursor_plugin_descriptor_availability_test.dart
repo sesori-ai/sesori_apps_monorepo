@@ -164,7 +164,13 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "2026.09.23-86fc751"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "2026.09.23-86fc751",
+          newerRuntimeVersion: CursorRuntimeManifest.targetVersion,
+        ),
+      );
       expect(processes.spawnedExecutables, ["cursor-agent", "cursor-agent"]);
       expect(processes.spawnedArguments, [
         const ["--version"],
@@ -252,7 +258,10 @@ void main() {
                 environment: const <String, String>{},
                 stateDirectory: stateDirectory,
               ),
-              const PluginSetupReady.versioned(runtimeVersion: "2026.09.23-86fc751"),
+              const PluginSetupReady.versioned(
+                runtimeVersion: "2026.09.23-86fc751",
+                newerRuntimeVersion: CursorRuntimeManifest.targetVersion,
+              ),
             );
           },
           stderr: () => CapturingStdout(lines: stderrLines),
@@ -317,7 +326,7 @@ void main() {
 
       expect(
         result,
-        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw),
+        PluginSetupReady.versioned(runtimeVersion: manifest.bundledVersion.raw, newerRuntimeVersion: null),
       );
       expect(processes.spawnedExecutables, ["cursor-agent", managedBinaryPath, managedBinaryPath]);
     });

@@ -20,6 +20,11 @@ from the app or management API, or at bridge start when Sesori manages an older 
 - A positively identified outdated default PATH runtime reports `runtimeOutdated` with only its sanitized parsed version
   and descriptor-authored guidance. Updating a PATH runtime stays with the user: the bridge never exposes or runs a
   harness updater.
+- When the user's own copy (PATH, a configured path, or the CLI inside the Codex desktop app) is usable but older than
+  the version the harness's plugin targets, a ready or authentication-required setup also carries that target as
+  `newerRuntimeVersion`. The comparison makes no network request and uses the harness's own version scheme (Cursor:
+  by date). Nothing is sent for the copy Sesori installed, which it updates itself, for OpenCode 1.x and Grok Build 1.x,
+  which are release lines of their own, or for Antigravity, whose version is exact.
 - Antigravity never consults PATH: without an explicit `--antigravity-bin`, only the managed binary is used, since an
   `antigravity` on PATH is usually the Antigravity IDE launcher. Setup runs only bounded sanitized `--version`; it
   never initializes ACP and retains verified version metadata when isolated profile inspection fails.
@@ -44,7 +49,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   and package tree, so installation never depends on system Node or npm.
   GitHub Copilot installs the official bare `copilot`/`copilot.exe` from exactly
   six arm64/x64 macOS, Linux, and Windows archives for the pinned release.
-  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.5.1` (build `1.5.1-R11278.1`) from
+  Muse Code installs Meta's raw `muse`/`muse.exe` executable for `1.5.5` (build `1.5.5-R11585.1`) from
   `lookaside.facebook.com`, with six sha256-pinned direct-binary mappings for macOS, Linux, and Windows on arm64 and
   x64. `1.4.28` is also the minimum PATH version. A configured `--muse-bin` remains authoritative and removes Install.
   Antigravity installs Google's proprietary official `antigravity`/`antigravity.exe` CLI on macOS x64/arm64, Linux

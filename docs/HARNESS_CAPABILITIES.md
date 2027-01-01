@@ -840,6 +840,7 @@ They do not claim that a harness's native CLI could never implement an equivalen
 | Client-controlled automatic-update preference | 🚫 Not supported: no preference or command; existing bridge-start managed upgrades are unchanged. |
 | Pause/stop/cancel a managed installation | 🚫 Not supported: no command or stopped outcome; these UI controls remain hidden. |
 | Distinct update-required setup status | ✅ `runtimeOutdated` with optional sanitized version; no update action yet. |
+| Newer version than the user's own usable copy | ✅ `newerRuntimeVersion`, from the plugin's own target and never a network check: Claude Code, Codex, OpenCode 2.x, GitHub Copilot, Cursor, Pi, Oh My Pi, Grok Build 2.x, Hermes Agent, Muse Code and DeepSeek. 🚫 Not for OpenCode 1.x and Grok Build 1.x (release lines of their own) or Antigravity (exact version only). ⚠️ A Codex that lives inside its own desktop app counts as the user's own copy; only an update of that app brings it forward. |
 | Enabled preference when runtime is unknown | 🚫 Not supported: unknown does not prove disabled; clients omit the switch. |
 | Overall installation percentage or active-session count | 🚫 Not supported: only optional download percentage and idle/busy/unknown work state are reported. |
 | Replay a failed installation observed by this client within the connection | ✅ Implemented for every harness advertising installation; memory only, not cross-device history. |

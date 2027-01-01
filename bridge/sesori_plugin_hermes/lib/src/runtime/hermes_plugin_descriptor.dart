@@ -78,6 +78,7 @@ class const HermesPluginDescriptor({
 
   static final SemanticVersion _gatewayAttachMinHermesVersion = SemanticVersion.parse(value: gatewayAttachMinVersion);
   static final SemanticVersion _minHermesVersion = SemanticVersion.parse(value: minVersion);
+  static final SemanticVersion _targetHermesVersion = SemanticVersion.parse(value: targetVersion);
   static final SemanticVersion _sesoriToolsMinHermesVersion = SemanticVersion.parse(value: sesoriToolsMinVersion);
   static final SemanticVersion _sessionMcpKeepsProfileServersHermesVersion = SemanticVersion.parse(
     value: sessionMcpKeepsProfileServersVersion,
@@ -207,6 +208,7 @@ class const HermesPluginDescriptor({
     );
 
     final String runtimeVersion;
+    final String? newerRuntimeVersion;
     switch (runtime) {
       case _HermesRuntimeMissing():
         return PluginSetupRuntimeMissing(
@@ -242,6 +244,7 @@ class const HermesPluginDescriptor({
         );
       case _HermesRuntimeReady(:final version):
         runtimeVersion = version.toString();
+        newerRuntimeVersion = version.compareTo(_targetHermesVersion) < 0 ? targetVersion : null;
     }
 
     final statusResult = await _probeHermesStatus(
@@ -257,12 +260,13 @@ class const HermesPluginDescriptor({
     }
     final (:model, :provider) = _statusValues(result: statusResult);
     if (_isConfiguredStatusValue(value: model) && _isConfiguredStatusValue(value: provider)) {
-      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
     }
     if (model != null || provider != null) {
       return PluginSetupAuthenticationRequired.versioned(
         actionHint: "Configure a model and provider with `hermes setup` or `hermes model` on this machine, then retry setup detection.",
         runtimeVersion: runtimeVersion,
+        newerRuntimeVersion: newerRuntimeVersion,
       );
     }
     return PluginSetupUnknown.versioned(

@@ -169,7 +169,13 @@ void main() {
       stateDirectory: "/state",
     );
 
-    expect(result, const PluginSetupReady.versioned(runtimeVersion: DeepSeekPluginDescriptor.targetVersion));
+    expect(
+      result,
+      const PluginSetupReady.versioned(
+        runtimeVersion: DeepSeekPluginDescriptor.targetVersion,
+        newerRuntimeVersion: null,
+      ),
+    );
     expect(processes.spawnedArguments, [
       const ["--version"],
       const ["check", "--state-dir", "/state"],

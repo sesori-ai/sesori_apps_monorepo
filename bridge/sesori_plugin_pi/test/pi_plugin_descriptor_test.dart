@@ -121,7 +121,13 @@ void main() {
         stateDirectory: "/state",
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.99.2"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.99.2",
+          newerRuntimeVersion: PiRuntimeManifest.targetVersion,
+        ),
+      );
       expect(processes.arguments, [
         const ["--version"],
         const ["--list-models"],

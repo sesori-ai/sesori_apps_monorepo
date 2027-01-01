@@ -1703,6 +1703,7 @@ class PluginLifecycleService({
         PluginSetupUnknown() => PluginSetupState.unknown,
       },
       runtimeVersion: setup.runtimeVersion,
+      newerRuntimeVersion: setup.newerRuntimeVersion,
       actionHint: setup.actionHint,
     );
   }

@@ -56,7 +56,14 @@ PluginManagementLoadResult _snapshot({
     plugins: [
       for (final id in [_claude, _codex])
         PluginManagementMetadata(
-          setup: PluginSetupMetadata(id: id, displayName: id, state: state, runtimeVersion: null, actionHint: null),
+          setup: PluginSetupMetadata(
+            id: id,
+            displayName: id,
+            state: state,
+            runtimeVersion: null,
+            newerRuntimeVersion: null,
+            actionHint: null,
+          ),
           runtimeState: PluginRuntimeState.dormant,
           workState: PluginManagementWorkState.idle,
           installActivity: null,

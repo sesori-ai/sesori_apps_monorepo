@@ -8,6 +8,7 @@ void main() {
       displayName: "OpenCode",
       state: PluginSetupState.ready,
       runtimeVersion: "1.18.11",
+      newerRuntimeVersion: null,
       actionHint: null,
     ),
     runtimeState: PluginRuntimeState.active,

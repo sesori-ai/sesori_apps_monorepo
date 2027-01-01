@@ -253,6 +253,7 @@ final class const PiPluginDescriptor({
         processes: processes,
         environment: environment,
         runtimeVersion: version.raw,
+        newerRuntimeVersion: selection.newerVersion(manifest: manifest),
       ),
       ManagedRuntimeNotSelected() => const ManagedRuntimeSetupStatusMapper().map(
         manifest: manifest,
@@ -274,6 +275,7 @@ final class const PiPluginDescriptor({
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) async {
     PluginSetupStatus undetermined() => PluginSetupUnknown.versioned(
       actionHint: "Pi could not list its available models. Verify the local CLI and retry.",
@@ -304,13 +306,14 @@ final class const PiPluginDescriptor({
       return PluginSetupAuthenticationRequired.versioned(
         actionHint: PiLoginGuidance.actionHint,
         runtimeVersion: runtimeVersion,
+        newerRuntimeVersion: newerRuntimeVersion,
       );
     }
     if (result.exitCode != 0) {
       Log.d("[${PiPluginIdentity.id}] model listing probe '$binaryPath --list-models' exited ${result.exitCode}");
       return undetermined();
     }
-    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
   }
 
   /// A stat of the session's file, the same modification time the catalog

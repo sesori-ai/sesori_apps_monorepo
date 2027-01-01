@@ -162,6 +162,7 @@ MockPluginManagementService pluginManagementServiceWithAccounts({
             displayName: pluginId,
             state: PluginSetupState.ready,
             runtimeVersion: null,
+            newerRuntimeVersion: null,
             actionHint: null,
           ),
           runtimeState: PluginRuntimeState.dormant,

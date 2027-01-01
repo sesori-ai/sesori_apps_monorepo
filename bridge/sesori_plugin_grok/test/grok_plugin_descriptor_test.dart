@@ -141,7 +141,7 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.5"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.5", newerRuntimeVersion: null));
       expect(processes.spawnedExecutables, ["grok", "grok", "grok"]);
       expect(processes.spawnedArguments, [
         const ["--version"],
@@ -236,8 +236,40 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.5"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.0.5", newerRuntimeVersion: null));
     });
+
+    for (final (version, newer) in const [
+      // xAI serves 1.x on a release channel of its own.
+      ("1.0.116", null),
+      ("2.0.0", GrokPluginDescriptor.targetVersion),
+      (GrokPluginDescriptor.targetVersion, null),
+      ("99.0.0", null),
+      ("unreadable", null),
+    ]) {
+      test("a signed-out $version hears of ${newer ?? "nothing"}", () async {
+        final result = await const GrokPluginDescriptor().inspectSetup(
+          config: config,
+          processes: _ProbeProcessService(
+            spawnError: null,
+            processSequence: [
+              for (final (index, output) in ["grok $version\n", "You are not authenticated.\n"].indexed)
+                _ProbeProcess.completed(
+                  pid: index + 1,
+                  stdoutBytes: utf8.encode(output),
+                  stderrBytes: const [],
+                  resultCode: 0,
+                ),
+            ],
+            servesHeadlessAcp: false,
+          ),
+          environment: const {},
+          stateDirectory: stateDirectory,
+        );
+
+        expect(result.newerRuntimeVersion, newer);
+      });
+    }
 
     test("bounds noisy version output instead of parsing a version beyond the capture limit", () async {
       final oversizedPrefix = List.filled(70 * 1024, "x").join();

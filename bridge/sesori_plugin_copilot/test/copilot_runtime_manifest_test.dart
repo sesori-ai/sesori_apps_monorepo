@@ -81,5 +81,14 @@ void main() {
         "https://github.com/github/copilot-cli/releases/download/v1.0.129/copilot-darwin-arm64.tar.gz",
       );
     });
+
+    test("names the target only to a copy behind it", () {
+      RuntimeVersion? newerThan(String installed) =>
+          manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+      expect(newerThan("1.0.78")?.raw, CopilotRuntimeManifest.targetVersion);
+      expect(newerThan(CopilotRuntimeManifest.targetVersion), isNull);
+      expect(newerThan("99.0.0"), isNull);
+    });
   });
 }

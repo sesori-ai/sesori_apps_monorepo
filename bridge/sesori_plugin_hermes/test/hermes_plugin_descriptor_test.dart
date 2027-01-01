@@ -167,13 +167,49 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.20.4"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.20.4",
+          newerRuntimeVersion: HermesPluginDescriptor.targetVersion,
+        ),
+      );
       expect(processes.spawnedExecutables, ["hermes", "hermes"]);
       expect(processes.spawnedArguments, [
         const ["acp", "--version"],
         const ["status"],
       ]);
     });
+
+    for (final (version, newer) in const [
+      ("0.20.0", HermesPluginDescriptor.targetVersion),
+      (HermesPluginDescriptor.targetVersion, null),
+      ("99.0.0", null),
+      ("unreadable", null),
+    ]) {
+      test("$version without a model hears of ${newer ?? "nothing"}", () async {
+        final result = await _descriptor.inspectSetup(
+          config: config,
+          processes: _ProbeProcessService(
+            spawnError: null,
+            processSequence: [
+              for (final (index, output) in ["$version\n", "Model: (not set)\nProvider: Auto\n"].indexed)
+                _ProbeProcess(
+                  pid: index + 1,
+                  stdoutBytes: utf8.encode(output),
+                  stderrBytes: const [],
+                  exitCode: Future<int>.value(0),
+                ),
+            ],
+            servesAcp: false,
+          ),
+          environment: const <String, String>{},
+          stateDirectory: stateDirectory,
+        );
+
+        expect(result.newerRuntimeVersion, newer);
+      });
+    }
 
     test("probes status without letting Hermes finish a pending source update", () async {
       final processes = _ProbeProcessService(
@@ -202,7 +238,13 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.21.5+2453.gd0288be"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.21.5+2453.gd0288be",
+          newerRuntimeVersion: HermesPluginDescriptor.targetVersion,
+        ),
+      );
       expect(processes.spawnedArguments[1], const ["status"]);
       // Without this policy a pending self-update rebuilds Hermes' products in
       // front of `hermes status`, which outlives the probe timeout.
@@ -555,7 +597,13 @@ void main() {
         stateDirectory: stateDirectory,
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "0.20.4"));
+      expect(
+        result,
+        const PluginSetupReady.versioned(
+          runtimeVersion: "0.20.4",
+          newerRuntimeVersion: HermesPluginDescriptor.targetVersion,
+        ),
+      );
       expect(processes.spawnedExecutables, ["/custom/hermes", "/custom/hermes"]);
     });
 

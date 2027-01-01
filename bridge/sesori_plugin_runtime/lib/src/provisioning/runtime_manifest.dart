@@ -86,6 +86,11 @@ abstract class const RuntimeManifest() {
   /// The exact version the managed runtime installs.
   RuntimeVersion get bundledVersion;
 
+  /// [bundledVersion] when [installed] is behind it, otherwise null. A runtime
+  /// overrides this where its older release line is no update candidate.
+  RuntimeVersion? newerVersionThan({required RuntimeVersion installed}) =>
+      installed.compareTo(bundledVersion) < 0 ? bundledVersion : null;
+
   /// Parses a token of this runtime's `--version` output into its own version
   /// scheme. Keeping this with the pins guarantees probes and comparisons use
   /// one scheme per runtime.

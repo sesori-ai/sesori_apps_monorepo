@@ -7,7 +7,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:test/test.dart";
 
-class const _StubManifest({required final bool hasAsset}) implements RuntimeManifest {
+class const _StubManifest({required final bool hasAsset}) extends RuntimeManifest {
   static const RuntimeAsset _asset = DirectBinaryRuntimeAsset(
     assetName: "opencode-test",
     sha256: "abc123",
