@@ -167,7 +167,8 @@ client's update steps shown wherever a feature needs a newer bridge.
       stage: "Stopping 2 agents and 2 commands…" while the bridge is still connected (agents
       count down live, the commands are those the restart question counted; either is left out
       at 0, and "Restarting Sesori Desktop…" shows with neither; the title line and Settings
-      of the restarting computer count the same way, without commands when another client asked), "Installing <version> and
+      of the restarting computer count the same way, without commands when another client asked),
+      "Installing <version> and
       restarting…" while it is offline, "Reconnecting…" once it is back until the offer
       reloads. Then the title alone, "Updated to <version>", stands next to a check mark for 10 seconds before the row
       goes. A Desktop that comes back still offering the same update shows it as ready

@@ -143,6 +143,7 @@ class BridgeControlCubit._create({
   StreamSubscription<void>? _restartRequestSubscription;
   StreamSubscription<void>? _remoteRestartRequestSubscription;
   int _stoppingCommandCount = 0;
+  bool _helperOnline = false;
   final StreamController<DesktopRestartQuestion> _restartQuestions = StreamController.broadcast();
   SystemTrayAvailability _trayAvailability = SystemTrayAvailability.initializing;
   BridgeControlActivity _activity = BridgeControlActivity.idle;
@@ -167,8 +168,9 @@ class BridgeControlCubit._create({
       throw StateError("BridgeControlCubit is already initialized");
     }
     _initialized = true;
+    _helperOnline = _statusTracker.status.helperOnline;
     _processSubscription = _processService.states.listen((_) => _rebuildMenu());
-    _statusSubscription = _statusTracker.statusStream.listen((_) => _rebuildMenu());
+    _statusSubscription = _statusTracker.statusStream.listen((_) => _onStatusChange());
     _commandSubscription = _systemTray.commands.listen((command) => _onCommand(command: command));
     _windowSubscription = _windowHost.events.listen((event) => _onWindowEvent(event: event));
     _logoutSubscription = _logoutTracker.statuses.listen(_onLogoutStatus);
@@ -611,6 +613,18 @@ class BridgeControlCubit._create({
   /// one runs that should be off.
   BridgeProcessState get _presentedProcessState =>
       _otherBridgeRuns ? const BridgeProcessContention() : _processService.state;
+
+  /// The helper going offline hides the background commands from us, so the
+  /// cached count the title line and Settings row show while restarting must
+  /// not keep claiming those commands are still stopping.
+  void _onStatusChange() {
+    final bool helperOnline = _statusTracker.status.helperOnline;
+    if (_helperOnline && !helperOnline) {
+      _stoppingCommandCount = 0;
+    }
+    _helperOnline = helperOnline;
+    _rebuildMenu();
+  }
 
   void _rebuildMenu({bool syncTray = true}) {
     if (isClosed) {

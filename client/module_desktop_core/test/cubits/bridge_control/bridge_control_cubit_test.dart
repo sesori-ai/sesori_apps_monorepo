@@ -1200,6 +1200,20 @@ void main() {
         });
       }
 
+      test("the helper going offline drops the stopping command count", () async {
+        statusTracker.markHelperConnected();
+        restartImpact.impact = Future.value(_nothingLost.copyWith(commandCount: 3));
+
+        systemTray.emit(command: SystemTrayCommand.restartToUpdate);
+        await pumpEventQueue();
+        await cubit.restartToUpdate();
+        expect(cubit.state.stoppingCommandCount, 3);
+
+        statusTracker.markHelperDisconnected();
+        await pumpEventQueue();
+        expect(cubit.state.stoppingCommandCount, 0);
+      });
+
       test("nothing lost restarts without a question", () async {
         await cubit.askToRestartToUpdate();
         expect(questions, isEmpty);
