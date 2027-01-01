@@ -313,6 +313,7 @@ class const SesoriAgentMarkdown({
       builders: {
         "a": ChatLinkMarkdownBuilder(
           onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+          imageBuilder: null,
         ),
       },
     ),

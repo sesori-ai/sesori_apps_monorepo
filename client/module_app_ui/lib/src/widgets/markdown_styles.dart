@@ -180,13 +180,14 @@ Map<String, MarkdownElementBuilder> buildSessionMarkdownBuilders({
   required bool highlightEnabled,
   required String? copyTooltip,
   required MarkdownTapLinkCallback onTapLink,
+  required MarkdownImageBuilder? imageBuilder,
 }) {
   return <String, MarkdownElementBuilder>{
     "pre": CodeBlockMarkdownBuilder(
       highlightEnabled: highlightEnabled,
       copyTooltip: copyTooltip,
     ),
-    "a": ChatLinkMarkdownBuilder(onTapLink: onTapLink),
+    "a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: imageBuilder),
   };
 }
 

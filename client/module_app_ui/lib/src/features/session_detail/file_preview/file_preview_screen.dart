@@ -567,6 +567,7 @@ class const _MarkdownPreview({
                 highlightEnabled: true,
                 copyTooltip: context.loc.sessionDetailCopy,
                 onTapLink: onTapLink,
+                imageBuilder: null,
               ),
               "pre": _DiagramOrCodeBlockBuilder(copyTooltip: context.loc.sessionDetailCopy),
             },

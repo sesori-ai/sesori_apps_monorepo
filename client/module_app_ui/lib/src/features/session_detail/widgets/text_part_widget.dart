@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart"
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../widgets/chat_link.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../file_preview/file_preview_screen.dart";
 import "../file_preview/file_reference_code_syntax.dart";
@@ -28,6 +29,7 @@ class const TextPartWidget({
 
     final onTapLink = buildSessionDetailMarkdownLinkTapHandler(context: context);
     final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
+    final buildImage = markdownMessageImageBuilder(isStreaming: isStreaming);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: MarkdownBody(
@@ -37,11 +39,7 @@ class const TextPartWidget({
         data: text,
         selectable: false,
         onTapLink: onTapLink,
-        imageBuilder: (uri, title, alt) => MarkdownMessageImage(
-          uri: uri,
-          semanticLabel: alt,
-          isStreaming: isStreaming,
-        ),
+        imageBuilder: buildImage,
         styleSheet: styleSheet,
         bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
         blockSyntaxes: sessionMarkdownBlockSyntaxes,
@@ -50,6 +48,7 @@ class const TextPartWidget({
           highlightEnabled: !isStreaming,
           copyTooltip: context.loc.sessionDetailCopy,
           onTapLink: onTapLink,
+          imageBuilder: buildImage,
         ),
       ),
     );
@@ -57,6 +56,10 @@ class const TextPartWidget({
 }
 
 const _maxDecodedImageDimension = 2048;
+
+/// Draws the pictures in a session's Markdown.
+MarkdownImageBuilder markdownMessageImageBuilder({required bool isStreaming}) =>
+    (uri, _, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: isStreaming);
 
 class const MarkdownMessageImage({
   super.key,
@@ -250,7 +253,7 @@ class const _UnavailableImage({
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: LinkedPictureScope.maybeOf(context) ?? onTap,
         child: const _ImageSquare(child: _ImageUnavailableIcon()),
       ),
     ),
@@ -309,15 +312,18 @@ class _LoadedMarkdownImageState() extends State<_LoadedMarkdownImage> {
 
   @override
   Widget build(BuildContext context) {
+    final openLink = _isDecoded ? null : LinkedPictureScope.maybeOf(context);
+    final canTap = _isDecoded || openLink != null;
     return Semantics(
       button: _isDecoded,
-      label: context.loc.sessionDetailImageOpen,
+      link: openLink != null,
+      label: (openLink == null ? null : widget.semanticLabel) ?? context.loc.sessionDetailImageOpen,
       child: MouseRegion(
-        cursor: _isDecoded ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        cursor: canTap ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: !_isDecoded
-              ? null
+              ? openLink
               : () => unawaited(
                   showImageAttachmentViewer(
                     context: context,

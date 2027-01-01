@@ -51,13 +51,14 @@ class const TranscriptSheetMarkdown({
       prego: prego,
       paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
     );
+    final buildImage = markdownMessageImageBuilder(isStreaming: false);
     return MarkdownBody(
       data: markdown,
       selectable: false,
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
-      imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt, isStreaming: false),
+      imageBuilder: buildImage,
       onTapLink: onTapLink,
-      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink)},
+      builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: buildImage)},
       styleSheet: styleSheet,
       bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
     );

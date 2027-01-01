@@ -1,10 +1,13 @@
 import "dart:async";
 import "dart:ui" show SemanticsAction;
 
+import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/widgets/chat_link.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -16,6 +19,7 @@ class _ReplyCapture() {
   Stream<bool> pendingStream = const Stream.empty();
   bool isPending = true;
   List<QuestionDraft>? kept;
+  final List<Uri> openedLinks = [];
 
   void onReply({required String requestId, required List<ReplyAnswer> answers}) {
     this.requestId = requestId;
@@ -51,7 +55,10 @@ GoRouter _createRouter({
                     onReject: (requestId) => capture.onReject(requestId: requestId),
                     isPendingStream: capture.pendingStream,
                     isPending: () => capture.isPending,
-                    openExternalLink: ({required url, required mode}) async => true,
+                    openExternalLink: ({required url, required mode}) async {
+                      capture.openedLinks.add(url);
+                      return true;
+                    },
                     initialDrafts: capture.kept,
                     onClosed: (drafts) => capture.kept = drafts,
                   );
@@ -297,6 +304,81 @@ void main() {
       const ReplyAnswer(values: ["iOS"]),
     ]);
   });
+
+  for (final (:label, :question, :target) in [
+    (label: "a link", question: "Follow [the guide](https://example.com/guide)?", target: find.byType(ChatLink)),
+    (
+      label: "a picture that is a link",
+      question: "Follow [![Guide](https://example.com/guide.png)](https://example.com/guide)",
+      target: find.byType(MarkdownMessageImage),
+    ),
+  ]) {
+    testWidgets("a right-click on $label in the question offers Copy link", (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == "Clipboard.setData") copied = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final router = _createRouter(
+        question: _questionAsked(
+          questions: [
+            QuestionInfo(
+              question: question,
+              header: "Guide",
+              multiple: false,
+              custom: false,
+              options: const [QuestionOption(label: "Yes", description: "Follow it")],
+            ),
+          ],
+        ),
+        capture: _ReplyCapture(),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_buildApp(router: router));
+      await _openQuestionModal(tester);
+
+      await tester.tap(target, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Copy link"));
+      await tester.pump();
+
+      expect(copied, "https://example.com/guide");
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+  }
+
+  // Pictures never load in tests, so the first stands for any that fails.
+  for (final address in ["https://example.com/badge.svg", "https:///badge.png", "odd:badge"]) {
+    testWidgets("a tap on a linked picture that can't be drawn from $address opens its link", (tester) async {
+      final capture = _ReplyCapture();
+      final router = _createRouter(
+        question: _questionAsked(
+          questions: [
+            QuestionInfo(
+              question: "Follow [![Guide]($address)](https://example.com/guide)",
+              header: "Guide",
+              multiple: false,
+              custom: false,
+              options: const [QuestionOption(label: "Yes", description: "Follow it")],
+            ),
+          ],
+        ),
+        capture: capture,
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_buildApp(router: router));
+      await _openQuestionModal(tester);
+
+      await tester.tap(find.byType(MarkdownMessageImage));
+      await tester.pumpAndSettle();
+      expect(capture.openedLinks, [Uri.parse("https://example.com/guide")]);
+
+      await tester.tap(find.byType(MarkdownMessageImage), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy link"), findsOneWidget);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+  }
 
   testWidgets("multi-select questions keep custom text when an option is selected afterward", (tester) async {
     final capture = _ReplyCapture();
