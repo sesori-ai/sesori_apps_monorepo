@@ -157,6 +157,11 @@ dependencies {
     // https://developer.android.com/guide/playcore/in-app-review/kotlin-java
     implementation("com.google.android.play:review:2.0.2")
 
+    // On-device dictation on ML Kit's advanced model, used only by AdvancedSpeechModel
+    // https://developers.google.com/ml-kit/genai/speech-recognition/android
+    implementation("com.google.mlkit:genai-speech-recognition:1.0.0-beta1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
     testImplementation("junit:junit:4.13.2")
 }
 

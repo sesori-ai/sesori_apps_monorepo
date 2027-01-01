@@ -19,6 +19,17 @@ import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/** One dictation on either engine. Everything but [id] does nothing once it has ended. */
+internal interface SpeechSession {
+    val id: Int
+
+    fun append(bytes: ByteArray)
+
+    fun finish()
+
+    fun cancel()
+}
+
 /**
  * The on-device speech channel. Android below 13 can't feed its recognizer audio
  * we capture ourselves, so it answers that it can't run and stays on the server.
@@ -37,7 +48,8 @@ internal class OnDeviceSpeechService(
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var session: Session? = null
+    private var session: SpeechSession? = null
+    private var advancedModel: AdvancedSpeechModel? = null
     private var modelRequested = false
 
     init {
@@ -54,7 +66,13 @@ internal class OnDeviceSpeechService(
         channel.setMethodCallHandler(null)
         session?.cancel()
         session = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) advancedModel?.dispose()
     }
+
+    /** Made on first use, so a phone with the remote switch off never touches the model's library. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun advancedModel(): AdvancedSpeechModel =
+        advancedModel ?: AdvancedSpeechModel(context).also { advancedModel = it }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -62,6 +80,32 @@ internal class OnDeviceSpeechService(
         val current = session?.takeIf { it.id == sessionId }
         when (call.method) {
             "prepare" -> prepare(result)
+            "prepareAdvancedModel" -> {
+                advancedModel().prepare()
+                result.success(null)
+            }
+            "startAdvancedModel" -> {
+                val sampleRate = call.argument<Int>("sampleRate")
+                if (sessionId == null || sampleRate == null) {
+                    result.error("bad_arguments", null, null)
+                    return
+                }
+                session?.cancel()
+                session = null
+                val started = try {
+                    advancedModel().Session(
+                        id = sessionId,
+                        sampleRate = sampleRate,
+                        emit = { event -> channel.invokeMethod("event", event + ("sessionId" to sessionId)) },
+                        onEnded = { if (session?.id == sessionId) session = null },
+                    )
+                } catch (error: Exception) {
+                    result.error("start_failed", error.javaClass.simpleName, null)
+                    return
+                }
+                session = started
+                started.start(result)
+            }
             "start" -> {
                 val sampleRate = call.argument<Int>("sampleRate")
                 val preferredWords = call.argument<List<String>>("preferredWords")
@@ -121,10 +165,10 @@ internal class OnDeviceSpeechService(
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private inner class Session(
-        val id: Int,
+        override val id: Int,
         private val sampleRate: Int,
         private val preferredWords: List<String>,
-    ) : RecognitionListener {
+    ) : RecognitionListener, SpeechSession {
         private val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         private val writer: ExecutorService = Executors.newSingleThreadExecutor()
         private val pipe = ParcelFileDescriptor.createPipe()
@@ -179,7 +223,7 @@ internal class OnDeviceSpeechService(
             if (session === this) session = null
         }
 
-        fun append(bytes: ByteArray) {
+        override fun append(bytes: ByteArray) {
             if (ended) return
             writer.execute {
                 try {
@@ -190,7 +234,7 @@ internal class OnDeviceSpeechService(
             }
         }
 
-        fun finish() {
+        override fun finish() {
             if (ended) return
             writer.execute {
                 try {
@@ -201,7 +245,7 @@ internal class OnDeviceSpeechService(
             }
         }
 
-        fun cancel() {
+        override fun cancel() {
             if (ended) return
             answerStart()
             ended = true
