@@ -442,7 +442,7 @@ void main() {
           isA<BridgeRuntimeServerException>().having(
             (error) => error.message,
             "message",
-            contains("declined"),
+            contains("was not replaced"),
           ),
         ),
       );

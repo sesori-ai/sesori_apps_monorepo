@@ -113,6 +113,7 @@ void main() {
       bridgeInstanceRepository.snapshots = <List<ProcessIdentity>>[
         <ProcessIdentity>[existing],
         <ProcessIdentity>[reusedPid],
+        <ProcessIdentity>[reusedPid],
       ];
       terminalPromptRepository.decision = TerminalPromptDecision.replace;
 
@@ -138,7 +139,40 @@ void main() {
 
       expect(result.terminatedBridges.map((bridge) => bridge.pid), equals(<int>[204, 205]));
       expect(processRepository.signalRequests, equals(<String>['graceful:204', 'graceful:205', 'force:205']));
-      expect(clock.delays, equals(<Duration>[const Duration(seconds: 5)]));
+      expect(clock.delays, equals(<Duration>[const Duration(seconds: 5), const Duration(seconds: 1)]));
+    });
+
+    test('a bridge that survives the replacement is reported instead of started over', () async {
+      final ended = _candidate(pid: 207);
+      final survivor = _candidate(pid: 208);
+      bridgeInstanceRepository.snapshots = <List<ProcessIdentity>>[
+        <ProcessIdentity>[ended, survivor],
+        <ProcessIdentity>[survivor],
+        <ProcessIdentity>[survivor],
+        <ProcessIdentity>[survivor],
+      ];
+      terminalPromptRepository.decision = TerminalPromptDecision.replace;
+
+      final result = await service.enforceSingleLiveBridge(currentPid: 100);
+
+      expect(result.status, equals(BridgeInstanceResolutionStatus.declined));
+      expect(result.terminatedBridges.map((bridge) => bridge.pid), equals(<int>[207]));
+      expect(processRepository.signalRequests, equals(<String>['graceful:207', 'graceful:208', 'force:208']));
+    });
+
+    test('a bridge that ends just after the forced stop does not block the start', () async {
+      final slow = _candidate(pid: 209);
+      bridgeInstanceRepository.snapshots = <List<ProcessIdentity>>[
+        <ProcessIdentity>[slow],
+        <ProcessIdentity>[slow],
+        <ProcessIdentity>[slow],
+        <ProcessIdentity>[],
+      ];
+      terminalPromptRepository.decision = TerminalPromptDecision.replace;
+
+      final result = await service.enforceSingleLiveBridge(currentPid: 100);
+
+      expect(result.status, equals(BridgeInstanceResolutionStatus.allowed));
     });
 
     test('service does not reference OpenCodeServerService', () async {
