@@ -21,6 +21,26 @@ class CodexToolLifecycleTracker({
   final Map<String, _ThreadToolLifecycle> _threads = {};
   final Map<String, Map<String, _TrackedTool>> _retainedCommandsByThread = {};
 
+  /// App-server item ids, per thread, whose approval the user rejected through
+  /// our own card. The declined command or file-change item that follows is
+  /// relabelled as the user's choice instead of a bare failure. Consumed once,
+  /// when that item terminates.
+  final Map<String, Set<String>> _userRefusedItemsByThread = {};
+
+  /// Records that the user refused the command or file-change item [itemId] of
+  /// [threadId] by rejecting its approval. The reject is our own certain
+  /// signal, so no model or Codex text is matched.
+  void markUserRefused({required String threadId, required String itemId}) {
+    (_userRefusedItemsByThread[threadId] ??= {}).add(itemId);
+  }
+
+  bool _consumeUserRefused({required String threadId, required String itemId}) {
+    final refused = _userRefusedItemsByThread[threadId];
+    if (refused == null || !refused.remove(itemId)) return false;
+    if (refused.isEmpty) _userRefusedItemsByThread.remove(threadId);
+    return true;
+  }
+
   /// Applies one typed rollout record and returns complete canonical upserts.
   List<CodexProjectedTool> observeRolloutLine({
     required String threadId,
@@ -144,6 +164,9 @@ class CodexToolLifecycleTracker({
       previous: tool.status,
       current: _rolloutToolMapper.appServerItemStatus(event: event),
     );
+    if (tool.status == PluginToolStatus.error && _consumeUserRefused(threadId: event.threadId, itemId: event.itemId)) {
+      tool.userRefused = true;
+    }
     return tool.snapshot();
   }
 
@@ -264,6 +287,7 @@ class CodexToolLifecycleTracker({
   void clearThread({required String threadId}) {
     _threads.remove(threadId);
     _retainedCommandsByThread.remove(threadId);
+    _userRefusedItemsByThread.remove(threadId);
   }
 
   /// Settles terminal tools and discards state unless a started item can finish.
@@ -315,12 +339,21 @@ class CodexToolLifecycleTracker({
         }
       }
     }
+    // A refusal whose declined item never arrived can only still be consumed by
+    // a retained command that can still complete; drop every other one so the
+    // set does not grow over a long-lived session.
+    if (_userRefusedItemsByThread[threadId] case final refused?) {
+      final retainedItemIds = _retainedCommandsByThread[threadId]?.keys.toSet() ?? const <String>{};
+      refused.retainWhere(retainedItemIds.contains);
+      if (refused.isEmpty) _userRefusedItemsByThread.remove(threadId);
+    }
     return updates;
   }
 
   void clear() {
     _threads.clear();
     _retainedCommandsByThread.clear();
+    _userRefusedItemsByThread.clear();
   }
 
   List<CodexProjectedTool> _observeRolloutPayload({
@@ -829,6 +862,11 @@ class _TrackedTool({
   bool hasRolloutResult = false;
   bool hasCommandOutcome = false;
   bool runsSingleCommandOnce = false;
+
+  /// Set once the user refused this step through its approval card. It wins
+  /// over any raw output for as long as the step is a failure, so a later
+  /// rollout result cannot merge Codex's own denial back onto the card.
+  bool userRefused = false;
   final List<PluginMessageAttachment> attachments = [];
   final Set<String> outstandingCellIds = {};
 
@@ -839,7 +877,9 @@ class _TrackedTool({
     title: title,
     shellCommand: shellCommand,
     status: status,
-    output: rolloutOutput ?? appServerOutput,
+    output: userRefused && status == PluginToolStatus.error
+        ? PluginPermissionEnd.refusedInSesori.notRunText
+        : rolloutOutput ?? appServerOutput,
     time: time,
     attachments: attachments,
     sesoriTool: sesoriTool,
