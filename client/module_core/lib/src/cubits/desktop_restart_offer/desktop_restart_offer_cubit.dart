@@ -10,6 +10,7 @@ import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
+import "../../foundation/platform/bridge_version.dart";
 import "../../logging/logging.dart";
 import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
@@ -65,6 +66,11 @@ class DesktopRestartOfferCubit({
   /// Whether the connected bridge is a remote Desktop-supervised one, whose
   /// offer events count.
   bool _offersRestart = false;
+
+  /// Whether that bridge reports loss-aware holds (>= 2.0.3). A legacy bridge
+  /// only waits a fixed 15 quiet minutes and never sends `waitingFor`, so the
+  /// row keeps the controls and wording that work against it.
+  bool _bridgeLossAware = false;
   bool _wasConnected = false;
   bool _busy = false;
 
@@ -234,6 +240,12 @@ class DesktopRestartOfferCubit({
           return;
         }
         if (targetChanged) _reset();
+        // An unparseable version is taken as legacy: the legacy controls work
+        // against any bridge, so it is the safe default when we can't tell.
+        _bridgeLossAware = switch (BridgeVersion.tryParse(health.version)) {
+          final version? => version >= BridgeVersion.lossAwareRestart,
+          null => false,
+        };
         // A reconnect loads again: the offer may have moved meanwhile, and a
         // restart now waits for it to learn whether the update arrived.
         if (!_offersRestart || !wasConnected) {
@@ -338,6 +350,7 @@ class DesktopRestartOfferCubit({
     _loads++;
     _offer = const DesktopUpdateOffer.none();
     _offersRestart = false;
+    _bridgeLossAware = false;
     _busy = false;
     _restart = null;
     _notRestarted = null;
@@ -372,6 +385,7 @@ class DesktopRestartOfferCubit({
           waitingFor: waitingFor,
           runningSessionCount: _runningSessionCount,
           busy: _busy,
+          lossAware: _bridgeLossAware,
         ),
       },
     });

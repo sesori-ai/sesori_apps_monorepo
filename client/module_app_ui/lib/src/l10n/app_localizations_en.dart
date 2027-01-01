@@ -822,6 +822,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartScheduled => 'Restarts when idle';
 
   @override
+  String get settingsDesktopRestartScheduledLegacy => 'Restarts after 15 quiet minutes';
+
+  @override
+  String get settingsDesktopRestartCancel => 'Cancel';
+
+  @override
   String settingsDesktopRestartWaiting(String what) {
     return 'Waiting for $what';
   }

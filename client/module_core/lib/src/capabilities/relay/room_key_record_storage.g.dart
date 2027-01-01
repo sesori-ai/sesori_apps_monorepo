@@ -12,11 +12,12 @@ _RoomKeyRecord _$RoomKeyRecordFromJson(Map json) => _RoomKeyRecord(
   roomKey: json['roomKey'] as String,
 );
 
-Map<String, dynamic> _$RoomKeyRecordToJson(_RoomKeyRecord instance) => <String, dynamic>{
-  'bridgeId': instance.bridgeId,
-  'identityKey': instance.identityKey,
-  'roomKey': instance.roomKey,
-};
+Map<String, dynamic> _$RoomKeyRecordToJson(_RoomKeyRecord instance) =>
+    <String, dynamic>{
+      'bridgeId': instance.bridgeId,
+      'identityKey': instance.identityKey,
+      'roomKey': instance.roomKey,
+    };
 
 _RoomKeyRecordList _$RoomKeyRecordListFromJson(Map json) => _RoomKeyRecordList(
   records: (json['records'] as List<dynamic>)
@@ -24,6 +25,7 @@ _RoomKeyRecordList _$RoomKeyRecordListFromJson(Map json) => _RoomKeyRecordList(
       .toList(),
 );
 
-Map<String, dynamic> _$RoomKeyRecordListToJson(_RoomKeyRecordList instance) => <String, dynamic>{
-  'records': instance.records.map((e) => e.toJson()).toList(),
-};
+Map<String, dynamic> _$RoomKeyRecordListToJson(_RoomKeyRecordList instance) =>
+    <String, dynamic>{
+      'records': instance.records.map((e) => e.toJson()).toList(),
+    };

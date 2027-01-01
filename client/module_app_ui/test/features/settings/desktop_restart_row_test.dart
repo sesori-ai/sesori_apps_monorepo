@@ -47,12 +47,13 @@ DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
 
 const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0);
 
-DesktopRestartOfferState _scheduled({required bool busy, required RestartWait? waitingFor}) =>
+DesktopRestartOfferState _scheduled({required bool busy, required RestartWait? waitingFor, bool lossAware = true}) =>
     DesktopRestartOfferState.scheduled(
       update: _update,
       waitingFor: waitingFor,
       runningSessionCount: 0,
       busy: busy,
+      lossAware: lossAware,
     );
 
 final _waitsForCommand = RestartWait(
@@ -379,6 +380,30 @@ void main() {
       await emit(tester, _scheduled(busy: false, waitingFor: waitingFor));
       expect(find.text(line), findsOneWidget);
     }
+  });
+
+  testWidgets("a loss-aware bridge shows the new Restart now control", (tester) async {
+    stubState(_scheduled(busy: false, waitingFor: null, lossAware: true));
+    await pumpRow(tester, offline: false);
+
+    expect(find.text("Restarts when idle"), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_waiting_now")), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_cancel")), findsNothing);
+  });
+
+  testWidgets("a legacy bridge keeps its fixed-wait wording and its Cancel control", (tester) async {
+    stubState(_scheduled(busy: false, waitingFor: null, lossAware: false));
+    when(cubit.cancelScheduled).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);
+    await pumpRow(tester, offline: false);
+
+    expect(find.text("Restarts after 15 quiet minutes"), findsOneWidget);
+    expect(find.text("Restarts when idle"), findsNothing);
+    expect(find.byKey(const Key("desktop_restart_cancel")), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_waiting_now")), findsNothing);
+
+    await tester.tap(find.byKey(const Key("desktop_restart_cancel")));
+    await tester.pumpAndSettle();
+    verify(cubit.cancelScheduled).called(1);
   });
 
   testWidgets("a waiting restart shows what stops before it restarts now, and can be canceled", (tester) async {

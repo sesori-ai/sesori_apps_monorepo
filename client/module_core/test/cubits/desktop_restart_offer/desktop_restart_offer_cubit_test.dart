@@ -47,11 +47,15 @@ const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor
 ServerConnectionConfig _config({required String bridgeId}) =>
     ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId);
 
-ConnectionStatus _connected({String bridgeId = "bridge", BridgeKind kind = BridgeKind.desktop}) =>
-    ConnectionStatus.connected(
-      config: _config(bridgeId: bridgeId),
-      health: HealthResponse(healthy: true, version: "1.11.0", filesystemAccessDegraded: false, bridgeKind: kind),
-    );
+ConnectionStatus _connected({
+  String bridgeId = "bridge",
+  BridgeKind kind = BridgeKind.desktop,
+  // A loss-aware bridge by default; a pre-2.0.3 version exercises the legacy row.
+  String version = "2.0.3",
+}) => ConnectionStatus.connected(
+  config: _config(bridgeId: bridgeId),
+  health: HealthResponse(healthy: true, version: version, filesystemAccessDegraded: false, bridgeKind: kind),
+);
 
 SessionActivityInfo _activity({required bool running}) =>
     SessionActivityInfo(isRunning: running, lastUserActivityAt: null, updatedAt: null, sending: null);
@@ -134,6 +138,7 @@ void main() {
     waitingFor: _wait,
     runningSessionCount: 0,
     busy: false,
+    lossAware: true,
   );
 
   group("who gets the offer", () {
@@ -871,6 +876,22 @@ void main() {
       expect(cubit.state, const DesktopRestartOfferState.hidden());
     });
 
+    test("a loss-aware bridge (>= 2.0.3) schedules with the new controls", () async {
+      when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+      statuses.add(_connected(version: "2.0.3"));
+      final cubit = create();
+      await pumpEventQueue();
+      expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isTrue));
+    });
+
+    test("a legacy bridge (< 2.0.3) schedules with the legacy controls", () async {
+      when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+      statuses.add(_connected(version: "2.0.2"));
+      final cubit = create();
+      await pumpEventQueue();
+      expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isFalse));
+    });
+
     test("cancelling a scheduled restart returns to ready without reporting", () async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
       when(() => repository.cancelPendingRestart(computer: any(named: "computer")))
@@ -886,6 +907,7 @@ void main() {
           waitingFor: _wait,
           runningSessionCount: 0,
           busy: true,
+          lossAware: true,
         ),
       );
 

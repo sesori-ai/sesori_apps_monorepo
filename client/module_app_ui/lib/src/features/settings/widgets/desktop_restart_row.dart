@@ -44,20 +44,32 @@ class const DesktopRestartRow({
         busy,
         busy ? null : () => unawaited(_askToRestart(context: context)),
       ),
-      DesktopRestartOfferScheduled(:final waitingFor, :final busy) => (
-        waitingFor == null
-            ? loc.settingsDesktopRestartScheduled
-            : loc.settingsDesktopRestartWaiting(RestartImpactLines.waitLabel(loc: loc, wait: waitingFor)),
-        // At large text the button would leave the line no room; the row
-        // itself opens the same sheet.
-        MediaQuery.textScalerOf(context).scale(1) > _maxButtonTextScale
-            ? const Icon(TablerRegular.chevron_right, key: ValueKey("chevron"))
+      DesktopRestartOfferScheduled(:final waitingFor, :final busy, :final lossAware) => (
+        lossAware
+            ? (waitingFor == null
+                  ? loc.settingsDesktopRestartScheduled
+                  : loc.settingsDesktopRestartWaiting(RestartImpactLines.waitLabel(loc: loc, wait: waitingFor)))
+            // A legacy bridge waits a fixed 15 quiet minutes and can't report a hold.
+            : loc.settingsDesktopRestartScheduledLegacy,
+        // At large text the button would leave the line no room; the row itself
+        // opens the same sheet.
+        lossAware
+            ? (MediaQuery.textScalerOf(context).scale(1) > _maxButtonTextScale
+                  ? const Icon(TablerRegular.chevron_right, key: ValueKey("chevron"))
+                  : PregoButtonsSolid(
+                      key: const Key("desktop_restart_waiting_now"),
+                      label: loc.settingsDesktopRestartNow,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.sm,
+                      onPressed: busy || offline ? null : () => unawaited(_askToRestart(context: context)),
+                    ))
+            // A legacy bridge can't report a hold, so keep its working Cancel.
             : PregoButtonsSolid(
-                key: const Key("desktop_restart_waiting_now"),
-                label: loc.settingsDesktopRestartNow,
+                key: const Key("desktop_restart_cancel"),
+                label: loc.settingsDesktopRestartCancel,
                 hierarchy: PregoButtonsSolidHierarchy.secondary,
                 size: PregoButtonsSolidSize.sm,
-                onPressed: busy || offline ? null : () => unawaited(_askToRestart(context: context)),
+                onPressed: busy || offline ? null : () => unawaited(_cancelScheduled(context: context)),
               ),
         busy,
         busy ? null : () => unawaited(_askToRestart(context: context)),
@@ -256,6 +268,14 @@ Future<void> _askToRestart({required BuildContext context}) async {
     },
   );
 }
+
+/// Cancels the scheduled restart from the row; only a legacy bridge's row
+/// offers this directly, since its fixed-wait restart can't report a hold.
+Future<void> _cancelScheduled({required BuildContext context}) => _run(
+  context: context,
+  choice: _RestartChoice.cancelScheduled,
+  request: context.read<DesktopRestartOfferCubit>().cancelScheduled,
+);
 
 /// Sends [request] and answers with a toast when it didn't go through.
 Future<void> _run({
