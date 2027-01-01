@@ -3768,6 +3768,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         abortResponse.complete(ApiResponse.success(true));
         await aborting;
+        await pumpEventQueue();
 
         expect(cubit.composerDraft, ComposerDraft.typed(text: "one\n\ntwo\n\nhalf typed"));
         final state = cubit.state as SessionDetailLoaded;
