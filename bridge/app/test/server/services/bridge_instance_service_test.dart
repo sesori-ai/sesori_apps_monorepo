@@ -8,7 +8,8 @@ import 'package:sesori_bridge/src/server/repositories/terminal_prompt_repository
 import 'package:sesori_bridge/src/server/services/bridge_instance_service.dart';
 import 'package:sesori_bridge/src/services/control_prompt_service.dart';
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart';
-import 'package:sesori_shared/sesori_shared.dart' show ControlMessage, ControlPromptRequest, jsonDecodeMap;
+import 'package:sesori_shared/sesori_shared.dart'
+    show ControlMessage, ControlPromptRequest, OtherBridgesExitCode, jsonDecodeMap;
 import 'package:test/test.dart';
 
 import '../../helpers/fake_control_channel_client.dart';
@@ -34,6 +35,65 @@ void main() {
         clock: clock,
       );
     });
+
+    final other = _candidate(pid: 200);
+    final startedAgain = _candidate(pid: 300);
+    for (final (name, snapshots, end, result, signals)
+        in <(String, List<List<ProcessIdentity>>, bool, OtherBridgesExitCode, List<String>)>[
+          ('finds none', [[]], false, OtherBridgesExitCode.none, []),
+          ('has none to end', [[]], true, OtherBridgesExitCode.none, []),
+          (
+            'only looks',
+            [
+              [other],
+            ],
+            false,
+            OtherBridgesExitCode.running,
+            [],
+          ),
+          (
+            'ends one',
+            [
+              [other],
+              [],
+              [],
+            ],
+            true,
+            OtherBridgesExitCode.none,
+            ['graceful:200'],
+          ),
+          (
+            'cannot end one',
+            [
+              [other],
+              [other],
+              [other],
+              [other],
+            ],
+            true,
+            OtherBridgesExitCode.survived,
+            ['graceful:200', 'force:200'],
+          ),
+          (
+            'finds one started meanwhile',
+            [
+              [other],
+              [],
+              [startedAgain],
+            ],
+            true,
+            OtherBridgesExitCode.running,
+            ['graceful:200'],
+          ),
+        ]) {
+      test('checkOtherBridges $name', () async {
+        bridgeInstanceRepository.snapshots = [...snapshots];
+        expect(await service.checkOtherBridges(currentPid: 100, end: end), result);
+        expect(processRepository.signalRequests, signals);
+        expect(bridgeInstanceRepository.currentPids, everyElement(100));
+        expect(terminalPromptRepository.askCount, 0);
+      });
+    }
 
     test('allows startup without prompt when no live bridge exists', () async {
       bridgeInstanceRepository.snapshots = <List<ProcessIdentity>>[<ProcessIdentity>[]];

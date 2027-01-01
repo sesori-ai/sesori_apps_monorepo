@@ -247,6 +247,7 @@ BridgeControlState _state({
   launchAtLoginEnabled: false,
   controlStatus: status,
   updateState: const DesktopUpdateManagedBySystem(),
+  otherBridgeSurvived: false,
 );
 
 class _BridgeCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;

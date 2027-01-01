@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/open_on_computer.dart";
+import "../../core/widgets/other_bridge_message.dart";
 
 /// How long the status's own changes take: the body crossfade and the
 /// slow-start line fading in.
@@ -278,7 +279,7 @@ class const DesktopBridgeRecoveryView({
     // shell's recovery card does; the shell leaves this page to say it.
     final (:reason, :actionLabel, :isFailure, :takeOver) = switch (controlState.processState) {
       _ when controlState.canTakeOver => (
-        reason: loc.desktopBridgeTakenOver,
+        reason: otherBridgeMessage(loc: loc, state: controlState),
         actionLabel: loc.desktopBridgeTakeOver,
         isFailure: false,
         takeOver: true,

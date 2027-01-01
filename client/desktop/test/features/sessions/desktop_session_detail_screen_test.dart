@@ -89,6 +89,7 @@ BridgeControlState _bridgeState({required BridgeProcessState process}) => Bridge
     activeSessionCount: 0,
   ),
   updateState: const DesktopUpdateManagedBySystem(),
+  otherBridgeSurvived: false,
 );
 
 final _runningBridge = _bridgeState(process: const BridgeProcessRunning(pid: 42));

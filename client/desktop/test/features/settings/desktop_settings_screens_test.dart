@@ -155,6 +155,7 @@ const _bridgeState = BridgeControlState(
   launchAtLoginEnabled: false,
   controlStatus: BridgeControlStatus.offline,
   updateState: DesktopUpdateManagedBySystem(),
+  otherBridgeSurvived: false,
 );
 
 void main() {
@@ -553,6 +554,7 @@ void main() {
         launchAtLoginEnabled: false,
         controlStatus: BridgeControlStatus.offline,
         updateState: DesktopUpdateReady(version: "1.10.0", internalBuildNumber: null),
+        otherBridgeSurvived: false,
       ),
     );
     when(bridgeControl.restartToUpdate).thenAnswer((_) async {});
@@ -598,6 +600,7 @@ void main() {
             activeSessionCount: agents,
           ),
           updateState: const DesktopUpdateReady(version: "2.0.1", internalBuildNumber: null),
+          otherBridgeSurvived: false,
         ),
       );
       await tester.pumpWidget(updateSection());
@@ -1358,6 +1361,7 @@ void main() {
         launchAtLoginEnabled: false,
         controlStatus: BridgeControlStatus.offline,
         updateState: DesktopUpdateManagedBySystem(),
+        otherBridgeSurvived: false,
       ),
     );
     when(bridgeControl.stopBridge).thenAnswer((_) async => bridgeStates.add(_bridgeState));

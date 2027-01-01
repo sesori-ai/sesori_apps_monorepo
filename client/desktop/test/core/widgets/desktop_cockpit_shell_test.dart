@@ -1126,6 +1126,7 @@ void main() {
       launchAtLoginEnabled: base.launchAtLoginEnabled,
       controlStatus: base.controlStatus,
       updateState: base.updateState,
+      otherBridgeSurvived: false,
     );
     updates.add(locked);
     await tester.pump();
@@ -1535,6 +1536,7 @@ BridgeControlState _state({
     activeSessionCount: activeSessionCount,
   ),
   updateState: updateState,
+  otherBridgeSurvived: false,
 );
 
 const _bundleRepairMessage =

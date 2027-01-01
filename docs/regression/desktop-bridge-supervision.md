@@ -187,10 +187,19 @@ and keep native close/quit behavior safe.
   the Take over card appears right away when another bridge is running. The app then checks again by itself, after
   seconds at first and later every one to two minutes, for as long as the bridge should be on: it never ends the other
   bridge, the card stays unchanged during a check, and once the other bridge is gone this one starts without a click and
-  the card leaves. Bridge Off, sign-out, Quit and Take over end the pending check. When this computer's
+  the card leaves. Bridge Off, sign-out, Quit and Take over end the pending check. Turn Bridge Off also ends
+  the other bridge, the same ones that Take over ends and like it without a question, and leaves this computer off, also
+  after an app restart. For that the bridge executable runs with a hidden command that only looks for other bridges and
+  ends them: it uses neither the data directory nor a connection, so this computer never comes online and no waiting work
+  starts. The app then shows Off only when that command says that no other bridge is left. About 20 seconds after every
+  successful Off the app looks once more, without ending anything: a bridge that a service started again shows the same
+  card. A later command, sign-out or Quit cancels that look; when it gives no clear answer, the menu stays at Off. The home and the card say that another bridge runs on this computer and that Take over stops it.
+  When Take over or Off can't end it, they and the bridge menu say that it couldn't be stopped, until the next try or
+  until this one starts. When another copy took over at the relay, they say to stop it where it was started, as it can't
+  be stopped from here. When this computer's
   bridge had refused the app, the app tries again once per newly started bridge process, for a check only after it found
-  no other bridge; a failed Bridge Off keeps the same process and retries nothing. Its card says to turn off the service that
-  starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
+  no other bridge; a failed Bridge Off keeps the same process and retries nothing. The card also says to turn off the
+  service that starts the other bridge when that one keeps coming back. The title line's computer and Settings buttons stay on every page, while exceptional
   login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
   composer; on Sesori's home a lost bridge is explained inside the chat until it has loaded. Recovery starts or retries the
   supervised helper or opens its logs and never offers mobile CLI-install instructions.

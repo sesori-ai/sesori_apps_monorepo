@@ -17,6 +17,7 @@ import "package:sesori_bridge/src/server/services/bridge_instance_service.dart";
 import "package:sesori_bridge/src/updater/models/managed_runtime_paths.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart" show AllPathsReadable;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:sesori_shared/sesori_shared.dart" show OtherBridgesExitCode;
 import "package:test/test.dart";
 
 import "../../helpers/fake_process_repository.dart";
@@ -878,6 +879,10 @@ class _FakeBridgeInstanceService() implements BridgeInstanceService {
   BridgeInstanceResolutionStatus startupLockStatus = BridgeInstanceResolutionStatus.allowed;
   final List<({BridgeStartupLock lock, ProcessMatch holder, int currentPid})> startupLockContentionCalls =
       <({BridgeStartupLock lock, ProcessMatch holder, int currentPid})>[];
+
+  @override
+  Future<OtherBridgesExitCode> checkOtherBridges({required int currentPid, required bool end}) async =>
+      throw UnimplementedError('not used here');
 
   @override
   Future<BridgeInstanceResolution> enforceSingleLiveBridge({required int currentPid}) async {

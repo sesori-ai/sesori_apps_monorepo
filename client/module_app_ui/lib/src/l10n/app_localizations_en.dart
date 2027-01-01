@@ -138,8 +138,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listSearchClear => 'Clear search';
 
   @override
-  String get desktopBridgeTakenOver =>
-      'Another copy of this computer\'s bridge is running, here or on a cloned machine. If it comes back after you take over, turn off the service that starts it.';
+  String get desktopBridgeOtherRuns =>
+      'Another bridge is running on this computer. Take over to use Sesori\'s own. This stops the other bridge. If it comes back, turn off the service that starts it.';
+
+  @override
+  String get desktopBridgeOtherStillRuns =>
+      'The other bridge couldn\'t be stopped and is still running. Try again, or quit it yourself.';
+
+  @override
+  String get desktopBridgeCopyRuns =>
+      'Another copy of this computer\'s bridge is running, here or on a cloned machine. Stop it where it was started. If it comes back, turn off the service that starts it.';
 
   @override
   String get desktopBridgeTakeOver => 'Take over';

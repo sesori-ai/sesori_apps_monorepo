@@ -106,6 +106,7 @@ class BridgeControlCubit._create({
           launchAtLoginEnabled: false,
           controlStatus: _statusTracker.status,
           updateState: _updateService.currentState,
+          otherBridgeSurvived: false,
         ),
       );
 
@@ -121,6 +122,17 @@ class BridgeControlCubit._create({
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
   bool _quitAfterActivity = false;
+
+  // Another bridge on this computer is being ended because the user turned the
+  // bridge off, or it runs although this one is off.
+  bool _otherBridgeRuns = false;
+  bool _otherBridgeSurvived = false;
+
+  /// How long after Off the app looks once more for another bridge: a service
+  /// may start it again.
+  static const Duration otherBridgeLookDelay = Duration(seconds: 20);
+  Timer? _otherBridgeLookTimer;
+  Future<void> _otherBridgeLook = Future<void>.value();
   bool _launchAtLoginEnabled = false;
   bool _initialized = false;
 
@@ -243,6 +255,10 @@ class BridgeControlCubit._create({
 
   void _onLogoutStatus(DesktopLogoutStatus status) {
     _logoutStatus = status;
+    if (status.locksBridgeControls) {
+      _otherBridgeRuns = false;
+      _otherBridgeLookTimer?.cancel();
+    }
     _rebuildMenu();
     if (!status.locksBridgeControls && _activity == BridgeControlActivity.idle && _quitAfterActivity) {
       _quitAfterActivity = false;
@@ -290,7 +306,7 @@ class BridgeControlCubit._create({
 
   Future<void> toggleBridge() {
     final BridgeProcessDesiredState target = _toggleTarget(
-      processState: _processService.state,
+      processState: _presentedProcessState,
       desiredState: _processService.desiredState,
     );
     return _setBridgeDesiredState(target: target);
@@ -301,6 +317,7 @@ class BridgeControlCubit._create({
   Future<void> startBridge() => _setBridgeDesiredState(target: BridgeProcessDesiredState.on);
 
   /// An explicit Stop must not become Start if the helper exits before dispatch.
+  /// Another bridge that runs on this computer instead is ended too.
   Future<void> stopBridge() => _setBridgeDesiredState(target: BridgeProcessDesiredState.off);
 
   /// Recovers both desktop connection owners through their Layer-3 services.
@@ -318,17 +335,31 @@ class BridgeControlCubit._create({
     if (_controlsLocked) {
       return;
     }
+    _otherBridgeRuns = target == BridgeProcessDesiredState.off && _presentedProcessState is BridgeProcessContention;
+    _otherBridgeSurvived = false;
+    _otherBridgeLookTimer?.cancel();
+    bool survived = true;
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
+      await _otherBridgeLook;
       await _instanceService.writeBridgeDesiredState(state: target);
       await switch (target) {
         BridgeProcessDesiredState.on => _processService.start(),
         BridgeProcessDesiredState.off => _processService.stop(),
       };
+      if (_otherBridgeRuns) {
+        final OtherBridgesExitCode? result = await _processService.checkOtherBridges(end: true);
+        _otherBridgeRuns = result != OtherBridgesExitCode.none;
+        survived = result != OtherBridgesExitCode.running;
+      }
+      if (target == BridgeProcessDesiredState.off && !_otherBridgeRuns && !_logoutTracker.status.locksBridgeControls) {
+        _otherBridgeLookTimer = Timer(otherBridgeLookDelay, () => _otherBridgeLook = _lookForOtherBridge());
+      }
     } on Object catch (error, stackTrace) {
       logw("Desktop bridge lifecycle command failed", error, stackTrace);
     } finally {
+      _otherBridgeSurvived = _otherBridgeRuns && survived;
       if (!isClosed) {
         _activity = BridgeControlActivity.idle;
         _rebuildMenu();
@@ -337,6 +368,22 @@ class BridgeControlCubit._create({
           _quitWhenIdle();
         }
       }
+    }
+  }
+
+  /// Ends nothing. A command given meanwhile waits for it, as a starting bridge
+  /// would take it for another one, and makes its answer obsolete.
+  Future<void> _lookForOtherBridge() async {
+    try {
+      final OtherBridgesExitCode? result = await _processService.checkOtherBridges(end: false);
+      if (result == OtherBridgesExitCode.running &&
+          !_controlsLocked &&
+          _processService.desiredState == BridgeProcessDesiredState.off) {
+        _otherBridgeRuns = true;
+        _rebuildMenu();
+      }
+    } on Object catch (error, stackTrace) {
+      logw("Failed to look for another bridge after turning this one off", error, stackTrace);
     }
   }
 
@@ -360,10 +407,15 @@ class BridgeControlCubit._create({
     if (_controlsLocked || !_canTakeOver) {
       return;
     }
+    _otherBridgeRuns = false;
+    _otherBridgeSurvived = false;
+    _otherBridgeLookTimer?.cancel();
     _activity = BridgeControlActivity.toggling;
     _rebuildMenu();
     try {
+      await _otherBridgeLook;
       await _takeoverOrchestrator.takeOver();
+      _otherBridgeSurvived = _processService.state is BridgeProcessContention;
       // The app may have stopped at the replaced bridge's refusal, which it
       // never retries on its own.
       unawaited(_relayConnectionService.recoverForAuthenticatedDestination());
@@ -440,6 +492,7 @@ class BridgeControlCubit._create({
     };
     _rebuildMenu();
     _instanceService.cancelPendingBridgeRestore();
+    _otherBridgeLookTimer?.cancel();
     // Stopping the helper must not rewrite the user's persisted On/Off
     // intent. An explicit Bridge Off action has already persisted Off; Quit
     // only stops the current process so a later launch can restore last-On.
@@ -478,15 +531,23 @@ class BridgeControlCubit._create({
     }
   }
 
+  /// The supervised bridge's state, or [BridgeProcessContention] while another
+  /// one runs that should be off.
+  BridgeProcessState get _presentedProcessState =>
+      _otherBridgeRuns ? const BridgeProcessContention() : _processService.state;
+
   void _rebuildMenu({bool syncTray = true}) {
     if (isClosed) {
       return;
     }
-    final BridgeProcessState processState = _processService.state;
+    final BridgeProcessState processState = _presentedProcessState;
+    if (processState is! BridgeProcessContention) _otherBridgeSurvived = false;
     final BridgeProcessDesiredState desiredState = _processService.desiredState;
     final BridgeControlStatus controlStatus = _statusTracker.status;
     final BridgeControlActivity activity = _presentationActivity;
-    final statusText = _statusText(processState: processState, status: controlStatus);
+    final _StatusText statusText = _otherBridgeRuns && activity == BridgeControlActivity.toggling
+        ? (label: "Stopping", detail: null)
+        : _statusText(processState: processState, status: controlStatus);
     final BridgeControlState nextState = BridgeControlState(
       trayAvailability: _trayAvailability,
       activity: activity,
@@ -498,6 +559,7 @@ class BridgeControlCubit._create({
       launchAtLoginEnabled: _launchAtLoginEnabled,
       controlStatus: controlStatus,
       updateState: _updateService.currentState,
+      otherBridgeSurvived: _otherBridgeSurvived,
     );
     emit(nextState);
     if (syncTray && _trayAvailability.isAvailable) {
@@ -519,6 +581,10 @@ class BridgeControlCubit._create({
     required BridgeProcessState processState,
     required BridgeProcessDesiredState desiredState,
   }) {
+    // Off then ends the other bridge.
+    if (processState is BridgeProcessContention) {
+      return BridgeProcessDesiredState.off;
+    }
     if ((processState is BridgeProcessStopped || processState is BridgeProcessStartFailed) &&
         desiredState == BridgeProcessDesiredState.on) {
       return BridgeProcessDesiredState.on;
@@ -595,6 +661,7 @@ class BridgeControlCubit._create({
 
   @override
   Future<void> close() async {
+    _otherBridgeLookTimer?.cancel();
     await _updateSubscription?.cancel();
     await _restartRequestSubscription?.cancel();
     await _focusRequestSubscription?.cancel();

@@ -79,6 +79,9 @@ class BridgeProcessRepository.forTesting({
   static const Duration defaultGracefulTreeStopTimeout = Duration(seconds: 5);
   static const Duration defaultForcedExitTimeout = Duration(seconds: 5);
 
+  /// Longer than the bridge waits for others to end, gracefully and then forced.
+  static const Duration otherBridgesTimeout = Duration(seconds: 30);
+
   final StreamController<BridgeProcessExit> _exits = StreamController<BridgeProcessExit>.broadcast(sync: true);
   _ActiveBridgeProcess? _active;
 
@@ -117,6 +120,30 @@ class BridgeProcessRepository.forTesting({
       stdout: handle.stdout,
       stderr: handle.stderr,
     );
+  }
+
+  /// Asks the bridge executable whether other bridges run on this computer and,
+  /// only with [end], has it end them. Null when it gave no clear answer. No
+  /// bridge is started for this.
+  Future<OtherBridgesExitCode?> checkOtherBridges({required String executable, required bool end}) async {
+    final BridgeProcessApiHandle handle = await _processApi.spawn(
+      executable: executable,
+      arguments: [otherBridgesCommand, if (end) "--$otherBridgesEndFlag"],
+      workingDirectory: null,
+      environment: null,
+    );
+    unawaited(handle.stdout.drain<void>());
+    unawaited(handle.stderr.drain<void>());
+    try {
+      final int exitCode = await handle.exitCode.timeout(otherBridgesTimeout);
+      final OtherBridgesExitCode? result = OtherBridgesExitCode.fromCode(code: exitCode);
+      if (result == null) logw("The check for other bridges gave no answer: exit code $exitCode");
+      return result;
+    } on TimeoutException catch (error, stackTrace) {
+      logw("The check for other bridges took too long", error, stackTrace);
+      _processApi.sendGracefulSignal(pid: handle.pid);
+      return null;
+    }
   }
 
   /// Atomically marks the current child as expected and stops it.

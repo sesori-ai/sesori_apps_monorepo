@@ -6,7 +6,7 @@ import "package:meta/meta.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show BridgeSupervisedExitCode, ControlStartupState, bridgeDataFromNewerVersionMessage;
+    show BridgeSupervisedExitCode, ControlStartupState, OtherBridgesExitCode, bridgeDataFromNewerVersionMessage;
 
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/control_channel_server.dart";
@@ -199,6 +199,12 @@ class BridgeProcessService.forTesting({
     _beginManualAction(desiredState: BridgeProcessDesiredState.off);
     return _requestStop(requestShutdown: true);
   }
+
+  /// Whether other bridges run on this computer and, only with [end], ends
+  /// them first. Null when that can't be told. Only while this one is off, as
+  /// it would count as another.
+  Future<OtherBridgesExitCode?> checkOtherBridges({required bool end}) =>
+      _repository.checkOtherBridges(executable: _executablePathResolver.resolve(), end: end);
 
   /// Claims the helper stop for the coordinated logout sequence.
   ///

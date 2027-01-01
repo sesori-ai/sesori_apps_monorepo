@@ -123,7 +123,7 @@ class const DesktopBridgePopover({
                         ?current,
                       ],
                     ),
-                    child: switch (state.statusDetail) {
+                    child: switch (state.otherBridgeSurvived ? loc.desktopBridgeOtherStillRuns : state.statusDetail) {
                       final detail? => Padding(
                         key: ValueKey(detail),
                         padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),

@@ -168,6 +168,7 @@ export "src/protocol/constants.dart";
 export "src/protocol/control_message.dart";
 export "src/protocol/framing.dart";
 export "src/protocol/messages.dart";
+export "src/protocol/other_bridges_exit_code.dart";
 export "src/reporting/failure_reporter.dart";
 export "src/search/title_matcher.dart";
 export "src/session_options/session_options_catalog_calculator.dart";
