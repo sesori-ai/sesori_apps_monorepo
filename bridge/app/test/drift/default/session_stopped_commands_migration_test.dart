@@ -5,12 +5,12 @@ import "package:test/test.dart";
 import "generated/schema.dart";
 
 void main() {
-  test("v70 to v71 adds stopped commands that go with their session", () async {
+  test("v71 to v72 adds stopped commands that go with their session", () async {
     final verifier = SchemaVerifier(GeneratedHelper());
-    final schema = await verifier.schemaAt(70);
+    final schema = await verifier.schemaAt(71);
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 71, options: const ValidationOptions(validateDropped: true));
+    await verifier.migrateAndValidate(database, 72, options: const ValidationOptions(validateDropped: true));
 
     await database.customStatement("PRAGMA foreign_keys = ON");
     await expectLater(
