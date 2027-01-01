@@ -72,6 +72,7 @@ RepositoryProvider<DesktopTrailingPanelCover> _panelCover() =>
 
 /// This computer's bridge, as the connection pill reads it.
 BridgeControlState _bridgeState({required BridgeProcessState process}) => BridgeControlState(
+  stoppingCommandCount: 0,
   trayAvailability: SystemTrayAvailability.available,
   activity: BridgeControlActivity.idle,
   statusLabel: "Bridge status",

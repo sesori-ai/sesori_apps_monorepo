@@ -756,18 +756,24 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
 
-    BridgeControlState restarting({required int agents}) => _state(
+    BridgeControlState restarting({required int agents, required int commands}) => _state(
       processState: const BridgeProcessRunning(pid: 42),
       activity: BridgeControlActivity.restartingToUpdate,
       updateState: const DesktopUpdateReady(version: "2.0.1", internalBuildNumber: null),
       activeSessionCount: agents,
+      stoppingCommandCount: commands,
     );
 
-    for (final (agents, label) in [(2, "Stopping 2 agents…"), (1, "Stopping 1 agent…"), (0, "Restarting…")]) {
+    for (final (agents, commands, label) in [
+      (2, 0, "Stopping 2 agents…"),
+      (1, 0, "Stopping 1 agent…"),
+      (0, 0, "Restarting…"),
+      (2, 2, "Stopping 2 agents and 2 commands…"),
+    ]) {
       testWidgets("after the click it spins and reads $label, and the page keeps clear of it", (tester) async {
         await tester.pumpWidget(
           app(
-            state: restarting(agents: agents),
+            state: restarting(agents: agents, commands: commands),
             child: shell(child: toolbarPage),
           ),
         );
@@ -780,7 +786,7 @@ void main() {
     }
 
     testWidgets("a second click says it is already restarting", (tester) async {
-      await tester.pumpWidget(app(state: restarting(agents: 2)));
+      await tester.pumpWidget(app(state: restarting(agents: 2, commands: 0)));
       await tester.pump();
       const answer = "Already restarting. Sesori reopens on its own.";
       expect(find.text(answer), findsNothing);
@@ -803,7 +809,7 @@ void main() {
       await tester.pumpWidget(
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: app(state: restarting(agents: 2)),
+          child: app(state: restarting(agents: 2, commands: 0)),
         ),
       );
       await tester.pump();
@@ -1116,6 +1122,7 @@ void main() {
     await tester.tap(takeOver);
     verify(bridgeControlCubit.takeOver).called(1);
     final locked = BridgeControlState(
+      stoppingCommandCount: 0,
       trayAvailability: base.trayAvailability,
       activity: BridgeControlActivity.quitting,
       statusLabel: base.statusLabel,
@@ -1518,7 +1525,9 @@ BridgeControlState _state({
   BridgeControlActivity activity = BridgeControlActivity.idle,
   DesktopUpdateState updateState = const DesktopUpdateManagedBySystem(),
   int activeSessionCount = 0,
+  int stoppingCommandCount = 0,
 }) => BridgeControlState(
+  stoppingCommandCount: stoppingCommandCount,
   trayAvailability: SystemTrayAvailability.available,
   activity: activity,
   statusLabel: "Bridge status",

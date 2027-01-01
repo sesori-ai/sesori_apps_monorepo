@@ -129,6 +129,7 @@ class BridgeControlCubit._create({
           controlStatus: _statusTracker.status,
           updateState: _updateService.currentState,
           otherBridgeSurvived: false,
+          stoppingCommandCount: 0,
         ),
       );
 
@@ -141,6 +142,8 @@ class BridgeControlCubit._create({
   StreamSubscription<DesktopUpdateState>? _updateSubscription;
   StreamSubscription<void>? _restartRequestSubscription;
   StreamSubscription<void>? _remoteRestartRequestSubscription;
+  int _stoppingCommandCount = 0;
+  bool _helperOnline = false;
   final StreamController<DesktopRestartQuestion> _restartQuestions = StreamController.broadcast();
   SystemTrayAvailability _trayAvailability = SystemTrayAvailability.initializing;
   BridgeControlActivity _activity = BridgeControlActivity.idle;
@@ -165,8 +168,9 @@ class BridgeControlCubit._create({
       throw StateError("BridgeControlCubit is already initialized");
     }
     _initialized = true;
+    _helperOnline = _statusTracker.status.helperOnline;
     _processSubscription = _processService.states.listen((_) => _rebuildMenu());
-    _statusSubscription = _statusTracker.statusStream.listen((_) => _rebuildMenu());
+    _statusSubscription = _statusTracker.statusStream.listen((_) => _onStatusChange());
     _commandSubscription = _systemTray.commands.listen((command) => _onCommand(command: command));
     _windowSubscription = _windowHost.events.listen((event) => _onWindowEvent(event: event));
     _logoutSubscription = _logoutTracker.statuses.listen(_onLogoutStatus);
@@ -187,6 +191,8 @@ class BridgeControlCubit._create({
         logi("Ignoring a restart request while desktop controls are locked");
         return;
       }
+      // Asked elsewhere, so this app doesn't know what it stops; the default
+      // count leaves commands out of the line.
       unawaited(restartToUpdate());
     });
 
@@ -536,10 +542,12 @@ class BridgeControlCubit._create({
         unsentFileCount > 0 ||
         _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
       await showWindow();
+      // The count travels with the question, so the answer binds it even if a
+      // later ask changes what the next restart would stop.
       if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount));
       return;
     }
-    await restartToUpdate();
+    await restartToUpdate(stoppingCommandCount: impact?.commandCount ?? 0);
   }
 
   /// Restarts once nothing would be lost; the state's update offer then says
@@ -550,8 +558,13 @@ class BridgeControlCubit._create({
   /// False when controls are locked or the bridge isn't connected to be asked.
   bool cancelScheduledRestart() => !_controlsLocked && _restartImpactService.cancelScheduledRestart();
 
-  /// Quits so the installed update starts in its place.
-  Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);
+  /// Quits so the installed update starts in its place. [stoppingCommandCount]
+  /// is the accepted restart question's command count, bound here so a later
+  /// question can't change the number the restarting row and title then show.
+  Future<void> restartToUpdate({int stoppingCommandCount = 0}) {
+    _stoppingCommandCount = stoppingCommandCount;
+    return _exit(intent: DesktopExitIntent.restartToUpdate);
+  }
 
   Future<void> _exit({required DesktopExitIntent intent}) async {
     if (_controlsLocked) {
@@ -607,6 +620,18 @@ class BridgeControlCubit._create({
   BridgeProcessState get _presentedProcessState =>
       _otherBridgeRuns ? const BridgeProcessContention() : _processService.state;
 
+  /// The helper going offline hides the background commands from us, so the
+  /// cached count the title line and Settings row show while restarting must
+  /// not keep claiming those commands are still stopping.
+  void _onStatusChange() {
+    final bool helperOnline = _statusTracker.status.helperOnline;
+    if (_helperOnline && !helperOnline) {
+      _stoppingCommandCount = 0;
+    }
+    _helperOnline = helperOnline;
+    _rebuildMenu();
+  }
+
   void _rebuildMenu({bool syncTray = true}) {
     if (isClosed) {
       return;
@@ -631,6 +656,7 @@ class BridgeControlCubit._create({
       controlStatus: controlStatus,
       updateState: _updateService.currentState,
       otherBridgeSurvived: _otherBridgeSurvived,
+      stoppingCommandCount: _stoppingCommandCount,
     );
     emit(nextState);
     if (syncTray && _trayAvailability.isAvailable) {

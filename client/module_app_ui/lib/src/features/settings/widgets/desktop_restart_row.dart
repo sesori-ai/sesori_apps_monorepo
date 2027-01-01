@@ -81,8 +81,10 @@ class const DesktopRestartRow({
         slow
             ? loc.connectionRestartSlowTitle
             : switch (stage) {
-                DesktopRestartStopping(:final runningSessionCount) => loc.settingsDesktopRestartStopping(
-                  runningSessionCount,
+                DesktopRestartStopping(:final runningSessionCount, :final commandCount) => _stoppingLine(
+                  loc: loc,
+                  runningSessionCount: runningSessionCount,
+                  commandCount: commandCount,
                 ),
                 DesktopRestartInstalling() => loc.settingsDesktopRestartInstalling(
                   _versionLabel(loc: loc, update: update),
@@ -101,15 +103,19 @@ class const DesktopRestartRow({
       DesktopRestartOfferRestarting(:final update, :final stage) => _restartLooks(
         context: context,
         update: update,
-        runningSessionCount: switch (stage) {
-          DesktopRestartStopping(:final runningSessionCount) => runningSessionCount,
-          DesktopRestartInstalling() || DesktopRestartReconnecting() => 0,
+        stoppingLine: switch (stage) {
+          DesktopRestartStopping(:final runningSessionCount, :final commandCount) => _stoppingLine(
+            loc: loc,
+            runningSessionCount: runningSessionCount,
+            commandCount: commandCount,
+          ),
+          DesktopRestartInstalling() || DesktopRestartReconnecting() => null,
         },
       ),
       DesktopRestartOfferUpdated(:final update) => _restartLooks(
         context: context,
         update: update,
-        runningSessionCount: 0,
+        stoppingLine: null,
       ),
       DesktopRestartOfferReady() || DesktopRestartOfferScheduled() || DesktopRestartOfferHidden() => const <Widget>[],
     };
@@ -173,17 +179,32 @@ class const DesktopRestartRow({
     return AnimatedSize(duration: _switchDuration, alignment: AlignmentDirectional.topStart, child: row);
   }
 
-  /// Every look a restart into [update] can take.
+  static String _stoppingLine({
+    required AppLocalizations loc,
+    required int runningSessionCount,
+    required int commandCount,
+  }) => RestartImpactLines.stoppingLabel(
+    loc: loc,
+    agents: runningSessionCount,
+    commands: commandCount,
+    withoutCommands: loc.settingsDesktopRestartStopping(runningSessionCount),
+  );
+
+  /// Every look a restart into [update] can take, [stoppingLine] being its
+  /// current one while it stops.
   static List<Widget> _restartLooks({
     required BuildContext context,
     required DesktopUpdateVersion update,
-    required int runningSessionCount,
+    required String? stoppingLine,
   }) {
     final loc = context.loc;
     final version = _versionLabel(loc: loc, update: update);
     return [
       for (final line in [
-        loc.settingsDesktopRestartStopping(runningSessionCount),
+        ?stoppingLine,
+        // The later stages don't know what was stopped, so every stage makes
+        // room for the line that names both.
+        _stoppingLine(loc: loc, runningSessionCount: 2, commandCount: 2),
         loc.settingsDesktopRestartStopping(0),
         loc.settingsDesktopRestartInstalling(version),
         loc.settingsDesktopRestartReconnecting,

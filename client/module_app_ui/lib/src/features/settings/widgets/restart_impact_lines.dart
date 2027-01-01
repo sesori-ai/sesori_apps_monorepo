@@ -75,6 +75,22 @@ class const RestartImpactLines({
     ];
   }
 
+  /// What a running restart stops. [withoutCommands] says it for [agents]
+  /// alone, or for nothing at all.
+  static String stoppingLabel({
+    required AppLocalizations loc,
+    required int agents,
+    required int commands,
+    required String withoutCommands,
+  }) => switch ((agents, commands)) {
+    (_, 0) => withoutCommands,
+    (0, _) => loc.restartStoppingCommands(commands),
+    (_, _) => loc.restartStoppingAgentsAndCommands(
+      loc.restartStoppingAgentCount(agents),
+      loc.restartStoppingCommandCount(commands),
+    ),
+  };
+
   /// The one thing to name of what [wait] waits for, such as "npm run dev".
   static String waitLabel({required AppLocalizations loc, required RestartWait wait}) {
     final RestartWait(:impact, :sessionCount, :quietPluginIds, :activityUnavailable) = wait;

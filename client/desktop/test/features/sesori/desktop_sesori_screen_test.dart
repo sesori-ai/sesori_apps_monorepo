@@ -1239,6 +1239,7 @@ void main() {
     // The crash retries give up: the card has something to say.
     bridgeStates.add(
       const BridgeControlState(
+        stoppingCommandCount: 0,
         trayAvailability: SystemTrayAvailability.available,
         activity: BridgeControlActivity.idle,
         statusLabel: "Bridge: Stopped after repeated crashes",
@@ -2287,6 +2288,7 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 }
 
 const BridgeControlState _bridgeControlState = BridgeControlState(
+  stoppingCommandCount: 0,
   trayAvailability: SystemTrayAvailability.available,
   activity: BridgeControlActivity.idle,
   statusLabel: "Bridge: Off",

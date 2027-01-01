@@ -56,8 +56,9 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
 @Freezed()
 sealed class DesktopRestartStage with _$DesktopRestartStage {
   /// The bridge is still connected while Desktop stops its
-  /// [runningSessionCount] running agents.
-  const factory stopping({required int runningSessionCount}) = DesktopRestartStopping;
+  /// [runningSessionCount] running agents and the [commandCount] background
+  /// commands found when it was asked, 0 when it couldn't say.
+  const factory stopping({required int runningSessionCount, required int commandCount}) = DesktopRestartStopping;
 
   /// The bridge went offline: Desktop installs the update and relaunches.
   const factory installing() = DesktopRestartInstalling;

@@ -1029,6 +1029,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restartStoppingCommands(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Stopping $count commands…',
+      one: 'Stopping 1 command…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartStoppingAgentsAndCommands(String agents, String commands) {
+    return 'Stopping $agents and $commands…';
+  }
+
+  @override
+  String restartStoppingAgentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count agents',
+      one: '1 agent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartStoppingCommandCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands',
+      one: '1 command',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get restartImpactAgentsGoOn => 'Sesori\'s agents go on by themselves.';
 
   @override

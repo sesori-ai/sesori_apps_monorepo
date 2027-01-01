@@ -84,6 +84,9 @@ class DesktopRestartOfferCubit({
   Timer? _updatedTimer;
   Timer? _stoppingTimer;
 
+  /// The background commands a restart stops, as last asked.
+  int _commandCount = 0;
+
   /// Bumped when the computer, or whether it offers a restart, changes, so a
   /// request answered afterwards leaves the state alone.
   int _targets = 0;
@@ -110,6 +113,7 @@ class DesktopRestartOfferCubit({
     final impact = await _restartImpactRepository.read(computer: computer);
     if (!isClosed && target == _targets) {
       _busy = false;
+      _commandCount = impact?.commandCount ?? 0;
       _emitState();
     }
     return impact;
@@ -344,6 +348,7 @@ class DesktopRestartOfferCubit({
   };
 
   void _reset() {
+    _commandCount = 0;
     _targets++;
     _loads++;
     _offer = const DesktopUpdateOffer.none();
@@ -364,7 +369,10 @@ class DesktopRestartOfferCubit({
         update: update,
         slow: _slow,
         stage: switch (stage) {
-          _Stage.stopping => DesktopRestartStage.stopping(runningSessionCount: _runningSessionCount),
+          _Stage.stopping => DesktopRestartStage.stopping(
+            runningSessionCount: _runningSessionCount,
+            commandCount: _commandCount,
+          ),
           _Stage.installing => const DesktopRestartStage.installing(),
           _Stage.reconnecting => const DesktopRestartStage.reconnecting(),
         },

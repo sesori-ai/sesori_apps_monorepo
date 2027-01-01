@@ -239,6 +239,7 @@ BridgeControlState _state({
   String label = "Off",
   String? detail,
 }) => BridgeControlState(
+  stoppingCommandCount: 0,
   trayAvailability: SystemTrayAvailability.available,
   activity: activity,
   statusLabel: label,

@@ -1630,6 +1630,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 file you attached but haven\'t sent is removed. The text stays.} other{{count} files you attached but haven\'t sent are removed. The text stays.}}'**
   String restartImpactUnsentFiles(int count);
 
+  /// Shown while a restart into an update stops background commands and no agent runs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Stopping 1 command…} other{Stopping {count} commands…}}'**
+  String restartStoppingCommands(int count);
+
+  /// Shown while a restart into an update stops agents and background commands, from restartStoppingAgentCount and restartStoppingCommandCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping {agents} and {commands}…'**
+  String restartStoppingAgentsAndCommands(String agents, String commands);
+
+  /// The agents in restartStoppingAgentsAndCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 agent} other{{count} agents}}'**
+  String restartStoppingAgentCount(int count);
+
+  /// The commands in restartStoppingAgentsAndCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 command} other{{count} commands}}'**
+  String restartStoppingCommandCount(int count);
+
   /// Last restart sheet line, when no agent is in the middle of a turn.
   ///
   /// In en, this message translates to:
