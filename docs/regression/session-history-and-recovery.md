@@ -784,8 +784,9 @@ reconnect or restart.
   themselves. Once a plugin's left running turns are resolved, at its first
   readiness in the run whose session statuses could be read (a failed read
   keeps the notice for the next readiness), each orchestrator and each agent on
-  it that is not paused or retired and has open work items, whose own turn or
-  sub-agent the restart cut off, or whose background command it stopped, gets one Sesori notice (`bridgeRestarted`, summary
+  it that is not paused or retired and has open work items, or whose own turn
+  or sub-agent the restart cut off, or whose background command it stopped, gets
+  one Sesori notice (`bridgeRestarted`, summary
   "Sesori restarted") after its turn. It says to check which sub-agents and
   background tasks still run, to resume the sub-agents the restart stopped, and to
   relaunch only what can't be resumed. It lists each of the session's own cut-off
@@ -794,7 +795,7 @@ reconnect or restart.
   other harness it says Sesori doesn't know the id and to start that one again. It
   tells the agent never to write to another session it finds in the folder, and not to
   start a second sub-agent for work a resumed one goes on with.
-  It also names each command the session or a sub-agent of it left running in the
+  It also names each command the session or one of its direct sub-agents left running in the
   background that the stop ended, in the short form of the restart question
   (`npm run dev`), and counts those without one. It says they don't start again by
   themselves and to start only the ones still needed. Each is told once, at the
@@ -809,8 +810,10 @@ reconnect or restart.
   "was stopped and won't be resumed" after a restart nobody pressed Stop in.
   For a cut-off turn that notice is the continuation, so the
   session gets no second message and the bridge accepting it acknowledges the
-  interruption. An idle orchestrator or agent with no open work and no sub-agent or
-  background command running gets nothing: reopening the desktop app starts no turn in it. An agent paused while the notice waits gets nothing. Ordinary
+  interruption. An idle orchestrator or agent with no open work, no cut-off own
+  turn or sub-agent, and no background command stopped by the restart gets
+  nothing: reopening the desktop app starts no turn in it. An agent paused while
+  the notice waits gets nothing. Ordinary
   sessions keep the interruption and the manual Continue. An agent that stays
   idle with open, unblocked items afterwards is also woken by Sesori's work
   loop (see `sesori-mcp.md`), counting its idle time from the pass after its

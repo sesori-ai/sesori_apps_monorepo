@@ -74,7 +74,9 @@ class RestartNoticeService({
 
   Future<void> _recordStoppedCommands({required String pluginId}) async {
     try {
-      final commands = await _sessions.commandsAStopEnds(pluginId: pluginId);
+      // Bound the harness read so a slow plugin can't hold the stop past the
+      // two-second budget; a timeout is caught below and that plugin names none.
+      final commands = await _sessions.commandsAStopEnds(pluginId: pluginId).timeout(const Duration(seconds: 2));
       await _interruptions.saveStoppedCommands(
         shortNames: {
           for (final MapEntry(key: sessionId, value: texts) in commands.entries)
@@ -156,8 +158,8 @@ class RestartNoticeService({
   /// holds each one's short name, null where it has none.
   static String _commandList({required List<String?> commands}) {
     if (commands.isEmpty) return "";
-    final names = commands.nonNulls.toList();
-    final unnamed = commands.length - names.length;
+    final names = commands.nonNulls.toSet().toList();
+    final unnamed = commands.where((command) => command == null).length;
     return [
       "\n\nThe restart stopped commands you left running in the background:",
       for (final name in names) "- $name",

@@ -18,6 +18,7 @@ final class const PluginRestartStops({
   required final List<PluginRunningCommand> backgroundCommands,
 }) extends PluginRestartImpact;
 
-/// A shell command [sessionId], a backend session id, left running in the
-/// background, with its text, or null where the harness gives none.
+/// A shell command left running in the background. [sessionId] is the backend
+/// session it belongs to; [command] is its text, or null where the harness
+/// gives none.
 typedef PluginRunningCommand = ({String sessionId, String? command});
