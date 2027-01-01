@@ -1408,6 +1408,168 @@ abstract class AppLocalizations {
   /// **'Signed in with {provider}'**
   String settingsAccountSignedInWith(String provider);
 
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This signs you out on all devices and computers. You can\'t undo it.'**
+  String get deleteAccountMessage;
+
+  /// No description provided for @deleteAccountDeletedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What gets deleted'**
+  String get deleteAccountDeletedLabel;
+
+  /// No description provided for @deleteAccountDeletedSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in and device list'**
+  String get deleteAccountDeletedSignIn;
+
+  /// No description provided for @deleteAccountDeletedNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings'**
+  String get deleteAccountDeletedNotifications;
+
+  /// No description provided for @deleteAccountDeletedFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get deleteAccountDeletedFeedback;
+
+  /// No description provided for @deleteAccountKeptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What stays on your computer'**
+  String get deleteAccountKeptLabel;
+
+  /// No description provided for @deleteAccountKeptWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats, projects and agents'**
+  String get deleteAccountKeptWork;
+
+  /// No description provided for @deleteAccountKeptSignIns.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-ins of your AI tools'**
+  String get deleteAccountKeptSignIns;
+
+  /// No description provided for @deleteAccountLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue reports, their copies in our issue tracker and your usage statistics are deleted afterwards.'**
+  String get deleteAccountLater;
+
+  /// No description provided for @deleteAccountCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get deleteAccountCancel;
+
+  /// No description provided for @deleteAccountContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get deleteAccountContinue;
+
+  /// No description provided for @deleteAccountSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get deleteAccountSignInTitle;
+
+  /// No description provided for @deleteAccountSignInMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you. Your account is deleted right after.'**
+  String get deleteAccountSignInMessage;
+
+  /// Line under the account's name, such as GitHub account.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} account'**
+  String deleteAccountProviderAccount(String provider);
+
+  /// Shown above the row with the account being deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s a different account. Sign in with this one:'**
+  String get deleteAccountDifferentAccount;
+
+  /// No description provided for @deleteAccountSignInAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in and delete'**
+  String get deleteAccountSignInAction;
+
+  /// No description provided for @deleteAccountDeletingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting account'**
+  String get deleteAccountDeletingTitle;
+
+  /// No description provided for @deleteAccountDeletingMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This takes a few seconds.'**
+  String get deleteAccountDeletingMessage;
+
+  /// No description provided for @deleteAccountFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted'**
+  String get deleteAccountFailedTitle;
+
+  /// No description provided for @deleteAccountFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Your account is still there.'**
+  String get deleteAccountFailedMessage;
+
+  /// No description provided for @deleteAccountUnclearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t reach Sesori'**
+  String get deleteAccountUnclearTitle;
+
+  /// No description provided for @deleteAccountUnclearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account may already be deleted. Try again to find out.'**
+  String get deleteAccountUnclearMessage;
+
+  /// No description provided for @deleteAccountClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get deleteAccountClose;
+
+  /// No description provided for @deleteAccountRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deleteAccountRetry;
+
+  /// No description provided for @accountDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted'**
+  String get accountDeletedTitle;
+
+  /// No description provided for @accountDeletedAppleAccessLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple didn\'t confirm that Sesori\'s access was removed. You can remove Sesori in your Apple account settings.'**
+  String get accountDeletedAppleAccessLeft;
+
   /// No description provided for @settingsLogout.
   ///
   /// In en, this message translates to:

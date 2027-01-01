@@ -9,6 +9,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "delete_account_sheet.dart";
 import "widgets/account_row.dart";
 import "widgets/settings_section.dart";
 import "widgets/settings_window_page.dart";
@@ -20,12 +21,16 @@ const double _contentTopPadding = 10.0;
 ///
 /// The product shell injects the complete logout workflow. Mobile preserves
 /// its notification/analytics cleanup through `SettingsCubit.logout`, while
-/// desktop supplies its supervised-helper-aware logout orchestrator.
+/// desktop supplies its supervised-helper-aware logout orchestrator. The shell
+/// also provides the [DeleteAccountCubit].
 class const ProfileView({
   super.key,
   required final AuthUser? account,
   required final SettingsPageChrome chrome,
   required final Future<bool> Function() logout,
+
+  /// Apple's own sign-in sheet, where the platform has one.
+  required final AppleSheetLauncher? showAppleSheet,
 }) extends StatefulWidget {
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -94,6 +99,8 @@ class _ProfileViewState() extends State<ProfileView> {
       (:final account, analytics: _) => account,
       null => widget.account,
     };
+    // Nothing to tap before the server says it can delete the account.
+    final canDelete = context.select((DeleteAccountCubit cubit) => cubit.state is! DeleteAccountUnavailable);
 
     return SettingsChromePage(
       chrome: widget.chrome,
@@ -128,7 +135,7 @@ class _ProfileViewState() extends State<ProfileView> {
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.xl),
-                PregoGroupedRows(
+                _AccountActions(
                   children: [
                     PregoGroupedRow(
                       iconDot: null,
@@ -143,6 +150,12 @@ class _ProfileViewState() extends State<ProfileView> {
                           : null,
                       onTap: _isLoggingOut ? _showAlreadyLoggingOut : () => unawaited(_logout()),
                     ),
+                    if (account != null && canDelete)
+                      DeleteAccountRow(
+                        account: account,
+                        showAppleSheet: widget.showAppleSheet,
+                        onBlockedTap: _isLoggingOut ? _showAlreadyLoggingOut : null,
+                      ),
                   ],
                 ),
               ],
@@ -153,6 +166,24 @@ class _ProfileViewState() extends State<ProfileView> {
           child: SizedBox(height: MediaQuery.paddingOf(context).bottom + PregoSpacing.xl),
         ),
       ],
+    );
+  }
+}
+
+/// Log out and Delete account. The second row can arrive late, once the server
+/// has answered, and the card then grows to it.
+class const _AccountActions({required final List<Widget> children}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final rows = PregoGroupedRows(children: children);
+    // Under reduced motion no wrapper at all: a zero-length AnimatedSize would
+    // re-dirty itself mid-layout.
+    if (context.isReducedMotion) return rows;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: AlignmentDirectional.topStart,
+      child: rows,
     );
   }
 }

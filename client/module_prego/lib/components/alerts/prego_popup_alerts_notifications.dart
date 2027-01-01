@@ -358,6 +358,7 @@ final class PregoPopupAlertPresenter._({
   }
 
   void dismiss() {
+    if (!_overlay.mounted) return;
     _presentations[_overlay]?.dismiss(immediately: false);
   }
 

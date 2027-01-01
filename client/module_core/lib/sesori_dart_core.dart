@@ -96,6 +96,7 @@ export "src/capabilities/voice/omnio_session.dart";
 export "src/capabilities/voice/voice_api.dart";
 export "src/consumers/analytics/sesori_chat_funnel_listener.dart";
 export "src/consumers/analytics/session_activity_analytics_listener.dart";
+export "src/cubits/account_deleted/account_deleted_cubit.dart";
 export "src/cubits/add_mcp_server/add_mcp_server_cubit.dart";
 export "src/cubits/add_mcp_server/add_mcp_server_state.dart";
 export "src/cubits/added_mcp_servers/added_mcp_servers_cubit.dart";

@@ -89,6 +89,7 @@ export "src/features/session_detail/widgets/user_message_card.dart";
 export "src/features/settings/check_ins_settings_view.dart";
 export "src/features/settings/computers_view.dart";
 export "src/features/settings/default_input_settings_view.dart";
+export "src/features/settings/delete_account_sheet.dart";
 export "src/features/settings/harness_settings_flow_view.dart";
 export "src/features/settings/mcp_servers_settings_view.dart";
 export "src/features/settings/notification_settings_view.dart";

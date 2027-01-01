@@ -108,6 +108,9 @@ class const PregoGroupedRow({
   /// [leading] is provided.
   final IconData? icon,
 
+  /// Shows [icon] and [title] in the error colour, for a row that destroys something.
+  final bool destructive = false,
+
   /// Swaps [icon] for a spinner of the same size, crossfading, while the row's
   /// action is under way. The row keeps its size and stays tappable.
   final bool busy = false,
@@ -160,7 +163,11 @@ class const PregoGroupedRow({
                           dimension: glyphSize,
                           child: const PregoActivityIndicator(color: null),
                         )
-                      : Icon(glyph, size: glyphSize, color: prego.colors.textTertiary),
+                      : Icon(
+                          glyph,
+                          size: glyphSize,
+                          color: destructive ? prego.colors.textErrorPrimary : prego.colors.textTertiary,
+                        ),
                 ),
                 PositionedDirectional(
                   top: 0,
@@ -197,7 +204,9 @@ class const PregoGroupedRow({
             mainAxisSize: MainAxisSize.min,
             children: [
               DefaultTextStyle(
-                style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                style: prego.textTheme.textMd.regular.copyWith(
+                  color: destructive ? prego.colors.textErrorPrimary : prego.colors.textPrimary,
+                ),
                 child: title,
               ),
               if (subtitle != null)
