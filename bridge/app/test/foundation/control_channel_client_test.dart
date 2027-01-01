@@ -22,6 +22,25 @@ void main() {
       expect(connection.authorizationHeader, equals("Bearer s3cr3t-token"));
     });
 
+    test("always connects directly", () async {
+      final server = await _FakeControlServer.start();
+      addTearDown(server.close);
+
+      await HttpOverrides.runZoned(
+        () async {
+          final client = ControlChannelClient(
+            url: Uri.parse("ws://127.0.0.1:${server.port}"),
+            secret: "x",
+          );
+          addTearDown(client.dispose);
+          await client.connect();
+          await server.nextConnection();
+        },
+        // Nothing listens there.
+        findProxyFromEnvironment: (_, _) => "PROXY 127.0.0.1:1",
+      );
+    });
+
     test("surfaces inbound text frames on the inbound stream", () async {
       final server = await _FakeControlServer.start();
       addTearDown(server.close);

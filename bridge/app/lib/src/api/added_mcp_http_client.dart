@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:http/http.dart" as http;
 import "package:http/io_client.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 
 import "../models/added_mcp_call.dart";
 
@@ -19,10 +20,7 @@ class AddedMcpHttpClient({
   required final Duration _limit,
 }) extends http.BaseClient {
   late final IOClient _inner = IOClient(
-    HttpClient()
-      ..autoUncompress = false
-      // A server on this computer is never asked for through a proxy.
-      ..findProxy = isLoopbackHost(host: _address.host) ? ((_) => "DIRECT") : HttpClient.findProxyFromEnvironment,
+    createLoopbackDirectHttpClient()..autoUncompress = false,
   );
 
   AddedMcpException? _cutOff;
@@ -34,9 +32,6 @@ class AddedMcpHttpClient({
     _cutOff = null;
     return cutOff;
   }
-
-  static bool isLoopbackHost({required String host}) =>
-      host == "localhost" || (InternetAddress.tryParse(host)?.isLoopback ?? false);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {

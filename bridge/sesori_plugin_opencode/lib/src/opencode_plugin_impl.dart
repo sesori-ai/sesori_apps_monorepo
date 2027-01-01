@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io" as io;
 
 import "package:http/io_client.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness, maxTranscriptImageCollectionBytes;
 
@@ -128,7 +129,7 @@ class OpenCodePlugin._({
     void Function()? onConnected,
     void Function()? onDisconnected,
   }) {
-    final httpClient = io.HttpClient()..maxConnectionsPerHost = openCodeMaxConnectionsPerHost;
+    final httpClient = createLoopbackDirectHttpClient()..maxConnectionsPerHost = openCodeMaxConnectionsPerHost;
     final api = OpenCodeApi(
       client: OpenCodeRawHttpClient(
         serverURL: serverUrl,

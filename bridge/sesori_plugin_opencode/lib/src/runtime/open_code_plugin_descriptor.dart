@@ -3,6 +3,7 @@ import "dart:io" as io;
 import "dart:math";
 
 import "package:http/http.dart" as http;
+import "package:http/io_client.dart";
 import "package:meta/meta.dart" show visibleForTesting;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -133,7 +134,7 @@ class const OpenCodePluginDescriptor({
   static OpenCodePluginDescriptor production() {
     return const OpenCodePluginDescriptor(
       buildApi: _buildProductionApi,
-      probeClientFactory: http.Client.new,
+      probeClientFactory: _createProbeClient,
       candidatePorts: null,
       random: null,
       coldStartBudget: openCodeColdStartBudget,
@@ -1107,3 +1108,5 @@ class const OpenCodePluginDescriptor({
     return plugin;
   }
 }
+
+http.Client _createProbeClient() => IOClient(createLoopbackDirectHttpClient());

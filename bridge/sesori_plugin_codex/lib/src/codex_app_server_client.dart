@@ -1,8 +1,10 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show bridgeVersion, createLoopbackDirectHttpClient;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:web_socket_channel/io.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
 /// Result of a successful `initialize` handshake against codex app-server.
@@ -101,7 +103,8 @@ abstract interface class CodexAppServerTransport() {
 /// Injected for tests so we can swap in an in-memory transport.
 typedef CodexWebSocketChannelFactory = WebSocketChannel Function(Uri uri);
 
-WebSocketChannel _defaultConnect(Uri uri) => WebSocketChannel.connect(uri);
+WebSocketChannel _defaultConnect(Uri uri) =>
+    IOWebSocketChannel.connect(uri, customClient: createLoopbackDirectHttpClient());
 
 /// JSON-RPC 2.0 client for `codex app-server` over WebSocket.
 ///

@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io" show WebSocket;
 
 import "package:http/http.dart" as http;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 
 /// Soft deadline applied to idempotent GET reads by default. Writes
 /// (POST/PATCH/DELETE) default to no timeout — see [OpenCodeRawHttpClient] for
@@ -94,6 +95,7 @@ class OpenCodeRawHttpClient({
     return WebSocket.connect(
       uri.replace(scheme: uri.scheme == "https" ? "wss" : "ws").toString(),
       headers: _authHeaders,
+      customClient: createLoopbackDirectHttpClient(),
     );
   }
 

@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:web_socket_channel/io.dart";
 
@@ -130,6 +131,7 @@ class ControlChannelClient({
     final channel = IOWebSocketChannel.connect(
       _url,
       headers: <String, dynamic>{"Authorization": "Bearer $_secret"},
+      customClient: createLoopbackDirectHttpClient(),
     );
     try {
       await channel.ready.timeout(_connectTimeout);
