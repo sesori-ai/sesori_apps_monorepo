@@ -159,10 +159,11 @@ class RestartNoticeService({
     final names = commands.nonNulls.toList();
     final unnamed = commands.length - names.length;
     return [
-      "\n\nCommands you left running in the background that the restart stopped:",
+      "\n\nThe restart stopped commands you left running in the background:",
       for (final name in names) "- $name",
-      if (unnamed > 0) "- $unnamed ${names.isEmpty ? "" : "more "}that Sesori can't name; your chat shows them",
-      "They don't start again by themselves. Start again the ones you still need.",
+      if (unnamed > 0)
+        "- $unnamed ${names.isEmpty ? "" : "more "}that Sesori can't name; your chat shows ${unnamed == 1 ? "it" : "them"}",
+      "They don't start again by themselves. Start only the ones you still need.",
     ].join("\n");
   }
 

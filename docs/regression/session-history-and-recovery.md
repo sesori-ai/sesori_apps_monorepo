@@ -797,7 +797,7 @@ reconnect or restart.
   It also names each command the session or a sub-agent of it left running in the
   background that the stop ended, in the short form of the restart question
   (`npm run dev`), and counts those without one. It says they don't start again by
-  themselves and to start again the ones still needed. Each is told once, at the
+  themselves and to start only the ones still needed. Each is told once, at the
   next start. The names are read before the bridge interrupts anything, within two
   seconds; a killed or crashed bridge names none, a paused agent doesn't hear them
   later, and OpenCode 2's commands, which run on, aren't named. Failure signal: any

@@ -169,6 +169,7 @@ void main() {
         (sessionId: "backend-child", command: "flutter test --x"),
         (sessionId: "backend-sesori", command: null),
         (sessionId: "backend-agent", command: "sk-madeup-a1b2c3d4e5f6"),
+        (sessionId: "backend-agent", command: null),
         (sessionId: "backend-unknown", command: "make"),
       ]),
     );
@@ -184,17 +185,39 @@ void main() {
     await notify(cutOff: const {});
 
     const header =
-        "${RestartNoticeService.guidance}\n\nCommands you left running in the background that the restart stopped:";
-    const footer = "They don't start again by themselves. Start again the ones you still need.";
+        "${RestartNoticeService.guidance}\n\nThe restart stopped commands you left running in the background:";
+    const footer = "They don't start again by themselves. Start only the ones you still need.";
     expect(
       {for (final sent in notices.sent) sent.sessionId: sent.notice.guidance},
       {
         "sesori":
-            "$header\n- npm run dev\n- flutter test\n- 1 more that Sesori can't name; your chat shows them\n$footer",
-        "agent": "$header\n- 1 that Sesori can't name; your chat shows them\n$footer",
+            "$header\n- npm run dev\n- flutter test\n- 1 more that Sesori can't name; your chat shows it\n$footer",
+        "agent": "$header\n- 2 that Sesori can't name; your chat shows them\n$footer",
       },
     );
     expect(notices.sent, hasLength(2));
+  });
+
+  test("names a command once to a member that gets the notice for its work and its cut-off turn too", () async {
+    service = serviceOn(_CommandsPlugin([(sessionId: "backend-sesori", command: "npm run dev")]));
+    await addWork(agent: sesori);
+
+    await service.recordStoppedCommands();
+    await notify(cutOff: const {"sesori"});
+
+    expect(told(), ["sesori"]);
+    expect("npm run dev".allMatches(notices.sent.single.notice.guidance), hasLength(1));
+  });
+
+  test("says nothing of a command stopped on purpose before the restart", () async {
+    final running = <PluginRunningCommand>[(sessionId: "backend-sesori", command: "npm run dev")];
+    service = serviceOn(_CommandsPlugin(running));
+    running.clear();
+
+    await service.recordStoppedCommands();
+    await notify(cutOff: const {});
+
+    expect(told(), isEmpty);
   });
 
   test("a stop goes on when a harness can't list its commands", () async {
