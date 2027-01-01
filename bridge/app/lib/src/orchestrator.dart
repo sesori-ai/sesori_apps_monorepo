@@ -148,7 +148,6 @@ import "repositories/mcp_repository.dart";
 import "repositories/models/agent_approval.dart";
 import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
-import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
 import "repositories/network_reachability_repository.dart";
 import "repositories/new_session_defaults_repository.dart";
@@ -800,8 +799,11 @@ class Orchestrator({
     final interactionPushListener = InteractionPushListener(
       tracker: pushTracker,
       dispatcher: pushDispatcher,
-      isSesoriAgentSession: ({required sessionId}) =>
-          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.agent,
+      roleOfSession: _sesoriAgents.roleOfSession,
+      profileNameOfChat: ({required sessionId}) async {
+        final chat = await _sesoriAgents.agentForSession(sessionId: sessionId);
+        return chat == null ? null : (await _sesoriProfiles.profileById(id: chat.profileId))?.name;
+      },
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,

@@ -139,6 +139,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   app opens that profile first (it checks the open profile's agents, then the others'); if Sesori there does not load
   within 10 seconds, the page opens in the open profile. A session id in the same push wins over the agent. Sesori's own
   notification has no `agentId` and opens Sesori's home.
+- A question or permission of Sesori's own chat pushes the title `Sesori · <profile>`, shortened like an Inbox item's,
+  or `Sesori` when the profile can't be read. Its body is as in any chat. Every other chat's pushes keep the titles
+  `Question requires input` and `Permission requested`.
 - When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
   (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no
   session and no task. It names the item (`inboxItemId`, `inboxItemKind`: `page` or `todo`) and its `profileId`. It is

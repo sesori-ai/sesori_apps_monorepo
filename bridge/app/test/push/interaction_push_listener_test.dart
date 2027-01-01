@@ -3,6 +3,7 @@ import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
 import "package:sesori_bridge/src/push/push_send_outcome.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -29,7 +30,7 @@ void main() {
       expect(harness.dispatcher.immediateEvents, hasLength(2));
     });
 
-    test("an agent's question pushes nothing; Sesori's own still does", () {
+    test("an agent's question pushes nothing; Sesori's own still does", () async {
       final harness = _newHarness(agentSessionIds: {"agent"});
 
       for (final sessionId in ["agent", "sesori"]) {
@@ -44,6 +45,7 @@ void main() {
         );
       }
 
+      await pumpEventQueue();
       expect(
         harness.dispatcher.immediateEvents,
         [isA<SesoriQuestionAsked>().having((event) => event.id, "id", "q-sesori")],
@@ -64,7 +66,11 @@ _Harness _newHarness({Set<String> agentSessionIds = const {}}) {
   final listener = InteractionPushListener(
     tracker: tracker,
     dispatcher: dispatcher,
-    isSesoriAgentSession: ({required String sessionId}) => agentSessionIds.contains(sessionId),
+    roleOfSession: ({required sessionId}) => switch (sessionId) {
+      "sesori" => SesoriAgentRole.orchestrator,
+      _ => agentSessionIds.contains(sessionId) ? SesoriAgentRole.agent : null,
+    },
+    profileNameOfChat: ({required sessionId}) async => "Work",
   );
   return (tracker: tracker, listener: listener, dispatcher: dispatcher);
 }
@@ -73,7 +79,11 @@ class _FakePushDispatcher() implements PushDispatcher {
   final List<SesoriSseEvent> immediateEvents = [];
 
   @override
-  void dispatchImmediateIfApplicable({required SesoriSseEvent event, required PushPermissionAsker? permissionAsker}) {
+  void dispatchImmediateIfApplicable({
+    required SesoriSseEvent event,
+    required PushPermissionAsker? permissionAsker,
+    required PushOwnChat? ownChat,
+  }) {
     immediateEvents.add(event);
   }
 

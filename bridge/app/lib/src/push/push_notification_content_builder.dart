@@ -4,6 +4,9 @@ import "package:sesori_shared/sesori_shared.dart";
 /// when unknown. [viaSesori] when it asks through one of Sesori's own tools.
 typedef PushPermissionAsker = ({String? name, bool viaSesori});
 
+/// Sesori's own chat, by the name of its profile; null when unknown.
+typedef PushOwnChat = ({String? profileName});
+
 /// The question page or To-do an inbox push is about, and its profile.
 typedef InboxPushTarget = ({SesoriInboxItemKind kind, String itemId, String profileId});
 
@@ -174,7 +177,11 @@ class const PushNotificationContentBuilder() {
     },
   );
 
-  /// Names the profile, since each profile is its own Sesori. Only an urgent
+  /// Names the profile, since each profile is its own Sesori.
+  String sesoriTitle({required String? profileName}) =>
+      profileName == null ? "Sesori" : truncateTitle(title: "Sesori · $profileName");
+
+  /// Only an urgent
   /// item says so in the body.
   ({String title, String body}) inboxItem({
     required String profileName,
@@ -183,7 +190,7 @@ class const PushNotificationContentBuilder() {
   }) {
     final itemLine = truncateTitle(title: itemTitle, maxChars: 100);
     return (
-      title: truncateTitle(title: "Sesori · $profileName"),
+      title: sesoriTitle(profileName: profileName),
       body: priority == SesoriInboxPriority.urgent ? "Urgent: $itemLine" : itemLine,
     );
   }
@@ -192,7 +199,7 @@ class const PushNotificationContentBuilder() {
   /// with "Reminder:" before its title.
   ({String title, String body}) inboxReminder({required String profileName, required String itemTitle}) {
     return (
-      title: truncateTitle(title: "Sesori · $profileName"),
+      title: sesoriTitle(profileName: profileName),
       body: "Reminder: ${truncateTitle(title: itemTitle, maxChars: 100)}",
     );
   }
