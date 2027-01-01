@@ -1,4 +1,5 @@
 import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/components/navigation/prego_top_bar_inset.dart"
@@ -540,39 +541,50 @@ void main() {
     expect(tester.getBottomLeft(find.text("Undo")).dy, lessThan(800));
   });
 
-  testWidgets("puts two actions below each other when large text leaves no room beside", (tester) async {
-    tester.view.physicalSize = const Size(600, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    Future<void> show({required double textScale, required double width, required String? message}) async {
-      await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(size: const Size(600, 800), textScaler: TextScaler.linear(textScale)),
-          child: _harness(
-            Center(
-              child: SizedBox(
-                width: width,
-                child: PregoPopupAlertsNotifications(
-                  title: "Recording saved",
-                  message: message,
-                  onClose: () {},
-                  primaryAction: PregoPopupAlertsNotificationsAction(label: "Retry", onPressed: () {}),
-                  secondaryAction: PregoPopupAlertsNotificationsAction(label: "Discard", onPressed: () {}),
+  group("in the app's font", () {
+    // The test font's letters are far wider.
+    setUpAll(() async {
+      final font = FontLoader(PregoTextTheme.fontFamily);
+      for (final weight in ["Regular", "Medium", "Bold"]) {
+        font.addFont(rootBundle.load("assets/fonts/SatoshiPrego/SatoshiPrego-$weight.otf"));
+      }
+      await font.load();
+    });
+
+    testWidgets("puts two actions below each other when large text leaves no room beside", (tester) async {
+      tester.view.physicalSize = const Size(600, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> show({required double textScale, required double width, required String? message}) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(size: const Size(600, 800), textScaler: TextScaler.linear(textScale)),
+            child: _harness(
+              Center(
+                child: SizedBox(
+                  width: width,
+                  child: PregoPopupAlertsNotifications(
+                    title: "Recording saved",
+                    message: message,
+                    onClose: () {},
+                    primaryAction: PregoPopupAlertsNotificationsAction(label: "Retry", onPressed: () {}),
+                    secondaryAction: PregoPopupAlertsNotificationsAction(label: "Discard", onPressed: () {}),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull, reason: "$textScale $message");
-    }
+        );
+        expect(tester.takeException(), isNull, reason: "$textScale $message");
+      }
 
-    for (final message in [null, "Kept."]) {
-      await show(textScale: 1, width: 568, message: message);
-      expect(tester.getCenter(find.text("Retry")).dy, tester.getCenter(find.text("Discard")).dy);
-      await show(textScale: 3.12, width: 288, message: message);
-      expect(tester.getTopLeft(find.text("Retry")).dy, greaterThan(tester.getBottomLeft(find.text("Discard")).dy));
-    }
+      for (final message in [null, "Kept."]) {
+        await show(textScale: 1, width: 568, message: message);
+        expect(tester.getCenter(find.text("Retry")).dy, tester.getCenter(find.text("Discard")).dy);
+        await show(textScale: 3.12, width: 288, message: message);
+        expect(tester.getTopLeft(find.text("Retry")).dy, greaterThan(tester.getBottomLeft(find.text("Discard")).dy));
+      }
+    });
   });
 
   testWidgets("uses overlay status-bar padding when a modal strips its top padding", (tester) async {

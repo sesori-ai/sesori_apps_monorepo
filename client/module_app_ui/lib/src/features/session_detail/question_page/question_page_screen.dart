@@ -1798,15 +1798,17 @@ class const _StackedActions({
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      // With a keyboard up it gives way to the buttons.
+      // With a keyboard up it gives way to the buttons, with the gap below it.
       Flexible(
-        child: _Problem(
-          text: problem,
-          maxHeight: problemMaxHeight,
-          alignment: AlignmentDirectional.topStart,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(bottom: problem == null ? 0 : PregoSpacing.md),
+          child: _Problem(
+            text: problem,
+            maxHeight: problemMaxHeight,
+            alignment: AlignmentDirectional.topStart,
+          ),
         ),
       ),
-      if (problem != null) const SizedBox(height: PregoSpacing.md),
       Wrap(
         alignment: refine == null ? WrapAlignment.end : WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,

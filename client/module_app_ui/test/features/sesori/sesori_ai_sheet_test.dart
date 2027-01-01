@@ -11,6 +11,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/app_font.dart";
+
 const _harnesses = [
   SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true, unavailableReason: null),
   SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true, unavailableReason: null),
@@ -602,39 +604,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(chip), at);
   });
-  for (final (label, screen, textScale) in [
-    ("a short phone at 2x text", const Size(375, 667), 2.0),
-    ("a landscape phone", const Size(667, 375), 1.0),
-  ]) {
-    testWidgets("on $label the model list scrolls into view and Switch stays visible", (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final calls = await _open(
-        tester,
-        busy: true,
-        screen: screen,
-        accounts: const [HarnessAccountSummary(id: "work", label: "Work", email: "work@example.com")],
-      );
-      final claude = find.byKey(const Key("sesori-ai-harness-claude"));
-      await tester.ensureVisible(claude);
-      await tester.pumpAndSettle();
-      await tester.tap(claude);
-      await tester.pumpAndSettle();
+  group("in the app's font", () {
+    setUpAll(loadAppFont);
 
-      // An overflow would fail the test on its own.
-      final model = find.text("Opus 5.5");
-      await tester.ensureVisible(model);
-      await tester.pumpAndSettle();
-      expect(model.hitTestable(), findsOneWidget);
-      expect(tester.getRect(model).bottom, lessThanOrEqualTo(tester.getRect(_switchButton).top));
+    for (final (label, screen, textScale) in [
+      ("a short phone at 2x text", const Size(375, 667), 2.0),
+      ("a landscape phone", const Size(667, 375), 1.0),
+    ]) {
+      testWidgets("on $label the model list scrolls into view and Switch stays visible", (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final calls = await _open(
+          tester,
+          busy: true,
+          screen: screen,
+          accounts: const [HarnessAccountSummary(id: "work", label: "Work", email: "work@example.com")],
+        );
+        final claude = find.byKey(const Key("sesori-ai-harness-claude"));
+        await tester.ensureVisible(claude);
+        await tester.pumpAndSettle();
+        await tester.tap(claude);
+        await tester.pumpAndSettle();
 
-      expect(tester.getRect(_switchButton).bottom, lessThanOrEqualTo(screen.height));
-      expect(_switchButton.hitTestable(), findsOneWidget);
-      await tester.tap(_switchButton);
-      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
-      expect(calls.switches, hasLength(1));
-    });
-  }
+        // An overflow would fail the test on its own.
+        final model = find.text("Opus 5.5");
+        await tester.ensureVisible(model);
+        await tester.pumpAndSettle();
+        expect(model.hitTestable(), findsOneWidget);
+        expect(tester.getRect(model).bottom, lessThanOrEqualTo(tester.getRect(_switchButton).top));
+
+        expect(tester.getRect(_switchButton).bottom, lessThanOrEqualTo(screen.height));
+        expect(_switchButton.hitTestable(), findsOneWidget);
+        await tester.tap(_switchButton);
+        await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+        expect(calls.switches, hasLength(1));
+      });
+    }
+  });
 
   testWidgets("an account picked while a save runs shows as pending and is saved once that one lands", (tester) async {
     final saves = <Completer<AgentAccountSwitchOutcome>>[];

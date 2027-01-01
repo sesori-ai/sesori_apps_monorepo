@@ -10,6 +10,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/app_font.dart";
+
 class _Inventory() extends Mock implements McpCubit;
 
 class _Actions() extends Mock implements McpActionCubit {
@@ -393,15 +395,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("phone-sized large text keeps controls scrollable without overflow", (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app(controls: true, scale: 2));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(button("Forget credentials"), 250);
-    expect(button("Forget credentials"), findsOneWidget);
-    expect(tester.takeException(), isNull);
+  group("in the app's font", () {
+    setUpAll(loadAppFont);
+
+    testWidgets("phone-sized large text keeps controls scrollable without overflow", (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(app(controls: true, scale: 2));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(button("Forget credentials"), 250);
+      expect(button("Forget credentials"), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
