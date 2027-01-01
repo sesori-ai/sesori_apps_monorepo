@@ -612,8 +612,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - Interactive authentication is optional per descriptor. A capable harness owns its
   backend process and credentials, exposes only a safe challenge and sanitized terminal
   state, cancels cooperatively, and settles process cleanup before the operation ends.
-- A sign-in that fails, or ends without a result, reads "The sign-in didn't work. Try again." in the app for every
-  harness. The reason is only in the bridge's log.
+- When a harness reports a failed sign-in, an error ends it, or it ends without a result, the app reads "The sign-in
+  didn't work. Try again." for every harness, and the reason is only in the bridge's log. Two cases keep their own text:
+  a credential on the computer that takes precedence, and a finished sign-in whose setup isn't ready or can't be checked.
 - Shared management metadata advertises authentication independently and reports idle,
   in-progress, or fail-closed unknown state. Device-code and pasted-code challenges remain request-scoped;
   only sealed completed, failed, or cancelled progress enters the global SSE stream.
