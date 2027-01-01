@@ -1,7 +1,8 @@
 /// Strips secrets from [text] so they never persist: GitHub tokens, the entire credential
 /// after an `Authorization:` header (scheme included), a `Bearer`/`token`
 /// scheme followed by its value, and `token=`/`access_token=`/`api_key=`
-/// query-style pairs.
+/// query-style pairs, with a key's name in any spelling (`apiKey`, `api-key`).
+/// Values that hold several words or pairs (a seed phrase, a cookie) go whole.
 String redactSecrets({required String text}) {
   var out = text
       .replaceAll(RegExp('gh[opusr]_[A-Za-z0-9]{20,}'), '[REDACTED_TOKEN]')
@@ -21,10 +22,19 @@ String redactSecrets({required String text}) {
     (Match m) => 'Bearer [REDACTED]',
   );
 
+  // Values of several words or pairs: up to the closing quote, or to the end of the line.
+  out = out.replaceAllMapped(
+    RegExp(
+      r'''(passphrase|mnemonic|(?:seed|recovery|secret|backup)[_ -]?(?:phrase|words)|cookies?)["']?\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\r\n]+)''',
+      caseSensitive: false,
+    ),
+    (Match m) => '${m[1]}=[REDACTED]',
+  );
+
   // Secret key/value pairs in `=`, `:`, or JSON ("key": "value") form.
   out = out.replaceAllMapped(
     RegExp(
-      r'''(access_token|api_key|token|secret|password)["']?\s*[:=]\s*["']?[^\s"',&}\]]+''',
+      r'''(access_token|(?:api|access|secret|private|signing|encryption)[_ -]?keys?|token|secrets?|passwords?|passwd|passcode|credentials?|jwt)["']?\s*[:=]\s*["']?[^\s"',&}\]]+''',
       caseSensitive: false,
     ),
     (Match m) => '${m[1]}=[REDACTED]',
