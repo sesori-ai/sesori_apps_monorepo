@@ -79,33 +79,69 @@ String toString() {
 
 
 class AuthUnauthenticated implements AuthState {
-  const AuthUnauthenticated();
+  const AuthUnauthenticated({this.sessionEnded = false});
   
 
+@JsonKey() final  bool sessionEnded;
 
-
+/// Create a copy of AuthState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AuthUnauthenticatedCopyWith<AuthUnauthenticated> get copyWith => _$AuthUnauthenticatedCopyWithImpl<AuthUnauthenticated>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthUnauthenticated);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthUnauthenticated&&(identical(other.sessionEnded, sessionEnded) || other.sessionEnded == sessionEnded));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,sessionEnded);
+}
 
 @override
 String toString() {
-    return 'AuthState.unauthenticated()';
+    return 'AuthState.unauthenticated(sessionEnded: $sessionEnded)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $AuthUnauthenticatedCopyWith<$Res> implements $AuthStateCopyWith<$Res> {
+  factory $AuthUnauthenticatedCopyWith(AuthUnauthenticated value, $Res Function(AuthUnauthenticated) _then) = _$AuthUnauthenticatedCopyWithImpl;
+@useResult
+$Res call({
+ bool sessionEnded
+});
 
 
+
+
+}
+/// @nodoc
+class _$AuthUnauthenticatedCopyWithImpl<$Res>
+    implements $AuthUnauthenticatedCopyWith<$Res> {
+  _$AuthUnauthenticatedCopyWithImpl(this._self, this._then);
+
+  final AuthUnauthenticated _self;
+  final $Res Function(AuthUnauthenticated) _then;
+
+/// Create a copy of AuthState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? sessionEnded = null,}) {
+  return _then(AuthUnauthenticated(
+sessionEnded: null == sessionEnded ? _self.sessionEnded : sessionEnded // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 /// @nodoc
 
@@ -143,10 +179,11 @@ String toString() {
 
 
 class AuthAuthenticated implements AuthState {
-  const AuthAuthenticated({required this.user});
+  const AuthAuthenticated({required this.user, this.replacesAccount = false});
   
 
  final  AuthUser user;
+@JsonKey() final  bool replacesAccount;
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
@@ -158,18 +195,18 @@ $AuthAuthenticatedCopyWith<AuthAuthenticated> get copyWith => _$AuthAuthenticate
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthAuthenticated&&(identical(other.user, user) || other.user == user));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthAuthenticated&&(identical(other.user, user) || other.user == user)&&(identical(other.replacesAccount, replacesAccount) || other.replacesAccount == replacesAccount));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,user);
+    return Object.hash(runtimeType,user,replacesAccount);
 }
 
 @override
 String toString() {
-    return 'AuthState.authenticated(user: $user)';
+    return 'AuthState.authenticated(user: $user, replacesAccount: $replacesAccount)';
 }
 
 
@@ -180,7 +217,7 @@ abstract mixin class $AuthAuthenticatedCopyWith<$Res> implements $AuthStateCopyW
   factory $AuthAuthenticatedCopyWith(AuthAuthenticated value, $Res Function(AuthAuthenticated) _then) = _$AuthAuthenticatedCopyWithImpl;
 @useResult
 $Res call({
- AuthUser user
+ AuthUser user, bool replacesAccount
 });
 
 
@@ -197,10 +234,11 @@ class _$AuthAuthenticatedCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? user = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? user = null,Object? replacesAccount = null,}) {
   return _then(AuthAuthenticated(
 user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as AuthUser,
+as AuthUser,replacesAccount: null == replacesAccount ? _self.replacesAccount : replacesAccount // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

@@ -96,7 +96,7 @@ The only exception is reading `Theme.of(context).brightness` for light/dark chec
 ## Navigation
 
 - GoRouter for routing (`go_router`)
-- No automatic redirects — all navigation triggered by explicit user action
+- No automatic redirects — navigation is triggered by explicit user action. The dispatchers in module_core's `routing/` are the exceptions: a notification opened, a computer removed from the account, and a session that ended (`SignedOutDispatcher`)
 - Routes use web-style URLs with path/query params. Do NOT use `state.extra`
 - For pageless routes such as modal sheets, align the enclosing `Page` key with the logical owner so Flutter's Navigator lifecycle removes them naturally. Prefer correct page identity and a current-route presentation gate over manually tracking `ModalRoute`s or listening to `GoRouter.routerDelegate` from a feature widget.
 

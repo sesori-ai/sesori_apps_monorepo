@@ -130,6 +130,30 @@ void main() {
     }
   }
 
+  for (final sameAccount in [true, false]) {
+    test("what is typed as the session ends is ${sameAccount ? "" : "not "}there for "
+        "${sameAccount ? "the same" : "another"} account", () async {
+      final authSession = FakeAuthSession(initialState: AuthState.authenticated(user: testAuthUser()));
+      addTearDown(authSession.dispose);
+      drafts = inMemoryPageDraftRepository(authSession: authSession);
+      final first = create();
+      await editing(first);
+
+      answerAll(first);
+      authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+      await first.close();
+      await pumpEventQueue();
+      authSession.emit(
+        AuthState.authenticated(user: sameAccount ? testAuthUser() : testAuthUser().copyWith(id: "user-2")),
+      );
+      await pumpEventQueue();
+
+      final draft = (await editing(create())).draft;
+      expect(draft.answers.keys, sameAccount ? ["plan", "why"] : isEmpty);
+      expect(draft.note, sameAccount ? "Thanks" : null);
+    });
+  }
+
   test("a pending page opens for editing under the asked session, and its draft survives a close", () async {
     final first = create();
     expect((await editing(first)).draft.answers, isEmpty);

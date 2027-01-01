@@ -18,6 +18,9 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   void dismissPopups() => _calls.add("dismiss");
 
   @override
+  void returnToSignIn() => throw UnimplementedError();
+
+  @override
   void returnHome() => _calls.add("home");
 
   @override

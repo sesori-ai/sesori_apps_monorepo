@@ -18,6 +18,9 @@ class _RecordingRouteDispatcher() implements RouteDispatcher {
   void dismissPopups() {}
 
   @override
+  void returnToSignIn() => throw UnimplementedError();
+
+  @override
   void returnHome() => replaceStack(stack: RouteStack(paths: [homePath]));
 
   @override

@@ -255,9 +255,9 @@ class SessionDetailCubit(
   /// the composer only if its send fails, like a launch follow-up's.
   String? _ownSendSendingAtStop;
 
-  /// Images the launch's composer held unsent, until this screen's composer
-  /// stages them.
-  List<ComposerAttachment> _launchAttachments = const [];
+  /// Images the launch's composer held unsent, or this chat's own when the
+  /// session ended, until this screen's composer stages them.
+  List<ComposerAttachment> _launchAttachments = _composerDraftRepository.takeAttachments(sessionId: _sessionId);
 
   /// The images this screen's composer has staged, as it last reported them.
   List<ComposerAttachment> _composerAttachments = const [];
@@ -4165,7 +4165,8 @@ class SessionDetailCubit(
 
   ComposerDraft get composerDraft => _composerDraft;
 
-  /// Images the launch's composer held unsent, for this screen's composer to
+  /// Images the launch's composer held unsent, or this chat's own when the
+  /// session ended, for this screen's composer to
   /// stage once; see [acknowledgeLaunchAttachments].
   List<ComposerAttachment> get launchAttachments => _launchAttachments;
 
@@ -5770,6 +5771,17 @@ class SessionDetailCubit(
 
   @override
   Future<void> close() {
+    final edit = _edit;
+    _composerDraftRepository.keepIfSessionEnded(
+      sessionId: _sessionId,
+      // An edit's words are not saved as they are typed.
+      draft: edit == null
+          ? null
+          : _draftCalculator.joinParagraphs(
+              drafts: [for (final message in _keptInDraft.values) ?message.draft, edit.held.draft, _composerDraft],
+            ),
+      attachments: [...?edit?.held.attachments, ..._heldAttachments, ..._launchAttachments],
+    );
     _sessionViewingService.clearViewingSession(_sessionId);
     _pendingSessionEvents.clear();
     _pendingGlobalEvents.clear();

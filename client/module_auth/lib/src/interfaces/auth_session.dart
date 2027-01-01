@@ -64,6 +64,10 @@ abstract interface class AuthSession() {
   /// Throws [StateError] on authentication failure (including non-2xx responses).
   Future<AuthLoginResult> loginWithApple({required String idToken, required String nonce});
 
+  /// Says that nothing the replaced account left unsent is on this device any
+  /// more. Until then every start restores the session as one that replaces it.
+  Future<void> confirmReplacedAccountCleared();
+
   /// Clears local tokens and emits unauthenticated.
   /// Does NOT call the auth server — other devices remain authenticated.
   /// Use for simple sign-out on this device.

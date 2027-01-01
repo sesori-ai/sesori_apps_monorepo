@@ -129,6 +129,7 @@ void main() {
 
   for (final (description, ended) in [
     ("signing out", const AuthState.unauthenticated()),
+    ("a session that ends by itself", const AuthState.unauthenticated(sessionEnded: true)),
     ("another account taking over", AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2"))),
   ]) {
     test("$description ends every dictation without its words", () async {

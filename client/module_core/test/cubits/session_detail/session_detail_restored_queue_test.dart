@@ -51,7 +51,7 @@ void main() {
       ..awaitingHarnessSync = awaitingHarnessSync
       ..olderCursor = olderCursor
       ..olderPages = olderPages;
-    final drafts = composerDraftRepositoryOver(persister: persister);
+    final drafts = composerDraftRepositoryOver(persister: persister, authSession: null);
     await drafts.load();
     if (blocked) app.harness.add(_harnessBlocked);
     app.open(drafts: drafts, clock: clock);

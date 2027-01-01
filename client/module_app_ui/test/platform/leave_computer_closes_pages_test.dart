@@ -86,6 +86,7 @@ void main() {
       router: router,
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.login(),
       popupNavigatorKeys: [shellNavigatorKey, rootNavigatorKey],
     );
     await tester.pumpWidget(

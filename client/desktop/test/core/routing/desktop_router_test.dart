@@ -64,6 +64,7 @@ void main() {
       router: router,
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.sesori(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.dismissPopups();
@@ -103,6 +104,7 @@ void main() {
       router: router,
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.sesori(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.returnHome();
@@ -166,6 +168,7 @@ void main() {
       router: router,
       routerReady: Future<void>.value(),
       home: const AppRoute.sesori(),
+      signIn: const AppRoute.sesori(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.replaceStack(

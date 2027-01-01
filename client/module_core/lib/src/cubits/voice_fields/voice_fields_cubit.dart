@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc/bloc.dart";
+import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
@@ -33,8 +34,12 @@ class VoiceFieldsCubit({
   late final StreamSubscription<void> _accountEnds;
 
   this : super(const VoiceFieldsState(dictations: {}, homelessWords: [])) {
-    // What the user said goes with their account.
-    _accountEnds = authSession.accountEnded.listen((_) => _dropAll());
+    // What the user said goes with their account, and nothing records or is
+    // written out behind the sign-in screen, whoever ended the session.
+    _accountEnds = MergeStream<void>([
+      authSession.accountEnded,
+      authSession.authStateStream.where((state) => state is AuthUnauthenticated),
+    ]).listen((_) => _dropAll());
   }
 
   /// Gets a recorder ready, for when the user speaks into a field on screen.

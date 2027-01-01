@@ -108,8 +108,23 @@ participates.
   fences in-flight login, refresh, and restore results, so none can re-save
   credentials or emit authenticated after local sign-out. The auth server's
   definitive `/auth/refresh` 401 invalid/revoked response clears persisted
-  tokens and user data before emitting unauthenticated; non-definitive 4xx,
-  transport, and other server failures leave credentials intact. Standalone
+  tokens and user data before emitting unauthenticated and keeps only the
+  account's id until the next sign-in, which can so tell whether it is the same
+  account; non-definitive 4xx,
+  transport, and other server failures leave credentials intact. When the relay
+  refuses the access token (4001/4002), the app asks for a new one once even if
+  the old one still looks valid, so an account that ended elsewhere signs out
+  within seconds, or on return when the app was in the background. Any sign-out
+  closes every open page, sheet and dialog and shows the sign-in screen, on the
+  phone and on the desktop. When the session ended by itself, what the user had
+  not sent waits for them: chat text with its images and files, a question
+  page's picks and texts, a To-do's note and messages still queued. It is there
+  after the same account signs in again and never shown to another account, also
+  when the app was restarted in between (images and files only without a
+  restart) or closed right as the other account signed in. Text on the New
+  Session page, a secret answer, a staged command and words not yet written out from
+  a recording are gone. A terminal bridge then stops with "You're signed out
+  of Sesori. Run `sesori-bridge` again to sign in." Standalone
   bridge logout remains clean and idempotent when tokens are
   already absent or the saved authentication session has expired. A bridge token
   file that does not hold both tokens and a known last provider, including one

@@ -91,6 +91,7 @@ Future<void> main(List<String> arguments) async {
   getIt<ConnectionService>();
   getIt<DesktopRefusedConnectionOrchestrator>().start();
   getIt<GoneComputerDispatcher>().start();
+  getIt<SignedOutDispatcher>().start();
   await getIt<ComposerDraftRepository>().load();
   getIt<PageDraftRepository>().restore();
   // Clears its notes on a sign-out before the Inbox was ever shown too.

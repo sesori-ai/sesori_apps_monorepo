@@ -292,7 +292,7 @@ class InMemoryStringPersister() extends Fake implements PersisterRepository {
 }
 
 ComposerDraftRepository inMemoryComposerDraftRepository() =>
-    composerDraftRepositoryOver(persister: InMemoryStringPersister());
+    composerDraftRepositoryOver(persister: InMemoryStringPersister(), authSession: null);
 
 PageDraftRepository inMemoryPageDraftRepository({required AuthSession authSession}) => PageDraftRepository(
   storage: ComposerDraftStorage(persister: InMemoryStringPersister()),
@@ -305,13 +305,16 @@ TodoNoteDraftRepository inMemoryTodoNoteDraftRepository({required AuthSession au
 );
 
 /// The repository over [persister], for tests that reopen the app.
-ComposerDraftRepository composerDraftRepositoryOver({required PersisterRepository persister}) {
+ComposerDraftRepository composerDraftRepositoryOver({
+  required PersisterRepository persister,
+  required AuthSession? authSession,
+}) {
   final connectionService = MockConnectionService();
   when(() => connectionService.events).thenAnswer((_) => const Stream.empty());
   return ComposerDraftRepository(
     storage: ComposerDraftStorage(persister: persister),
     queuedMessages: QueuedMessageStorage(persister: persister),
-    authSession: FakeAuthSession(initialState: const AuthState.initial()),
+    authSession: authSession ?? FakeAuthSession(initialState: const AuthState.initial()),
     connectionService: connectionService,
   );
 }
@@ -1117,6 +1120,12 @@ class FakeAuthSession({required AuthState initialState}) implements AuthSession 
 
   @override
   Future<void> logoutCurrentDevice() async {}
+
+  int _replacedAccountClearedCount = 0;
+  int get replacedAccountClearedCount => _replacedAccountClearedCount;
+
+  @override
+  Future<void> confirmReplacedAccountCleared() async => _replacedAccountClearedCount++;
 
   @override
   Future<bool> restoreSession() async => false;

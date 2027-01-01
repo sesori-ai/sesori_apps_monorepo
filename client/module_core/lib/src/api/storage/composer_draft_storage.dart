@@ -123,8 +123,11 @@ class ComposerDraftStorage({required final PersisterRepository _persister}) {
   /// Writes again only when the last write failed.
   Future<bool> _unchanged() async => await _lastWrite || await _store();
 
+  /// Clears every draft, those of the Inbox too. Returns whether that reached
+  /// the device.
   Future<bool> clearAll() {
     _drafts.clear();
+    _inbox.clear();
     return _store();
   }
 

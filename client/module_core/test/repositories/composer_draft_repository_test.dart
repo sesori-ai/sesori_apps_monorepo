@@ -189,6 +189,23 @@ void main() {
     expect(persister.strings, isEmpty);
   });
 
+  test("the replaced account is only forgotten once its words are off the device", () async {
+    for (final (stored, confirmed) in [(persister, 1), (_UndeletablePersister(), 0)]) {
+      authSession = FakeAuthSession(initialState: const AuthState.initial());
+      final repository = await launch(persister: stored);
+      await repository.saveForSession(
+        sessionId: "session",
+        draft: ComposerDraft.typed(text: "existing"),
+      );
+
+      authSession.emit(AuthState.authenticated(user: testAuthUser(), replacesAccount: true));
+      await pumpEventQueue();
+
+      expect(stored.strings.isEmpty, confirmed == 1);
+      expect(authSession.replacedAccountClearedCount, confirmed);
+    }
+  });
+
   test("a deleted session's draft goes with it", () async {
     final repository = await launch(persister: persister);
     await repository.saveForSession(
@@ -326,6 +343,11 @@ class _SlowPersister() extends InMemoryStringPersister {
     await firstWrite.future;
     await super.writeString(key: key, value: value);
   }
+}
+
+class _UndeletablePersister() extends InMemoryStringPersister {
+  @override
+  Future<void> deleteString({required StringPersistenceKey key}) async => throw StateError("disk is full");
 }
 
 class _FailingPersister() extends InMemoryStringPersister {
