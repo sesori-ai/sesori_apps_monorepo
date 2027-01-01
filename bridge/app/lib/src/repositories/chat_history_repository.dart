@@ -4,7 +4,7 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:collection/collection.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, PluginPermissionEnd;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/archived_session_storage.dart";
@@ -916,9 +916,12 @@ class ChatHistoryRepository({
     final importedMessageRows = <HistoryMessagesTableData>[];
     final importedPartJsonByMessage = <String, List<String>>{};
     final partRows = <HistoryPartsTableData>[];
+    // Imported index -> where its parts start in [partRows].
+    final partRowStarts = <int>[];
     var seq = 0;
     for (final message in messages) {
       await pace.letOthersRun();
+      partRowStarts.add(partRows.length);
       seq++;
       final infoJson = jsonEncode(message.info.toJson());
       importedMessageRows.add(
@@ -1254,6 +1257,15 @@ class ChatHistoryRepository({
       final reconciled = notice ?? _withStoredStamps(update: dated, stored: stored);
       if (!identical(reconciled, imported)) {
         importedMessageRows[index] = importedMessageRows[index].copyWith(infoJson: jsonEncode(reconciled.toJson()));
+      }
+      final storedPartJsons = storedPartJsonByMessage[stored.id] ?? const [];
+      for (final (partIndex, part) in messages[index].parts.indexed) {
+        final refused = _withStoredRefusal(part: part, storedPartJsons: storedPartJsons);
+        if (identical(refused, part)) continue;
+        final rowIndex = partRowStarts[index] + partIndex;
+        partRows[rowIndex] = partRows[rowIndex].copyWith(
+          partJson: await _encodePart(storageScope: storageScope, part: refused),
+        );
       }
     }
 
@@ -2307,6 +2319,28 @@ class ChatHistoryRepository({
     return null;
   }
 
+  /// Keeps that the user refused a step in Sesori when the harness's own history
+  /// only says that it was refused or not answered in time. [storedPartJsons]
+  /// are the parts of the stored message that the replayed one replaces. A tool
+  /// that Hermes replays under another id is the only part of its message.
+  MessagePart _withStoredRefusal({required MessagePart part, required List<String> storedPartJsons}) {
+    if (part case MessagePartTool(:final ToolStateFull state)
+        when state.error == PluginPermissionEnd.refusedOrUnanswered.notRunText) {
+      final refused = PluginPermissionEnd.refusedInSesori.notRunText;
+      for (final json in storedPartJsons) {
+        if (_decodeStoredPart(json: jsonDecodeMap(json))
+            case MessagePartTool(
+              :final id,
+              state: ToolStateFull(:final error),
+            )
+            when error == refused && (id == part.id || storedPartJsons.length == 1)) {
+          return part.copyWith(state: state.copyWith(error: refused));
+        }
+      }
+    }
+    return part;
+  }
+
   bool _knownTimesAgree({
     required _SemanticMessageFingerprints imported,
     required _SemanticMessageFingerprints stored,
@@ -2373,8 +2407,14 @@ class ChatHistoryRepository({
       for (final part in parts) {
         if (!_isTranscriptVisiblePart(part: part)) continue;
         visibleParts.add(part);
+        var compared = part;
+        // Why a step failed may be worded differently too: only the live one
+        // can name the user's refusal (see [_withStoredRefusal]).
+        if (part case MessagePartTool(:final ToolStateFull state) when state.status == ToolStatus.error) {
+          compared = part.copyWith(state: state.copyWith(error: null));
+        }
         final canonicalPart = _withoutFields(
-          source: part.toJson(),
+          source: compared.toJson(),
           fields: const {"id", "sessionID", "messageID"},
         );
         canonicalParts.add(canonicalPart);

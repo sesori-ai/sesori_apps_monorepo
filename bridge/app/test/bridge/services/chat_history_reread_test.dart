@@ -42,6 +42,18 @@ void main() {
       if (row.updatedAt == syncedAt) row.partId,
   ];
 
+  Future<List<String?>> shownErrors() async {
+    final page = await history.repository.getSessionMessages(
+      sessionId: _sessionId,
+      storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+    );
+    return [
+      for (final message in page.messages)
+        for (final part in message.parts)
+          if (part case MessagePartTool(state: ToolStateFull(:final error))) error,
+    ];
+  }
+
   test("a re-read of an unchanged transcript writes no part and keeps every message", () async {
     final transcript = [for (var index = 1; index <= 1200; index++) _reply(id: "m$index", text: "text $index")];
     await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
@@ -80,6 +92,55 @@ void main() {
       [("a", "text a"), ("d", "text d"), ("c", "edited"), ("e", "text e"), ("f", "text f")],
     );
     expect(await partsWrittenAt(syncedAt: 200), unorderedEquals(["c-p", "f-p"]));
+  });
+
+  test("a step the user refused keeps those words when the harness only says refused or not answered", () async {
+    const ambiguous = "Not run: refused or not answered in time";
+    const refused = "You didn't allow this step";
+    await import(
+      transcript: [
+        _failedEdit(id: "a", error: refused),
+        _failedEdit(id: "b", error: ambiguous),
+        _failedEdit(id: "c", error: refused),
+      ],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    await import(
+      transcript: [
+        _failedEdit(id: "a", error: ambiguous),
+        _failedEdit(id: "b", error: ambiguous),
+        _failedEdit(id: "c", error: "disk full"),
+      ],
+      lastImportedAt: 100,
+      syncedAt: 200,
+    );
+
+    expect(await shownErrors(), [refused, ambiguous, "disk full"]);
+  });
+
+  test("a refused step keeps those words, once, when the replay has it under another id", () async {
+    const ambiguous = "Not run: refused or not answered in time";
+    const refused = "You didn't allow this step";
+    List<MessageWithParts> transcript({required String prefix, required String first}) => [
+      _reply(id: "$prefix-1", text: "one"),
+      _failedEdit(id: "$prefix-2", error: first),
+      _reply(id: "$prefix-3", text: "two"),
+      _failedEdit(id: "$prefix-4", error: ambiguous),
+      _reply(id: "$prefix-5", text: "three"),
+    ];
+    await import(
+      transcript: transcript(prefix: "live", first: refused),
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    final replay = transcript(prefix: "replay", first: ambiguous);
+    for (final (lastImportedAt, syncedAt) in [(null, 200), (200, 300)]) {
+      await import(transcript: replay, lastImportedAt: lastImportedAt, syncedAt: syncedAt);
+
+      expect(await storedIds(), [for (final message in replay) message.info.id]);
+      expect(await shownErrors(), [refused, ambiguous]);
+    }
   });
 
   test("a live row the replay lacks stays while a row an earlier import wrote goes", () async {
@@ -250,4 +311,24 @@ MessageWithParts _prompt({required String id, required String text}) => MessageW
     time: null,
   ),
   parts: [MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text)],
+);
+
+MessageWithParts _failedEdit({required String id, required String error}) => _reply(id: id, text: "").copyWith(
+  parts: [
+    MessagePart.tool(
+      id: "$id-p",
+      sessionID: _sessionId,
+      messageID: id,
+      tool: "edit",
+      state: ToolState(
+        status: ToolStatus.error,
+        title: "a.txt",
+        shellCommand: null,
+        output: null,
+        error: error,
+      ),
+      sesoriTool: null,
+      sesoriDetail: null,
+    ),
+  ],
 );

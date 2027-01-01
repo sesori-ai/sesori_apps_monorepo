@@ -314,7 +314,9 @@ reaches the backend so the turn continues.
   card goes at once and the step reads "Not run: nobody answered in time", live
   and after a restart; it stays when another open approval of the session is for
   the same command. A Hermes file edit does the same with "Not run: refused or
-  not answered in time". An answer that comes after such an end says so: "Too
+  not answered in time". A Hermes command or file edit the user refused in Sesori
+  reads "You didn't allow this step", live, after a reload and after a bridge
+  restart. An answer that comes after such an end says so: "Too
   late: nobody answered in time, so this step wasn't run", "Too late: refused or
   not answered in time, so this step wasn't run", or "This approval is already
   answered." when another Hermes window answered. An older bridge sends no
