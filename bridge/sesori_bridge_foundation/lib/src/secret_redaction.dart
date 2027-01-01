@@ -23,9 +23,10 @@ String redactSecrets({required String text}) {
     (Match m) => 'Bearer [REDACTED]',
   );
 
-  // Values of several words or pairs: an unquoted one goes to the end of the line.
+  // Values of several words or pairs: an unquoted one goes to the end of the line,
+  // and on through indented lines that start no pair of their own.
   out = out.replaceAllMapped(
-    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|[^\\r\\n]+)', caseSensitive: false),
+    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|$_keyBlock|$_unquotedLines)', caseSensitive: false),
     (Match m) => '${m[1]}=[REDACTED]',
   );
 
@@ -45,13 +46,13 @@ String redactSecrets({required String text}) {
 const _nameEnd = r'[\w-]{0,40}';
 
 const _wholeValueName =
-    r'((?:passphrase|password|passwd|passcode|mnemonic|cookie(?!s:\s\d+\sstored)|private[_\s-]?key|'
-    r'(?:seed|recovery|secret|backup)[_\s-]?(?:phrase|words))'
+    r'((?:passphrase|password|passwd|passcode|mnemonic|cookie(?!s:\s\d+\sstored)|private[_\s-]{0,3}key|'
+    r'(?:seed|recovery|secret|backup)[_\s-]{0,3}(?:phrase|words))'
     '$_nameEnd|'
-    r'(?<![\w-])(?:wallet[_-]?|master[_-]?)?seed|ssh[_\s-]?keys?)';
+    r'(?<![\w-])(?:wallet[_-]?|master[_-]?)?seed|ssh[_\s-]{0,3}keys?)';
 
 const _singleValueName =
-    r'((?:(?:api|access|secret|signing|encryption)[_\s-]?key|secret(?!ar)|credential|jwt)'
+    r'((?:(?:api|access|secret|signing|encryption)[_\s-]{0,3}key|secret(?!ar)|credential|jwt)'
     '$_nameEnd|token)';
 
 /// Ends a name, whose closing quote is escaped when JSON is inside a string.
@@ -60,7 +61,11 @@ const _separator = r'''\\*["']?\s*[:=][ \t]*''';
 /// A value with its own end: quoted, quoted inside a string, a flat object or
 /// list, or the lines below the name.
 const _enclosedValue =
-    r'''"[^"\\\r\n]*(?:\\.[^"\\\r\n]*)*"|'[^'\\\r\n]*(?:\\.[^'\\\r\n]*)*[']'''
+    r'''"[^"\\]*(?:\\[\s\S][^"\\]*)*"|'[^'\\]*(?:\\[\s\S][^'\\]*)*[']'''
     r'''|\\"(?:[^"\\\r\n]|\\\\(?:\\.|[^\\\r\n]))*\\"'''
     r'''|\{[^{}]*\}|\[[^\[\]]*\]'''
     r'''|(?:[|>][+-]?[ \t]*)?\r?\n[^\r\n]+(?:\r?\n[ \t]+[^\r\n]*)*''';
+
+const _keyBlock = r'-----BEGIN[\s\S]{0,8000}?-----END[^\r\n]*';
+
+const _unquotedLines = r'[^\r\n]+(?:\r?\n[ \t]+[^\r\n:=]+(?![^\r\n]))*';

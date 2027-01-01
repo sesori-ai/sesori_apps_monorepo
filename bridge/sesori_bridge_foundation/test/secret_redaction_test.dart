@@ -8,7 +8,16 @@ void main() {
       "token", "accessToken", "authToken", "clientSecret", "secrets", "password", "db_passwd", "passcode", //
       "credentials", "jwt", "passphrase", "mnemonic", "seedPhrase", "seed_phrase", "recovery phrase", "sessionCookie",
       "mnemonicPhrase", "mnemonic_words", "mnemonics", "passphrases", "passcodes", "cookieJar", "credentialsJson", //
-      "passwordConfirm", "apiKeyValue", "seed", "walletSeed", "seed_words", "sshKey", "ssh_key", "ssh-key",
+      "passwordConfirm",
+      "apiKeyValue",
+      "seed",
+      "walletSeed",
+      "seed  phrase",
+      "api  key",
+      "seed_words",
+      "sshKey",
+      "ssh_key",
+      "ssh-key",
     ]) {
       for (final text in ["$name: made-up", "$name=made-up", '{"$name": "made-up"}', "$name: x"]) {
         final redacted = redactSecrets(text: text);
@@ -36,6 +45,9 @@ void main() {
       ("credentials: {user: {name: made}, pin: up}\nnext line", "credentials=[REDACTED]\nnext line"),
       (r'{\"password\": \"made up\", \"user\": \"me\"}', r'{\"password=[REDACTED], \"user\": \"me\"}'),
       (r'{\"api_key\":\"made\\\"up\",\"user\":\"me\"}', r'{\"api_key=[REDACTED],\"user\":\"me\"}'),
+      ('passphrase: "made\nup" end', "passphrase=[REDACTED] end"),
+      ("mnemonic: made\n  up words\n  user: me", "mnemonic=[REDACTED]\n  user: me"),
+      ("private_key: -----BEGIN KEY-----\nmade\n-----END KEY-----\nnext line", "private_key=[REDACTED]\nnext line"),
       ("mnemonic: |\n  made\n  up\nnext line", "mnemonic=[REDACTED]\nnext line"),
       ("https://host/a?api_key=made&user=me", "https://host/a?api_key=[REDACTED]&user=me"),
       ('{"Authorization": "Basic made"}', '{"Authorization: [REDACTED]'),
@@ -54,6 +66,7 @@ void main() {
       "apiKey",
       'password:"',
       "credentials:{",
+      "privateKey:-----BEGIN",
       r'secret:\"',
     ]) {
       final watch = Stopwatch()..start();
