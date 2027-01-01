@@ -26,8 +26,12 @@ class CursorSesoriServerNameRepository._({
     try {
       final contents = await store.read(name: _fileName);
       if (contents != null) names = CursorSesoriServerNamesDto.fromJson(jsonDecodeMap(contents)).names;
-    } on Object catch (error) {
-      Log.w("[cursor] could not read the kept Sesori server names (${error.runtimeType}); starting without them");
+    } on Object catch (error, stackTrace) {
+      Log.w(
+        "[cursor] could not read the kept Sesori server names (${error.runtimeType}); starting without them",
+        null,
+        stackTrace,
+      );
     }
     return CursorSesoriServerNameRepository._(
       store: store,
@@ -60,8 +64,8 @@ class CursorSesoriServerNameRepository._({
     _writes = _writes.then((_) async {
       try {
         await _store.writeRestricted(name: _fileName, contents: contents);
-      } on Object catch (error) {
-        Log.w("[cursor] could not keep the Sesori server names (${error.runtimeType})");
+      } on Object catch (error, stackTrace) {
+        Log.w("[cursor] could not keep the Sesori server names (${error.runtimeType})", null, stackTrace);
       }
     });
   }

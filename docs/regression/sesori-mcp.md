@@ -1182,6 +1182,7 @@ own, because there a session given one breaks the profile's own servers
 - Cursor: Cursor asks its own permission before every MCP tool and names the tool only in the request title
   `<server>-<tool>: <tool>`. The plugin gives Sesori's server a random name per session, `sesori_bridge_<12 hex>`, and
   answers allow-once only for a title with the session's own name, once its harness connected; everything else asks.
+  The request holds nothing else that tells servers apart, so the match rests on that random name.
   The name stays the same after a restart, an idle stop and a takeover, so the first Sesori call after one runs
   without Cursor's prompt. It lives in the plugin's state (`sesori-server-names.json`, readable only by the user), never
   in the project folder or a log, and goes with the session. The token is new for every launch.

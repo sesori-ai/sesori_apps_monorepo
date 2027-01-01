@@ -16,6 +16,16 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 Future<void> main(List<String> args) async {
+  final stateDirectory = Directory.systemTemp.createTempSync("cursor-smoke");
+  try {
+    await _smoke(args: args, stateDirectory: stateDirectory);
+  } finally {
+    stateDirectory.deleteSync(recursive: true);
+  }
+  exit(0);
+}
+
+Future<void> _smoke({required List<String> args, required Directory stateDirectory}) async {
   final prompt = args.isEmpty ? "Reply with exactly: hello world" : args.first;
   final cwd = Directory.current.path;
   final binary =
@@ -50,7 +60,7 @@ Future<void> main(List<String> args) async {
     ),
     sesoriServerNames: await CursorSesoriServerNameRepository.load(
       store: BridgeHostJsonStore(
-        fileApi: RuntimeFileApi(runtimeDirectory: Directory.systemTemp.createTempSync("cursor-smoke").path),
+        fileApi: RuntimeFileApi(runtimeDirectory: stateDirectory.path),
       ),
     ),
   );
@@ -96,7 +106,6 @@ Future<void> main(List<String> args) async {
   );
 
   await plugin.dispose();
-  exit(0);
 }
 
 Future<String> _waitIdle(BridgePluginApi plugin, {required String sessionId, required Duration timeout}) async {
