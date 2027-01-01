@@ -624,6 +624,15 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - Shared management metadata advertises authentication independently and reports idle,
   in-progress, or fail-closed unknown state. Device-code and pasted-code challenges remain request-scoped;
   only sealed completed, failed, or cancelled progress enters the global SSE stream.
+- Cursor and Grok Build sign in through a link (`linkAuthentication`, in place of `authentication`). The app opens the
+  page at once, shows "Sign in on the page, then come back here.", "Open the sign-in page again" and Cancel, and for
+  Grok Build also which site the page is on. A code the tool prints is shown to compare, never to type. Nothing comes
+  back through the app: the tool's own login command waits for the approval, and after it ends the setup check decides
+  whether the sign-in worked.
+- The bridge takes only an HTTPS link on cursor.com or, for Grok Build, also accounts.x.ai. Neither the link, the code
+  nor anything else the command prints is logged. The command gets 60 seconds to print a link and 10 minutes in all;
+  cancelling, a time limit and a wrong link end it.
+- Apps that don't know `linkAuthentication` keep showing the command to run on the computer.
 - Management snapshots report the display-ready version of the exact usable local
   runtime selected by each harness's existing inspection precedence. Older bridges and
   configurations without a selected versioned local runtime omit it; the mobile harness card
