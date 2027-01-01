@@ -77,7 +77,8 @@ covers what changed while the bridge was off; assess it the same way.
   why, fix what you can, and call `mark_pr_ready` again only when a new attempt is warranted; otherwise tell the
   user what blocks it.
 - **An idle reminder:** the PR had no activity and no report for a while. Re-check the current head's checks,
-  expected reviews and feedback now; act on what is left, or call `mark_pr_ready` when nothing is.
+  expected reviews and feedback now; act on what is left, or call `mark_pr_ready` when nothing is. It comes once; the next
+  one only after new activity.
 - **GitHub can't be reached:** polls have failed for about 10 minutes, and the watch goes on. Don't watch again;
   reports resume once GitHub answers. Act only when the last error asks for it, such as `gh auth login`.
 - **Merged or closed:** the report is the last one; the watch has ended.

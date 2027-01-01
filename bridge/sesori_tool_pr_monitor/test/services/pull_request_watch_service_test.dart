@@ -466,16 +466,84 @@ void main() {
     expect(h.store.sessionRecords["s1"], isEmpty);
   });
 
-  test("an idle PR gets a reminder after the turn, repeating one delay later", () async {
+  test("an idle PR gets one reminder after the turn, and the next one only after new activity", () async {
+    final conflicting = emptySnapshot.copyWith(mergeable: PullRequestMergeable.conflicting);
+    h.snapshots.replaceQueued(conflicting);
     await h.watch(sessionId: "s1");
     await h.poll(after: const Duration(minutes: 25));
     expect(h.host.sent.single.timing, SesoriToolNoticeTiming.afterTurn);
     expect(h.host.sent.single.summary, "PR monitor: sesori/example#42 — idle reminder");
 
-    await h.poll();
-    expect(h.host.sent, hasLength(1));
     await h.poll(after: const Duration(minutes: 25));
-    expect(h.host.sent, hasLength(2));
+    await h.poll(after: const Duration(hours: 3));
+    expect(h.host.sent, hasLength(1));
+
+    h.snapshots.enqueue(conflicting.copyWith(headSha: "head-2"));
+    await h.poll();
+    await h.poll(after: const Duration(minutes: 3));
+    expect(h.host.sent, hasLength(2), reason: "the push is reported");
+    await h.poll(after: const Duration(minutes: 25));
+    expect(h.host.sent, hasLength(3));
+    expect(h.host.sent.last.summary, "PR monitor: sesori/example#42 — idle reminder");
+  });
+
+  group("a PR only others can move on gets no idle reminder", () {
+    final approvalMissing = emptySnapshot.copyWith(awaitingApprovalFrom: ["reviewer"]);
+    final stacked = emptySnapshot.copyWith(baseBranch: "feat/parent");
+    for (final (name, snapshot, reminders) in [
+      ("without an approval", approvalMissing, 0),
+      ("without the default branch as base", stacked, 0),
+      ("without both", stacked.copyWith(awaitingApprovalFrom: ["reviewer"]), 0),
+      ("but one with a conflict too does", stacked.copyWith(mergeable: PullRequestMergeable.conflicting), 1),
+    ]) {
+      test(name, () async {
+        h.snapshots.replaceQueued(snapshot);
+        await h.watch(sessionId: "s1");
+
+        await h.poll(after: const Duration(minutes: 25));
+        await h.poll(after: const Duration(hours: 3));
+
+        expect(h.host.sent, hasLength(reminders));
+      });
+    }
+  });
+
+  test("the one idle reminder waits until Codex no longer holds the PR", () async {
+    h.snapshots.replaceQueued(
+      emptySnapshot.copyWith(
+        mergeable: PullRequestMergeable.conflicting,
+        codexReview: PullRequestCodexReview(
+          completedSha: null,
+          failedSha: null,
+          lastActivityAt: h.now,
+          headCommittedAt: h.now,
+        ),
+      ),
+    );
+    await h.watch(sessionId: "s1");
+
+    await h.poll(after: const Duration(minutes: 26));
+    expect(h.host.sent, isEmpty, reason: "the hold lifts 30 minutes after the commit");
+    await h.poll(after: const Duration(minutes: 4));
+    expect(h.host.sent.single.summary, "PR monitor: sesori/example#42 — idle reminder");
+  });
+
+  test("a retarget of a PR that was not ready is reported", () async {
+    final stacked = emptySnapshot.copyWith(
+      baseBranch: "feat/parent",
+      mergeable: PullRequestMergeable.conflicting,
+    );
+    h.snapshots.replaceQueued(stacked);
+    await h.watch(sessionId: "s1");
+
+    h.snapshots.enqueue(stacked.copyWith(baseBranch: "main"));
+    await h.poll();
+    expect(h.host.sent, isEmpty, reason: "the quiet window runs");
+    await h.poll(after: const Duration(minutes: 3));
+
+    expect(h.host.sent.single.guidance, contains('- Retargeted from "feat/parent" to "main".\n'));
+    await h.poll(after: const Duration(minutes: 3));
+    expect(h.host.sent, hasLength(1));
   });
 
   test(
@@ -1358,10 +1426,6 @@ void main() {
         h.linkedWork.linkedWork = const [item];
         await h.poll(after: const Duration(minutes: 25));
         expect(h.host.sent.single.guidance, contains("open work item “Address review”"));
-
-        h.linkedWork.linkedWork = const [];
-        await h.poll(after: const Duration(minutes: 25));
-        expect(h.host.sent.last.guidance, isNot(contains("open work item")));
       });
     });
 

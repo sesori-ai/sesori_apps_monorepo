@@ -18,9 +18,8 @@ mixin _$PullRequestMergeState {
 /// The label change that failed, retried on each poll.
  PullRequestReadinessRetry? get retry;/// The failure the last report showed; a different one reports at once.
  PullRequestReadinessRetry? get reportedRetry;/// The automatic merge attempt, for the next report only.
- PullRequestMergeAttempt? get mergeAttempt;/// The base branch the PR was ready for, when a retarget withdrew the
-/// ready label; for the next report only.
- String? get retargetedFrom;/// The bridge's own handoff that the present ready label stands for, or
+ PullRequestMergeAttempt? get mergeAttempt;/// The PR's move to another base branch, for the next report only.
+ PullRequestRetarget? get retarget;/// The bridge's own handoff that the present ready label stands for, or
 /// null when the PR carries no label the bridge vouches for.
  PullRequestReadinessGrant? get grant;/// Turning auto-merge on removed the label from an eligible PR. Until new
 /// activity, readiness waits for the agent's own judgment.
@@ -39,20 +38,20 @@ $PullRequestMergeStateCopyWith<PullRequestMergeState> get copyWith => _$PullRequ
 @override
 bool operator ==(Object other) {
   final _this = this as PullRequestMergeState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestMergeState&&(identical(other.retry, _this.retry) || other.retry == _this.retry)&&(identical(other.reportedRetry, _this.reportedRetry) || other.reportedRetry == _this.reportedRetry)&&(identical(other.mergeAttempt, _this.mergeAttempt) || other.mergeAttempt == _this.mergeAttempt)&&(identical(other.retargetedFrom, _this.retargetedFrom) || other.retargetedFrom == _this.retargetedFrom)&&(identical(other.grant, _this.grant) || other.grant == _this.grant)&&(identical(other.resetPending, _this.resetPending) || other.resetPending == _this.resetPending)&&(identical(other.restoreAfterReport, _this.restoreAfterReport) || other.restoreAfterReport == _this.restoreAfterReport)&&(identical(other.hold, _this.hold) || other.hold == _this.hold));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestMergeState&&(identical(other.retry, _this.retry) || other.retry == _this.retry)&&(identical(other.reportedRetry, _this.reportedRetry) || other.reportedRetry == _this.reportedRetry)&&(identical(other.mergeAttempt, _this.mergeAttempt) || other.mergeAttempt == _this.mergeAttempt)&&(identical(other.retarget, _this.retarget) || other.retarget == _this.retarget)&&(identical(other.grant, _this.grant) || other.grant == _this.grant)&&(identical(other.resetPending, _this.resetPending) || other.resetPending == _this.resetPending)&&(identical(other.restoreAfterReport, _this.restoreAfterReport) || other.restoreAfterReport == _this.restoreAfterReport)&&(identical(other.hold, _this.hold) || other.hold == _this.hold));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PullRequestMergeState;
-  return Object.hash(runtimeType,_this.retry,_this.reportedRetry,_this.mergeAttempt,_this.retargetedFrom,_this.grant,_this.resetPending,_this.restoreAfterReport,_this.hold);
+  return Object.hash(runtimeType,_this.retry,_this.reportedRetry,_this.mergeAttempt,_this.retarget,_this.grant,_this.resetPending,_this.restoreAfterReport,_this.hold);
 }
 
 @override
 String toString() {
   final _this = this as PullRequestMergeState;
-  return 'PullRequestMergeState(retry: ${_this.retry}, reportedRetry: ${_this.reportedRetry}, mergeAttempt: ${_this.mergeAttempt}, retargetedFrom: ${_this.retargetedFrom}, grant: ${_this.grant}, resetPending: ${_this.resetPending}, restoreAfterReport: ${_this.restoreAfterReport}, hold: ${_this.hold})';
+  return 'PullRequestMergeState(retry: ${_this.retry}, reportedRetry: ${_this.reportedRetry}, mergeAttempt: ${_this.mergeAttempt}, retarget: ${_this.retarget}, grant: ${_this.grant}, resetPending: ${_this.resetPending}, restoreAfterReport: ${_this.restoreAfterReport}, hold: ${_this.hold})';
 }
 
 
@@ -63,7 +62,7 @@ abstract mixin class $PullRequestMergeStateCopyWith<$Res>  {
   factory $PullRequestMergeStateCopyWith(PullRequestMergeState value, $Res Function(PullRequestMergeState) _then) = _$PullRequestMergeStateCopyWithImpl;
 @useResult
 $Res call({
- PullRequestReadinessRetry? retry, PullRequestReadinessRetry? reportedRetry, PullRequestMergeAttempt? mergeAttempt, String? retargetedFrom, PullRequestReadinessGrant? grant, bool resetPending, bool restoreAfterReport, PullRequestReadinessHold? hold
+ PullRequestReadinessRetry? retry, PullRequestReadinessRetry? reportedRetry, PullRequestMergeAttempt? mergeAttempt, PullRequestRetarget? retarget, PullRequestReadinessGrant? grant, bool resetPending, bool restoreAfterReport, PullRequestReadinessHold? hold
 });
 
 
@@ -80,13 +79,13 @@ class _$PullRequestMergeStateCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestMergeState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? retry = freezed,Object? reportedRetry = freezed,Object? mergeAttempt = freezed,Object? retargetedFrom = freezed,Object? grant = freezed,Object? resetPending = null,Object? restoreAfterReport = null,Object? hold = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? retry = freezed,Object? reportedRetry = freezed,Object? mergeAttempt = freezed,Object? retarget = freezed,Object? grant = freezed,Object? resetPending = null,Object? restoreAfterReport = null,Object? hold = freezed,}) {
   return _then(PullRequestMergeState(
 retry: freezed == retry ? _self.retry : retry // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessRetry?,reportedRetry: freezed == reportedRetry ? _self.reportedRetry : reportedRetry // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessRetry?,mergeAttempt: freezed == mergeAttempt ? _self.mergeAttempt : mergeAttempt // ignore: cast_nullable_to_non_nullable
-as PullRequestMergeAttempt?,retargetedFrom: freezed == retargetedFrom ? _self.retargetedFrom : retargetedFrom // ignore: cast_nullable_to_non_nullable
-as String?,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
+as PullRequestMergeAttempt?,retarget: freezed == retarget ? _self.retarget : retarget // ignore: cast_nullable_to_non_nullable
+as PullRequestRetarget?,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessGrant?,resetPending: null == resetPending ? _self.resetPending : resetPending // ignore: cast_nullable_to_non_nullable
 as bool,restoreAfterReport: null == restoreAfterReport ? _self.restoreAfterReport : restoreAfterReport // ignore: cast_nullable_to_non_nullable
 as bool,hold: freezed == hold ? _self.hold : hold // ignore: cast_nullable_to_non_nullable
@@ -126,7 +125,7 @@ $PullRequestReadinessHoldCopyWith<$Res>? get hold {
 
 
 class _PullRequestMergeState implements PullRequestMergeState {
-  const _PullRequestMergeState({required this.retry, required this.reportedRetry, required this.mergeAttempt, required this.retargetedFrom, required this.grant, required this.resetPending, required this.restoreAfterReport, required this.hold});
+  const _PullRequestMergeState({required this.retry, required this.reportedRetry, required this.mergeAttempt, required this.retarget, required this.grant, required this.resetPending, required this.restoreAfterReport, required this.hold});
   
 
 /// The label change that failed, retried on each poll.
@@ -135,9 +134,8 @@ class _PullRequestMergeState implements PullRequestMergeState {
 @override final  PullRequestReadinessRetry? reportedRetry;
 /// The automatic merge attempt, for the next report only.
 @override final  PullRequestMergeAttempt? mergeAttempt;
-/// The base branch the PR was ready for, when a retarget withdrew the
-/// ready label; for the next report only.
-@override final  String? retargetedFrom;
+/// The PR's move to another base branch, for the next report only.
+@override final  PullRequestRetarget? retarget;
 /// The bridge's own handoff that the present ready label stands for, or
 /// null when the PR carries no label the bridge vouches for.
 @override final  PullRequestReadinessGrant? grant;
@@ -160,18 +158,18 @@ _$PullRequestMergeStateCopyWith<_PullRequestMergeState> get copyWith => __$PullR
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestMergeState&&(identical(other.retry, retry) || other.retry == retry)&&(identical(other.reportedRetry, reportedRetry) || other.reportedRetry == reportedRetry)&&(identical(other.mergeAttempt, mergeAttempt) || other.mergeAttempt == mergeAttempt)&&(identical(other.retargetedFrom, retargetedFrom) || other.retargetedFrom == retargetedFrom)&&(identical(other.grant, grant) || other.grant == grant)&&(identical(other.resetPending, resetPending) || other.resetPending == resetPending)&&(identical(other.restoreAfterReport, restoreAfterReport) || other.restoreAfterReport == restoreAfterReport)&&(identical(other.hold, hold) || other.hold == hold));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestMergeState&&(identical(other.retry, retry) || other.retry == retry)&&(identical(other.reportedRetry, reportedRetry) || other.reportedRetry == reportedRetry)&&(identical(other.mergeAttempt, mergeAttempt) || other.mergeAttempt == mergeAttempt)&&(identical(other.retarget, retarget) || other.retarget == retarget)&&(identical(other.grant, grant) || other.grant == grant)&&(identical(other.resetPending, resetPending) || other.resetPending == resetPending)&&(identical(other.restoreAfterReport, restoreAfterReport) || other.restoreAfterReport == restoreAfterReport)&&(identical(other.hold, hold) || other.hold == hold));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,retry,reportedRetry,mergeAttempt,retargetedFrom,grant,resetPending,restoreAfterReport,hold);
+    return Object.hash(runtimeType,retry,reportedRetry,mergeAttempt,retarget,grant,resetPending,restoreAfterReport,hold);
 }
 
 @override
 String toString() {
-    return 'PullRequestMergeState(retry: $retry, reportedRetry: $reportedRetry, mergeAttempt: $mergeAttempt, retargetedFrom: $retargetedFrom, grant: $grant, resetPending: $resetPending, restoreAfterReport: $restoreAfterReport, hold: $hold)';
+    return 'PullRequestMergeState(retry: $retry, reportedRetry: $reportedRetry, mergeAttempt: $mergeAttempt, retarget: $retarget, grant: $grant, resetPending: $resetPending, restoreAfterReport: $restoreAfterReport, hold: $hold)';
 }
 
 
@@ -182,7 +180,7 @@ abstract mixin class _$PullRequestMergeStateCopyWith<$Res> implements $PullReque
   factory _$PullRequestMergeStateCopyWith(_PullRequestMergeState value, $Res Function(_PullRequestMergeState) _then) = __$PullRequestMergeStateCopyWithImpl;
 @override @useResult
 $Res call({
- PullRequestReadinessRetry? retry, PullRequestReadinessRetry? reportedRetry, PullRequestMergeAttempt? mergeAttempt, String? retargetedFrom, PullRequestReadinessGrant? grant, bool resetPending, bool restoreAfterReport, PullRequestReadinessHold? hold
+ PullRequestReadinessRetry? retry, PullRequestReadinessRetry? reportedRetry, PullRequestMergeAttempt? mergeAttempt, PullRequestRetarget? retarget, PullRequestReadinessGrant? grant, bool resetPending, bool restoreAfterReport, PullRequestReadinessHold? hold
 });
 
 
@@ -199,13 +197,13 @@ class __$PullRequestMergeStateCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestMergeState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? retry = freezed,Object? reportedRetry = freezed,Object? mergeAttempt = freezed,Object? retargetedFrom = freezed,Object? grant = freezed,Object? resetPending = null,Object? restoreAfterReport = null,Object? hold = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? retry = freezed,Object? reportedRetry = freezed,Object? mergeAttempt = freezed,Object? retarget = freezed,Object? grant = freezed,Object? resetPending = null,Object? restoreAfterReport = null,Object? hold = freezed,}) {
   return _then(_PullRequestMergeState(
 retry: freezed == retry ? _self.retry : retry // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessRetry?,reportedRetry: freezed == reportedRetry ? _self.reportedRetry : reportedRetry // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessRetry?,mergeAttempt: freezed == mergeAttempt ? _self.mergeAttempt : mergeAttempt // ignore: cast_nullable_to_non_nullable
-as PullRequestMergeAttempt?,retargetedFrom: freezed == retargetedFrom ? _self.retargetedFrom : retargetedFrom // ignore: cast_nullable_to_non_nullable
-as String?,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
+as PullRequestMergeAttempt?,retarget: freezed == retarget ? _self.retarget : retarget // ignore: cast_nullable_to_non_nullable
+as PullRequestRetarget?,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
 as PullRequestReadinessGrant?,resetPending: null == resetPending ? _self.resetPending : resetPending // ignore: cast_nullable_to_non_nullable
 as bool,restoreAfterReport: null == restoreAfterReport ? _self.restoreAfterReport : restoreAfterReport // ignore: cast_nullable_to_non_nullable
 as bool,hold: freezed == hold ? _self.hold : hold // ignore: cast_nullable_to_non_nullable

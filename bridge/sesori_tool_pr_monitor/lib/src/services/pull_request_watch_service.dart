@@ -217,7 +217,7 @@ class PullRequestWatchService({
             autoMerge: effective,
             readinessFailure: runtime.merge.retry,
             mergeAttempt: null,
-            retargetedFrom: null,
+            retarget: null,
             linkedWork: runtime.linkedWork,
             opening: PullRequestReportOpening.watchStarted,
           ),
@@ -1224,9 +1224,9 @@ class PullRequestWatchService({
     }
     final current = await _prepareReport(runtime: runtime, snapshot: snapshot);
     // A readiness failure or merge result is news even with the PR unchanged.
-    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt, :retargetedFrom) = runtime.merge;
+    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt, :retarget) = runtime.merge;
     final readinessNews =
-        mergeAttempt != null || retargetedFrom != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
+        mergeAttempt != null || retarget != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
     // A watch whose previous report still waits gets this activity in its
     // next one, so the PR stays due until every watch has had it.
     var waiting = false;
@@ -1255,7 +1255,7 @@ class PullRequestWatchService({
     required PullRequestSnapshot snapshot,
     required int? forcedHoldMinutes,
   }) {
-    final PullRequestMergeState(:mergeAttempt, :retargetedFrom) = runtime.merge;
+    final PullRequestMergeState(:mergeAttempt, :retarget) = runtime.merge;
     _deliver(
       runtime: runtime,
       watch: watch,
@@ -1273,7 +1273,7 @@ class PullRequestWatchService({
           ..dirty = true
           ..merge = merge.copyWith(
             mergeAttempt: merge.mergeAttempt ?? mergeAttempt,
-            retargetedFrom: merge.retargetedFrom ?? retargetedFrom,
+            retarget: merge.retarget ?? retarget,
             reportedRetry: null,
           );
       },
@@ -1281,8 +1281,8 @@ class PullRequestWatchService({
   }
 
   /// Nudges each watch of an open PR that has had no activity and no report
-  /// for the settings' delay, unless it was handed to a human: ready with
-  /// auto-merge off, or reminders are off.
+  /// for the settings' delay, once until new activity, unless it can't move on
+  /// without others or reminders are off.
   Future<void> _sendIdleReminders({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
@@ -1297,7 +1297,11 @@ class PullRequestWatchService({
 
     final due = [
       for (final watch in runtime.watches.values)
-        if (!watch.delivering && !watch.reminding && idleOf(watch: watch) >= delay) watch,
+        if (!watch.delivering &&
+            !watch.reminding &&
+            watch.remindedFor != runtime.lastActivityAt &&
+            idleOf(watch: watch) >= delay)
+          watch,
     ];
     if (due.isEmpty) return;
     // Work-list edits change no snapshot, so the reminder reads the linked
@@ -1330,23 +1334,28 @@ class PullRequestWatchService({
           linkedWork: runtime.linkedWork,
         ),
         timing: SesoriToolNoticeTiming.afterTurn,
-        // Repeats one delay later while the PR stays still.
-        onSent: () => _saveIfCurrent(
-          runtime: runtime,
-          watch: watch,
-          stored: watch.stored.copyWith(lastReportAt: _clock.now()),
-        ),
+        onSent: () {
+          watch.remindedFor = activityAt;
+          return _saveIfCurrent(
+            runtime: runtime,
+            watch: watch,
+            stored: watch.stored.copyWith(lastReportAt: _clock.now()),
+          );
+        },
         // The reminder's time stayed, so the next poll tries again.
         onDropped: () {},
       );
     }
   }
 
-  /// An open PR not handed to a human, which a ready label with auto-merge
-  /// off is: idle reminders apply to it.
+  /// An open PR its agent can move on, now: not handed to a human, which a
+  /// ready label with auto-merge off is, nor waiting only for others, nor held
+  /// by Codex, which the one reminder waits out.
   bool _awaitsAgent({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) =>
       snapshot.state == PullRequestState.open &&
-      (_autoMerge(runtime: runtime) || !_readiness.hasReadyLabel(snapshot: snapshot));
+      (_autoMerge(runtime: runtime) || !_readiness.hasReadyLabel(snapshot: snapshot)) &&
+      !_readiness.assess(snapshot: snapshot).waitsOnlyForOthers &&
+      _readiness.codexBlocker(snapshot: snapshot, at: snapshot.polledAt) == null;
 
   /// How Sesori names a report on [target] its agent has not got.
   static String _waitingAs({required PullRequestTarget target}) => "${target.displayKey} (PR report)";
@@ -1601,7 +1610,7 @@ class PullRequestWatchService({
     autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
     readinessFailure: runtime.merge.retry,
     mergeAttempt: runtime.merge.mergeAttempt,
-    retargetedFrom: runtime.merge.retargetedFrom,
+    retarget: runtime.merge.retarget,
     linkedWork: runtime.linkedWork,
     opening: watch.resumed ? PullRequestReportOpening.resumed : PullRequestReportOpening.ongoing,
   );
@@ -1753,6 +1762,10 @@ class _Watch({
 }) {
   /// A report is waiting for the session.
   bool delivering = false;
+
+  /// The PR's last activity at the watch's last idle reminder, which the next
+  /// one needs newer. Memory only: a restart may cost one extra reminder.
+  DateTime? remindedFor;
 
   /// An idle reminder is waiting for the session. It never holds a report
   /// back: it can wait for the session's next idle for as long as the

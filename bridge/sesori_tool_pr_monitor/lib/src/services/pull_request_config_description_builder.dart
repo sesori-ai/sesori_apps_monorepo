@@ -151,7 +151,9 @@ class const PullRequestConfigDescriptionBuilder() {
         "$repositoryKey: ${_onOff(enabled: enabled)}",
     ];
     final idle = switch (config.idleReminderMinutes) {
-      final minutes? => "an open PR that stays still for $minutes min gets an idle reminder",
+      final minutes? =>
+        "an open PR that stays still for $minutes min gets one idle reminder, unless it only waits for an approval "
+            "or another PR",
       null => "idle reminders are off",
     };
     final replyAccounts = ["the local GitHub account", ...config.replyLogins].join(", ");

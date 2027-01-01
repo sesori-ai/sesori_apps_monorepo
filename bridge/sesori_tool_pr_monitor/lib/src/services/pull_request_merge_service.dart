@@ -55,6 +55,9 @@ class PullRequestMergeService({
     }
     final wasReady = _readiness.hasReadyLabel(snapshot: previous);
     final observedReady = _readiness.hasReadyLabel(snapshot: next);
+    if (previous.baseBranch != next.baseBranch) {
+      current = current.copyWith(retarget: (from: previous.baseBranch, endedReadiness: wasReady));
+    }
     // A label gone from GitHub takes its grant along.
     if (!observedReady) current = current.copyWith(grant: null);
 
@@ -103,12 +106,9 @@ class PullRequestMergeService({
           lastDefiniteMergeable: lastDefiniteMergeable,
         )) {
       // The grant was for the old head or base, and is gone even when the
-      // label's removal fails. A retarget says so, since the head pin alone
-      // would merge into whatever base the PR now targets.
-      current = current.copyWith(
-        grant: null,
-        retargetedFrom: previous.baseBranch != next.baseBranch ? previous.baseBranch : null,
-      );
+      // label's removal fails: the head pin alone would merge into whatever
+      // base the PR now targets.
+      current = current.copyWith(grant: null);
       if (!observedReady) {
         return _step(
           snapshot: next,
@@ -164,7 +164,7 @@ class PullRequestMergeService({
       snapshot: snapshot,
       state: bound.copyWith(
         grant: null,
-        retargetedFrom: grant.baseBranch != snapshot.baseBranch ? grant.baseBranch : null,
+        retarget: grant.baseBranch != snapshot.baseBranch ? (from: grant.baseBranch, endedReadiness: true) : null,
       ),
     );
   }
@@ -221,7 +221,7 @@ class PullRequestMergeService({
       state: state.copyWith(
         reportedRetry: state.retry,
         mergeAttempt: null,
-        retargetedFrom: null,
+        retarget: null,
         restoreAfterReport: false,
       ),
       need: restore ? PullRequestReportNeed.afterQuiet : PullRequestReportNeed.none,

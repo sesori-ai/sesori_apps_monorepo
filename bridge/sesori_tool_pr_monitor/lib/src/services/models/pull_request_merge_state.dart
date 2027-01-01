@@ -7,6 +7,10 @@ import "../../repositories/models/pull_request_snapshot.dart";
 
 part "pull_request_merge_state.freezed.dart";
 
+/// A PR's base branch before it changed, and whether the change withdrew the
+/// readiness it had there.
+typedef PullRequestRetarget = ({String from, bool endedReadiness});
+
 /// A watched PR's readiness bookkeeping between polls (spec §6–§7). Only
 /// [grant] and [hold] are stored, with each watch; the rest starts
 /// again from [initial] after a restart.
@@ -22,9 +26,8 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// The automatic merge attempt, for the next report only.
     required PullRequestMergeAttempt? mergeAttempt,
 
-    /// The base branch the PR was ready for, when a retarget withdrew the
-    /// ready label; for the next report only.
-    required String? retargetedFrom,
+    /// The PR's move to another base branch, for the next report only.
+    required PullRequestRetarget? retarget,
 
     /// The bridge's own handoff that the present ready label stands for, or
     /// null when the PR carries no label the bridge vouches for.
@@ -46,7 +49,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     retry: null,
     reportedRetry: null,
     mergeAttempt: null,
-    retargetedFrom: null,
+    retarget: null,
     grant: null,
     resetPending: false,
     restoreAfterReport: false,
