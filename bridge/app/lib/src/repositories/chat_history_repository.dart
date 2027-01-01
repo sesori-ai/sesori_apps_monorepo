@@ -2797,8 +2797,14 @@ class ChatHistoryRepository({
     final interruptedIndex = isStreamingTail
         ? streamingIndex
         : storedRows.indexWhere((row) => row.messageId == interruptedAfterMessageId);
-    final isFinishedTail = interruptedIndex == -1 && (storedFingerprints.lastOrNull?.isAssistant ?? false);
-    final storedIndex = isFinishedTail ? storedRows.length - 1 : interruptedIndex;
+    // Hermes streams a turn from outside Sesori too, without its prompt, so a
+    // reply still without text can follow the finished one.
+    final finishedIndex = storedFingerprints.lastIndexWhere(
+      (fingerprint) => fingerprint == null || !_hasNoReplyContent(row: fingerprint),
+    );
+    final isFinishedTail =
+        interruptedIndex == -1 && finishedIndex != -1 && (storedFingerprints[finishedIndex]?.isAssistant ?? false);
+    final storedIndex = isFinishedTail ? finishedIndex : interruptedIndex;
     if (storedIndex == -1 || pairedStoredIds.contains(storedRows[storedIndex].messageId)) return null;
     final storedContext = storedContexts[storedIndex];
     // A stale row of the same context, such as an earlier send of the same

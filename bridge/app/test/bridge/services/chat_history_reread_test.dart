@@ -234,6 +234,21 @@ void main() {
       expect(await after(live: live, replay: replay), ["h0", "h1", "h2", "h3", "h4", "h5"]);
     });
 
+    // Hermes streams the outside turn to Sesori too, without its prompt.
+    test("shows the reply once when the outside reply was captured without its text", () async {
+      final replay = [_prompt(id: "h2", text: "B"), _reply(id: "h3", text: "rb"), ...outside];
+      expect(
+        await after(
+          live: [
+            ...live,
+            _reply(id: "live-outside", text: ""),
+          ],
+          replay: replay,
+        ),
+        ["h0", "h1", "h2", "h3", "h4", "h5"],
+      );
+    });
+
     test("keeps a reply the replay words differently", () async {
       final replay = [_prompt(id: "h2", text: "B"), _reply(id: "h3", text: "rb and more"), ...outside];
       expect(await after(live: live, replay: replay), contains("live-reply"));
