@@ -1551,6 +1551,7 @@ class Orchestrator({
     final restartImpactService = RestartImpactService(
       sessions: sessionRepository,
       agents: _sesoriAgents,
+      oneOffTasks: oneOffTaskRepository,
       permissions: permissionRepository,
       questions: questionRepository,
       agentApprovals: agentApprovalRepository,

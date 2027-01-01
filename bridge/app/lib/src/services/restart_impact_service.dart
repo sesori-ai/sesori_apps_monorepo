@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/command_short_name.dart";
 import "../repositories/agent_approval_repository.dart";
+import "../repositories/one_off_task_repository.dart";
 import "../repositories/permission_repository.dart";
 import "../repositories/question_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
@@ -15,6 +16,7 @@ import "secret_service.dart";
 class RestartImpactService({
   required final SessionRepository _sessions,
   required final SesoriAgentRepository _agents,
+  required final OneOffTaskRepository _oneOffTasks,
   required final PermissionRepository _permissions,
   required final QuestionRepository _questions,
   required final AgentApprovalRepository _agentApprovals,
@@ -30,6 +32,7 @@ class RestartImpactService({
 
   Future<RestartImpact> impact() async {
     final memberSessionIds = {for (final member in await _agents.activeMembers()) member.sessionId};
+    final taskSessionIds = {for (final task in await _oneOffTasks.unreported()) task.sessionId};
     // The bridge's own approvals are kept in memory, whatever the harness does.
     final commands = <String?>[..._secretRuns.runningCommands];
     var subAgentCount = 0;
@@ -52,6 +55,10 @@ class RestartImpactService({
           }
       }
       if (running.any((session) => memberSessionIds.contains(session.id))) agentTurnRunning = true;
+      // Whoever asked for a one-off task can't go on with it after a restart.
+      final taskCount = running.where((session) => taskSessionIds.contains(session.id)).length;
+      subAgentCount += taskCount;
+      if (taskCount > 0) subAgentsResumable = false;
       for (final session in work.sessions) {
         subAgentCount += session.childSessionIds.length;
         if (session.childSessionIds.isNotEmpty && !work.subAgentsResumable) subAgentsResumable = false;
