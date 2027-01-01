@@ -1186,7 +1186,9 @@ class SessionRepository({
   /// did. Null where the harness gives no text. A harness that can't tell has
   /// none.
   Future<Map<String, List<String?>>> commandsAStopEnds({required String pluginId}) async {
-    final work = await _restartWork(pluginId: pluginId, sessions: const []);
+    // This only reads the impact's background commands, not the idle-loses-nothing
+    // decision activityReadFailed feeds, and it reads no activity, so it is false here.
+    final work = await _restartWork(pluginId: pluginId, sessions: const [], activityReadFailed: false);
     final bySession = <String, List<String?>>{};
     if (work.impact case PluginRestartStops(:final backgroundCommands) when backgroundCommands.isNotEmpty) {
       final rows = await _sessionDao.getSessionsByBackendIds(
