@@ -980,7 +980,11 @@ void main() {
       ),
     );
     when(
-      () => abortService.abortSession(sessionId: "seo-session", subAgents: SessionAbortSubAgentPolicy.stop),
+      () => abortService.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).thenAnswer((_) async {});
     final cubit = createCubit();
     await pumpEventQueue();
