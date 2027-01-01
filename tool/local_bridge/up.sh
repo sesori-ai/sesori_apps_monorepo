@@ -3,7 +3,7 @@
 # Usage: up.sh <new dir under /private/tmp> <bridge binary> <relay binary>
 #   PORT        first of four free ports (default 9940): login, relay, model, the bridge's debug server
 #   TAP=1       log Claude Code's stream-json frames to log/frames-<session>.jsonl
-#   CLAUDE_BIN  the Claude Code binary to use (default: the one on PATH)
+#   CLAUDE_BIN  required: a downloaded copy of Claude Code, not the installed one (see README.md)
 set -eu
 [ $# -eq 3 ] || { echo "usage: up.sh <new dir under /private/tmp> <bridge binary> <relay binary>" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +14,19 @@ case $(basename "$BRIDGE" | tr '[:upper:]' '[:lower:]') in
     exit 1
     ;;
 esac
-claude=$(readlink -f "${CLAUDE_BIN:-$(command -v claude)}")
+# An installed Claude Code can update itself in the middle of a test, so only a separate copy is accepted.
+[ -n "${CLAUDE_BIN:-}" ] || { echo "set CLAUDE_BIN to a downloaded copy of Claude Code, see README.md" >&2; exit 2; }
+claude=$(readlink -f "$CLAUDE_BIN") && [ -f "$claude" ] && [ -x "$claude" ] ||
+  { echo "CLAUDE_BIN is not a program: $CLAUDE_BIN" >&2; exit 2; }
+while read -r installed; do
+  [ "$claude" != "$(readlink -f "$installed")" ] || claude=
+done < <(type -aP claude)
+case $claude in
+  "" | "$HOME"/.local/bin/* | "$HOME"/.local/share/claude/* | "$HOME"/.claude/*)
+    echo "CLAUDE_BIN is the installed Claude Code; use a downloaded copy, see README.md" >&2
+    exit 2
+    ;;
+esac
 python=$(python3 -c 'import sys; print(sys.executable)')
 login=http://127.0.0.1:$PORT relay=127.0.0.1:$((PORT + 1)) model=http://127.0.0.1:$((PORT + 2))
 debug=http://127.0.0.1:$((PORT + 3))
