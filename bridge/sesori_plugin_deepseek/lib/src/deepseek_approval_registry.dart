@@ -92,6 +92,36 @@ class DeepSeekApprovalRegistry({
     super.handleRequest(request);
   }
 
+  /// Adapter 0.3.2 says which sandbox the step asks for, and DeepSeek's reason
+  /// for it. When that can't be read, the approval still shows the step.
+  @override
+  String permissionDescription({required String description, required Map<String, dynamic> params}) {
+    final DeepSeekSandboxEscalationDto? escalation;
+    try {
+      escalation = api.parseSandboxEscalation(params);
+    } on Object catch (error, stack) {
+      Log.w("[deepseek] invalid sandbox escalation in a permission request", error, stack);
+      return description;
+    }
+    if (escalation == null) return description;
+    final String? sandbox;
+    switch (escalation.mode) {
+      case DeepSeekSandboxMode.dangerFullAccess:
+        sandbox = "Runs outside DeepSeek's sandbox.";
+      case DeepSeekSandboxMode.readOnly || DeepSeekSandboxMode.workspaceWrite:
+        sandbox = null;
+      case DeepSeekSandboxMode.unknown:
+        Log.w("[deepseek] a permission request names a sandbox mode this bridge doesn't know");
+        sandbox = null;
+    }
+    return [
+      ?sandbox,
+      description,
+      if (escalation.reason case final reason? when reason.trim().isNotEmpty)
+        "DeepSeek's reason: ${markdownWords(text: reason)}",
+    ].join("\n\n");
+  }
+
   @override
   bool handleExtensionRequest(AcpServerRequest request) {
     if (request.method == DeepSeekAcpApi.inputCancelMethod) {

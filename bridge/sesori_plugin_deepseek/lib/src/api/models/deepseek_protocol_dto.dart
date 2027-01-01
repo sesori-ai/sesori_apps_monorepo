@@ -37,6 +37,26 @@ enum DeepSeekSubagentInterruptResult() {
   unknown,
 }
 
+enum DeepSeekSandboxMode() {
+  @JsonValue("read-only")
+  readOnly,
+  @JsonValue("workspace-write")
+  workspaceWrite,
+  @JsonValue("danger-full-access")
+  dangerFullAccess,
+  unknown,
+}
+
+/// The sandbox a step asks for instead of its own, with DeepSeek's reason.
+@JsonSerializable()
+class const DeepSeekSandboxEscalationDto({
+  @JsonKey(unknownEnumValue: DeepSeekSandboxMode.unknown) required final DeepSeekSandboxMode mode,
+  required final String? reason,
+}) {
+  factory fromJson(Map<String, dynamic> json) => _$DeepSeekSandboxEscalationDtoFromJson(json);
+  Map<String, dynamic> toJson() => _$DeepSeekSandboxEscalationDtoToJson(this);
+}
+
 @JsonSerializable(disallowUnrecognizedKeys: true)
 class const DeepSeekSubagentInterruptRequestDto({
   required final String sessionId,

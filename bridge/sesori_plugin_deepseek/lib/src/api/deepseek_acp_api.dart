@@ -226,6 +226,16 @@ class const DeepSeekAcpApi({required final String pluginId}) {
   DeepSeekSessionStopResponseDto parseSessionStopResponse(Map<String, dynamic> json) =>
       DeepSeekSessionStopResponseDto.fromJson(json);
 
+  /// What a permission request says about leaving the sandbox, from adapter
+  /// 0.3.2 on. Null when it says nothing.
+  DeepSeekSandboxEscalationDto? parseSandboxEscalation(Map<String, dynamic> json) => switch (json) {
+    {
+      "_meta": {deepSeekExtensionMetadataKey: {"sandboxEscalation": final Map<dynamic, dynamic> escalation}},
+    } =>
+      DeepSeekSandboxEscalationDto.fromJson(escalation.cast()),
+    _ => null,
+  };
+
   DeepSeekInputCancelRequestDto parseInputCancelRequest(Map<String, dynamic> json) {
     final request = DeepSeekInputCancelRequestDto.fromJson(json);
     if (!_validScopedStopSessionId(request.sessionId)) {

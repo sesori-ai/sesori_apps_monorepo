@@ -17,7 +17,7 @@ void main() {
     );
     expect(manifest.minPathVersion.raw, "0.1.5");
     expect(manifest.minPathVersion.raw, DeepSeekPluginDescriptor.minVersion);
-    expect(manifest.bundledVersion.raw, "0.3.1");
+    expect(manifest.bundledVersion.raw, "0.3.2");
     expect(manifest.parseVersion(value: "sesori-deepseek-acp/0.1.0")?.raw, "0.1.0");
   });
 
@@ -37,18 +37,18 @@ void main() {
     expect(
       {for (final asset in assets) asset.assetName: asset.sha256},
       {
-        "sesori-deepseek-acp-v0.3.1-darwin-arm64.tar.gz":
-            "8346036828654c4870a62a1bc14b59e9e76dafee7433357ead82b50909373b5f",
-        "sesori-deepseek-acp-v0.3.1-darwin-x64.tar.gz":
-            "d4d7e0d03006d298188b1c266a44bacfaad18c864b7b3751b582e306d6f81830",
-        "sesori-deepseek-acp-v0.3.1-linux-arm64.tar.gz":
-            "cf79ff8b3efdbd2c4ab23f175b82a2b0af530d23910ed08b55fab4f90c15b587",
-        "sesori-deepseek-acp-v0.3.1-linux-x64.tar.gz":
-            "28f3e2ad7211aeb8a57ce76166f89c83d6aa27de22f932ad3dcf5d3bc77cc885",
-        "sesori-deepseek-acp-v0.3.1-windows-arm64.zip":
-            "24c0d798661cef7f6d9b130ad4680d2e38dd98d4c7273dde3cd754356890cc33",
-        "sesori-deepseek-acp-v0.3.1-windows-x64.zip":
-            "73edcce8673bb0bcce1b043790a878cfb263c773a828a4b873f7c51b18c397bf",
+        "sesori-deepseek-acp-v0.3.2-darwin-arm64.tar.gz":
+            "231e2089024462342defce5a7489fcf2cb24fb4273d415983c1c7a218d0ddff6",
+        "sesori-deepseek-acp-v0.3.2-darwin-x64.tar.gz":
+            "895ff0cf92a7fd368aee08deb8bd024616dfcdef09dad5786ac87d2b24dac911",
+        "sesori-deepseek-acp-v0.3.2-linux-arm64.tar.gz":
+            "35b41b28525371ababfd278189d76632e0145ca5b3017ac03e4e250dbbf4235d",
+        "sesori-deepseek-acp-v0.3.2-linux-x64.tar.gz":
+            "ed5a59b20dd5760e0d883232ca0e22cc78fda329a444ec9afd732e4c25b29fd1",
+        "sesori-deepseek-acp-v0.3.2-windows-arm64.zip":
+            "7b8a5a0d94bc2dd6ab01b39369d097c8a7cd41c87d39ac9d41a36f05de0ada10",
+        "sesori-deepseek-acp-v0.3.2-windows-x64.zip":
+            "7053cf0d409ea096c3488acab4b634825a728cd0cccc9b930e34ccaafe266617",
       },
     );
     expect(
@@ -70,7 +70,7 @@ void main() {
         fail("no macOS arm64 asset");
     expect(
       manifest.downloadUrlFor(asset: asset),
-      "https://github.com/sesori-ai/sesori-deepseek-acp/releases/download/v0.3.1/sesori-deepseek-acp-v0.3.1-darwin-arm64.tar.gz",
+      "https://github.com/sesori-ai/sesori-deepseek-acp/releases/download/v0.3.2/sesori-deepseek-acp-v0.3.2-darwin-arm64.tar.gz",
     );
   });
 }
