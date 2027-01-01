@@ -452,6 +452,7 @@ import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/turn_usage_analytics_service.dart";
 import "services/unreachable_agent_service.dart";
+import "services/unreachable_sesori_service.dart";
 import "services/user_notification_service.dart";
 import "services/voice_summary_service.dart";
 import "services/waiting_answer_service.dart";
@@ -2031,6 +2032,14 @@ class Orchestrator({
         source: sessionNoticeService.noticeReaches,
         events: sessionEventDispatcher.events,
         service: unreachableAgentService,
+        sesori: UnreachableSesoriService(
+          agents: _sesoriAgents,
+          outages: agentOutageRepository,
+          sessions: sessionRepository,
+          plugins: _pluginLifecycleService,
+          push: pushDispatcher,
+          computerName: () => _bridgeRegistrationService.machineName,
+        ),
       ),
       refusedTurnListener: RefusedTurnListener(
         events: sessionEventDispatcher,

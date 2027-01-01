@@ -125,6 +125,10 @@ void main() {
         contentBuilder.agentNotification(senderName: "SEO", title: "Production is down", body: " It fails. "),
         (title: "SEO: Production is down", body: "It fails."),
       );
+      expect(
+        contentBuilder.agentNotification(senderName: null, title: "Sesori is down", body: "").title,
+        "Sesori is down",
+      );
     });
 
     test("keeps a long name and a long title without spaces whole", () {

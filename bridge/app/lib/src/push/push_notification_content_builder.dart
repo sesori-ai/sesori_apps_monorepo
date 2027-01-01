@@ -197,12 +197,13 @@ class const PushNotificationContentBuilder() {
     );
   }
 
-  /// A notify_user notification: its sender, [senderName], before its title.
+  /// A notify_user notification: its sender, [senderName], before its title,
+  /// unless null.
   ({String title, String body}) agentNotification({
-    required String senderName,
+    required String? senderName,
     required String title,
     required String body,
-  }) => (title: "$senderName: ${title.trim()}", body: body.trim());
+  }) => (title: "${senderName == null ? "" : "$senderName: "}${title.trim()}", body: body.trim());
 
   /// What kind of step waits, and nothing of the request itself: a push is not
   /// end-to-end encrypted. [tool] only picks the kind, from the words the

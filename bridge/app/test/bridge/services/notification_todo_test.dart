@@ -379,7 +379,7 @@ void main() {
   });
 }
 
-typedef _SentNotification = ({String todoId, SesoriNotificationKind kind, String? agentId, String senderName});
+typedef _SentNotification = ({String todoId, SesoriNotificationKind kind, String? agentId, String? senderName});
 
 class _FakePushDispatcher() implements PushDispatcher {
   final List<_SentNotification> sent = [];
@@ -390,7 +390,7 @@ class _FakePushDispatcher() implements PushDispatcher {
     required String todoId,
     required SesoriNotificationKind kind,
     required String? agentId,
-    required String senderName,
+    required String? senderName,
     required String title,
     required String body,
   }) async {

@@ -173,12 +173,13 @@ class UnreachableAgentService({
   }
 
   /// Notes [blocked]. True when [tell] is due once [tellAfter] passes, unless
-  /// it already is. Sesori itself blocked begins no stretch.
+  /// it already is. Sesori itself blocked begins no
+  /// stretch: `UnreachableSesoriService` tells the user.
   bool noteBlocked({required SessionNoticeBlocked blocked}) {
-    final SessionNoticeBlocked(:sessionId, :notice, :byOldProcess) = blocked;
+    final SessionNoticeBlocked(:sessionId, :notice, :cause) = blocked;
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return false;
     final stretch = _stretches[sessionId] ??= _BlockedStretch(since: clock.now());
-    stretch.byOldProcess = byOldProcess;
+    stretch.byOldProcess = cause == SessionNoticeBlockCause.oldProcess;
     if (notice is DutySessionNotice) {
       stretch.dutyItemIds.add(notice.itemId);
     } else if (notice.detail is! SesoriNoticeAgentMessage && notice.detail is! SesoriNoticeWorkChanged) {

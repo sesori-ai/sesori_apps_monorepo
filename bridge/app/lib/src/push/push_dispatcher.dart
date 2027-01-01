@@ -99,7 +99,7 @@ class PushDispatcher({
   static const Duration agentNotificationTimeout = Duration(seconds: 15);
 
   /// A notification an agent ([agentId]) or Sesori (null), named
-  /// [senderName], sent the user through notify_user, kept as the To-do
+  /// [senderName] unless [title] names it, sent the user through notify_user, kept as the To-do
   /// [todoId]. Unlike every other push
   /// it waits for the auth server, so the sender learns whether it reached a
   /// device. Never throws: a failed send, or one with no answer within
@@ -108,7 +108,7 @@ class PushDispatcher({
     required String todoId,
     required SesoriNotificationKind kind,
     required String? agentId,
-    required String senderName,
+    required String? senderName,
     required String title,
     required String body,
   }) async {
