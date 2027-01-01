@@ -32,6 +32,7 @@ import "tables/catalog_hydrations_table.dart";
 import "tables/deleted_sessions_table.dart";
 import "tables/harness_accounts_table.dart";
 import "tables/new_session_defaults_table.dart";
+import "tables/one_off_tasks_table.dart";
 import "tables/persistent_secrets_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
@@ -90,12 +91,13 @@ part "database.g.dart";
     AddedMcpServerAgentsTable,
     AddedMcpToolSettingsTable,
     AddedMcpSignInsTable,
+    OneOffTasksTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
 class AppDatabase(super.e) extends _$AppDatabase {
   static const fileName = "sesori.db";
-  static const currentSchemaVersion = 70;
+  static const currentSchemaVersion = 71;
   static const _readPoolSize = 4;
 
   @override
@@ -691,6 +693,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from69To70: (m, schema) async {
         await m.createTable(schema.addedMcpSignIns);
+      },
+      from70To71: (m, schema) async {
+        await m.createTable(schema.oneOffTasks);
       },
     ),
     beforeOpen: (details) async {

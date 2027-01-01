@@ -274,8 +274,9 @@ client's update steps shown wherever a feature needs a newer bridge.
     "docker", and a command without a safe name is only counted. A command a turn waits for is left out.
   - Claude Code's come from its running tasks, also while its main agent works; Codex's from its own list of
     background commands, which can include one a working turn still polls. Pi and OpenCode 1 have none.
-  - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex), open
-    approvals and questions, secrets kept only until a restart, and running duty scripts, at most two by name.
+  - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex; a
+    working one-off task counts as one that can't), open approvals and questions, secrets kept only until a
+    restart, and running duty scripts, at most two by name.
   - It says whether Sesori or one of its agents is mid-turn.
   - An OpenCode server the bridge attached to and OpenCode 2's shared one run on, so nothing of them is
     counted, except the shared one when systemd runs the bridge.

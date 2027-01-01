@@ -16,6 +16,7 @@ enum KeptNoticeKind() {
   dutyScript,
   agentOutage,
   missingTools,
+  oneOffTask,
 }
 
 /// A `SessionNotice` as `KeptNoticeRepository` stores it until it is sent. It

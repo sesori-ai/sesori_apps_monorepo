@@ -467,6 +467,32 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
       return val;
     });
 
+_StartOneOffTaskArguments _$StartOneOffTaskArgumentsFromJson(Map json) =>
+    $checkedCreate('_StartOneOffTaskArguments', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const [
+          'name',
+          'prompt',
+          'harness',
+          'model',
+          'effort',
+          'folder',
+          'account',
+        ],
+      );
+      final val = _StartOneOffTaskArguments(
+        name: $checkedConvert('name', (v) => v as String),
+        prompt: $checkedConvert('prompt', (v) => v as String),
+        harness: $checkedConvert('harness', (v) => v as String),
+        model: $checkedConvert('model', (v) => v as String?),
+        effort: $checkedConvert('effort', (v) => v as String?),
+        folder: $checkedConvert('folder', (v) => v as String?),
+        account: $checkedConvert('account', (v) => v as String?),
+      );
+      return val;
+    });
+
 _SetAgentModelArguments _$SetAgentModelArgumentsFromJson(Map json) => $checkedCreate(
   '_SetAgentModelArguments',
   json,

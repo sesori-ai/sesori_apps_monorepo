@@ -49,6 +49,7 @@ import "package:sesori_bridge/src/services/agent_worktree_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
+import "package:sesori_bridge/src/services/one_off_task_service.dart";
 import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_change_description_builder.dart";
@@ -264,6 +265,7 @@ void main() {
           outsideSessions: _UnusedOutsideSessionService(),
           worktrees: _UnusedAgentWorktreeService(),
           outages: NoAgentOutages(),
+          oneOffTasks: _UnusedOneOffTaskService(),
         ),
         MessageToolGroup(messages: _UnusedSesoriMessageService(), outages: NoAgentOutages()),
         WorkToolGroup(work: _UnusedWorkListService()),
@@ -533,6 +535,7 @@ void main() {
           "get_brief",
           "list_harnesses",
           "create_agent",
+          "start_one_off_task",
           "list_agents",
           "update_agent",
           "set_agent_model",
@@ -2158,6 +2161,11 @@ void main() {
 /// Records the tasks run now instead of starting sessions.
 /// Lists the agent tools; no test here calls one.
 class _UnusedSesoriAgentService() implements SesoriAgentService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedOneOffTaskService() implements OneOffTaskService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

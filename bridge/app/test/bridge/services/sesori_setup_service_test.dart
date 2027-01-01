@@ -5,6 +5,7 @@ import "dart:math";
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/harness_account_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/one_off_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
@@ -23,6 +24,7 @@ import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
+import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/project_repository.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -677,6 +679,7 @@ void main() {
         sessions: sessions,
         projects: untouched,
         agents: agents,
+        oneOffTasks: OneOffTaskRepository(dao: OneOffTaskDao(database: db)),
         catalogImport: untouched,
         filesystem: untouched,
       );

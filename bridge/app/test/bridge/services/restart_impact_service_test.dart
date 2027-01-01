@@ -1,5 +1,7 @@
 import "package:sesori_bridge/src/repositories/agent_approval_repository.dart";
+import "package:sesori_bridge/src/repositories/models/one_off_task.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/permission_repository.dart";
 import "package:sesori_bridge/src/repositories/question_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -72,6 +74,31 @@ void main() {
       ),
       _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false),
     );
+  });
+
+  test("a working one-off task counts as a sub-agent that can't be resumed", () async {
+    for (final (running, impact, expected) in [
+      (
+        true,
+        const PluginRestartStops(backgroundCommands: []),
+        _nothing.copyWith(subAgentCount: 1, subAgentsResumable: false),
+      ),
+      (false, const PluginRestartStops(backgroundCommands: []), _nothing),
+      (true, const PluginRestartGoesOn(), _nothing),
+    ]) {
+      expect(
+        await _impact(
+          works: [
+            _work(
+              impact: impact,
+              sessions: [_session(id: "task", running: running)],
+            ),
+          ],
+        ),
+        expected,
+        reason: "$running $impact",
+      );
+    }
   });
 
   test("says which harness it can't see into only while that works", () async {
@@ -198,6 +225,7 @@ Future<RestartImpact> _impact({
 }) => RestartImpactService(
   sessions: _Sessions(works: works),
   agents: _Agents(),
+  oneOffTasks: _OneOffTasks(),
   permissions: _Permissions(),
   questions: _Questions(),
   agentApprovals: _Approvals(pendingCount: approvals),
@@ -219,6 +247,13 @@ class _Sessions({required final List<PluginRestartWork> works}) extends _Fake im
 class _Agents() extends _Fake implements SesoriAgentRepository {
   @override
   Future<List<SesoriAgent>> activeMembers() async => [_member];
+}
+
+class _OneOffTasks() extends _Fake implements OneOffTaskRepository {
+  @override
+  Future<List<OneOffTask>> unreported() async => [
+    OneOffTask(sessionId: "task", agentId: "agent", name: "Task", createdAt: DateTime.utc(2026, 12, 31)),
+  ];
 }
 
 final _member = SesoriAgent(

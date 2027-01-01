@@ -514,6 +514,47 @@ class ChatHistoryService({
     }
   }
 
+  /// Messages read for [latestReply]. The reply closes the turn, so it is
+  /// among the newest few, even after a short notice turn.
+  static const int _latestReplyWindow = 10;
+
+  /// The agent's last reply in a turn a prompt started, and the error that
+  /// ended the turn after it, if one did. A turn a Sesori notice started (the
+  /// agent's answer to an outcome) is skipped. Reads only what the bridge
+  /// stored, so it never starts a harness.
+  Future<({String? reply, MessageError? error})> latestReply({required String sessionId}) async {
+    final page = await getSessionMessages(
+      sessionId: sessionId,
+      window: const HistoryWindowNewest(limit: _latestReplyWindow, before: null),
+      attachmentDelivery: MessageAttachmentDelivery.storedReference,
+      toolOutputDelivery: ToolOutputDelivery.inline,
+      storedOnly: true,
+      backgroundRefresh: false,
+    );
+    String? reply;
+    MessageError? error;
+    for (final message in page.messages.reversed) {
+      switch (message.info) {
+        case MessageAssistant(sender: MessageSender.sesori):
+          reply = null;
+          error = null;
+        case MessageAssistant(sender: MessageSender.agent) when reply == null:
+          final text = [
+            for (final part in message.parts)
+              if (part case MessagePartText(:final text) when text.trim().isNotEmpty) text.trim(),
+          ].join("\n\n");
+          if (text.isNotEmpty) reply = text;
+        case final MessageError failed when reply == null:
+          error ??= failed;
+        case MessageUser() when reply != null || error != null:
+          return (reply: reply, error: error);
+        case MessageAssistant() || MessageUser() || MessageError():
+          break;
+      }
+    }
+    return (reply: reply, error: error);
+  }
+
   /// One page answered by the store alone: no backfill, no harness contact,
   /// and — deliberately — no session queue.
   ///

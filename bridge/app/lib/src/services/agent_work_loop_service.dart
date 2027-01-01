@@ -4,11 +4,13 @@ import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart" show SesoriNotice, SesoriWorkItemRef;
 
+import "../repositories/models/one_off_task.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/network_reachability_repository.dart";
+import "../repositories/one_off_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_continuation_repository.dart";
@@ -34,6 +36,7 @@ class AgentWorkLoopService({
   required final WorkListRepository _work,
   required final SessionInterruptionRepository _interruptions,
   required final SessionContinuationRepository _continuations,
+  required final OneOffTaskRepository _oneOffTasks,
   required final CheckInService _checkIns,
   required final SessionNoticeService _notices,
   required final NetworkReachabilityRepository _network,
@@ -137,8 +140,9 @@ class AgentWorkLoopService({
         if (await _waitsOnModelLimit(sessionId: current.sessionId, now: _clock.now())) return null;
         final open = _openRefs(items: await _work.itemsOf(sessionId: current.sessionId));
         if (open.isEmpty) return null;
+        final tasks = await _oneOffTasks.unreportedOf(agentId: current.id);
         counted = _checkIns.allowAutoWake();
-        return counted ? _continueNotice(agent: current, items: open) : null;
+        return counted ? _continueNotice(agent: current, items: open, tasks: tasks) : null;
       },
       onSent: null,
     );
@@ -219,19 +223,25 @@ class AgentWorkLoopService({
       if (item.isActionable) SesoriWorkItemRef(id: item.id, name: item.name),
   ];
 
-  static SessionNotice _continueNotice({required SesoriAgent agent, required List<SesoriWorkItemRef> items}) =>
-      SessionNotice(
-        summary: [
-          "Sesori woke ${agent.name} to continue its open work:",
-          for (final item in items) "- ${item.name}",
-        ].join("\n"),
-        guidance:
-            "These items on your work list are open and not blocked: ${_itemList(items: items)}. Continue with "
-            "them. Block one that can't move (block_work_item, saying what it waits on), and complete one that is "
-            "done.",
-        reference: null,
-        detail: SesoriNotice.continueWork(agentId: agent.id, agentName: agent.name, items: items),
-      );
+  /// [tasks] are the one-off tasks it still waits for, named so that it starts
+  /// none of them twice.
+  static SessionNotice _continueNotice({
+    required SesoriAgent agent,
+    required List<SesoriWorkItemRef> items,
+    required List<OneOffTask> tasks,
+  }) => SessionNotice(
+    summary: [
+      "Sesori woke ${agent.name} to continue its open work:",
+      for (final item in items) "- ${item.name}",
+    ].join("\n"),
+    guidance:
+        "These items on your work list are open and not blocked: ${_itemList(items: items)}. Continue with "
+        "them. Block one that can't move (block_work_item, saying what it waits on), and complete one that is "
+        "done."
+        "${tasks.isEmpty ? "" : " You still wait for the answer of your one-off task ${tasks.map((task) => "“${task.name}”").join(", ")}. Don't start it again."}",
+    reference: null,
+    detail: SesoriNotice.continueWork(agentId: agent.id, agentName: agent.name, items: items),
+  );
 
   static String _itemList({required List<SesoriWorkItemRef> items}) =>
       items.map((item) => "“${item.name}” (id: ${item.id})").join(", ");

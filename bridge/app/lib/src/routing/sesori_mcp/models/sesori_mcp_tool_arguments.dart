@@ -270,6 +270,23 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
   factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
 }
 
+/// `model` is `provider/model`; `effort` a variant id of that model.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class StartOneOffTaskArguments with _$StartOneOffTaskArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String name,
+    required String prompt,
+    required String harness,
+    required String? model,
+    required String? effort,
+    required String? folder,
+    required String? account,
+  }) = _StartOneOffTaskArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$StartOneOffTaskArgumentsFromJson(json);
+}
+
 /// `model` is `provider/model`; `effort` a variant id of that model;
 /// `account` an added account id of the agent's harness, and
 /// `computer_login` true for the computer's own login instead.

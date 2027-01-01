@@ -1051,6 +1051,60 @@ String toString() {
 
 
 /// @nodoc
+mixin _$StartOneOffTaskArguments {
+
+ String get name; String get prompt; String get harness; String? get model; String? get effort; String? get folder; String? get account;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as StartOneOffTaskArguments;
+  return 'StartOneOffTaskArguments(name: ${_this.name}, prompt: ${_this.prompt}, harness: ${_this.harness}, model: ${_this.model}, effort: ${_this.effort}, folder: ${_this.folder}, account: ${_this.account})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _StartOneOffTaskArguments implements StartOneOffTaskArguments {
+  const _StartOneOffTaskArguments({required this.name, required this.prompt, required this.harness, required this.model, required this.effort, required this.folder, required this.account});
+  factory _StartOneOffTaskArguments.fromJson(Map<String, dynamic> json) => _$StartOneOffTaskArgumentsFromJson(json);
+
+@override final  String name;
+@override final  String prompt;
+@override final  String harness;
+@override final  String? model;
+@override final  String? effort;
+@override final  String? folder;
+@override final  String? account;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'StartOneOffTaskArguments(name: $name, prompt: $prompt, harness: $harness, model: $model, effort: $effort, folder: $folder, account: $account)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$SetAgentModelArguments {
 
 @JsonKey(name: "agent_id") String get agentId; String? get model; String? get effort; String? get harness; String? get account;@JsonKey(name: "computer_login") bool? get computerLogin;
