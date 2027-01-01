@@ -37,7 +37,12 @@ class OpenCodeV2Plugin._({
   required String? password,
   required void Function() onConnected,
   required void Function() onDisconnected,
-}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi, RestartImpactPluginApi {
+}) implements
+    OpenCodeManagedApi,
+    FinishedTurnPluginApi,
+    McpManagementPluginApi,
+    McpAuthenticationPluginApi,
+    RestartImpactPluginApi {
   /// OpenCode 2 can run commands in the background but lists none.
   @override
   Future<PluginRestartImpact> restartImpact() async => _outlivesBridge
@@ -253,6 +258,9 @@ class OpenCodeV2Plugin._({
   Future<List<PluginSession>> getChildSessions(String sessionId) => _service.getChildSessions(sessionId: sessionId);
   @override
   Future<Map<String, PluginSessionStatus>> getSessionStatuses() => _service.getSessionStatuses();
+  @override
+  Future<DateTime?> newestTurnFinishedAt({required String sessionId}) =>
+      _service.newestTurnFinishedAt(sessionId: sessionId);
   @override
   Future<List<PluginMessageWithParts>> getSessionMessages(String sessionId) =>
       _service.getMessages(sessionId: sessionId);

@@ -75,6 +75,7 @@ void main() {
         "busy": const SessionStatus.busy(since: 1),
         "empty": const SessionStatus.idle(),
       },
+      finishedAt: const {},
     );
 
     final cutOff = await service(sessions: sessions).resolve(pluginId: "codex");
@@ -104,8 +105,38 @@ void main() {
     expect(historySessions.read, {"busy"});
   });
 
+  test("a turn its harness finished meanwhile is over, and one it can't vouch for was cut off", () async {
+    final sessions = _Statuses(
+      statuses: {"busy": const SessionStatus.busy(since: 1)},
+      finishedAt: {
+        "idle": earlierRun.add(const Duration(seconds: 20)),
+        // The turn before the one that was running.
+        "missing": earlierRun.subtract(const Duration(seconds: 20)),
+        // Still running, whatever the turn before it did.
+        "busy": earlierRun.add(const Duration(seconds: 20)),
+      },
+    );
+
+    final cutOff = await service(sessions: sessions).resolve(pluginId: "codex");
+
+    expect(cutOff, {"missing", "empty"});
+    expect((await interruptions.readMany(sessionIds: {"idle", "missing", "busy", "empty"})).keys, ["missing"]);
+    expect(mutations.updated, ["missing"]);
+    expect(await interruptions.hasRunningTurn(sessionId: "idle"), isFalse);
+    expect(await interruptions.hasRunningTurn(sessionId: "busy"), isTrue);
+    await history.service.drain();
+    expect(historySessions.read, contains("idle"), reason: "its answer is read at once");
+  });
+
+  test("a turn whose end cannot be read was cut off, as before", () async {
+    final sessions = _Statuses(statuses: const {}, finishedAt: null);
+
+    expect(await service(sessions: sessions).resolve(pluginId: "codex"), {"idle", "missing", "busy", "empty"});
+    expect(mutations.updated, unorderedEquals(["idle", "missing", "busy"]));
+  });
+
   test("keeps every row when the plugin's statuses cannot be read", () async {
-    expect(await service(sessions: _Statuses(statuses: null)).resolve(pluginId: "codex"), isNull);
+    expect(await service(sessions: _Statuses(statuses: null, finishedAt: const {})).resolve(pluginId: "codex"), isNull);
 
     expect(await interruptions.readMany(sessionIds: {"idle", "missing", "busy", "empty"}), isEmpty);
     expect(await interruptions.readLeftovers(pluginId: "codex", startedBefore: thisRun), hasLength(4));
@@ -127,11 +158,19 @@ final class _HistorySessions() implements SessionRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// The plugin's statuses, or a failed read when null.
-final class _Statuses({required final Map<String, SessionStatus>? statuses}) implements SessionRepository {
+/// The plugin's statuses and the times it says its newest turns finished at,
+/// or a failed read when null.
+final class _Statuses({
+  required final Map<String, SessionStatus>? statuses,
+  required final Map<String, DateTime>? finishedAt,
+}) implements SessionRepository {
   @override
   Future<Map<String, SessionStatus>> getPluginSessionStatuses({required String pluginId}) async =>
       statuses ?? (throw StateError("plugin unavailable"));
+
+  @override
+  Future<DateTime?> newestTurnFinishedAt({required String sessionId}) async =>
+      (finishedAt ?? (throw StateError("session unreadable")))[sessionId];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

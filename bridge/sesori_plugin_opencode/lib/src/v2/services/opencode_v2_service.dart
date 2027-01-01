@@ -309,6 +309,9 @@ class OpenCodeV2Service({
       id: _tracker.status(sessionId: id) ?? const PluginSessionStatus.busy(),
   };
 
+  Future<DateTime?> newestTurnFinishedAt({required String sessionId}) =>
+      _repository.newestTurnFinishedAt(sessionId: sessionId);
+
   /// Starts a native compaction of [sessionId] unless it runs or waits for an
   /// answer, and returns whether it started. The check runs directly before
   /// the request, with no catalog or selection read between them.

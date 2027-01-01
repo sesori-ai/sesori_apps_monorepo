@@ -8,6 +8,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         BridgeDerivedProjectsPluginApi,
         BridgePluginApi,
         DeletedSessionWorkPluginApi,
+        FinishedTurnPluginApi,
         Log,
         McpManagementPluginApi,
         NativeProjectsPluginApi,
@@ -2390,6 +2391,23 @@ class SessionRepository({
       body: (plugin) => plugin.getSessionStatuses().timeout(_aggregateSourceDeadline),
     );
     return await _toBridgeStatuses(pluginId: pluginId, pluginStatuses: value);
+  }
+
+  /// When the newest turn of [sessionId] finished, or null when it did not or
+  /// its harness can't tell.
+  Future<DateTime?> newestTurnFinishedAt({required String sessionId}) async {
+    const operation = SessionOperation.getSessionStatuses;
+    final binding = await _requireBinding(sessionId: sessionId, operation: operation);
+    return await _runtime.useIfActive<DateTime?>(
+      pluginId: binding.pluginId,
+      operation: operation,
+      body: (plugin, _) async {
+        if (plugin case final FinishedTurnPluginApi api) {
+          return await api.newestTurnFinishedAt(sessionId: binding.backendSessionId).timeout(_aggregateSourceDeadline);
+        }
+        return null;
+      },
+    );
   }
 
   /// Null when [pluginId] is not active.

@@ -9,9 +9,9 @@ import "chat_history_service.dart";
 import "session_mutation_dispatcher.dart";
 
 /// Decides, once a plugin is ready, what each turn an earlier bridge run left
-/// running became: a turn still running is adopted by this run, and one its
-/// plugin reports idle was cut off by the bridge stop and becomes the
-/// session's interruption.
+/// running became: a turn still running is adopted by this run, one its harness
+/// says it finished meanwhile is over, and any other its plugin reports idle
+/// was cut off by the bridge stop and becomes the session's interruption.
 class InterruptedTurnService({
   required final SessionInterruptionRepository _interruptions,
   required final SessionRepository _sessions,
@@ -61,10 +61,30 @@ class InterruptedTurnService({
         _chatHistory.expectReimportAfterTurn(sessionId: leftover.sessionId);
         return false;
       case SessionStatusIdle() || null:
+        if (await _finishedMeanwhile(leftover: leftover)) {
+          await _interruptions.dropLeftover(leftover: leftover);
+          // Its answer is missing from the stored history too.
+          _chatHistory
+            ..expectReimportAfterTurn(sessionId: leftover.sessionId)
+            ..reimportAfterTurn(sessionId: leftover.sessionId);
+          return false;
+        }
         if (await _chatHistory.convertInterruptedTurn(leftover: leftover)) {
           await _mutations.interruptionUpdated(sessionId: leftover.sessionId);
         }
         return true;
+    }
+  }
+
+  /// Whether the harness says that the [leftover] turn finished. One that
+  /// finished before the bridge last saw it running is an earlier turn.
+  Future<bool> _finishedMeanwhile({required SessionRunningTurnRecord leftover}) async {
+    try {
+      final finishedAt = await _sessions.newestTurnFinishedAt(sessionId: leftover.sessionId);
+      return finishedAt != null && !finishedAt.isBefore(leftover.startedAt);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not read how the newest turn of session ${leftover.sessionId} ended", error, stackTrace);
+      return false;
     }
   }
 }

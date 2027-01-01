@@ -202,6 +202,35 @@ void main() {
     expect(api.agentDirectories, [worktree, worktree]);
   });
 
+  test("a newest turn finished only when it succeeded after it started", () async {
+    Future<DateTime?> finishedAt({required SessionInfoOutcome? outcome, required double? busy, required double? idle}) {
+      final json = api.initialSession.toJson()
+        ..remove("outcome")
+        ..["time"] = {"created": 1, "updated": 1, "busy": ?busy, "idle": ?idle};
+      if (outcome != null) json["outcome"] = outcome.toJson();
+      api.currentSession = SessionInfo.fromJson(json);
+      return repository.newestTurnFinishedAt(sessionId: "session-fixture");
+    }
+
+    const succeeded = SessionInfoOutcome.succeeded;
+    expect(
+      await finishedAt(outcome: succeeded, busy: 100, idle: 200),
+      DateTime.fromMillisecondsSinceEpoch(200, isUtc: true),
+    );
+    // Still running, or its server died: the outcome is the previous turn's.
+    expect(await finishedAt(outcome: succeeded, busy: 300, idle: 200), isNull);
+    for (final outcome in [
+      SessionInfoOutcome.failed,
+      SessionInfoOutcome.interrupted,
+      SessionInfoOutcome.unknown,
+      null,
+    ]) {
+      expect(await finishedAt(outcome: outcome, busy: 100, idle: 200), isNull, reason: "$outcome");
+    }
+    expect(await finishedAt(outcome: succeeded, busy: null, idle: 200), isNull);
+    expect(await finishedAt(outcome: succeeded, busy: 100, idle: null), isNull);
+  });
+
   test("composes catalogs without inventing a separate identity or default", () async {
     expect((await repository.getAgents(directory: worktree)).single.name, "Build");
     final providers = await repository.getProviders(directory: worktree);
