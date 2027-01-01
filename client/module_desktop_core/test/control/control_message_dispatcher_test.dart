@@ -57,6 +57,7 @@ void main() {
     ).thenAnswer((_) async {});
     restartImpactService = DesktopRestartImpactService(
       controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
+      drafts: _MockComposerDraftRepository(),
     );
     dispatcher = ControlMessageDispatcher(
       server: server,
@@ -351,3 +352,5 @@ const _impact = RestartImpact(
   unseenPluginIds: [],
   agentTurnRunning: false,
 );
+
+class _MockComposerDraftRepository() extends Mock implements ComposerDraftRepository;

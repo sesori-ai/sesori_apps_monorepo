@@ -36,6 +36,7 @@ class ComposerDraftRepository({
 }) {
   late final StreamSubscription<void> _accountEnds;
   late final StreamSubscription<AuthState> _authStates;
+  final Set<int Function()> _unsentFileCounts = {};
   late final StreamSubscription<SseEvent> _events;
   final StreamController<StopElsewhere> _stops = StreamController.broadcast(sync: true);
   final StreamController<StoppedPrompts> _returned = StreamController.broadcast(sync: true);
@@ -72,6 +73,18 @@ class ComposerDraftRepository({
     final (drafts, messages) = await (_storage.clearAll(), _queuedMessages.clearAll()).wait;
     if (drafts && messages) await _authSession.confirmReplacedAccountCleared();
   }
+
+  /// How many files the chats hold in messages their computer doesn't have yet:
+  /// the open ones, and those a session's end closed. Only their words are
+  /// stored, so closing the app drops the files.
+  int get unsentFileCount =>
+      _unsentFileCounts.fold(0, (total, count) => total + count()) +
+      _attachments.values.expand((files) => files).where((file) => file is! ComposerHostFileAttachment).length;
+
+  /// Counts an open chat's files, by [count], until [forgetUnsentFiles].
+  void countUnsentFiles({required int Function() count}) => _unsentFileCounts.add(count);
+
+  void forgetUnsentFiles({required int Function() count}) => _unsentFileCounts.remove(count);
 
   /// Reads what earlier launches stored, once at launch and before a composer
   /// opens.

@@ -1653,6 +1653,30 @@ void main() {
       expect(app.refusals, isEmpty);
     });
 
+    test("counts the files of the box and of waiting messages while the chat is open", () async {
+      final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+      final app = await openBehindSend();
+      await app.send(text: "kept", attachments: [image]);
+      expect(app.drafts.unsentFileCount, 1);
+      app.cubit.trackComposerAttachments(attachments: [image, image]);
+      expect(app.drafts.unsentFileCount, 3);
+
+      await app.cubit.close();
+      expect(app.drafts.unsentFileCount, 0);
+    });
+
+    test("leaves out the files the bridge already holds", () async {
+      final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+      const hostFile = ComposerHostFileAttachment(path: "/on/bridge/a.pdf", filename: "a.pdf");
+      final app = await openBehindSend();
+      // A waiting message whose only file the bridge already holds adds nothing.
+      await app.send(text: "kept", attachments: [hostFile]);
+      expect(app.drafts.unsentFileCount, 0);
+      // Nor one in the composer; the image beside it still counts.
+      app.cubit.trackComposerAttachments(attachments: [image, hostFile]);
+      expect(app.drafts.unsentFileCount, 1);
+    });
+
     test("brings its images behind the box's, and says how many are gone until the box is cleared", () async {
       ComposerImageAttachment image(int byte) =>
           ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([byte]), filename: null);

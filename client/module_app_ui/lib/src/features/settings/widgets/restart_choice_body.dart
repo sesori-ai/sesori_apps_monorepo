@@ -24,6 +24,9 @@ class const RestartChoiceBody({
 
   /// Null when the bridge couldn't say what a restart stops.
   required final RestartImpact? impact,
+
+  /// As in [RestartImpactLines].
+  required final int unsentFileCount,
   required final bool scheduled,
 
   /// A request is on its way, so no other can start.
@@ -53,15 +56,18 @@ class const RestartChoiceBody({
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (lead case final lead?) Text(lead, style: bodyStyle),
-          if (scheduled && (impact?.secretCount ?? 0) > 0) ...[
+          if (_notWaitedFor(loc: loc) case final rule? when scheduled) ...[
             const SizedBox(height: PregoSpacing.sm),
-            Text(loc.settingsDesktopRestartSheetSecretRule, style: bodyStyle),
+            Text(rule, style: bodyStyle),
           ],
           const SizedBox(height: PregoSpacing.lg),
-          RestartImpactLines(impact: impact),
+          RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
           if (!scheduled && offersWhenIdle) ...[
             const SizedBox(height: PregoSpacing.lg),
-            Text(_idleRule(loc: loc), style: bodyStyle),
+            Text(
+              [_idleRule(loc: loc), ?_notWaitedFor(loc: loc)].join(" "),
+              style: bodyStyle,
+            ),
           ],
           const SizedBox(height: PregoSpacing.x2l),
           Column(
@@ -113,11 +119,21 @@ class const RestartChoiceBody({
   String _idleRule({required AppLocalizations loc}) {
     final impact = this.impact;
     if (impact == null) return loc.settingsDesktopRestartSheetIdleRule;
-    final rule = impact.unseenPluginIds.isEmpty
+    return impact.unseenPluginIds.isEmpty
         ? loc.settingsDesktopRestartSheetLossRule
         : loc.settingsDesktopRestartSheetLossAndQuietRule(
             RestartImpactLines.harnesses(loc: loc, pluginIds: impact.unseenPluginIds),
           );
-    return impact.secretCount == 0 ? rule : "$rule ${loc.settingsDesktopRestartSheetSecretRule}";
   }
+
+  /// What goes although "Restart when idle" waits, or null for nothing.
+  String? _notWaitedFor({required AppLocalizations loc}) => switch ((
+    secrets: (impact?.secretCount ?? 0) > 0,
+    files: unsentFileCount > 0,
+  )) {
+    (secrets: true, files: true) => loc.settingsDesktopRestartSheetSecretAndFilesRule,
+    (secrets: true, files: false) => loc.settingsDesktopRestartSheetSecretRule,
+    (secrets: false, files: true) => loc.settingsDesktopRestartSheetFilesRule,
+    (secrets: false, files: false) => null,
+  };
 }

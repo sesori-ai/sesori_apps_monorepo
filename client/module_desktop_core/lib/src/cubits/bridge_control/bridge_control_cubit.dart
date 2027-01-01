@@ -25,6 +25,24 @@ import "../../trackers/bridge_status_tracker.dart";
 import "../../trackers/desktop_logout_tracker.dart";
 import "bridge_control_state.dart";
 
+/// What a restart into the update loses: in the bridge, null when it couldn't
+/// say, and the files in unsent messages of this app.
+typedef DesktopRestartQuestion = ({RestartImpact? impact, int unsentFileCount});
+
+/// A stopped bridge has nothing a restart could stop.
+const _nothingStops = RestartImpact(
+  commandCount: 0,
+  commandNames: [],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: false,
+);
+
 /// The status line and its optional secondary text.
 typedef _StatusText = ({String label, String? detail});
 
@@ -123,7 +141,7 @@ class BridgeControlCubit._create({
   StreamSubscription<DesktopUpdateState>? _updateSubscription;
   StreamSubscription<void>? _restartRequestSubscription;
   StreamSubscription<void>? _remoteRestartRequestSubscription;
-  final StreamController<RestartImpact?> _restartQuestions = StreamController.broadcast();
+  final StreamController<DesktopRestartQuestion> _restartQuestions = StreamController.broadcast();
   SystemTrayAvailability _trayAvailability = SystemTrayAvailability.initializing;
   BridgeControlActivity _activity = BridgeControlActivity.idle;
   DesktopLogoutStatus _logoutStatus = DesktopLogoutStatus.idle;
@@ -495,27 +513,31 @@ class BridgeControlCubit._create({
 
   /// What a restart would stop, each time the user has to confirm one; null
   /// when the bridge couldn't say. [restartToUpdate] is the yes.
-  Stream<RestartImpact?> get restartQuestions => _restartQuestions.stream;
+  Stream<DesktopRestartQuestion> get restartQuestions => _restartQuestions.stream;
 
   /// Restarts at once when that loses nothing; otherwise, or when a restart
   /// already waits and could be cancelled, brings the window up and asks
   /// through [restartQuestions].
   Future<void> askToRestartToUpdate() async {
     if (_controlsLocked || _activity == BridgeControlActivity.checkingRestart) return;
+    RestartImpact? impact = _nothingStops;
     if (_processService.state is BridgeProcessRunning) {
       _activity = BridgeControlActivity.checkingRestart;
       _rebuildMenu();
-      final impact = await _restartImpactService.read();
+      impact = await _restartImpactService.read();
       // Another action, such as Quit, went first.
       if (isClosed || _activity != BridgeControlActivity.checkingRestart) return;
       _activity = BridgeControlActivity.idle;
       _rebuildMenu();
       if (_controlsLocked) return;
-      if (!(impact?.stopsNothing ?? false) || _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
-        await showWindow();
-        if (!isClosed) _restartQuestions.add(impact);
-        return;
-      }
+    }
+    final unsentFileCount = _restartImpactService.unsentFileCount;
+    if (!(impact?.stopsNothing ?? false) ||
+        unsentFileCount > 0 ||
+        _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
+      await showWindow();
+      if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount));
+      return;
     }
     await restartToUpdate();
   }

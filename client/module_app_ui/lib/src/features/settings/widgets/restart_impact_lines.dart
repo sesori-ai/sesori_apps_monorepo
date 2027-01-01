@@ -7,7 +7,14 @@ import "../../../l10n/app_localizations.dart";
 
 /// What a restart stops, one line each, in the restart sheets. A null
 /// [impact] is a bridge that couldn't say.
-class const RestartImpactLines({super.key, required final RestartImpact? impact}) extends StatelessWidget {
+class const RestartImpactLines({
+  super.key,
+  required final RestartImpact? impact,
+
+  /// The files in unsent messages that go with this app. 0 for another
+  /// computer's restart, where nobody can tell.
+  required final int unsentFileCount,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -20,7 +27,10 @@ class const RestartImpactLines({super.key, required final RestartImpact? impact}
 
   List<(IconData, String)> _lines({required AppLocalizations loc}) {
     final impact = this.impact;
-    if (impact == null) return [(TablerRegular.eye_off, loc.restartImpactUnknown)];
+    final files = [
+      if (unsentFileCount > 0) (TablerRegular.paperclip, loc.restartImpactUnsentFiles(unsentFileCount)),
+    ];
+    if (impact == null) return [(TablerRegular.eye_off, loc.restartImpactUnknown), ...files];
     return [
       if (impact.commandCount > 0)
         (
@@ -49,6 +59,7 @@ class const RestartImpactLines({super.key, required final RestartImpact? impact}
             _names(loc: loc, names: impact.scheduledJobNames, count: impact.scheduledJobCount),
           ),
         ),
+      ...files,
       if (impact.unseenPluginIds.map(PregoBrandLogo.displayNameFor).toList() case final harnesses
           when harnesses.isNotEmpty)
         (
