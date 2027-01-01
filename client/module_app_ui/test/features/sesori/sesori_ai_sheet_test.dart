@@ -651,6 +651,62 @@ void main() {
       expect(find.byType(TextField).hitTestable(), findsOneWidget);
     });
 
+    testWidgets("on its side with the keyboard open, the field shows and the switch button scrolls into reach", (
+      tester,
+    ) async {
+      final calls = await _open(tester, busy: true, screen: const Size(667, 375));
+      await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      // The keyboard slides in: the sheet passes through every height.
+      for (final height in [50, 100, 150, 200]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height * 3);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      // An overflow would fail the test on its own.
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(375 - 200));
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        _switchButton,
+        50,
+        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_switchButton).bottom, lessThanOrEqualTo(375 - 200));
+      await tester.tap(_switchButton);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+      expect(calls.switches, hasLength(1));
+    });
+
+    for (final textScale in [1.0, 3.1]) {
+      testWidgets("the search field shows at any height a keyboard leaves at ${textScale}x text", (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const screen = Size(956, 440);
+        for (var left = 180; left <= 320; left += 2) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await _open(tester, busy: true, screen: screen);
+          await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.byType(TextField));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(TextField));
+          for (var step = 1; step <= 4; step++) {
+            tester.view.viewInsets = FakeViewPadding(bottom: (screen.height - left) * 3 * step / 4);
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: "$left points left");
+          expect(find.byType(TextField).hitTestable(), findsOneWidget, reason: "$left points left");
+          expect(tester.getCenter(find.byType(TextField)).dy, lessThan(left), reason: "$left points left");
+        }
+      });
+    }
+
     for (final (label, screen, textScale) in [
       ("a short phone at 2x text", const Size(375, 667), 2.0),
       ("a landscape phone", const Size(667, 375), 1.0),
