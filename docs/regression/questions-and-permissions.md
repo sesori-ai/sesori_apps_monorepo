@@ -380,21 +380,26 @@ reaches the backend so the turn continues.
 - A step the user refused in Sesori reads "You didn't allow this step" in place of the
   harness's own wording (the harness fails the step and returns, for example, "User
   denied permission." or "rejected by user"; that text would otherwise show on the
-  card). The bridge replaces it only where it is sure: for the ACP harnesses (Copilot,
-  Grok, Oh My Pi, Hermes, Cursor, Antigravity, Muse, and DeepSeek over its ACP adapter),
-  where the bridge knows it replied reject for that exact step id. The text shows on
-  every kind of refused step, commands included, next to the command. It stays when the
-  user then allows another step, when the refused step updates again after the agent
-  wrote on, and after a reload, where the bridge's stored words win over the harness's.
-  Hermes asks under an id of its own, so the bridge finds the running step with the same
-  command or file; of two running edits of one file it can't tell which was refused, so
-  they keep "Not run: refused or not answered in time". When the refusal
-  request named no step id, or for a different step that fails in the same turn, the
-  card keeps the harness's own words. Claude Code and Codex are not covered here: they
-  route a refused step through their own result mappers, so they still show today's
-  wording; folding them in is separate work. Failure signal: a refused ACP step shows
-  the harness's raw denial instead of "You didn't allow this step", or an unrelated
-  failed step is mislabelled as refused.
+  card). The bridge replaces it only where it is sure:
+  - **ACP harnesses** (Copilot, Grok, Oh My Pi, Hermes, Cursor, Antigravity, Muse, and
+    DeepSeek over its ACP adapter): where the bridge knows it replied reject for that
+    exact step id. When the refusal request named no step id, or for a different step
+    that fails in the same turn, the card keeps the harness's own words.
+  - **Claude Code**: the bridge sends its own deny message ("User denied permission.")
+    when the user rejects, and Claude returns it as the refused tool's error; the card
+    recognizes exactly that message and shows "You didn't allow this step", live and in
+    history. The model still reads "User denied permission." — only the card's display
+    changes. A failure Claude words any other way keeps its own text.
+  The text shows on every kind of refused step, commands included, next to the command.
+  It stays when the user then allows another step, when the refused step updates again
+  after the agent wrote on, and after a reload, where the bridge's stored words win over
+  the harness's. Hermes asks under an id of its own, so the bridge finds the running step
+  with the same command or file; of two running edits of one file it can't tell which was
+  refused, so they keep "Not run: refused or not answered in time".
+  **Codex** is not covered here: it routes a refused step through its own rollout/live
+  tool mapper, so it still shows today's wording; folding it in is separate work.
+  Failure signal: a refused step shows the harness's raw denial instead of "You didn't
+  allow this step", or an unrelated failed step is mislabelled as refused.
 - ACP and Codex teardown attempts every pending backend resolution independently,
   logs responder or request-subscription failures, and still clears each stale
   client prompt. One failed resolution never skips later pending entries.

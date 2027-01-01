@@ -10,6 +10,7 @@ import "package:sesori_shared/sesori_shared.dart"
         maxTranscriptImageCollectionBytes;
 
 import "../../api/models/claude_content_block_dto.dart";
+import "../../claude_refused_step.dart";
 import "../../models/claude_agent_selection.dart";
 import "../../models/claude_compact_metadata.dart";
 import "../../models/claude_message_origin_kind.dart";
@@ -623,7 +624,7 @@ final class const ClaudeContentMapper() {
             title: null,
             shellCommand: null,
             output: isError ? null : output,
-            error: isError ? output : null,
+            error: claudeToolErrorText(isError: isError, output: output),
             attachments: attachments,
           ),
           sesoriTool: null,

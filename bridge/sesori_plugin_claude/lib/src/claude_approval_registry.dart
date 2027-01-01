@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/models/claude_stream_message.dart";
 import "claude_form_schema.dart";
+import "claude_refused_step.dart";
 import "models/claude_permission_mode.dart";
 import "models/claude_subagent_session_id.dart";
 import "repositories/mappers/claude_permission_description_mapper.dart";
@@ -558,7 +559,7 @@ final class ClaudeApprovalRegistry({
         "updatedInput": entry.input,
         if (entry.alwaysGrant case final grant?) "updatedPermissions": grant.updatedPermissions,
       },
-      PluginPermissionReply.reject => <String, Object?>{"behavior": "deny", "message": "User denied permission."},
+      PluginPermissionReply.reject => <String, Object?>{"behavior": "deny", "message": claudeUserDeniedToolMessage},
     };
     if (!_respond(sessionId: entry.sessionId, requestId: entry.requestId, payload: payload)) return false;
     if (reply == PluginPermissionReply.always) {
