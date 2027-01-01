@@ -27,8 +27,18 @@ enum AgentTool({
     readOnly: true,
     description:
         "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, whether it "
-        "can start now, and the accounts added for it beside the computer's own login. Sesori only.",
-    inputSchema: _noArguments,
+        "can start now, and the accounts added for it beside the computer's own login. Pass harness to list only that "
+        "one with its models and their efforts, as create_agent and set_agent_model take them. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "harness": {
+          "type": "string",
+          "description": "A harness id, to list its models too. This can start the harness.",
+        },
+      },
+      "additionalProperties": false,
+    },
   ),
   createAgent(
     wireName: "create_agent",
@@ -50,8 +60,12 @@ enum AgentTool({
         "model": {
           "type": "string",
           "description":
-              "provider/model as the harness names it. The harness's default when left out. Change it later "
-              "with set_agent_model.",
+              "provider/model as the harness names it; list_harnesses with its harness lists them. The harness's "
+              "default when left out. Change it later with set_agent_model.",
+        },
+        "effort": {
+          "type": "string",
+          "description": "The model's effort (variant) id; needs model. The model's default effort when left out.",
         },
         "folder": {
           "type": "string",

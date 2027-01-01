@@ -430,6 +430,15 @@ Map<String, dynamic> _$CancelWakeUpArgumentsToJson(
   _CancelWakeUpArguments instance,
 ) => <String, dynamic>{'wakeup_id': instance.wakeUpId};
 
+_ListHarnessesArguments _$ListHarnessesArgumentsFromJson(Map json) =>
+    $checkedCreate('_ListHarnessesArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['harness']);
+      final val = _ListHarnessesArguments(
+        harness: $checkedConvert('harness', (v) => v as String?),
+      );
+      return val;
+    });
+
 _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
     $checkedCreate('_CreateAgentArguments', json, ($checkedConvert) {
       $checkKeys(
@@ -439,6 +448,7 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
           'role',
           'harness',
           'model',
+          'effort',
           'folder',
           'label',
           'account',
@@ -449,6 +459,7 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
         role: $checkedConvert('role', (v) => v as String),
         harness: $checkedConvert('harness', (v) => v as String),
         model: $checkedConvert('model', (v) => v as String?),
+        effort: $checkedConvert('effort', (v) => v as String?),
         folder: $checkedConvert('folder', (v) => v as String?),
         label: $checkedConvert('label', (v) => v as String?),
         account: $checkedConvert('account', (v) => v as String?),

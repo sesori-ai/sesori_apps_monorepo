@@ -243,7 +243,16 @@ sealed class CancelWakeUpArguments with _$CancelWakeUpArguments {
 // The agent and message arguments reject unknown fields, as their schemas say, so a
 // misspelled field fails instead of being dropped.
 
-/// `model` is `provider/model`.
+/// `harness` is a harness id, given to list its models too.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ListHarnessesArguments with _$ListHarnessesArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({required String? harness}) = _ListHarnessesArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ListHarnessesArgumentsFromJson(json);
+}
+
+/// `model` is `provider/model`; `effort` a variant id of that model.
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class CreateAgentArguments with _$CreateAgentArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
@@ -252,6 +261,7 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
     required String role,
     required String harness,
     required String? model,
+    required String? effort,
     required String? folder,
     required String? label,
     required String? account,
