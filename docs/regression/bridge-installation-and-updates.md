@@ -214,7 +214,7 @@ client's update steps shown wherever a feature needs a newer bridge.
     Above 1.5 times the text size the row shows a chevron instead of the button. Every client of
     that bridge sees the same pending state through `desktopUpdate.changed`.
   - On the computer itself, the question also counts the files attached to unsent messages in
-    its open chats, those of messages still on their way included: "2 files in a message you
+    its open chats, those of messages still on their way included: "2 files you attached but
     haven't sent are removed. The text stays." Files alone are enough to ask, also when the
     bridge is off; **Restart when idle** isn't offered then, as it would restart at once.
     Where it is offered or waits, the sheet says "It doesn't wait for files you haven't sent.",

@@ -1022,8 +1022,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count files in a message you haven\'t sent are removed. The text stays.',
-      one: '1 file in a message you haven\'t sent is removed. The text stays.',
+      other: '$count files you attached but haven\'t sent are removed. The text stays.',
+      one: '1 file you attached but haven\'t sent is removed. The text stays.',
     );
     return '$_temp0';
   }

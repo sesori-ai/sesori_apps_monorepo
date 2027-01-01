@@ -216,15 +216,16 @@ class PromptSendQueue() {
 
   /// The files of the submissions the bridge didn't accept yet. Host files the
   /// bridge already holds are left out: a restart doesn't lose them.
-  int get unsentFileCount => [
-    if (!isActiveSettledElsewhere) ?_active,
-    ?_failed?.submission,
-    ..._items,
-  ].fold(
-    0,
-    (total, submission) =>
-        total + submission.attachments.where((attachment) => attachment is! ComposerHostFileAttachment).length,
-  );
+  int get unsentFileCount =>
+      [
+        if (!isActiveSettledElsewhere) ?_active,
+        ?_failed?.submission,
+        ..._items,
+      ].fold(
+        0,
+        (total, submission) =>
+            total + submission.attachments.where((attachment) => attachment is! ComposerHostFileAttachment).length,
+      );
 
   /// The submissions nothing else shows yet: accepted and not listed, sending
   /// and not settled meanwhile, failed or pending.

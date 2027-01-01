@@ -40,8 +40,8 @@ void main() {
   }
 
   testWidgets("names the files unsent messages lose, also when the bridge can't say", (tester) async {
-    const one = "1 file in a message you haven't sent is removed. The text stays.";
-    const two = "2 files in a message you haven't sent are removed. The text stays.";
+    const one = "1 file you attached but haven't sent is removed. The text stays.";
+    const two = "2 files you attached but haven't sent are removed. The text stays.";
     expect(await lines(tester, _none, unsentFileCount: 1), [one, _goOn]);
     expect(await lines(tester, null, unsentFileCount: 2), [isNot(two), two]);
   });

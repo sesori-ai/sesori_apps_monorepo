@@ -1627,7 +1627,7 @@ abstract class AppLocalizations {
   /// A line in the restart sheet of this computer's own app: files attached to messages that weren't sent or delivered yet.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 file in a message you haven\'t sent is removed. The text stays.} other{{count} files in a message you haven\'t sent are removed. The text stays.}}'**
+  /// **'{count, plural, =1{1 file you attached but haven\'t sent is removed. The text stays.} other{{count} files you attached but haven\'t sent are removed. The text stays.}}'**
   String restartImpactUnsentFiles(int count);
 
   /// Last restart sheet line, when no agent is in the middle of a turn.

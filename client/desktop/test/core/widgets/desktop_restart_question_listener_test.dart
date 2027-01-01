@@ -99,7 +99,7 @@ void main() {
 
   testWidgets("asks about the files of unsent messages alone", (tester) async {
     await pump(tester);
-    const files = "2 files in a message you haven't sent are removed. The text stays.";
+    const files = "2 files you attached but haven't sent are removed. The text stays.";
 
     questions.add((impact: _impact.copyWith(commandCount: 0, commandNames: const []), unsentFileCount: 2));
     await tester.pumpAndSettle();
