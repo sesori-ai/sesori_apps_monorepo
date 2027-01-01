@@ -320,7 +320,10 @@ void main() {
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
-      ).thenAnswer((_) async => throw const AdvancedModelNotReady(use: AdvancedModelUse.notDownloaded));
+      ).thenAnswer(
+        (_) async =>
+            throw const AdvancedModelNotReady(use: AdvancedModelUse.notDownloaded, innerError: "model status 1"),
+      );
 
       final connection = await openModel();
       connection.sendAudio(frame: first);
@@ -485,11 +488,13 @@ void main() {
       connection.finish();
       model.controller.add(const OnDeviceSpeechCompleted());
       await pumpEventQueue();
+      say(engine: session, confirmed: "", provisional: "");
       session.controller.add(const OnDeviceSpeechCompleted());
       await pumpEventQueue();
 
       expect(confirmed(), isEmpty);
       expect(events.last, isA<VoiceRealtimeCompleted>());
+      expect(uses, [AdvancedModelUse.used]);
     });
 
     test("cancelling while the recognizer opens stops it once it arrives", () async {

@@ -18,8 +18,8 @@ and Android 13 and later through the on-device `SpeechRecognizer`.
 Audio then never leaves the phone, and the gestures stay the same. `voice_live_enabled` still decides whether the words
 show while the user speaks. Setting the Remote Config key `voice_on_device_enabled` to `false` sends every dictation to
 the server. Desktop always uses the server.
-On the few Android phones that support it, the Remote Config key `voice_advanced_model` set to `on` lets a dictation run on
-ML Kit's downloadable advanced speech model instead of that recognizer. It is off for everybody by default.
+On the few Android phones that support it, the Remote Config key `voice_advanced_model` set to `on` lets a dictation run
+on ML Kit's downloadable advanced speech model instead of that recognizer. It is off for everybody by default.
 
 ## Required Behavior
 

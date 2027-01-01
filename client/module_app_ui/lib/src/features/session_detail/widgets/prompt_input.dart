@@ -1259,13 +1259,6 @@ class _PromptInputState() extends State<PromptInput> {
   /// After recording, the limit's notice came when the recording stopped.
   void _showDictationOutcomeNotice({required VoiceDictationOutcome outcome, required VoiceDictationMode mode}) {
     final loc = context.loc;
-    final outcomeNotice = switch ((outcome, mode)) {
-      (VoiceDictationOutcome.interrupted, _) => loc.voiceDictationCutOff,
-      (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive) =>
-        loc.voiceDictationLimitReached,
-      (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
-      (VoiceDictationOutcome.finished, _) => null,
-    };
     // The model can still answer after a dictation fell back to the server.
     final engine = switch (mode) {
       VoiceDictationMode.onDeviceLive || VoiceDictationMode.onDeviceHidden => _voiceCubit.advancedModelUse,
@@ -1278,6 +1271,16 @@ class _PromptInputState() extends State<PromptInput> {
       AdvancedModelUse.needsUnmeteredNetwork => loc.voiceEngineNeedsUnmeteredNetwork,
       AdvancedModelUse.notOnThisPhone => loc.voiceEngineNotOnThisPhone,
       AdvancedModelUse.failed => loc.voiceEngineFailed,
+    };
+    final outcomeNotice = switch ((outcome, mode)) {
+      (VoiceDictationOutcome.interrupted, _) => loc.voiceDictationCutOff,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive) =>
+        loc.voiceDictationLimitReached,
+      // Its notice came when the recording stopped, and the engine's would replace it.
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.onDeviceHidden) when engineNotice != null =>
+        loc.voiceRecordingLimitReached,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
+      (VoiceDictationOutcome.finished, _) => null,
     };
     // One notice, because a second would replace the first.
     final notices = [?outcomeNotice, ?engineNotice];

@@ -398,7 +398,7 @@ final class _AdvancedModelVoiceConnection({
     final text = _words.text;
     if (_replaying) {
       if (text.length < _shown.length) return;
-      _onRecognizerWords();
+      if (text.trim().isNotEmpty) _onRecognizerWords();
     }
     _shown = text;
     _events.add(VoiceRealtimeWords(confirmedDelta: "", provisional: text));

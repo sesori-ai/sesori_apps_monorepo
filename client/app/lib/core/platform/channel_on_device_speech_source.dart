@@ -63,7 +63,7 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
       session.close();
       if (engine == OnDeviceSpeechEngine.advancedModel) {
         final use = _advancedModelUse(startError: error);
-        if (use != null) Error.throwWithStackTrace(AdvancedModelNotReady(use: use), stackTrace);
+        if (use != null) Error.throwWithStackTrace(AdvancedModelNotReady(use: use, innerError: error), stackTrace);
       }
       rethrow;
     }

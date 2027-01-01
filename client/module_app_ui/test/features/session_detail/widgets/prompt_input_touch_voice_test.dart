@@ -844,6 +844,10 @@ void main() {
           await dictate(outcome: VoiceDictationOutcome.finished, dictationMode: VoiceDictationMode.onDeviceHidden);
           expect(find.text("Google's new model"), findsOneWidget);
 
+          // The limit's own notice came when the recording stopped, and this one replaces it.
+          await dictate(outcome: VoiceDictationOutcome.limitReached, dictationMode: VoiceDictationMode.onDeviceHidden);
+          expect(find.text("Recording limit reached (15 minutes)\nGoogle's new model"), findsOneWidget);
+
           when(() => voiceCubit.advancedModelUse).thenReturn(AdvancedModelUse.failed);
           await dictate(outcome: VoiceDictationOutcome.interrupted, dictationMode: VoiceDictationMode.onDeviceLive);
           expect(find.text("$cutOffNotice\nToday's recognizer: the model failed"), findsOneWidget);

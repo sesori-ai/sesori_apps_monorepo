@@ -13,9 +13,13 @@ enum OnDeviceSpeechEngine() {
 }
 
 /// The advanced model can't run a dictation yet, or not here at all, as [use] says.
-final class const AdvancedModelNotReady({required final AdvancedModelUse use}) implements Exception {
+/// [innerError] is the platform's original failure, kept for the logs.
+final class const AdvancedModelNotReady({
+  required final AdvancedModelUse use,
+  required final Object innerError,
+}) implements Exception {
   @override
-  String toString() => "AdvancedModelNotReady(${use.name})";
+  String toString() => "AdvancedModelNotReady(${use.name}): $innerError";
 }
 
 /// The operating system's own speech engine, which keeps audio on the device.

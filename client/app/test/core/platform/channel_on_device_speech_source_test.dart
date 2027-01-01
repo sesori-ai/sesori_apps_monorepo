@@ -77,7 +77,11 @@ void main() {
     ]) {
       await expectLater(
         refuseWith(code: code),
-        throwsA(isA<AdvancedModelNotReady>().having((error) => error.use, "use", use)),
+        throwsA(
+          isA<AdvancedModelNotReady>()
+              .having((error) => error.use, "use", use)
+              .having((error) => error.innerError, "innerError", isA<PlatformException>()),
+        ),
       );
     }
     await expectLater(refuseWith(code: "start_failed"), throwsA(isA<PlatformException>()));
