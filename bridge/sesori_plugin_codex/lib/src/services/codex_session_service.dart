@@ -1145,14 +1145,14 @@ class CodexSessionService({
   /// unsubscribe got no answer.
   Set<String> get releasableThreadIds => {..._loadedThreads, ..._unconfirmedUnsubscribes};
 
-  /// The text of each command the [releasableThreadIds] left running in the
+  /// Each command the [releasableThreadIds] left running in the
   /// background, or null when this Codex has no list of them.
-  Future<List<String?>?> allBackgroundCommands() async {
-    final commands = <String?>[];
+  Future<List<PluginRunningCommand>?> allBackgroundCommands() async {
+    final commands = <PluginRunningCommand>[];
     for (final threadId in releasableThreadIds) {
       final running = await _connectedThreadRepository.backgroundCommands(threadId: threadId);
       if (running == null) return null;
-      commands.addAll(running);
+      commands.addAll([for (final command in running) (sessionId: threadId, command: command)]);
     }
     return commands;
   }

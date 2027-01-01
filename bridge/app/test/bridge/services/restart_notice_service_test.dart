@@ -2,16 +2,25 @@ import "dart:async";
 
 import "package:drift/drift.dart" show Value;
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/restart_notice_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi, SubAgentResumePluginApi;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show
+        BridgePluginApi,
+        PluginRestartImpact,
+        PluginRestartStops,
+        PluginRunningCommand,
+        RestartImpactPluginApi,
+        SubAgentResumePluginApi;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -98,6 +107,7 @@ void main() {
         projectsDao: db.projectsDao,
         unseenCalculator: const SessionUnseenCalculator(),
       ),
+      interruptions: SessionInterruptionRepository(dao: SessionInterruptionDao(database: db)),
       notices: notices,
       mutations: mutations,
     );
@@ -150,6 +160,50 @@ void main() {
           '- "Of another agent": resume backend-elsewhere.',
     });
     expect(mutations.cleared, isEmpty);
+  });
+
+  test("names the commands the stop ended once, never their text, and tells an idle member about them", () async {
+    service = serviceOn(
+      _CommandsPlugin([
+        (sessionId: "backend-sesori", command: "TOKEN=madeupkey npm run dev"),
+        (sessionId: "backend-child", command: "flutter test --x"),
+        (sessionId: "backend-sesori", command: null),
+        (sessionId: "backend-agent", command: "sk-madeup-a1b2c3d4e5f6"),
+        (sessionId: "backend-unknown", command: "make"),
+      ]),
+    );
+    await addMember(sessionId: "agent", role: SesoriAgentRole.agent);
+    await addMember(sessionId: "idle", role: SesoriAgentRole.agent);
+    await addSubAgent(id: "child", parent: "sesori", title: null);
+
+    await service.recordStoppedCommands();
+    final stored = await db.select(db.sessionStoppedCommandsTable).get();
+    expect(stored.toString(), isNot(contains("madeup")));
+
+    await notify(cutOff: const {});
+    await notify(cutOff: const {});
+
+    const header =
+        "${RestartNoticeService.guidance}\n\nCommands you left running in the background that the restart stopped:";
+    const footer = "They don't start again by themselves. Start again the ones you still need.";
+    expect(
+      {for (final sent in notices.sent) sent.sessionId: sent.notice.guidance},
+      {
+        "sesori":
+            "$header\n- npm run dev\n- flutter test\n- 1 more that Sesori can't name; your chat shows them\n$footer",
+        "agent": "$header\n- 1 that Sesori can't name; your chat shows them\n$footer",
+      },
+    );
+    expect(notices.sent, hasLength(2));
+  });
+
+  test("a stop goes on when a harness can't list its commands", () async {
+    service = serviceOn(_CommandsPlugin(null));
+
+    await service.recordStoppedCommands();
+    await notify(cutOff: const {});
+
+    expect(told(), isEmpty);
   });
 
   test("a cut-off member also hears which sub-agents stopped", () async {
@@ -340,6 +394,16 @@ void main() {
 class _ResumingPlugin() extends FakeBridgePlugin implements SubAgentResumePluginApi {
   @override
   String? subAgentResumeStep({required String sessionId}) => "resume $sessionId";
+}
+
+class _CommandsPlugin(final List<PluginRunningCommand>? _commands)
+    extends FakeBridgePlugin
+    implements RestartImpactPluginApi {
+  @override
+  Future<PluginRestartImpact> restartImpact() async => switch (_commands) {
+    final commands? => PluginRestartStops(backgroundCommands: commands),
+    null => throw StateError("no list"),
+  };
 }
 
 class _Notices() implements SessionNoticeService {

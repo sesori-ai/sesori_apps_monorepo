@@ -7200,6 +7200,281 @@ class SessionInterruptionsTableCompanion extends UpdateCompanion<SessionInterrup
   }
 }
 
+mixin $SessionStoppedCommandsTableTableToColumns implements Insertable<SessionStoppedCommandDto> {
+  int get id;
+  String get sessionId;
+
+  /// The command in the few words that may be shown outside its chat, never
+  /// its own text, which can hold a key. Null when it has none.
+  String? get shortName;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['session_id'] = Variable<String>(sessionId);
+    if (!nullToAbsent || shortName != null) {
+      map['short_name'] = Variable<String>(shortName);
+    }
+    return map;
+  }
+}
+
+class $SessionStoppedCommandsTableTable extends SessionStoppedCommandsTable
+    with TableInfo<$SessionStoppedCommandsTableTable, SessionStoppedCommandDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionStoppedCommandsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions_table (session_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _shortNameMeta = const VerificationMeta(
+    'shortName',
+  );
+  @override
+  late final GeneratedColumn<String> shortName = GeneratedColumn<String>(
+    'short_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, sessionId, shortName];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_stopped_commands';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionStoppedCommandDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('short_name')) {
+      context.handle(
+        _shortNameMeta,
+        shortName.isAcceptableOrUnknown(data['short_name']!, _shortNameMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SessionStoppedCommandDto map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionStoppedCommandDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      shortName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}short_name'],
+      ),
+    );
+  }
+
+  @override
+  $SessionStoppedCommandsTableTable createAlias(String alias) {
+    return $SessionStoppedCommandsTableTable(attachedDatabase, alias);
+  }
+}
+
+class SessionStoppedCommandDto extends DataClass with $SessionStoppedCommandsTableTableToColumns {
+  @override
+  final int id;
+  @override
+  final String sessionId;
+
+  /// The command in the few words that may be shown outside its chat, never
+  /// its own text, which can hold a key. Null when it has none.
+  @override
+  final String? shortName;
+  const SessionStoppedCommandDto({
+    required this.id,
+    required this.sessionId,
+    this.shortName,
+  });
+  SessionStoppedCommandsTableCompanion toCompanion(bool nullToAbsent) {
+    return SessionStoppedCommandsTableCompanion(
+      id: Value(id),
+      sessionId: Value(sessionId),
+      shortName: shortName == null && nullToAbsent ? const Value.absent() : Value(shortName),
+    );
+  }
+
+  factory SessionStoppedCommandDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionStoppedCommandDto(
+      id: serializer.fromJson<int>(json['id']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      shortName: serializer.fromJson<String?>(json['shortName']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'shortName': serializer.toJson<String?>(shortName),
+    };
+  }
+
+  SessionStoppedCommandDto copyWith({
+    int? id,
+    String? sessionId,
+    Value<String?> shortName = const Value.absent(),
+  }) => SessionStoppedCommandDto(
+    id: id ?? this.id,
+    sessionId: sessionId ?? this.sessionId,
+    shortName: shortName.present ? shortName.value : this.shortName,
+  );
+  SessionStoppedCommandDto copyWithCompanion(
+    SessionStoppedCommandsTableCompanion data,
+  ) {
+    return SessionStoppedCommandDto(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      shortName: data.shortName.present ? data.shortName.value : this.shortName,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionStoppedCommandDto(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('shortName: $shortName')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, sessionId, shortName);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionStoppedCommandDto &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.shortName == this.shortName);
+}
+
+class SessionStoppedCommandsTableCompanion extends UpdateCompanion<SessionStoppedCommandDto> {
+  final Value<int> id;
+  final Value<String> sessionId;
+  final Value<String?> shortName;
+  const SessionStoppedCommandsTableCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.shortName = const Value.absent(),
+  });
+  SessionStoppedCommandsTableCompanion.insert({
+    this.id = const Value.absent(),
+    required String sessionId,
+    this.shortName = const Value.absent(),
+  }) : sessionId = Value(sessionId);
+  static Insertable<SessionStoppedCommandDto> custom({
+    Expression<int>? id,
+    Expression<String>? sessionId,
+    Expression<String>? shortName,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (shortName != null) 'short_name': shortName,
+    });
+  }
+
+  SessionStoppedCommandsTableCompanion copyWith({
+    Value<int>? id,
+    Value<String>? sessionId,
+    Value<String?>? shortName,
+  }) {
+    return SessionStoppedCommandsTableCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      shortName: shortName ?? this.shortName,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (shortName.present) {
+      map['short_name'] = Variable<String>(shortName.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionStoppedCommandsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('shortName: $shortName')
+          ..write(')'))
+        .toString();
+  }
+}
+
 mixin $AgentPagesTableTableToColumns implements Insertable<AgentPageDto> {
   String get id;
 
@@ -18842,6 +19117,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ScheduledTaskRunsTableTable scheduledTaskRunsTable = $ScheduledTaskRunsTableTable(this);
   late final $SessionRunningTurnsTableTable sessionRunningTurnsTable = $SessionRunningTurnsTableTable(this);
   late final $SessionInterruptionsTableTable sessionInterruptionsTable = $SessionInterruptionsTableTable(this);
+  late final $SessionStoppedCommandsTableTable sessionStoppedCommandsTable = $SessionStoppedCommandsTableTable(this);
   late final $AgentPagesTableTable agentPagesTable = $AgentPagesTableTable(
     this,
   );
@@ -18982,6 +19258,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     scheduledTaskRunsTable,
     sessionRunningTurnsTable,
     sessionInterruptionsTable,
+    sessionStoppedCommandsTable,
     agentPagesTable,
     sessionWakeUpsTable,
     sesoriToolSessionRecordsTable,
@@ -19117,6 +19394,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('session_interruptions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions_table',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('session_stopped_commands', kind: UpdateKind.delete),
+      ],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -21233,6 +21519,31 @@ final class $$SessionTableTableReferences extends BaseReferences<_$AppDatabase, 
     );
   }
 
+  static MultiTypedResultKey<$SessionStoppedCommandsTableTable, List<SessionStoppedCommandDto>>
+  _sessionStoppedCommandsTableRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionStoppedCommandsTable,
+    aliasName: 'sessions_table__session_id__session_stopped_commands__session_id',
+  );
+
+  $$SessionStoppedCommandsTableTableProcessedTableManager get sessionStoppedCommandsTableRefs {
+    final manager =
+        $$SessionStoppedCommandsTableTableTableManager(
+          $_db,
+          $_db.sessionStoppedCommandsTable,
+        ).filter(
+          (f) => f.sessionId.sessionId.sqlEquals(
+            $_itemColumn<String>('session_id')!,
+          ),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionStoppedCommandsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$AgentPagesTableTable, List<AgentPageDto>> _agentPagesTableRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
         db.agentPagesTable,
@@ -21757,6 +22068,33 @@ class $$SessionTableTableFilterComposer extends Composer<_$AppDatabase, $Session
           }) => $$SessionInterruptionsTableTableFilterComposer(
             $db: $db,
             $table: $db.sessionInterruptionsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> sessionStoppedCommandsTableRefs(
+    Expression<bool> Function(
+      $$SessionStoppedCommandsTableTableFilterComposer f,
+    )
+    f,
+  ) {
+    final $$SessionStoppedCommandsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionStoppedCommandsTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionStoppedCommandsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionStoppedCommandsTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
@@ -22507,6 +22845,33 @@ class $$SessionTableTableAnnotationComposer extends Composer<_$AppDatabase, $Ses
     return f(composer);
   }
 
+  Expression<T> sessionStoppedCommandsTableRefs<T extends Object>(
+    Expression<T> Function(
+      $$SessionStoppedCommandsTableTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$SessionStoppedCommandsTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionStoppedCommandsTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionStoppedCommandsTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionStoppedCommandsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> agentPagesTableRefs<T extends Object>(
     Expression<T> Function($$AgentPagesTableTableAnnotationComposer a) f,
   ) {
@@ -22680,6 +23045,7 @@ class $$SessionTableTableTableManager
             bool scheduledTaskRunsTableRefs,
             bool sessionRunningTurnsTableRefs,
             bool sessionInterruptionsTableRefs,
+            bool sessionStoppedCommandsTableRefs,
             bool agentPagesTableRefs,
             bool sessionWakeUpsTableRefs,
             bool sesoriToolSessionRecordsTableRefs,
@@ -22841,6 +23207,7 @@ class $$SessionTableTableTableManager
                 scheduledTaskRunsTableRefs = false,
                 sessionRunningTurnsTableRefs = false,
                 sessionInterruptionsTableRefs = false,
+                sessionStoppedCommandsTableRefs = false,
                 agentPagesTableRefs = false,
                 sessionWakeUpsTableRefs = false,
                 sesoriToolSessionRecordsTableRefs = false,
@@ -22857,6 +23224,7 @@ class $$SessionTableTableTableManager
                     if (scheduledTaskRunsTableRefs) db.scheduledTaskRunsTable,
                     if (sessionRunningTurnsTableRefs) db.sessionRunningTurnsTable,
                     if (sessionInterruptionsTableRefs) db.sessionInterruptionsTable,
+                    if (sessionStoppedCommandsTableRefs) db.sessionStoppedCommandsTable,
                     if (agentPagesTableRefs) db.agentPagesTable,
                     if (sessionWakeUpsTableRefs) db.sessionWakeUpsTable,
                     if (sesoriToolSessionRecordsTableRefs) db.sesoriToolSessionRecordsTable,
@@ -23033,6 +23401,24 @@ class $$SessionTableTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (sessionStoppedCommandsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionDto,
+                          $SessionTableTable,
+                          SessionStoppedCommandDto,
+                          $SessionStoppedCommandsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTableTableReferences._sessionStoppedCommandsTableRefsTable(db),
+                          managerFromTypedResult: (p0) => $$SessionTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).sessionStoppedCommandsTableRefs,
+                          currentColumn: 'session_id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                       if (agentPagesTableRefs)
                         await $_getPrefetchedDataByColumns<
                           SessionDto,
@@ -23173,6 +23559,7 @@ typedef $$SessionTableTableProcessedTableManager =
         bool scheduledTaskRunsTableRefs,
         bool sessionRunningTurnsTableRefs,
         bool sessionInterruptionsTableRefs,
+        bool sessionStoppedCommandsTableRefs,
         bool agentPagesTableRefs,
         bool sessionWakeUpsTableRefs,
         bool sesoriToolSessionRecordsTableRefs,
@@ -26018,6 +26405,283 @@ typedef $$SessionInterruptionsTableTableProcessedTableManager =
       $$SessionInterruptionsTableTableUpdateCompanionBuilder,
       (SessionInterruptionDto, $$SessionInterruptionsTableTableReferences),
       SessionInterruptionDto,
+      PrefetchHooks Function({bool sessionId})
+    >;
+typedef $$SessionStoppedCommandsTableTableCreateCompanionBuilder = SessionStoppedCommandsTableCompanion Function({
+  Value<int> id,
+  required String sessionId,
+  Value<String?> shortName,
+});
+typedef $$SessionStoppedCommandsTableTableUpdateCompanionBuilder = SessionStoppedCommandsTableCompanion Function({
+  Value<int> id,
+  Value<String> sessionId,
+  Value<String?> shortName,
+});
+
+final class $$SessionStoppedCommandsTableTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionStoppedCommandsTableTable, SessionStoppedCommandDto> {
+  $$SessionStoppedCommandsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable.createAlias(
+    'session_stopped_commands__session_id__sessions_table__session_id',
+  );
+
+  $$SessionTableTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionTableTableTableManager(
+      $_db,
+      $_db.sessionTable,
+    ).filter((f) => f.sessionId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionStoppedCommandsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionStoppedCommandsTableTable> {
+  $$SessionStoppedCommandsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shortName => $composableBuilder(
+    column: $table.shortName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionTableTableFilterComposer get sessionId {
+    final $$SessionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionStoppedCommandsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionStoppedCommandsTableTable> {
+  $$SessionStoppedCommandsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shortName => $composableBuilder(
+    column: $table.shortName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionTableTableOrderingComposer get sessionId {
+    final $$SessionTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionStoppedCommandsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionStoppedCommandsTableTable> {
+  $$SessionStoppedCommandsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get shortName => $composableBuilder(column: $table.shortName, builder: (column) => column);
+
+  $$SessionTableTableAnnotationComposer get sessionId {
+    final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionStoppedCommandsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionStoppedCommandsTableTable,
+          SessionStoppedCommandDto,
+          $$SessionStoppedCommandsTableTableFilterComposer,
+          $$SessionStoppedCommandsTableTableOrderingComposer,
+          $$SessionStoppedCommandsTableTableAnnotationComposer,
+          $$SessionStoppedCommandsTableTableCreateCompanionBuilder,
+          $$SessionStoppedCommandsTableTableUpdateCompanionBuilder,
+          (
+            SessionStoppedCommandDto,
+            $$SessionStoppedCommandsTableTableReferences,
+          ),
+          SessionStoppedCommandDto,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $$SessionStoppedCommandsTableTableTableManager(
+    _$AppDatabase db,
+    $SessionStoppedCommandsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$SessionStoppedCommandsTableTableFilterComposer(
+            $db: db,
+            $table: table,
+          ),
+          createOrderingComposer: () => $$SessionStoppedCommandsTableTableOrderingComposer(
+            $db: db,
+            $table: table,
+          ),
+          createComputedFieldComposer: () => $$SessionStoppedCommandsTableTableAnnotationComposer(
+            $db: db,
+            $table: table,
+          ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<String?> shortName = const Value.absent(),
+              }) => SessionStoppedCommandsTableCompanion(
+                id: id,
+                sessionId: sessionId,
+                shortName: shortName,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String sessionId,
+                Value<String?> shortName = const Value.absent(),
+              }) => SessionStoppedCommandsTableCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                shortName: shortName,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionStoppedCommandsTableTable, SessionStoppedCommandDto>(table),
+                  $$SessionStoppedCommandsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$SessionStoppedCommandsTableTableReferences._sessionIdTable(db),
+                        referencedColumn: $$SessionStoppedCommandsTableTableReferences._sessionIdTable(db).sessionId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionStoppedCommandsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionStoppedCommandsTableTable,
+      SessionStoppedCommandDto,
+      $$SessionStoppedCommandsTableTableFilterComposer,
+      $$SessionStoppedCommandsTableTableOrderingComposer,
+      $$SessionStoppedCommandsTableTableAnnotationComposer,
+      $$SessionStoppedCommandsTableTableCreateCompanionBuilder,
+      $$SessionStoppedCommandsTableTableUpdateCompanionBuilder,
+      (SessionStoppedCommandDto, $$SessionStoppedCommandsTableTableReferences),
+      SessionStoppedCommandDto,
       PrefetchHooks Function({bool sessionId})
     >;
 typedef $$AgentPagesTableTableCreateCompanionBuilder = AgentPagesTableCompanion Function({
@@ -34774,6 +35438,11 @@ class $AppDatabaseManager {
       $$SessionInterruptionsTableTableTableManager(
         _db,
         _db.sessionInterruptionsTable,
+      );
+  $$SessionStoppedCommandsTableTableTableManager get sessionStoppedCommandsTable =>
+      $$SessionStoppedCommandsTableTableTableManager(
+        _db,
+        _db.sessionStoppedCommandsTable,
       );
   $$AgentPagesTableTableTableManager get agentPagesTable =>
       $$AgentPagesTableTableTableManager(_db, _db.agentPagesTable);

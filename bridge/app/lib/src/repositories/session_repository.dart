@@ -29,6 +29,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginQuotaReportingSupport,
         PluginRefusalException,
         PluginRestartImpact,
+        PluginRestartStops,
         PluginSession,
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
@@ -1175,6 +1176,30 @@ class SessionRepository({
       sessions: sessions,
       activityReadFailed: activityReadFailed,
     );
+  }
+
+  /// The plugins whose harness runs now.
+  Set<String> get activePluginIds => _runtime.activePluginIds;
+
+  /// The text of each background command of [pluginId] a stop of the bridge
+  /// ends, by the session whose agent started it or started the sub-agent that
+  /// did. Null where the harness gives no text. A harness that can't tell has
+  /// none.
+  Future<Map<String, List<String?>>> commandsAStopEnds({required String pluginId}) async {
+    final work = await _restartWork(pluginId: pluginId, sessions: const []);
+    final bySession = <String, List<String?>>{};
+    if (work.impact case PluginRestartStops(:final backgroundCommands) when backgroundCommands.isNotEmpty) {
+      final rows = await _sessionDao.getSessionsByBackendIds(
+        pluginId: pluginId,
+        backendSessionIds: {for (final running in backgroundCommands) running.sessionId}.toList(),
+      );
+      for (final (:sessionId, :command) in backgroundCommands) {
+        if (rows[sessionId] case final row?) {
+          (bySession[row.parentSessionId ?? row.sessionId] ??= []).add(command);
+        }
+      }
+    }
+    return bySession;
   }
 
   /// The sub-agents among [sessionIds], sessions of [pluginId], each with the

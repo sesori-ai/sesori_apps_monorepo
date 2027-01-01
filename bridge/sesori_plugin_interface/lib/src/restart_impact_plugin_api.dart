@@ -13,8 +13,11 @@ final class const PluginRestartGoesOn() extends PluginRestartImpact;
 
 /// The harness ends with the bridge.
 final class const PluginRestartStops({
-  /// The text of each shell command running in the background, null where the
-  /// harness gives none. A command a turn waits for is left out: its agent
+  /// Each shell command running in the background. A command a turn waits for is left out: its agent
   /// hears that it was cut off.
-  required final List<String?> backgroundCommands,
+  required final List<PluginRunningCommand> backgroundCommands,
 }) extends PluginRestartImpact;
+
+/// A shell command [sessionId], a backend session id, left running in the
+/// background, with its text, or null where the harness gives none.
+typedef PluginRunningCommand = ({String sessionId, String? command});

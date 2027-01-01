@@ -44,11 +44,15 @@ void main() {
         ..addPhase(
           phase: BridgeShutdownPhase.drain,
           action: () => operations.add("drain"),
+        )
+        ..addPhase(
+          phase: BridgeShutdownPhase.record,
+          action: () => operations.add("record"),
         );
 
       await coordinator.shutdown();
 
-      expect(operations, ["signal", "drain", "pluginDispose", "lifecycle", "runtimeDispose", "shared"]);
+      expect(operations, ["record", "signal", "drain", "pluginDispose", "lifecycle", "runtimeDispose", "shared"]);
     });
 
     test("runs ordered steps in order, before the parallel phase", () async {

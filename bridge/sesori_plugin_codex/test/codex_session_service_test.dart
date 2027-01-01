@@ -252,6 +252,13 @@ void main() {
       expect(service.releasableThreadIds, {"thread-id"});
     });
 
+    test("tells which thread left each background command running", () async {
+      expect(await service.allBackgroundCommands(), [
+        (sessionId: "thread-id", command: "npm run dev"),
+        (sessionId: "thread-id", command: null),
+      ]);
+    });
+
     test("resumes afresh and retries when the unsubscribe gets no answer", () async {
       threadRepository.unsubscribeError = TimeoutException("no reply");
 
@@ -1254,6 +1261,9 @@ class _StubThreadRepository() extends CodexThreadRepository {
   @override
   Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) async =>
       CodexBackgroundTerminals.none;
+
+  @override
+  Future<List<String?>?> backgroundCommands({required String threadId}) async => ["npm run dev", null];
 
   @override
   Future<CodexResumedThread> resumeThread({

@@ -31,7 +31,12 @@ void main() {
       works: [
         _work(
           impact: const PluginRestartStops(
-            backgroundCommands: [null, "sk-madeup-a1b2c3d4e5f6", "TOKEN=madeupkey npm run dev", "flutter test --x"],
+            backgroundCommands: [
+              (sessionId: "a", command: null),
+              (sessionId: "a", command: "sk-madeup-a1b2c3d4e5f6"),
+              (sessionId: "b", command: "TOKEN=madeupkey npm run dev"),
+              (sessionId: "b", command: "flutter test --x"),
+            ],
           ),
         ),
       ],

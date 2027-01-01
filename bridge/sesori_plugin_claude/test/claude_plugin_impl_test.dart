@@ -4082,6 +4082,9 @@ final Matcher _isProbeMirror = predicate<String>(
 );
 
 Future<List<String?>> _backgroundCommandsStopped(ClaudePlugin plugin) async => switch (await plugin.restartImpact()) {
-  PluginRestartStops(:final backgroundCommands) => backgroundCommands,
+  PluginRestartStops(:final backgroundCommands) => [
+    for (final (:sessionId, :command) in backgroundCommands)
+      if (sessionId == testSessionId) command else fail("Of another session: $sessionId"),
+  ],
   PluginRestartGoesOn() => fail("Claude Code ends with the bridge"),
 };

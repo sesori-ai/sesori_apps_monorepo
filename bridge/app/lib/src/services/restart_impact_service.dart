@@ -64,7 +64,7 @@ class RestartImpactService({
         case PluginRestartGoesOn():
           continue;
         case PluginRestartStops(:final backgroundCommands):
-          commands.addAll(backgroundCommands);
+          commands.addAll([for (final running in backgroundCommands) running.command]);
         case null:
           // Only while it works: an open session of an idle harness is no
           // sign of a command.
