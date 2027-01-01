@@ -144,6 +144,17 @@ void main() {
         ),
         (
           {
+            "title": "Edit",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a", "oldText": "a", "newText": "b"},
+              {"type": "diff", "path": "/w/new", "oldText": null, "newText": "e"},
+            ],
+          },
+          ["Edit", "/w/a", "/w/new", "/w/a", "- a", "+ b"],
+        ),
+        (
+          {
             "title": "npm test",
             "kind": "execute",
             "locations": at(["/w"]),

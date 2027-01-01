@@ -1,5 +1,5 @@
 import "package:meta/meta.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines, approvalToolCallLines;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "acp_pending_registry.dart";
@@ -333,17 +333,22 @@ class AcpApprovalRegistry({
     final diffs = [
       if (toolCall["content"] case final List<dynamic> content)
         for (final entry in content)
-          if (entry case {
-            "type": "diff",
-            "path": final String path,
-            "oldText": final String before,
-            "newText": final String after,
-          })
-            (path: path, lines: approvalChangeLines(before: before, after: after, onlyChanged: true)),
+          if (entry case {"type": "diff", "path": final String path})
+            (
+              path: path,
+              lines: switch (entry) {
+                {"oldText": final String before, "newText": final String after} => approvalChangeLines(
+                  before: before,
+                  after: after,
+                  onlyChanged: true,
+                ),
+                _ => const <String>[],
+              },
+            ),
     ];
     return [
       for (final (:path, :lines) in diffs) ...[
-        if (diffs.length > 1) path.replaceAll("\n", "\n  "),
+        if (diffs.length > 1 && lines.isNotEmpty) path.replaceAll("\n", "\n  "),
         ...lines,
       ],
     ];

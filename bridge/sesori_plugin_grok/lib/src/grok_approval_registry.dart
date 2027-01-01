@@ -1,5 +1,4 @@
 import "package:acp_plugin/acp_plugin.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "api/models/grok_session_notification_dto.dart";

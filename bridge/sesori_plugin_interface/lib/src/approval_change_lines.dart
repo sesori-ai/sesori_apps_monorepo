@@ -20,7 +20,9 @@ List<String> approvalChangeLines({required String before, required String after,
     }
   }
   return [
-    for (final line in removed.sublist(start, removed.length - end)) "- $line",
-    for (final line in added.sublist(start, added.length - end)) "+ $line",
+    if (before.isNotEmpty)
+      for (final line in removed.sublist(start, removed.length - end)) "- $line",
+    if (after.isNotEmpty)
+      for (final line in added.sublist(start, added.length - end)) "+ $line",
   ];
 }

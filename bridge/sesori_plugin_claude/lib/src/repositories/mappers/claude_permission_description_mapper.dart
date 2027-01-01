@@ -1,4 +1,4 @@
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines, approvalToolCallLines;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "claude_shell_command_mapper.dart";

@@ -1,4 +1,4 @@
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 void main() {
@@ -14,5 +14,12 @@ void main() {
     expect(changed("a\nc\n", "a\nb\nc\n"), ["+ b"]);
     expect(changed("a\na\n", "a\n"), ["- a"]);
     expect(changed("a\n", "a\n"), isEmpty);
+  });
+
+  test("an empty text has no line", () {
+    for (final onlyChanged in [false, true]) {
+      expect(approvalChangeLines(before: "", after: "a", onlyChanged: onlyChanged), ["+ a"]);
+      expect(approvalChangeLines(before: "a", after: "", onlyChanged: onlyChanged), ["- a"]);
+    }
   });
 }

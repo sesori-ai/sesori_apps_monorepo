@@ -1,5 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalChangeLines;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show approvalChangeLines;
 
 /// Copilot's `ask_user` form tells the model "The user can also provide a
 /// freeform answer" for every choice field, so the model leaves out an
@@ -70,7 +70,7 @@ class CopilotApprovalRegistry({
   @override
   List<String> permissionChanges({required Map<String, dynamic> toolCall}) {
     final diff = switch (toolCall["rawInput"]) {
-      {"diff": final String diff} when !diff.contains("\n--- a/dev/null\n") => diff,
+      {"diff": final String diff} when !diff.contains(RegExp(r"^--- a/dev/null$", multiLine: true)) => diff,
       _ => "",
     };
     return [
