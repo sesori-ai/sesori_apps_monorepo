@@ -1647,6 +1647,10 @@ CodexRolloutCompletedItemDto _$CodexRolloutCompletedItemDtoFromJson(
           return CodexRolloutCompletedMcpToolCallDto.fromJson(
             json
           );
+                case 'CommandExecution':
+          return CodexRolloutCompletedCommandExecutionDto.fromJson(
+            json
+          );
         
           default:
             return CodexRolloutUnknownCompletedItemDto.fromJson(
@@ -2079,6 +2083,82 @@ as String?,status: null == status ? _self.status : status // ignore: cast_nullab
 as CodexToolCallStatus,content: null == content ? _self._content : content // ignore: cast_nullable_to_non_nullable
 as List<CodexImageBearingContentDto>,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexRolloutCompletedCommandExecutionDto implements CodexRolloutCompletedItemDto {
+  const CodexRolloutCompletedCommandExecutionDto({required this.id, @CodexRolloutCommandConverter() required this.command, @JsonKey(unknownEnumValue: CodexCommandExecutionStatus.unknown, defaultValue: CodexCommandExecutionStatus.unknown) required this.status,  String? $type}): $type = $type ?? 'CommandExecution';
+  factory CodexRolloutCompletedCommandExecutionDto.fromJson(Map<String, dynamic> json) => _$CodexRolloutCompletedCommandExecutionDtoFromJson(json);
+
+ final  String id;
+@CodexRolloutCommandConverter() final  String? command;
+@JsonKey(unknownEnumValue: CodexCommandExecutionStatus.unknown, defaultValue: CodexCommandExecutionStatus.unknown) final  CodexCommandExecutionStatus status;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of CodexRolloutCompletedItemDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexRolloutCompletedCommandExecutionDtoCopyWith<CodexRolloutCompletedCommandExecutionDto> get copyWith => _$CodexRolloutCompletedCommandExecutionDtoCopyWithImpl<CodexRolloutCompletedCommandExecutionDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutCompletedCommandExecutionDto&&(identical(other.id, id) || other.id == id)&&(identical(other.command, command) || other.command == command)&&(identical(other.status, status) || other.status == status));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,command,status);
+}
+
+@override
+String toString() {
+    return 'CodexRolloutCompletedItemDto.commandExecution(id: $id, command: $command, status: $status)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexRolloutCompletedCommandExecutionDtoCopyWith<$Res> implements $CodexRolloutCompletedItemDtoCopyWith<$Res> {
+  factory $CodexRolloutCompletedCommandExecutionDtoCopyWith(CodexRolloutCompletedCommandExecutionDto value, $Res Function(CodexRolloutCompletedCommandExecutionDto) _then) = _$CodexRolloutCompletedCommandExecutionDtoCopyWithImpl;
+@useResult
+$Res call({
+ String id,@CodexRolloutCommandConverter() String? command,@JsonKey(unknownEnumValue: CodexCommandExecutionStatus.unknown, defaultValue: CodexCommandExecutionStatus.unknown) CodexCommandExecutionStatus status
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexRolloutCompletedCommandExecutionDtoCopyWithImpl<$Res>
+    implements $CodexRolloutCompletedCommandExecutionDtoCopyWith<$Res> {
+  _$CodexRolloutCompletedCommandExecutionDtoCopyWithImpl(this._self, this._then);
+
+  final CodexRolloutCompletedCommandExecutionDto _self;
+  final $Res Function(CodexRolloutCompletedCommandExecutionDto) _then;
+
+/// Create a copy of CodexRolloutCompletedItemDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? command = freezed,Object? status = null,}) {
+  return _then(CodexRolloutCompletedCommandExecutionDto(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
+as String?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as CodexCommandExecutionStatus,
   ));
 }
 
