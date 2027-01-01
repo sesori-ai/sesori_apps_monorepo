@@ -64,14 +64,15 @@ internal class OnDeviceSpeechService(
             "prepare" -> prepare(result)
             "start" -> {
                 val sampleRate = call.argument<Int>("sampleRate")
-                if (sessionId == null || sampleRate == null) {
+                val preferredWords = call.argument<List<String>>("preferredWords")
+                if (sessionId == null || sampleRate == null || preferredWords == null) {
                     result.error("bad_arguments", null, null)
                     return
                 }
                 session?.cancel()
                 session = null
                 val started = try {
-                    Session(id = sessionId, sampleRate = sampleRate)
+                    Session(id = sessionId, sampleRate = sampleRate, preferredWords = preferredWords)
                 } catch (error: Exception) {
                     result.error("start_failed", error.toString(), null)
                     return
@@ -119,7 +120,11 @@ internal class OnDeviceSpeechService(
      * listening through silence until that pipe closes.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private inner class Session(val id: Int, private val sampleRate: Int) : RecognitionListener {
+    private inner class Session(
+        val id: Int,
+        private val sampleRate: Int,
+        private val preferredWords: List<String>,
+    ) : RecognitionListener {
         private val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         private val writer: ExecutorService = Executors.newSingleThreadExecutor()
         private val pipe = ParcelFileDescriptor.createPipe()
@@ -140,6 +145,12 @@ internal class OnDeviceSpeechService(
                 recognizer.startListening(
                     recognitionIntent().apply {
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        // Hints: a recognizer that doesn't know them answers as it would without.
+                        putExtra(
+                            RecognizerIntent.EXTRA_ENABLE_FORMATTING,
+                            RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY,
+                        )
+                        putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(preferredWords))
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readSide)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -241,8 +252,9 @@ internal class OnDeviceSpeechService(
 
         override fun onEvent(eventType: Int, params: Bundle) = Unit
 
+        /** With formatting on, the formatted text comes first and the raw text second. */
         private fun firstResult(results: Bundle): String =
-            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull { it.isNotBlank() }.orEmpty()
 
         private fun emitWords(confirmed: String, provisional: String) {
             if (ended) return

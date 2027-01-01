@@ -88,6 +88,11 @@ the server. Desktop always uses the server.
 - Android runs a dictation whenever the device has an on-device recognizer and never checks the language. A recognizer
   with no model for its language rejects the dictation, which uses the server, and the app requests that model in the
   background for a later one.
+- On Android the app asks the recognizer for punctuation and capitals, at its best quality, and to lean towards Sesori,
+  VESPR and the harness, profile and agent names the app has loaded. A recognizer may ignore either. The names stay on
+  the phone: they go only to its own recognizer, never to the server, analytics, logs or crash reports. Segments join
+  with one space, and none before punctuation or after a line break in the box. Each segment keeps the recognizer's own
+  capitals and full stop, also after a pause in mid-sentence and when dictating onto a half-written sentence.
 - There is no auto-detect.
 - An on-device engine that won't start during the hold falls back to a recording for the server, like a live session
   that can't start. After a release there is nothing left to record, so it shows a failure.

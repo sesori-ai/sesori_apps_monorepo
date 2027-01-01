@@ -13,6 +13,7 @@ import "../platform/voice_capture.dart";
 import "../repositories/voice_mode_repository.dart";
 import "../repositories/voice_repository.dart";
 import "live_dictation_run.dart";
+import "sesori_agents_service.dart";
 
 const maxRecordingDuration = Duration(minutes: 15);
 const _recorderPrewarmTimeout = Duration(seconds: 2);
@@ -24,6 +25,7 @@ const _microphoneFreeTimeout = Duration(seconds: 5);
 class VoiceTranscriptionService({
   required final VoiceRepository _repository,
   required final VoiceModeRepository _voiceModeRepository,
+  required final SesoriAgentsService _agentsService,
   required final VoiceCapture _capture,
   required LifecycleSource lifecycleSource,
 }) {
@@ -193,7 +195,10 @@ class VoiceTranscriptionService({
             session: session,
             generation: generation,
             mode: mode,
-            connecting: _repository.openOnDevice(sampleRate: voiceCapturePcmSampleRate),
+            connecting: _repository.openOnDevice(
+              sampleRate: voiceCapturePcmSampleRate,
+              preferredWords: {"Sesori", "VESPR", ..._agentsService.knownNames}.toList(),
+            ),
           );
       }
     } on VoiceCapturePermissionDenied catch (error) {

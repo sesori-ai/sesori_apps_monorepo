@@ -231,7 +231,7 @@ import 'package:sesori_dart_core/src/repositories/open_sesori_profile_store.dart
 import 'package:sesori_dart_core/src/repositories/page_draft_repository.dart'
     as _i557;
 import 'package:sesori_dart_core/src/repositories/permission_repository.dart'
-    as _i680;
+    as _i679;
 import 'package:sesori_dart_core/src/repositories/plugin_repository.dart'
     as _i337;
 import 'package:sesori_dart_core/src/repositories/product_analytics_event_repository.dart'
@@ -395,7 +395,7 @@ import 'package:sesori_dart_core/src/services/video_stream_service.dart'
     as _i283;
 import 'package:sesori_dart_core/src/services/voice_dictation.dart' as _i320;
 import 'package:sesori_dart_core/src/services/voice_transcription_service.dart'
-    as _i679;
+    as _i680;
 import 'package:sesori_persistence/sesori_persistence.dart' as _i903;
 import 'package:sesori_shared/sesori_shared.dart' as _i553;
 
@@ -823,15 +823,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i857.RelayHttpApiClient>(
       () => _i857.RelayHttpApiClient(gh<_i369.ConnectionService>()),
     );
-    gh.lazySingleton<_i679.VoiceTranscriptionService>(
-      () => _i679.VoiceTranscriptionService(
-        repository: gh<_i107.VoiceRepository>(),
-        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
-        capture: gh<_i359.VoiceCapture>(),
-        lifecycleSource: gh<_i904.LifecycleSource>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i659.NotificationRegistrationService>(
       () => _i659.NotificationRegistrationService(
         repository: gh<_i471.NotificationRepository>(),
@@ -847,11 +838,6 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
         releaseCutoffRepository: gh<_i672.AnalyticsReleaseCutoffRepository>(),
         installedAppBuildRepository: gh<_i507.InstalledAppBuildRepository>(),
-      ),
-    );
-    gh.factory<_i320.VoiceDictation>(
-      () => _i320.VoiceDictation.create(
-        service: gh<_i679.VoiceTranscriptionService>(),
       ),
     );
     gh.lazySingleton<_i183.ComputerPeekClient>(
@@ -1204,8 +1190,8 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
-    gh.lazySingleton<_i680.PermissionRepository>(
-      () => _i680.PermissionRepository(api: gh<_i232.PermissionApi>()),
+    gh.lazySingleton<_i679.PermissionRepository>(
+      () => _i679.PermissionRepository(api: gh<_i232.PermissionApi>()),
     );
     gh.lazySingleton<_i815.WeeklyAllowanceRepository>(
       () => _i815.WeeklyAllowanceRepository(
@@ -1396,6 +1382,21 @@ extension GetItInjectableX on _i174.GetIt {
         agentsService: gh<_i588.SesoriAgentsService>(),
         chatService: gh<_i66.SesoriChatService>(),
         inboxItemOpenService: gh<_i886.InboxItemOpenService>(),
+      ),
+    );
+    gh.lazySingleton<_i680.VoiceTranscriptionService>(
+      () => _i680.VoiceTranscriptionService(
+        repository: gh<_i107.VoiceRepository>(),
+        voiceModeRepository: gh<_i509.VoiceModeRepository>(),
+        agentsService: gh<_i588.SesoriAgentsService>(),
+        capture: gh<_i359.VoiceCapture>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.factory<_i320.VoiceDictation>(
+      () => _i320.VoiceDictation.create(
+        service: gh<_i680.VoiceTranscriptionService>(),
       ),
     );
     return this;

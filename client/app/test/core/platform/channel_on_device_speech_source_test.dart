@@ -29,7 +29,8 @@ void main() {
     (_) {},
   );
 
-  Future<OnDeviceSpeechSession> open() => source.open(sampleRate: VoiceRealtimeSampleRate.hz16000);
+  Future<OnDeviceSpeechSession> open() =>
+      source.open(sampleRate: VoiceRealtimeSampleRate.hz16000, preferredWords: const ["Sesori"]);
 
   test("a build without the native side answers that it can't run", () async {
     messenger.setMockMethodCallHandler(_channel, null);
@@ -37,11 +38,15 @@ void main() {
     expect(await source.prepare(), isFalse);
   });
 
-  test("starts with its session id and the audio rate", () async {
+  test("starts with its session id, the audio rate and the preferred words", () async {
     await open();
 
     expect(calls.single.method, "start");
-    expect(calls.single.arguments, {"sessionId": 1, "sampleRate": 16000});
+    expect(calls.single.arguments, {
+      "sessionId": 1,
+      "sampleRate": 16000,
+      "preferredWords": ["Sesori"],
+    });
   });
 
   test("decodes native events, and ignores those of an older session", () async {
@@ -86,7 +91,11 @@ void main() {
     await first.cancel();
     await open();
     expect(calls.where((call) => call.method == "cancel"), hasLength(1));
-    expect(calls.last.arguments, {"sessionId": 2, "sampleRate": 16000});
+    expect(calls.last.arguments, {
+      "sessionId": 2,
+      "sampleRate": 16000,
+      "preferredWords": ["Sesori"],
+    });
   });
 
   test("a start native refused leaves the source free", () async {

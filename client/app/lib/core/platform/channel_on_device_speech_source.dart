@@ -24,7 +24,10 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
   }
 
   @override
-  Future<OnDeviceSpeechSession> open({required VoiceRealtimeSampleRate sampleRate}) async {
+  Future<OnDeviceSpeechSession> open({
+    required VoiceRealtimeSampleRate sampleRate,
+    required List<String> preferredWords,
+  }) async {
     if (_active != null) throw StateError("An on-device speech session is already open");
 
     final session = _ChannelOnDeviceSpeechSession(
@@ -37,7 +40,11 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
     _active = session;
     _channel.setMethodCallHandler(_onNativeCall);
     try {
-      await _channel.invokeMethod<void>("start", {"sessionId": session.id, "sampleRate": sampleRate.hertz});
+      await _channel.invokeMethod<void>("start", {
+        "sessionId": session.id,
+        "sampleRate": sampleRate.hertz,
+        "preferredWords": preferredWords,
+      });
     } catch (_) {
       session.close();
       rethrow;

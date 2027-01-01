@@ -76,8 +76,11 @@ class VoiceRepository({
   /// Opens a dictation on the device's own engine. It is ready as soon as this
   /// returns. Throws a [VoiceTranscriptionError] holding the original as its
   /// `innerError`.
-  Future<VoiceRealtimeConnection> openOnDevice({required VoiceRealtimeSampleRate sampleRate}) async {
-    final opening = _onDeviceSpeechApi.open(sampleRate: sampleRate);
+  Future<VoiceRealtimeConnection> openOnDevice({
+    required VoiceRealtimeSampleRate sampleRate,
+    required List<String> preferredWords,
+  }) async {
+    final opening = _onDeviceSpeechApi.open(sampleRate: sampleRate, preferredWords: preferredWords);
     try {
       return _OnDeviceVoiceConnection(session: await opening.timeout(_onDeviceStartTimeout));
     } catch (error, stackTrace) {
@@ -153,6 +156,7 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
     r"^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]",
     unicode: true,
   );
+  static final RegExp _startsWithPunctuation = RegExp(r"^[,.;:!?…](\s|$)");
 
   final StreamController<VoiceRealtimeEvent> _events = StreamController<VoiceRealtimeEvent>();
   late final StreamSubscription<OnDeviceSpeechEvent> _subscription;
@@ -220,10 +224,14 @@ final class _OnDeviceVoiceConnection({required final OnDeviceSpeechSession _sess
   }
 
   /// The run joins words as they come, and engines report them bare. Chinese and
-  /// Japanese don't put spaces between words.
+  /// Japanese don't put spaces between words, and punctuation follows its word.
   String _spaced({required String words}) {
     final trimmed = words.trim();
-    final needsSpace = trimmed.isNotEmpty && _hasConfirmedWords && !_startsWithUnspacedScript.hasMatch(trimmed);
+    final needsSpace =
+        trimmed.isNotEmpty &&
+        _hasConfirmedWords &&
+        !_startsWithUnspacedScript.hasMatch(trimmed) &&
+        !_startsWithPunctuation.hasMatch(trimmed);
     return needsSpace ? " $trimmed" : trimmed;
   }
 

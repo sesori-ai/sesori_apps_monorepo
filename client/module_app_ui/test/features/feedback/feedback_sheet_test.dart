@@ -733,6 +733,7 @@ void main() {
           recorder: VoiceTranscriptionService(
             repository: repository,
             voiceModeRepository: voiceMode,
+            agentsService: MockSesoriAgentsService(),
             capture: platform,
             lifecycleSource: lifecycle,
           ),
@@ -780,6 +781,7 @@ void main() {
         recorder: VoiceTranscriptionService(
           repository: _MockVoiceRepository(),
           voiceModeRepository: voiceMode,
+          agentsService: MockSesoriAgentsService(),
           capture: platform,
           lifecycleSource: lifecycle,
         ),
