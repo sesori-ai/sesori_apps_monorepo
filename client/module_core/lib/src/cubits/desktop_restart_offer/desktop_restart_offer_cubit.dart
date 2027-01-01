@@ -67,7 +67,7 @@ class DesktopRestartOfferCubit({
   /// offer events count.
   bool _offersRestart = false;
 
-  /// Whether that bridge reports loss-aware holds (>= 2.0.3). A legacy bridge
+  /// Whether that bridge reports loss-aware holds (>= 2.0.4). A legacy bridge
   /// only waits a fixed 15 quiet minutes and never sends `waitingFor`, so the
   /// row keeps the controls and wording that work against it.
   bool _bridgeLossAware = false;

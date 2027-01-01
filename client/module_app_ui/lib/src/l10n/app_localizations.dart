@@ -1456,13 +1456,13 @@ abstract class AppLocalizations {
   /// **'Sesori Desktop {version} is ready'**
   String settingsDesktopRestartReady(String version);
 
-  /// Subtitle of the restart-to-update row while a loss-aware restart (bridge >= 2.0.3) waits and the computer hasn't said what for yet.
+  /// Subtitle of the restart-to-update row while a loss-aware restart (bridge >= 2.0.4) waits and the computer hasn't said what for yet.
   ///
   /// In en, this message translates to:
   /// **'Restarts when idle'**
   String get settingsDesktopRestartScheduled;
 
-  /// Subtitle of the restart-to-update row for a legacy bridge (< 2.0.3) that can't report a hold and only waits a fixed 15 quiet minutes.
+  /// Subtitle of the restart-to-update row for a legacy bridge (< 2.0.4) that can't report a hold and only waits a fixed 15 quiet minutes.
   ///
   /// In en, this message translates to:
   /// **'Restarts after 15 quiet minutes'**
