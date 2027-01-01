@@ -39,7 +39,10 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
-  final PublishSubject<DesktopUpdateOffer> _offerBroadcasts = PublishSubject();
+  // Seeded so a late subscriber (e.g. the control-layer notifier attaching
+  // after Desktop's connection-time availability report) immediately gets the
+  // current offer instead of missing it.
+  final BehaviorSubject<DesktopUpdateOffer> _offerBroadcasts = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   bool _checking = false;
 
   /// Set while a check is reading if activity changed meanwhile, so the check
@@ -71,9 +74,11 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// The offer to push to Desktop's GUI over the control channel, emitted on
   /// every [_emit] — including an unchanged re-report after Desktop reports its
-  /// update, so the GUI reconverges. The control layer (`ControlStatusNotifier`)
-  /// owns the actual send and re-sends the latest on a control-channel
-  /// reconnect; this service keeps no control-channel transport for the offer.
+  /// update, so the GUI reconverges. Replays the current offer to a late
+  /// subscriber so the push is never missed. The control layer
+  /// (`ControlStatusNotifier`) owns the actual send and re-sends the latest on a
+  /// control-channel reconnect; this service keeps no control-channel transport
+  /// for the offer.
   Stream<DesktopUpdateOffer> get offerBroadcasts => _offerBroadcasts.stream;
 
   /// Desktop's ready update, or null when it has none. A pending request keeps
@@ -272,7 +277,10 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     if (_offer.isClosed) return;
     if (offer != _offer.value) _offer.add(offer);
     // Hand the snapshot to the control layer to push; emitted on every report,
-    // so Desktop reconverges after re-reporting an unchanged update too.
+    // so Desktop reconverges after re-reporting an unchanged update too. The
+    // broadcast subject can close first during teardown while an in-flight
+    // check is still emitting, so guard against adding to a closed subject.
+    if (_offerBroadcasts.isClosed) return;
     _offerBroadcasts.add(offer);
   }
 }

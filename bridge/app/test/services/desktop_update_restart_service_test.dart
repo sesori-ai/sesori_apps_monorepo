@@ -249,7 +249,8 @@ void main() {
       fakeAsync((async) {
         service.handleRestartWhenIdle();
         async.flushMicrotasks();
-        expect(offers, isEmpty, reason: "no update is ready");
+        // Only the seeded initial none; a request without a ready update emits nothing more.
+        expect(offers, const [DesktopUpdateOffer.none()], reason: "no update is ready");
 
         hold = _holds(impact: _impact);
         service.handleUpdateAvailability(ready: _update);
@@ -265,6 +266,26 @@ void main() {
         async.flushMicrotasks();
         expect(offers.skip(count), [service.currentOffer]);
       });
+    });
+
+    test("a subscriber that attaches after an offer was emitted still gets the latest", () {
+      fakeAsync((async) {
+        service.handleUpdateAvailability(ready: _update);
+        async.flushMicrotasks();
+
+        // The notifier can subscribe after Desktop's connection-time report; the
+        // replay means it still receives the current offer, not nothing.
+        final late = <DesktopUpdateOffer>[];
+        service.offerBroadcasts.listen(late.add);
+        async.flushMicrotasks();
+
+        expect(late, const [DesktopUpdateOffer.ready(update: _update)]);
+      });
+    });
+
+    test("a report after dispose does not throw", () async {
+      await service.dispose();
+      expect(() => service.handleUpdateAvailability(ready: _update), returnsNormally);
     });
 
     test("a check that fails or hangs keeps the request waiting", () {
