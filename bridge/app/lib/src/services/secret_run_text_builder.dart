@@ -103,6 +103,7 @@ class const SecretRunTextBuilder() {
   /// The bridge crashed while the command ran, which nothing ended then.
   SessionNotice lostInCrash({required String secretTitle, required String command}) => _notice(
     summary: "Your command with “$secretTitle” may still be running: the bridge ended while it ran.",
+    failed: true,
     guidance:
         "Your run_with_secret command ${_fenced(text: command)}\nwas running when the bridge ended unexpectedly. It "
         "may still be running, or have done all or part of its work; its output is lost. It was not run again: check "
@@ -113,6 +114,7 @@ class const SecretRunTextBuilder() {
   /// The bridge shut down while the command ran, and stopped it.
   SessionNotice stoppedByRestart({required String secretTitle, required String command}) => _notice(
     summary: "Your command with “$secretTitle” was stopped by a bridge restart.",
+    failed: true,
     guidance:
         "Your run_with_secret command ${_fenced(text: command)}\nwas running when the bridge restarted, which stopped "
         "it. It may have done part of its work, and its output is lost. It was not run again: check what it did before "
@@ -198,6 +200,7 @@ class const SecretRunTextBuilder() {
   /// The bridge crashed while the save ran, whose command nothing ended then.
   SessionNotice saveLostInCrash({required String secretTitle, required String command}) => _notice(
     summary: "The command to save as “$secretTitle” may still be running: the bridge ended while it ran.",
+    failed: true,
     guidance:
         "Your save_secret_from_command command ${_fenced(text: command)}\nwas running when the bridge ended "
         "unexpectedly. It may still be running, or have done all or part of its work. It was not run again: see with "
@@ -208,6 +211,7 @@ class const SecretRunTextBuilder() {
   /// The bridge shut down while the save ran, and stopped it.
   SessionNotice saveStoppedByRestart({required String secretTitle, required String command}) => _notice(
     summary: "Saving your command's output as “$secretTitle” was stopped by a bridge restart.",
+    failed: true,
     guidance:
         "Your save_secret_from_command command ${_fenced(text: command)}\nwas running when the bridge restarted, which "
         "stopped it. It may have done part of its work. It was not run again: see with list_secrets whether "
