@@ -108,7 +108,7 @@ void main() {
       "default setting)\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
-      "open PR that stays still for 25 min gets one idle reminder, unless it only waits for an approval or another PR. "
+      "open PR that stays still for 25 min gets one idle reminder, unless there is nothing its agent can do but wait. "
       "Replies starting with <!-- sesori-reply --> "
       "count as answers from the local GitHub account, sesori-bot[bot]. Replies post as the local GitHub account. Readiness waits for no reviewer's approval by "
       "default. Ignored checks: cla.",

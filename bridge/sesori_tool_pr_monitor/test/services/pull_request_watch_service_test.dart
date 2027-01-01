@@ -487,6 +487,18 @@ void main() {
     expect(h.host.sent.last.summary, "PR monitor: sesori/example#42 — idle reminder");
   });
 
+  test("a session handoff keeps the one reminder already sent", () async {
+    await h.watch(sessionId: "s1");
+    await h.poll(after: const Duration(minutes: 25));
+    expect(h.host.sent.single.summary, "PR monitor: sesori/example#42 — idle reminder");
+
+    h.service.moveSession(from: "s1", to: "s2");
+    await h.poll(after: const Duration(minutes: 25));
+    await h.poll(after: const Duration(hours: 3));
+
+    expect(h.host.sent, hasLength(1), reason: "the move carries that the PR was reminded");
+  });
+
   group("a PR only others can move on gets no idle reminder", () {
     final approvalMissing = emptySnapshot.copyWith(awaitingApprovalFrom: ["reviewer"]);
     final stacked = emptySnapshot.copyWith(baseBranch: "feat/parent");

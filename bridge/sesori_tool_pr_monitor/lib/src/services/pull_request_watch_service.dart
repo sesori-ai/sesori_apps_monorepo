@@ -1580,7 +1580,10 @@ class PullRequestWatchService({
       final watch = runtime.watches.remove(from);
       if (watch == null) continue;
       runtime.watches[to] = _Watch(sessionId: to, stored: watch.stored, resumed: watch.resumed)
-        ..autoMergeChoices = watch.autoMergeChoices;
+        ..autoMergeChoices = watch.autoMergeChoices
+        // Kept across the move, so a PR already reminded is not reminded again
+        // without new activity.
+        ..remindedFor = watch.remindedFor;
       // The baseline stayed, so the PR's next poll sends that report again.
       if (watch.delivering) runtime.dirty = true;
       moved = true;
