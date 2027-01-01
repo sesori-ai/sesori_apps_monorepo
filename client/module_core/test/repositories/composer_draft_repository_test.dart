@@ -66,6 +66,25 @@ void main() {
     expect(own(text: "now", command: "compact").plainText, "/compact now");
   });
 
+  test("files of a chat the session's end closed stay counted until its next composer takes them", () async {
+    final repository = await launch(persister: persister);
+    authSession.emit(const AuthState.unauthenticated(sessionEnded: true));
+    await pumpEventQueue();
+
+    repository.keepIfSessionEnded(
+      sessionId: "session",
+      draft: null,
+      attachments: [
+        ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null),
+        const ComposerHostFileAttachment(path: "/project/notes.txt", filename: "notes.txt"),
+      ],
+    );
+    expect(repository.unsentFileCount, 1);
+
+    repository.takeAttachments(sessionId: "session");
+    expect(repository.unsentFileCount, 0);
+  });
+
   test("a message kept again keeps when it was first sent", () async {
     final repository = await launch(persister: persister);
     for (final minute in [1, 9]) {

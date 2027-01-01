@@ -74,9 +74,12 @@ class ComposerDraftRepository({
     if (drafts && messages) await _authSession.confirmReplacedAccountCleared();
   }
 
-  /// How many files the open chats hold in messages their computer doesn't
-  /// have yet. Only their words are stored, so closing the app drops the files.
-  int get unsentFileCount => _unsentFileCounts.fold(0, (total, count) => total + count());
+  /// How many files the chats hold in messages their computer doesn't have yet:
+  /// the open ones, and those a session's end closed. Only their words are
+  /// stored, so closing the app drops the files.
+  int get unsentFileCount =>
+      _unsentFileCounts.fold(0, (total, count) => total + count()) +
+      _attachments.values.expand((files) => files).where((file) => file is! ComposerHostFileAttachment).length;
 
   /// Counts an open chat's files, by [count], until [forgetUnsentFiles].
   void countUnsentFiles({required int Function() count}) => _unsentFileCounts.add(count);
