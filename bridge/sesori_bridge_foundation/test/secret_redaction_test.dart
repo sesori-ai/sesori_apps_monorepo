@@ -66,6 +66,22 @@ void main() {
     }
   });
 
+  test("hides the value after a command-line option", () {
+    for (final (text, expected) in [
+      ("login --password made-up --user me", "login --password [REDACTED] --user me"),
+      ('login --db-password "made up" me', "login --db-password [REDACTED] me"),
+      ("login --api-key 'made up' me", "login --api-key [REDACTED] me"),
+      (r"login --token made\ up me", "login --token [REDACTED] me"),
+      ("login -password made,up&x me", "login -password [REDACTED] me"),
+      ('["login","--access-token","made-up","me"]', '["login","--access-token [REDACTED],"me"]'),
+      ("[login, --client-secret, made-up]", "[login, --client-secret [REDACTED]"),
+      ("login --password --user me", "login --password --user me"),
+      ("run --max-tokens 500 --seed 7 --key a", "run --max-tokens 500 --seed 7 --key a"),
+    ]) {
+      expect(redactSecrets(text: text), expected, reason: text);
+    }
+  });
+
   test("stays fast on long text", () {
     for (final word in [
       "password",
@@ -79,6 +95,9 @@ void main() {
       "api_key:\n",
       "secret:[",
       r'secret:\"',
+      "--password ",
+      "--",
+      "-a",
     ]) {
       final watch = Stopwatch()..start();
       redactSecrets(text: word * (200000 ~/ word.length));

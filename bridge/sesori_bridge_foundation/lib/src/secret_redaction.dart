@@ -3,7 +3,8 @@
 /// scheme followed by its value, and `token=`/`access_token=`/`api_key=`
 /// query-style pairs, with a key's name in any spelling (`apiKey`, `api-key`)
 /// and with words before or after it (`clientSecret`, `apiKeyValue`). Values
-/// that hold several words or pairs (a seed phrase, a cookie) go whole.
+/// that hold several words or pairs (a seed phrase, a cookie) go whole. So does
+/// the value after a command-line option with such a name.
 String redactSecrets({required String text}) {
   var out = text
       // A private key's block goes first, whatever name it has.
@@ -41,6 +42,12 @@ String redactSecrets({required String text}) {
     (Match m) => '${m[1]}=[REDACTED]',
   );
 
+  // Command-line options followed by their value (`--name value`), also as a list.
+  out = out.replaceAllMapped(
+    RegExp('$_optionName$_optionSeparator(?:$_enclosedValue|$_optionValue)', caseSensitive: false),
+    (Match m) => '${m[1]} [REDACTED]',
+  );
+
   return out;
 }
 
@@ -59,6 +66,13 @@ const _singleValueName =
 
 /// Ends a name, whose closing quote is escaped when JSON is inside a string.
 const _separator = r'''\\*["']?\s*[:=][ \t]*''';
+
+const _optionName = '((?<![\\w-])--?[\\w-]{0,40}?(?:$_wholeValueName|$_singleValueName))';
+
+/// Between an option and its value, which can be the next item of a list.
+const _optionSeparator = r'''(?:\\*["']?,[ \t]*|[ \t]+)(?!-)''';
+
+const _optionValue = r'''(?:\\[^\r\n]|[^\s"'\\])+''';
 
 /// A value with its own end: quoted, quoted inside a string, a flat object or
 /// list, or the lines below the name.
