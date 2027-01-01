@@ -112,7 +112,7 @@ class AntigravityInteractionService({
         text: switch (toolCall.rawInput) {
           AntigravityPermissionMcpCallDto(:final serverName?, :final toolName?, :final arguments?) =>
             approvalToolCallLines(server: serverName, tool: toolName, arguments: arguments).join("\n"),
-          _ => unsaid,
+          null || AntigravityPermissionMcpCallDto() => unsaid,
         },
       ),
       null || AntigravityPermissionToolName.unknown => acpPermissionText(
