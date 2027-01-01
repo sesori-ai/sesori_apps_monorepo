@@ -3,8 +3,8 @@ import "dart:async";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 /// Runs the harnesses' setup checks and can end them: a check may still run
-/// when the bridge stops. Ends only the processes it started itself, not what
-/// those left running, such as a harness's own background service.
+/// when the bridge stops. Ends only processes it started and what still runs
+/// below them, not a harness's own background service.
 class SetupCheckProcesses({required final HostProcessService _processes}) extends HostProcessService {
   final Set<int> _running = {};
   bool _ended = false;

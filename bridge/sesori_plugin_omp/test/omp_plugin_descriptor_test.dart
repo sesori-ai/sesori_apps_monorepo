@@ -142,6 +142,17 @@ void main() {
         const ["models", "--json"],
       ]);
       expect(processes.environments, everyElement(const {"OMP_PROFILE": "work"}));
+      // Ending a check that takes too long spares the daemon it may have started.
+      expect(
+        processes.lifetimes,
+        everyElement(
+          isA<ProcessEndsWithBridge>().having(
+            (lifetime) => lifetime.sharedHelperArguments,
+            "sharedHelperArguments",
+            OmpBinary.sharedHelperArguments,
+          ),
+        ),
+      );
     });
 
     test("reports an empty model listing as authentication required", () async {

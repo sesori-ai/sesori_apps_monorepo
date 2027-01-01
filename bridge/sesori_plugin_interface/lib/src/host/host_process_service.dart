@@ -40,8 +40,8 @@ sealed class const ProcessLifetime() {
 final class const ProcessEndsWithBridge({required final Set<String> sharedHelperArguments}) extends ProcessLifetime;
 
 /// The process, or something it starts, may keep running after the bridge
-/// exits. Short commands use this: `opencode service start` detaches a shared
-/// service that must survive the bridge.
+/// exits: `opencode service start` detaches a shared service that must survive
+/// the bridge.
 final class const ProcessMayOutliveBridge() extends ProcessLifetime;
 
 /// Process management offered by the bridge to plugins.

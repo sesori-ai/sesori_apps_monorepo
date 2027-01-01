@@ -22,10 +22,10 @@ class HostProcessCommandExecutor({
   required final int? _maxCapturedOutputCharactersPerStream,
   final Duration _defaultTimeout = const Duration(seconds: 30),
 
-  /// `opencode service start` detaches a shared service that must outlive its
-  /// command and the bridge; binding would hand it the bridge's lifetime. A
-  /// command that starts helpers of its own binds, so a kill reaches them too.
-  final ProcessLifetime _lifetime = const ProcessLifetime.mayOutliveBridge(),
+  /// By default a kill also reaches what the command started, such as the
+  /// harness behind a wrapper script. A command that can start a service shared
+  /// with others the bridge doesn't own must say so here.
+  final ProcessLifetime _lifetime = const ProcessLifetime.endsWithBridge(sharedHelperArguments: {}),
 }) implements CommandExecutor {
   static const _terminationTimeout = Duration(seconds: 5);
 

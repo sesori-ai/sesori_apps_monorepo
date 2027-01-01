@@ -1359,6 +1359,8 @@ void main() {
       expect(plugin.describe().details["mode"], equals("shared"));
       expect(host.processes.commands, equals(["--version", "service get disabled", "service start"]));
       expect(apiRecorder.outlivesBridge, isTrue);
+      // The shared service must keep running, whatever happens to the command.
+      expect(host.processes.commandLifetimes.last, isA<ProcessMayOutliveBridge>());
       expect(signalsAtStart, equals(<String>["graceful:7777"]), reason: "the orphan must stop before the start");
       expect(host.processes.spawnedProcesses, isEmpty);
       expect(host.ownershipRecord("owner-current"), isNull);
@@ -1720,6 +1722,7 @@ class _FakeHostProcessService() implements HostProcessService {
   /// Short OpenCode CLI commands (`--version`, `service ...`), keyed by their
   /// arguments. Each prints its output and exits 0; an unscripted one exits 1.
   final List<String> commands = <String>[];
+  final List<ProcessLifetime> commandLifetimes = <ProcessLifetime>[];
   final Map<String, String> commandOutputs = <String, String>{};
   void Function()? onServiceStart;
 
@@ -1736,6 +1739,7 @@ class _FakeHostProcessService() implements HostProcessService {
     if (arguments.first == "--version" || arguments.first == "service") {
       final command = arguments.join(" ");
       commands.add(command);
+      commandLifetimes.add(lifetime);
       if (command == "service start") onServiceStart?.call();
       final output = commandOutputs[command];
       return _FakeSpawnedProcess(

@@ -291,6 +291,7 @@ class const HermesPluginDescriptor({
       processes: processes,
       runInShell: io.Platform.isWindows,
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: HermesBinary.sharedHelperArguments),
     );
     try {
       final result = await executor.run(
@@ -350,6 +351,7 @@ class const HermesPluginDescriptor({
       processes: processes,
       runInShell: io.Platform.isWindows,
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: HermesBinary.sharedHelperArguments),
     );
     final CommandResult result;
     try {
@@ -530,6 +532,7 @@ class const HermesPluginDescriptor({
       processes: host.processes,
       runInShell: io.Platform.isWindows,
       maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: HermesBinary.sharedHelperArguments),
     );
     final configurationTracker = AcpSessionConfigurationTracker()
       ..setProcessDefaults(
