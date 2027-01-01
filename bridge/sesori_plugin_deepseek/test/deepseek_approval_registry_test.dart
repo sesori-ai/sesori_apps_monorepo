@@ -205,6 +205,12 @@ void main() {
         "Runs outside DeepSeek's sandbox.\n\n    npm publish\n\nDeepSeek's reason: Needs \\*npm\\*",
       );
       expect(ask(id: "call-1", escalation: {"mode": "workspace-write", "reason": " "}).$2, "    npm publish");
+      expect(
+        ask(id: "call-1", escalation: {"mode": "a-new-mode", "reason": "Needs it"}).$2,
+        "    npm publish\n\nDeepSeek's reason: Needs it",
+      );
+      // The approval stays when the field can't be read.
+      expect(ask(id: "call-1", escalation: {"reason": "No mode"}).$2, "    npm publish");
     });
 
     test("two approvals open at once, also with one id in two sessions", () {
