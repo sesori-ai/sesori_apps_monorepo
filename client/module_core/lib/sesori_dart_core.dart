@@ -321,6 +321,8 @@ export "src/foundation/platform/application_cache_directory_provider.dart";
 export "src/foundation/platform/attachment_thumbnail_storage.dart";
 export "src/foundation/platform/attribution_claim_storage.dart";
 export "src/foundation/platform/attribution_client.dart";
+export "src/foundation/platform/bridge_capabilities.dart";
+export "src/foundation/platform/bridge_version.dart";
 export "src/foundation/platform/composer_file_picker.dart";
 export "src/foundation/platform/device_languages.dart";
 export "src/foundation/platform/feedback_prompt_config_source.dart";

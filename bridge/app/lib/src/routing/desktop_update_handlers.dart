@@ -26,7 +26,7 @@ class RestartDesktopToUpdateHandler({required final DesktopUpdateRestartService 
   @override
   Future<DesktopUpdateOffer> handle({required RelayRequest request, required RestartToUpdateRequest body}) async {
     try {
-      return _service.requestRestart(timing: body.timing);
+      return await _service.requestRestart(timing: body.timing);
     } on DesktopUpdateNotReadyException {
       throw buildErrorResponse(request: request, status: 409, message: "no Desktop update is ready");
     } on ControlChannelNotConnectedException catch (error, stackTrace) {

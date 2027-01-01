@@ -837,9 +837,51 @@
     "description": "Subtitle of the restart-to-update row: the downloaded update's version waits for a restart.",
     "placeholders": {"version": {"type": "String"}}
   },
-  "settingsDesktopRestartScheduled": "Restarts after 15 quiet minutes",
+  "settingsDesktopRestartScheduled": "Restarts when idle",
   "@settingsDesktopRestartScheduled": {
-    "description": "Subtitle of the restart-to-update row while a restart waits until no session has run for 15 minutes."
+    "description": "Subtitle of the restart-to-update row while a loss-aware restart (bridge >= 2.0.4) waits and the computer hasn't said what for yet."
+  },
+  "settingsDesktopRestartScheduledLegacy": "Restarts after 15 quiet minutes",
+  "@settingsDesktopRestartScheduledLegacy": {
+    "description": "Subtitle of the restart-to-update row for a legacy bridge (< 2.0.4) that can't report a hold and only waits a fixed 15 quiet minutes."
+  },
+  "settingsDesktopRestartCancel": "Cancel",
+  "@settingsDesktopRestartCancel": {
+    "description": "Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle."
+  },
+  "settingsDesktopRestartWaiting": "Waiting for {what}",
+  "@settingsDesktopRestartWaiting": {
+    "description": "Subtitle of the restart-to-update row while a restart waits until it loses nothing. what is one or two command or job names, restartImpactNamesAndMore or one of the restartWait texts.",
+    "placeholders": {"what": {"type": "String"}}
+  },
+  "restartWaitCommands": "{count, plural, =1{1 command} other{{count} commands}}",
+  "@restartWaitCommands": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: shell commands running in the background, when none can be named.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "restartWaitSubAgents": "{count, plural, =1{1 sub-agent} other{{count} sub-agents}}",
+  "@restartWaitSubAgents": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: sub-agents at work.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "restartWaitRequests": "{count, plural, =1{1 answer from you} other{{count} answers from you}}",
+  "@restartWaitRequests": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: approvals and questions the user hasn't answered.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "restartWaitSessions": "{count, plural, =1{1 session to finish} other{{count} sessions to finish}}",
+  "@restartWaitSessions": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: sessions in the middle of a turn that aren't Sesori's agents.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "restartWaitQuiet": "15 quiet minutes in {harnesses}",
+  "@restartWaitQuiet": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: tools that don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.",
+    "placeholders": {"harnesses": {"type": "String"}}
+  },
+  "restartWaitActivityUnknown": "a clear read of what's running",
+  "@restartWaitActivityUnknown": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: a plugin's activity couldn't be read, so the wait depends on that read recovering rather than on a timed quiet window or a named blocker."
   },
   "settingsDesktopRestartStopping": "{count, plural, =0{Restarting Sesori Desktop…} =1{Stopping 1 agent…} other{Stopping {count} agents…}}",
   "@settingsDesktopRestartStopping": {
@@ -860,10 +902,6 @@
     "description": "Title of the restart-to-update row, without a subtitle, for a moment after the computer came back on the update.",
     "placeholders": {"version": {"type": "String"}}
   },
-  "settingsDesktopRestartCancel": "Cancel",
-  "@settingsDesktopRestartCancel": {
-    "description": "Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle."
-  },
   "settingsDesktopRestartSheetTitle": "Restart to update?",
   "@settingsDesktopRestartSheetTitle": {
     "description": "Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update."
@@ -877,6 +915,11 @@
   "@settingsDesktopRestartSheetScheduled": {
     "description": "First sentence of the restart sheet while a restart waits for the computer to be idle.",
     "placeholders": {"version": {"type": "String"}}
+  },
+  "settingsDesktopRestartSheetWaiting": "Version {version} is waiting for {what}.",
+  "@settingsDesktopRestartSheetWaiting": {
+    "description": "First sentence of the restart sheet while a restart waits until it loses nothing. what is built like in settingsDesktopRestartWaiting.",
+    "placeholders": {"version": {"type": "String"}, "what": {"type": "String"}}
   },
   "restartImpactUnknown": "Commands that are still running may stop.",
   "@restartImpactUnknown": {
@@ -952,7 +995,20 @@
   },
   "settingsDesktopRestartSheetIdleRule": "Restart when idle waits until no session has run for 15 minutes.",
   "@settingsDesktopRestartSheetIdleRule": {
+    "description": "Explains the Restart when idle button in the restart sheet, for a computer whose Sesori can't say what a restart stops."
+  },
+  "settingsDesktopRestartSheetLossRule": "Restart when idle waits until nothing would be lost.",
+  "@settingsDesktopRestartSheetLossRule": {
     "description": "Explains the Restart when idle button in the restart sheet."
+  },
+  "settingsDesktopRestartSheetLossAndQuietRule": "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in {harnesses}.",
+  "@settingsDesktopRestartSheetLossAndQuietRule": {
+    "description": "Like settingsDesktopRestartSheetLossRule, when tools at work don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.",
+    "placeholders": {"harnesses": {"type": "String"}}
+  },
+  "settingsDesktopRestartSheetSecretRule": "It doesn't wait for secrets kept only until a restart.",
+  "@settingsDesktopRestartSheetSecretRule": {
+    "description": "Follows settingsDesktopRestartSheetLossRule, settingsDesktopRestartSheetLossAndQuietRule or, while a restart waits, settingsDesktopRestartSheetWaiting as long as such a secret exists."
   },
   "settingsDesktopRestartNow": "Restart now",
   "@settingsDesktopRestartNow": {
@@ -960,7 +1016,7 @@
   },
   "settingsDesktopRestartWhenIdle": "Restart when idle",
   "@settingsDesktopRestartWhenIdle": {
-    "description": "Restart sheet button that restarts Sesori Desktop once no session has run for 15 minutes."
+    "description": "Restart sheet button that restarts Sesori Desktop once it loses nothing."
   },
   "settingsDesktopRestartCancelScheduled": "Cancel scheduled restart",
   "@settingsDesktopRestartCancelScheduled": {
@@ -970,8 +1026,8 @@
   "@settingsDesktopRestartSheetCancel": {
     "description": "Closes the restart sheet without restarting."
   },
-  "settingsDesktopRestartSheetClose": "Close",
-  "@settingsDesktopRestartSheetClose": {
+  "settingsDesktopRestartSheetKeepWaiting": "Keep waiting",
+  "@settingsDesktopRestartSheetKeepWaiting": {
     "description": "Closes the restart sheet while a restart waits, keeping it scheduled."
   },
   "settingsDesktopRestartFailed": "Couldn't reach Sesori Desktop. Try again.",

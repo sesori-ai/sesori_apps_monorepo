@@ -51,7 +51,7 @@ void main() {
     final response = await restart(timing: DesktopRestartTiming.whenIdle);
 
     expect(response.status, 200);
-    expect(offerOf(response), const DesktopUpdateOffer.restartWhenIdle(update: _update));
+    expect(offerOf(response), const DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: null));
   });
 
   test("POST now asks Desktop to restart", () async {
@@ -90,7 +90,7 @@ void main() {
 
   test("DELETE cancels a waiting restart without a body", () async {
     service.handleUpdateAvailability(ready: _update);
-    service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+    await service.requestRestart(timing: DesktopRestartTiming.whenIdle);
     final handler = CancelDesktopRestartHandler(service: service);
     final request = makeRequest("DELETE", "/desktop-update/restart");
     expect(handler.canHandle(request), isTrue);

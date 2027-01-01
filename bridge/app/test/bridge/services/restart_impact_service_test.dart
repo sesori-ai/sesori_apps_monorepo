@@ -166,6 +166,52 @@ void main() {
     }
   });
 
+  test("a restart waits for leftover sessions and knows which harness can't tell about its commands", () async {
+    final hold = await _hold(
+      works: [
+        _work(
+          impact: const PluginRestartStops(backgroundCommands: []),
+          sessions: [
+            _session(id: "member", running: true),
+            _session(id: "leftover", running: true),
+            _session(id: "idle"),
+          ],
+        ),
+        _work(
+          pluginId: "codex",
+          impact: const PluginRestartGoesOn(),
+          sessions: [_session(id: "goes-on", running: true)],
+        ),
+        _work(
+          pluginId: "cursor",
+          impact: null,
+          sessions: [_session(id: "other", running: true)],
+        ),
+        _work(
+          pluginId: "grok",
+          impact: null,
+          sessions: [_session(id: "quiet")],
+        ),
+      ],
+    );
+
+    expect(hold.sessionCount, 2);
+    expect(hold.silentPluginIds, ["cursor", "grok"]);
+    expect(hold.impact.unseenPluginIds, ["cursor"]);
+  });
+
+  test("an activity read that failed marks the hold incomplete so the restart keeps waiting", () async {
+    final complete = await _hold(
+      works: [_work(impact: const PluginRestartStops(backgroundCommands: []))],
+    );
+    expect(complete.activityIncomplete, isFalse);
+
+    final incomplete = await _hold(
+      works: [_work(impact: const PluginRestartStops(backgroundCommands: []), activityReadFailed: true)],
+    );
+    expect(incomplete.activityIncomplete, isTrue);
+  });
+
   test("counts the bridge's own approvals, secrets and scripts", () async {
     final impact = await _impact(works: const [], approvals: 2, secrets: 1, scripts: ["Nightly backup", "B", "C"]);
 
@@ -214,9 +260,30 @@ PluginRestartWork _work({
   String pluginId = "claude",
   bool subAgentsResumable = true,
   List<ActiveSession> sessions = const [],
-}) => (pluginId: pluginId, impact: impact, subAgentsResumable: subAgentsResumable, sessions: sessions);
+  bool activityReadFailed = false,
+}) => (
+  pluginId: pluginId,
+  impact: impact,
+  subAgentsResumable: subAgentsResumable,
+  sessions: sessions,
+  activityReadFailed: activityReadFailed,
+);
 
 Future<RestartImpact> _impact({
+  required List<PluginRestartWork> works,
+  String? secretRun,
+  int approvals = 0,
+  int secrets = 0,
+  List<String> scripts = const [],
+}) async => (await _hold(
+  works: works,
+  secretRun: secretRun,
+  approvals: approvals,
+  secrets: secrets,
+  scripts: scripts,
+)).impact;
+
+Future<RestartHold> _hold({
   required List<PluginRestartWork> works,
   String? secretRun,
   int approvals = 0,
@@ -232,7 +299,7 @@ Future<RestartImpact> _impact({
   secrets: _Secrets(memoryOnlyCount: secrets),
   secretRuns: _SecretRuns(runningCommands: [?secretRun]),
   dutyScripts: _Scripts(runningNames: scripts),
-).impact();
+).hold();
 
 class _Fake() {
   @override

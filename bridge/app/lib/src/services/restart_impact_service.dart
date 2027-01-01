@@ -12,6 +12,18 @@ import "duty_script_service.dart";
 import "secret_run_service.dart";
 import "secret_service.dart";
 
+/// What a restart waits for when it must lose nothing. [sessionCount] are the
+/// running sessions nobody goes on with afterwards; [silentPluginIds] the
+/// harnesses that can't tell about their commands, at work or not.
+/// [activityIncomplete] is true when a plugin's activity read failed, so the
+/// snapshot may be missing running work and a restart must keep waiting.
+typedef RestartHold = ({
+  RestartImpact impact,
+  int sessionCount,
+  List<String> silentPluginIds,
+  bool activityIncomplete,
+});
+
 /// Works out what a restart of the bridge would stop right now.
 class RestartImpactService({
   required final SessionRepository _sessions,
@@ -30,7 +42,9 @@ class RestartImpactService({
   /// The most names of one kind the user reads.
   static const int _maxNames = 2;
 
-  Future<RestartImpact> impact() async {
+  Future<RestartImpact> impact() async => (await hold()).impact;
+
+  Future<RestartHold> hold() async {
     final memberSessionIds = {for (final member in await _agents.activeMembers()) member.sessionId};
     final taskSessionIds = {for (final task in await _oneOffTasks.unreported()) task.sessionId};
     // The bridge's own approvals are kept in memory, whatever the harness does.
@@ -39,8 +53,12 @@ class RestartImpactService({
     var subAgentsResumable = true;
     var requestCount = _agentApprovals.pendingCount;
     final unseenPluginIds = <String>[];
+    final silentPluginIds = <String>[];
+    var sessionCount = 0;
     var agentTurnRunning = false;
+    var activityIncomplete = false;
     for (final work in await _sessions.restartImpacts()) {
+      if (work.activityReadFailed) activityIncomplete = true;
       final running = work.sessions.where((session) => _runningCalculator.isRunning(session: session));
       switch (work.impact) {
         case PluginRestartGoesOn():
@@ -53,7 +71,9 @@ class RestartImpactService({
           if (work.sessions.any((session) => _runningCalculator.hasWork(session: session))) {
             unseenPluginIds.add(work.pluginId);
           }
+          silentPluginIds.add(work.pluginId);
       }
+      sessionCount += running.where((session) => !memberSessionIds.contains(session.id)).length;
       if (running.any((session) => memberSessionIds.contains(session.id))) agentTurnRunning = true;
       // Whoever asked for a one-off task can't go on with it after a restart.
       final taskCount = running.where((session) => taskSessionIds.contains(session.id)).length;
@@ -66,7 +86,7 @@ class RestartImpactService({
       }
     }
     final jobs = _dutyScripts.runningNames;
-    return RestartImpact(
+    final impact = RestartImpact(
       commandCount: commands.length,
       commandNames: [
         for (final command in commands)
@@ -80,6 +100,12 @@ class RestartImpactService({
       scheduledJobNames: jobs.take(_maxNames).toList(),
       unseenPluginIds: unseenPluginIds,
       agentTurnRunning: agentTurnRunning,
+    );
+    return (
+      impact: impact,
+      sessionCount: sessionCount,
+      silentPluginIds: silentPluginIds,
+      activityIncomplete: activityIncomplete,
     );
   }
 

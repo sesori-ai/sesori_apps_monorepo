@@ -22,11 +22,19 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
     required bool notRestarted,
   }) = DesktopRestartOfferReady;
 
-  /// A restart into [update] waits for the computer to be idle.
+  /// A restart into [update] waits until it loses nothing. [waitingFor] is null
+  /// while the computer hasn't said what for.
+  ///
+  /// [lossAware] is true when the connected bridge reports loss-aware holds
+  /// (>= 2.0.4); a legacy bridge (which only waits a fixed 15 quiet minutes and
+  /// never sends `waitingFor`) is false, so the row keeps the controls and
+  /// wording that work against it.
   const factory scheduled({
     required DesktopUpdateVersion update,
+    required RestartWait? waitingFor,
     required int runningSessionCount,
     required bool busy,
+    required bool lossAware,
   }) = DesktopRestartOfferScheduled;
 
   /// The bridge accepted a restart now from here, and Desktop is at [stage] of

@@ -26,16 +26,37 @@ class _Locality({required final String? localId}) implements ActiveBridgeLocalit
 
 const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: null);
 const _ready = DesktopUpdateOffer.ready(update: _update);
-const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update);
+const _wait = RestartWait(
+  impact: RestartImpact(
+    commandCount: 1,
+    commandNames: ["npm run dev"],
+    subAgentCount: 0,
+    subAgentsResumable: true,
+    requestCount: 0,
+    secretCount: 0,
+    scheduledJobCount: 0,
+    scheduledJobNames: [],
+    unseenPluginIds: [],
+    agentTurnRunning: false,
+  ),
+  sessionCount: 0,
+  quietPluginIds: [],
+  activityUnavailable: false,
+);
+const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: _wait);
 
 ServerConnectionConfig _config({required String bridgeId}) =>
     ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId);
 
-ConnectionStatus _connected({String bridgeId = "bridge", BridgeKind kind = BridgeKind.desktop}) =>
-    ConnectionStatus.connected(
-      config: _config(bridgeId: bridgeId),
-      health: HealthResponse(healthy: true, version: "1.11.0", filesystemAccessDegraded: false, bridgeKind: kind),
-    );
+ConnectionStatus _connected({
+  String bridgeId = "bridge",
+  BridgeKind kind = BridgeKind.desktop,
+  // A loss-aware bridge by default; a pre-2.0.4 version exercises the legacy row.
+  String version = "2.0.4",
+}) => ConnectionStatus.connected(
+  config: _config(bridgeId: bridgeId),
+  health: HealthResponse(healthy: true, version: version, filesystemAccessDegraded: false, bridgeKind: kind),
+);
 
 SessionActivityInfo _activity({required bool running}) =>
     SessionActivityInfo(isRunning: running, lastUserActivityAt: null, updatedAt: null, sending: null);
@@ -113,7 +134,13 @@ void main() {
     busy: false,
     notRestarted: true,
   );
-  const scheduledState = DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: false);
+  const scheduledState = DesktopRestartOfferState.scheduled(
+    update: _update,
+    waitingFor: _wait,
+    runningSessionCount: 0,
+    busy: false,
+    lossAware: true,
+  );
 
   group("who gets the offer", () {
     test("the offer is busy while the bridge says what a restart stops", () async {
@@ -850,6 +877,22 @@ void main() {
       expect(cubit.state, const DesktopRestartOfferState.hidden());
     });
 
+    test("a loss-aware bridge (>= 2.0.4) schedules with the new controls", () async {
+      when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+      statuses.add(_connected(version: "2.0.4"));
+      final cubit = create();
+      await pumpEventQueue();
+      expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isTrue));
+    });
+
+    test("a legacy bridge (< 2.0.4) schedules with the legacy controls", () async {
+      when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
+      statuses.add(_connected(version: "2.0.2"));
+      final cubit = create();
+      await pumpEventQueue();
+      expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isFalse));
+    });
+
     test("cancelling a scheduled restart returns to ready without reporting", () async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
       when(() => repository.cancelPendingRestart(computer: any(named: "computer")))
@@ -860,7 +903,13 @@ void main() {
       final pending = cubit.cancelScheduled();
       expect(
         cubit.state,
-        const DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: true),
+        const DesktopRestartOfferState.scheduled(
+          update: _update,
+          waitingFor: _wait,
+          runningSessionCount: 0,
+          busy: true,
+          lossAware: true,
+        ),
       );
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);
