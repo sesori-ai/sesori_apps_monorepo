@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart" show dropOnError;
 
@@ -299,7 +300,7 @@ class ApprovalRegistry({
         payload: entry,
         sessionId: sessionId,
         displaySessionId: displaySessionId,
-        tool: _toolHintFor(method: method),
+        tool: _toolHintFor(method: method, params: entry.params),
         description: _permissionDescriptionFor(entry: entry),
         allowAlways: allowAlways,
       );
@@ -621,8 +622,8 @@ class ApprovalRegistry({
   /// see what they are approving. The command goes in an indented Markdown
   /// code block so the client renders it verbatim, line breaks included, and
   /// its first line still summarises the request in single-line surfaces. A file
-  /// change shows its files the same way, and a request for more access what it
-  /// asks for.
+  /// change shows its files the same way, a request for more access what it asks
+  /// for, and an added server's tool its arguments.
   String _permissionDescriptionFor({required _PendingApproval entry}) {
     final reason = switch (entry.params["reason"]) {
       null => null,
@@ -641,6 +642,13 @@ class ApprovalRegistry({
         access ?? "Codex didn't say which access it wants",
         if (reason != null && reason.trim().isNotEmpty) "Codex's reason: ${markdownWords(text: reason)}",
         if (access != null) _accessLasts,
+      ].join("\n\n");
+    }
+    if (_serverToolLines(params: entry.params) case final lines?) {
+      final message = entry.params["message"];
+      return [
+        if (message is String && message.trim().isNotEmpty) markdownWords(text: message),
+        markdownCodeBlock(text: lines.join("\n")),
       ].join("\n\n");
     }
     final command = entry.params["command"];
@@ -823,13 +831,31 @@ class ApprovalRegistry({
     return {"decision": decision};
   }
 
-  String _toolHintFor({required String method}) {
+  String _toolHintFor({required String method, required Map<String, dynamic> params}) {
     return switch (method) {
       _fileChangeMethod => "patch",
       "item/commandExecution/requestApproval" => "exec",
       "item/permissions/requestApproval" => "permissions",
-      _ => method,
+      _ => switch (_serverToolLines(params: params)) {
+        [final name, ...] => _oneLine(text: name),
+        _ => method,
+      },
     };
+  }
+
+  /// An added server's tool, then its arguments, or null when [params] name no
+  /// such tool.
+  static List<String>? _serverToolLines({required Map<String, dynamic> params}) {
+    final meta = _asMap(value: params["_meta"]);
+    if (meta?["tool_name"] case final String tool when tool.isNotEmpty) {
+      final server = params["serverName"];
+      return approvalToolCallLines(
+        server: server is String && server.isNotEmpty ? server : null,
+        tool: tool,
+        arguments: _asMap(value: meta?["tool_params"]) ?? const {},
+      );
+    }
+    return null;
   }
 
   String _descriptionFallback({required String method, required Map<String, dynamic> params}) {
