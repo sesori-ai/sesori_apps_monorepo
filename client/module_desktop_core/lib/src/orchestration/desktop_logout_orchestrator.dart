@@ -58,7 +58,13 @@ class DesktopLogoutOrchestrator({
   /// Ends what is left of an account the server deleted and this app has
   /// already signed out of: the supervised bridge and its registration here.
   /// Nothing about it stops at a failure, as there is no session to go back to.
-  Future<void> finishAccountDeletion({required String userId}) => _run(deletedAccountId: userId);
+  /// The bridge stays on for another account that signed in meanwhile.
+  Future<void> finishAccountDeletion({required String userId}) async {
+    if (_authSession.currentState case AuthAuthenticated(:final user) when user.id != userId) {
+      return await _forgetRegisteredBridge(accountId: userId);
+    }
+    await _run(deletedAccountId: userId);
+  }
 
   Future<DesktopLogoutOutcome> _run({required String? deletedAccountId}) {
     final Future<DesktopLogoutOutcome>? existing = _activeLogout;

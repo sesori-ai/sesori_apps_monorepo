@@ -48,9 +48,11 @@ class DeleteAccountCubit({
 
   /// [showSheet] returns null when the user closed Apple's sheet.
   Future<void> proveWithApple({required Future<AppleSignInProof?> Function() showSheet}) => _prove(
-    proof: (_) async {
+    proof: (isCancelled) async {
       final proof = await showSheet();
-      return proof == null ? const AccountProofWithdrawn() : await _service.proveWithApple(proof: proof);
+      return proof == null || isCancelled()
+          ? const AccountProofWithdrawn()
+          : await _service.proveWithApple(proof: proof);
     },
   );
 

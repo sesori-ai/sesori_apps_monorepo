@@ -513,6 +513,40 @@ void main() {
         expect(manager.currentState, const AuthState.authenticated(user: user));
         expect(storage._values.keys, contains(AuthSecretKey.refreshToken));
       });
+
+      test("keeps another account that signs in while it runs", () async {
+        final keyForgotten = Completer<void>();
+        when(mockKeyDirectory.forgetEnrolledKey).thenAnswer((_) => keyForgotten.future);
+        final other = user.copyWith(id: "another-user");
+        when(
+          () => mockHttpClient.post(
+            Uri.parse("$authBaseUrl/auth/email"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({
+              "accessToken": "other-access-token",
+              "refreshToken": "other-refresh-token",
+              "user": other.toJson(),
+              "accountStatus": "existing",
+            }),
+            200,
+          ),
+        );
+
+        final cleared = manager.clearDeletedAccount(userId: user.id);
+        final login = manager.loginWithEmail(email: "mara@example.com", password: "password");
+        await pumpEventQueue();
+        keyForgotten.complete();
+        await cleared;
+        await login;
+
+        expect(manager.currentState, isA<AuthAuthenticated>().having((it) => it.user, "user", other));
+        expect(await storage.read(key: AuthSecretKey.refreshToken), "other-refresh-token");
+        expect(await manager.lastSignedInProvider(), AuthProvider.email);
+      });
     });
 
     test("a rejected refresh cannot be restored by a new manager", () async {

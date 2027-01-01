@@ -5,6 +5,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:test/test.dart";
 
 const _signIn = DeleteAccountState.signingIn(problem: null, waiting: false);
+const _appleProof = AppleSignInProof(idToken: "id-token", nonce: "nonce", authorizationCode: "code");
 
 void main() {
   late _Service service;
@@ -86,6 +87,18 @@ void main() {
     cubit.confirm();
     await cubit.proveWithApple(showSheet: () async => null);
     expect(cubit.state, _signIn);
+  });
+
+  test("Apple's sheet that ends after Cancel sends nothing", () async {
+    await open(offered: true);
+    cubit.confirm();
+    final sheet = Completer<AppleSignInProof?>();
+    final done = cubit.proveWithApple(showSheet: () => sheet.future);
+    cubit.cancel();
+    sheet.complete(_appleProof);
+    await done;
+    expect(cubit.state, const DeleteAccountState.confirming());
+    verifyNever(() => service.proveWithApple(proof: _appleProof));
   });
 
   test("a cancelled browser proof never deletes", () async {

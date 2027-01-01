@@ -416,6 +416,14 @@ void main() {
       verify(() => analyticsPreferences.deleteLocal(userId: "user-1")).called(1);
     });
 
+    test("isn't sent again once another account signed in", () {
+      server.onRequest = () => authSession.emit(AuthState.authenticated(user: testAuthUser().copyWith(id: "user-2")));
+      expect(delete(), const AccountDeletionFailed());
+      expect(server.requests, hasLength(1));
+      expect(service.mayBeDeleted, isFalse);
+      expectCleared(cleared: false);
+    });
+
     test("gives up after a while without any answer", () {
       expect(delete(), const AccountDeletionFailed());
       expect(server.requests, hasLength(4));

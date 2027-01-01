@@ -141,6 +141,18 @@ void main() {
     expect(bridgeIdStorage.bridgeId, "bridge-b");
   });
 
+  test("a deleted account leaves the bridge of the account that signed in meanwhile running", () async {
+    statusTracker.handleRegistered(bridgeId: "bridge-a", accountId: _userA.id);
+    await pumpEventQueue();
+    when(() => authSession.currentState).thenReturn(const AuthState.authenticated(user: _userB));
+
+    await orchestrator.finishAccountDeletion(userId: _userA.id);
+
+    expect(bridgeIdStorage.bridgeId, isNull);
+    verifyNever(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off));
+    verifyNever(() => processService.requestStopForLogout());
+  });
+
   test("falls back to ordinary shutdown when unregister delivery fails", () async {
     final List<String> operations = <String>[];
     statusTracker.handleRegistered(bridgeId: "bridge-delivery-failed", accountId: _userA.id);

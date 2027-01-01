@@ -132,6 +132,8 @@ class AccountDeletionService({
     }
 
     for (var request = 1; request <= _maxDeleteRequests; request++) {
+      // The pass is this account's, so it's never sent as another one.
+      if (_isReplaced(userId: userId)) break;
       final wasUnanswered = _unansweredUserId == userId;
       // Until a clear answer, also when something throws.
       _unansweredUserId = userId;
@@ -176,12 +178,7 @@ class AccountDeletionService({
   }
 
   Future<void> _finish({required String userId, required AppleAccess appleAccess}) async {
-    // Another account can have signed in while the answer was on its way.
-    final isReplaced = switch (_authSession.currentState) {
-      AuthAuthenticated(:final user) => user.id != userId,
-      AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthFailed() => false,
-    };
-    if (!isReplaced) {
+    if (!_isReplaced(userId: userId)) {
       // Before signing out, so the sign-in screen has it from its first frame.
       _deleted.add(appleAccess);
       // Signing out also deletes what the user left unsent.
@@ -194,6 +191,13 @@ class AccountDeletionService({
     );
     _unansweredUserId = null;
   }
+
+  /// Whether another account signed in since, for example while an answer was
+  /// on its way.
+  bool _isReplaced({required String userId}) => switch (_authSession.currentState) {
+    AuthAuthenticated(:final user) => user.id != userId,
+    AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthFailed() => false,
+  };
 
   Future<void> _attempt({required String what, required Future<void> Function() action}) async {
     try {
