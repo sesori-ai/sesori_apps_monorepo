@@ -38,14 +38,23 @@ macOS updates through Sparkle, Windows and AppImage installs through Velopack (b
 Linux DEB/RPM upgrades remain package-manager-owned. Closing a tray-backed window is not Quit.
 A failed helper stop retains the existing refusal to Quit. Shared CLI data is not update cleanup.
 
-In Settings, **Check for updates** shows a spinner and "Checking for updates…" until the check,
-and any download, ends, then "You're up to date" or a failure line for 4 seconds; DEB/RPM
-installs return to the system-updater description instead, since their check sees only the
-installed bundle. Once an update
-is ready, **Restart to update** cross-fades into the same row slot, so the rows above stay put.
+In Settings, **Check for updates** shows a spinner and "Checking for updates…" while the feed is
+read, then "You're up to date" or "Couldn't check for updates. Try again later." for 4 seconds;
+DEB/RPM installs return to the system-updater description instead, since their check sees only the
+installed bundle. Once a newer version is found, the row reads "Update found: <version>" with one
+line per stage, also for a download the background check started: "Downloading…" with a spinner
+while no size is known, "Downloading 12 / 47 MB" with a ring filling over a pale circle, and
+"Finishing up…" while the updater verifies and unpacks it. A failed download or verification says
+"Couldn't download the update. Try again later." for 4 seconds, after a check the user started.
+Velopack installs (Windows and AppImage) report the stages and bytes; Sparkle doesn't yet, so on
+macOS the row still says "Checking for updates…" through the download. The row keeps one height
+through every stage. Once an update
+is ready, **Restart to update** cross-fades into the same row slot, so the rows above stay put; it
+stays while a newer build downloads behind it.
 Internal builds show the build number beside the version ("1.10.0 (build 1066)"); stable builds
-show the version only. Failure signals: the row shows no progress, says up to date after a
-failed check, or the rows jump when the restart row arrives.
+show the version only. Failure signals: the row shows no progress, says
+"Checking for updates…" while a Velopack package downloads, says up to date after a failed check,
+or the rows jump when a stage or the restart row arrives.
 A remote client's check (`check_for_updates`, see `desktop-bridge-supervision.md`) runs the same
 single `check()` through the background path, so it downloads silently even with Automatic
 updates off; Settings and the app menu keep the interactive path.

@@ -58,20 +58,37 @@ void main() {
     await expectLater(api(responses: {}).fetchFeed(identity: identity), throwsA(isA<HttpException>()));
   });
 
-  test("downloads the named package into the staging file", () async {
+  test("downloads the named package into the staging file and reports each percent once", () async {
     final Directory root = await Directory.systemTemp.createTemp("desktop-update-feed-api");
     addTearDown(() => root.delete(recursive: true));
+    final List<(int, int)> progress = [];
     final File destination = File("${root.path}/sesori-desktop-1.8.5-internal-full.nupkg");
 
-    await api(
-      responses: {"$base/sesori-desktop-1.8.5-internal-full.nupkg": http.Response("package", HttpStatus.ok)},
+    await DesktopUpdateFeedApi(
+      client: MockClient.streaming(
+        (request, _) async => http.StreamedResponse(
+          Stream<List<int>>.fromIterable([
+            List<int>.filled(500, 1),
+            // Not a further percent, so it stays quiet.
+            [2],
+            List<int>.filled(499, 3),
+          ]),
+          request.url.toString() == "$base/sesori-desktop-1.8.5-internal-full.nupkg"
+              ? HttpStatus.ok
+              : HttpStatus.notFound,
+          contentLength: 1000,
+        ),
+      ),
+      bundleSource: const _BundleSource(),
     ).downloadPackage(
       identity: identity,
       fileName: "sesori-desktop-1.8.5-internal-full.nupkg",
       destination: destination,
+      onProgress: ({required received, required total}) => progress.add((received, total)),
     );
 
-    expect(await destination.readAsString(), "package");
+    expect(await destination.length(), 1000);
+    expect(progress, [(500, 1000), (1000, 1000)]);
   });
 }
 

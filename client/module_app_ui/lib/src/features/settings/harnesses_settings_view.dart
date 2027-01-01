@@ -296,16 +296,10 @@ class const _HarnessOverviewRow({
               height: 44,
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: _downloadFraction(progress: progress) == null
-                    ? PregoActivityIndicator(color: context.prego.colors.fgBrandPrimary)
-                    :
-                      // ignore: no_slop_linter/avoid_flutter_spinners, determinate download progress is not a busy spinner
-                      CircularProgressIndicator(
-                        value: _downloadFraction(progress: progress),
-                        color: context.prego.colors.fgBrandPrimary,
-                        strokeWidth: 10,
-                        semanticsLabel: _installPhase(context: context, progress: progress),
-                      ),
+                child: PregoProgressRing(
+                  fraction: _downloadFraction(progress: progress),
+                  semanticsLabel: _installPhase(context: context, progress: progress),
+                ),
               ),
             )
           else if (_canInstall(plugin: plugin))

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart" show DesktopUpdateVersion;
@@ -8,6 +10,7 @@ import "../api/velopack_update_api.dart";
 import "../foundation/models/desktop_bundle_identity.dart";
 import "../foundation/models/desktop_install_kind.dart";
 import "../foundation/models/desktop_release_channel.dart";
+import "../foundation/models/desktop_update_progress.dart";
 import "../foundation/models/desktop_update_state.dart";
 import "../foundation/platform/installed_desktop_bundle_source.dart";
 import "../foundation/platform/sparkle_update_engine.dart";
@@ -40,6 +43,11 @@ class DesktopUpdateRepository._create({
          sparkleEngine: sparkleEngine,
        );
 
+  /// Synchronous, so a stage is known before the check it belongs to ends.
+  final StreamController<DesktopUpdateProgress> _velopackProgress = StreamController<DesktopUpdateProgress>.broadcast(
+    sync: true,
+  );
+
   late final DesktopInstallKind installKind = DesktopInstallKind.resolve(
     compiledIdentity: _bundleSource.compiledIdentity,
     isAppImage: _bundleSource.isAppImage,
@@ -65,11 +73,15 @@ class DesktopUpdateRepository._create({
   };
 
   /// One check of the Linux package or Velopack engine. Throws on any failure.
+  /// [progress] follows a newer version from being found until it is ready.
   Future<DesktopUpdateState> check() async => switch ((installKind, _bundleSource.compiledIdentity)) {
     (DesktopInstallKind.linuxPackage, _) => _readInstalledPackageState(),
     (DesktopInstallKind.velopack, final DesktopBundleIdentity identity) => await _checkVelopack(identity: identity),
     _ => initialState(),
   };
+
+  /// How far the newer version Velopack found is.
+  Stream<DesktopUpdateProgress> get progress => _velopackProgress.stream;
 
   Future<void> relaunchInstalledPackage() => _relaunchApi.relaunchInstalledPackage();
 
@@ -148,17 +160,29 @@ class DesktopUpdateRepository._create({
         null => const DesktopUpdateIdle(),
       };
     }
+    final DesktopUpdateReady(:version, :internalBuildNumber) = _velopackReady(packVersion: release.version);
+    _velopackProgress.add(
+      DesktopUpdateDownloading(version: version, internalBuildNumber: internalBuildNumber, bytes: null),
+    );
     await _feedApi.downloadPackage(
       identity: identity,
       fileName: release.fileName,
       destination: await _velopackApi.stagedPackageFile(release: release),
+      onProgress: ({required received, required total}) => _velopackProgress.add(
+        DesktopUpdateDownloading(
+          version: version,
+          internalBuildNumber: internalBuildNumber,
+          bytes: DesktopUpdateDownloadBytes(received: received, total: total),
+        ),
+      ),
     );
+    _velopackProgress.add(DesktopUpdatePreparing(version: version, internalBuildNumber: internalBuildNumber));
     return _velopackReady(packVersion: await _velopackApi.downloadStagedRelease());
   }
 
   /// Internal Velopack packages carry the build in their SemVer, as
   /// `<version>-internal.<build>`; stable ones are the plain version.
-  DesktopUpdateState _velopackReady({required String packVersion}) =>
+  DesktopUpdateReady _velopackReady({required String packVersion}) =>
       switch (_internalPackVersion.firstMatch(packVersion)?.groups(<int>[1, 2])) {
         [final String version?, final String build?] => _ready(version: version, buildNumber: int.parse(build)),
         _ => DesktopUpdateReady(version: packVersion, internalBuildNumber: null),
@@ -168,6 +192,9 @@ class DesktopUpdateRepository._create({
     version: version,
     internalBuildNumber: _bundleSource.channel == DesktopReleaseChannel.internal ? buildNumber : null,
   );
+
+  @disposeMethod
+  Future<void> dispose() => _velopackProgress.close();
 
   static final RegExp _internalPackVersion = RegExp(r"^(.+)-internal\.(\d+)$");
 }

@@ -13,13 +13,16 @@ void main() {
 
   late BehaviorSubject<DesktopUpdateState> states;
   late BehaviorSubject<DesktopAutomaticUpdates> automaticUpdates;
+  late BehaviorSubject<DesktopUpdateProgress?> progress;
   late _MockDesktopUpdateService service;
   late DesktopUpdateCubit cubit;
 
   setUp(() {
     states = BehaviorSubject<DesktopUpdateState>.seeded(const DesktopUpdateManagedBySystem());
     automaticUpdates = BehaviorSubject<DesktopAutomaticUpdates>.seeded(DesktopAutomaticUpdates.enabled);
+    progress = BehaviorSubject<DesktopUpdateProgress?>.seeded(null);
     service = _MockDesktopUpdateService();
+    when(() => service.progress).thenAnswer((_) => progress.stream);
     when(() => service.states).thenAnswer((_) => states.stream);
     when(() => service.currentState).thenAnswer((_) => states.value);
     when(() => service.automaticUpdates).thenAnswer((_) => automaticUpdates.stream);
@@ -32,6 +35,7 @@ void main() {
     await cubit.close();
     await states.close();
     await automaticUpdates.close();
+    await progress.close();
   });
 
   test("starts from the service and follows its update and toggle states", () async {
@@ -58,7 +62,7 @@ void main() {
 
   test("Check for updates shows the check running, then up to date for a few seconds", () {
     fakeAsync((async) {
-      final Completer<bool> check = Completer<bool>();
+      final Completer<DesktopUpdateCheckOutcome> check = Completer<DesktopUpdateCheckOutcome>();
       when(() => service.check()).thenAnswer((_) => check.future);
 
       unawaited(cubit.checkForUpdates());
@@ -66,7 +70,7 @@ void main() {
       expect(cubit.state.check, DesktopUpdateCheckStatus.checking);
       verify(() => service.check()).called(1);
 
-      check.complete(true);
+      check.complete(DesktopUpdateCheckOutcome.finished);
       async.flushMicrotasks();
       expect(cubit.state.check, DesktopUpdateCheckStatus.upToDate);
 
@@ -76,21 +80,38 @@ void main() {
   });
 
   test("a failed check says so, and a found update needs no message", () async {
-    when(() => service.check()).thenAnswer((_) async => false);
+    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.checkFailed);
     await cubit.checkForUpdates();
     expect(cubit.state.check, DesktopUpdateCheckStatus.failed);
 
+    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.downloadFailed);
+    await cubit.checkForUpdates();
+    expect(cubit.state.check, DesktopUpdateCheckStatus.downloadFailed);
+
     when(() => service.check()).thenAnswer((_) async {
       states.add(const DesktopUpdateReady(version: "1.8.5", internalBuildNumber: null));
-      return true;
+      return DesktopUpdateCheckOutcome.finished;
     });
     await cubit.checkForUpdates();
     expect(cubit.state.check, DesktopUpdateCheckStatus.idle);
   });
 
+  test("follows a download the user did not start, and claims nothing when it ends", () async {
+    const found = DesktopUpdateDownloading(version: "1.8.5", internalBuildNumber: null, bytes: null);
+    progress.add(found);
+    await pumpEventQueue();
+    expect(cubit.state.progress, found);
+    expect(cubit.state.check, DesktopUpdateCheckStatus.idle);
+
+    progress.add(null);
+    await pumpEventQueue();
+    expect(cubit.state.progress, isNull);
+    expect(cubit.state.check, DesktopUpdateCheckStatus.idle);
+  });
+
   test("a package-managed check never claims to be up to date", () async {
     when(() => service.installKind).thenReturn(DesktopInstallKind.linuxPackage);
-    when(() => service.check()).thenAnswer((_) async => true);
+    when(() => service.check()).thenAnswer((_) async => DesktopUpdateCheckOutcome.finished);
 
     await cubit.checkForUpdates();
 

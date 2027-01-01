@@ -18,6 +18,7 @@ void main() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(File("fallback"));
     registerFallbackValue(Uri());
+    registerFallbackValue(({required int received, required int total}) {});
   });
 
   late _FakeInstalledDesktopBundleSource bundleSource;
@@ -423,6 +424,7 @@ void main() {
           identity: any(named: "identity"),
           fileName: any(named: "fileName"),
           destination: any(named: "destination"),
+          onProgress: any(named: "onProgress"),
         ),
       ).thenAnswer((_) async {});
       when(() => velopackApi.downloadStagedRelease()).thenAnswer((_) async => "1.8.5");
@@ -439,9 +441,58 @@ void main() {
         () => feedApi.fetchFeed(identity: _windowsBuild),
         () => feedValidator.verify(feed: _feed),
         () => velopackApi.stageFeed(feed: _feed.bytes),
-        () => feedApi.downloadPackage(identity: _windowsBuild, fileName: _release.fileName, destination: stagedPackage),
+        () => feedApi.downloadPackage(
+          identity: _windowsBuild,
+          fileName: _release.fileName,
+          destination: stagedPackage,
+          onProgress: any(named: "onProgress"),
+        ),
         () => velopackApi.downloadStagedRelease(),
       ]);
+    });
+
+    test("names each stage of a newer version until it is Ready", () async {
+      when(() => velopackApi.stageFeed(feed: any(named: "feed"))).thenAnswer(
+        (_) async => const VelopackStagedRelease(fileName: "package.nupkg", version: "1.8.5-internal.25"),
+      );
+      when(() => velopackApi.downloadStagedRelease()).thenAnswer((_) async => "1.8.5-internal.25");
+      bundleSource = _FakeInstalledDesktopBundleSource(
+        compiledIdentity: _windowsBuild,
+        isAppImage: false,
+        channel: DesktopReleaseChannel.internal,
+      );
+      _reportBytes(feedApi: feedApi, received: 12, total: 47);
+      final updates = service();
+      addTearDown(updates.dispose);
+      final List<String> seen = _recordProgress(updates: updates);
+      await updates.start();
+
+      expect(await updates.check(), DesktopUpdateCheckOutcome.finished);
+      await pumpEventQueue();
+
+      expect(seen, ["none", "1.8.5 (25) downloading", "1.8.5 (25) 12/47", "1.8.5 (25) preparing", "none"]);
+      expect(updates.currentState, isA<DesktopUpdateReady>());
+    });
+
+    test("a failed download or verification is told apart from a failed check", () async {
+      final updates = service();
+      addTearDown(updates.dispose);
+
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenThrow(const SocketException("offline"));
+      await updates.start();
+      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
+
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenAnswer((_) async => _feed);
+      when(() => velopackApi.downloadStagedRelease()).thenThrow(
+        const FormatException("wrong checksum"),
+      );
+      expect(await updates.check(), DesktopUpdateCheckOutcome.downloadFailed);
+      expect(updates.progress.value, isNull);
+      expect(updates.currentState, isA<DesktopUpdateIdle>());
+
+      // The next check starts clean.
+      when(() => feedApi.fetchFeed(identity: any(named: "identity"))).thenThrow(const SocketException("offline"));
+      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
     });
 
     test("a waiting package stays Ready without a second download while the feed names it", () async {
@@ -514,7 +565,7 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      expect(await updates.check(), isFalse);
+      expect(await updates.check(), DesktopUpdateCheckOutcome.checkFailed);
 
       expect(updates.currentState, isA<DesktopUpdateIdle>());
       verifyNever(() => velopackApi.stageFeed(feed: any(named: "feed")));
@@ -526,8 +577,8 @@ void main() {
       final updates = service();
       addTearDown(updates.dispose);
 
-      final Future<bool> first = updates.check();
-      final Future<bool> second = updates.check();
+      final Future<DesktopUpdateCheckOutcome> first = updates.check();
+      final Future<DesktopUpdateCheckOutcome> second = updates.check();
       feed.complete(_feed);
       await Future.wait([first, second]);
 
@@ -778,3 +829,46 @@ class _MockDesktopUpdateFeedValidator() extends Mock implements DesktopUpdateFee
 class _MockVelopackUpdateApi() extends Mock implements VelopackUpdateApi;
 
 class _MockSparkleUpdateEngine() extends Mock implements SparkleUpdateEngine;
+
+void _reportBytes({required _MockDesktopUpdateFeedApi feedApi, required int received, required int total}) {
+  when(
+    () => feedApi.downloadPackage(
+      identity: any(named: "identity"),
+      fileName: any(named: "fileName"),
+      destination: any(named: "destination"),
+      onProgress: any(named: "onProgress"),
+    ),
+  ).thenAnswer((invocation) async {
+    if (invocation.namedArguments[#onProgress]
+        case final void Function({
+              required int received,
+              required int total,
+            })
+            onProgress) {
+      onProgress(received: received, total: total);
+    }
+  });
+}
+
+List<String> _recordProgress({required DesktopUpdateService updates}) {
+  final List<String> seen = [];
+  final subscription = updates.progress.listen(
+    (progress) => seen.add(
+      switch (progress) {
+        null => "none",
+        DesktopUpdateDownloading(:final version, :final internalBuildNumber, bytes: null) =>
+          "$version ($internalBuildNumber) downloading",
+        DesktopUpdateDownloading(
+          :final version,
+          :final internalBuildNumber,
+          bytes: DesktopUpdateDownloadBytes(:final received, :final total),
+        ) =>
+          "$version ($internalBuildNumber) $received/$total",
+        DesktopUpdatePreparing(:final version, :final internalBuildNumber) =>
+          "$version ($internalBuildNumber) preparing",
+      },
+    ),
+  );
+  addTearDown(subscription.cancel);
+  return seen;
+}

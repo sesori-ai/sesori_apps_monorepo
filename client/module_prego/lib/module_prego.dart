@@ -25,6 +25,7 @@ export 'components/lists/prego_animated_sliver_list.dart';
 export 'components/loaders/prego_activity_indicator.dart';
 export 'components/loaders/prego_ai_loader.dart';
 export 'components/loaders/prego_launch_status.dart';
+export 'components/loaders/prego_progress_ring.dart';
 export 'components/loaders/prego_skeleton.dart';
 export 'components/menus/anchored_flat_panel.dart' show AnchoredPanelPlacement;
 export 'components/menus/prego_anchor_menu.dart';
