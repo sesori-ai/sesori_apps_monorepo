@@ -125,6 +125,22 @@ void main() {
     verifyNever(() => cubit.restartToUpdate());
   });
 
+  testWidgets("drops the stale ask when the update withdrew while the sheet was open", (tester) async {
+    updateOffer = const DesktopUpdateOffer.none();
+    await pump(tester);
+    questions.add(_impact);
+    await tester.pumpAndSettle();
+
+    // No stale "is ready" claim and no offer to wait.
+    expect(find.textContaining("is ready"), findsNothing);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
+    // Restart now is inert until the user dismisses; only Cancel stays live.
+    await tester.tap(find.byKey(const Key("desktop_restart_now")));
+    await tester.pumpAndSettle();
+    verifyNever(() => cubit.restartToUpdate());
+    expect(find.byKey(const Key("desktop_restart_dismiss")), findsOneWidget);
+  });
+
   testWidgets("says so when the bridge went before the click", (tester) async {
     when(() => cubit.restartWhenIdle()).thenReturn(false);
     when(() => cubit.cancelScheduledRestart()).thenReturn(false);

@@ -88,20 +88,24 @@ class const _RestartQuestion({required final RestartImpact? impact, required fin
       null => update.version,
     };
     final offer = context.select((BridgeControlCubit control) => control.state.controlStatus.updateOffer);
-    final (lead, scheduled) = switch (offer) {
+    final (String? lead, bool scheduled, bool withdrawn) = switch (offer) {
       DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
         RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
         true,
+        false,
       ),
-      DesktopUpdateOfferReady() || DesktopUpdateOfferNone() => (loc.settingsDesktopRestartSheetReady(version), false),
+      DesktopUpdateOfferReady() => (loc.settingsDesktopRestartSheetReady(version), false, false),
+      // The update withdrew while the sheet was open: keep it open so nothing
+      // jumps, but drop the stale ask and leave only Cancel live to dismiss it.
+      DesktopUpdateOfferNone() => (null, false, true),
     };
     return RestartChoiceBody(
       lead: lead,
       impact: impact,
       scheduled: scheduled,
-      busy: false,
-      // A bridge that didn't answer can't be asked to wait either.
-      offersWhenIdle: impact != null,
+      busy: withdrawn,
+      // A bridge that didn't answer, or an update that withdrew, can't be asked to wait.
+      offersWhenIdle: impact != null && !withdrawn,
     );
   }
 }
