@@ -304,6 +304,22 @@ void main() {
       );
     });
 
+    test("a transcript that could not be marked incomplete is read in full at the next open", () async {
+      final history = createTestChatHistory(
+        sessionRepository: _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")]),
+      );
+      await history.service.backfillSession(sessionId: "ses_a");
+      expect((await _syncState(history: history, sessionId: "ses_a")).syncedAt, isNotNull);
+      await history.database.customStatement(
+        "CREATE TRIGGER fail_mark BEFORE UPDATE OF watermark ON history_sync_state "
+        "BEGIN SELECT RAISE(ABORT, 'disk'); END",
+      );
+
+      await history.service.markIncomplete(sessionId: "ses_a");
+
+      expect((await _syncState(history: history, sessionId: "ses_a")).syncedAt, isNull);
+    });
+
     test("the listener no longer stores finalized parts", () async {
       final history = createTestChatHistory();
       final source = StreamController<NormalizedSourcedBridgeEvent>();

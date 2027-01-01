@@ -1079,6 +1079,7 @@ class ChatHistoryService({
         await _chatHistoryRepository.markIncomplete(sessionId: sessionId);
       } on Object catch (error, stackTrace) {
         Log.w("Failed to mark the stored transcript of session $sessionId incomplete", error, stackTrace);
+        await _clearSyncedAtQuietly(sessionId: sessionId);
       }
     },
   );
