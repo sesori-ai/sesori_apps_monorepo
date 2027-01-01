@@ -67,6 +67,35 @@ class CursorEventMapper({
     }
   }
 
+  /// Only Cursor's shell tool has a `command` in its `rawInput` (seen live on
+  /// `2026.12.15`). Without it the bridge drops the output, which Cursor sends
+  /// as `rawOutput`.
+  @override
+  String? shellCommandForToolUpdate({required Map<String, dynamic> update}) => switch (_map(update["rawInput"])) {
+    {"command": final String command} when command.trim().isNotEmpty => command,
+    _ => null,
+  };
+
+  /// The shell calls that have not finished yet, by `toolCallId`.
+  final Set<String> _openShellCalls = {};
+
+  /// Cursor finishes every shell call as `completed`: a failed one with its exit
+  /// code, and one that never ran to its end, such as a refused one, with no
+  /// `rawOutput` at all. Both show as failed.
+  @override
+  Map<String, dynamic> normalizeSessionUpdate({required Map<String, dynamic> params}) {
+    final update = _map(params["update"]);
+    final toolCallId = update?["toolCallId"];
+    if (update == null || toolCallId is! String) return params;
+    if (shellCommandForToolUpdate(update: update) != null) _openShellCalls.add(toolCallId);
+    if (update["status"] != "completed" || !_openShellCalls.remove(toolCallId)) return params;
+    if (update["rawOutput"] case {"exitCode": 0}) return params;
+    return {
+      ...params,
+      "update": {...update, "status": "failed"},
+    };
+  }
+
   @override
   bool isSubagentSpawnToolCall({required Map<String, dynamic> update}) =>
       _parseTaskInput(raw: update["rawInput"])?.toolName == CursorTaskTool.task;
