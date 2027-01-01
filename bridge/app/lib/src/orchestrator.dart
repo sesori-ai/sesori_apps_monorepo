@@ -73,6 +73,7 @@ import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/chat_search_listener.dart";
 import "listeners/check_in_timer_listener.dart";
+import "listeners/desktop_update_restart_poll_listener.dart";
 import "listeners/first_session_turn_listener.dart";
 import "listeners/harness_account_removal_listener.dart";
 import "listeners/harness_accounts_listener.dart";
@@ -1560,6 +1561,10 @@ class Orchestrator({
       dutyScripts: dutyScriptService,
     );
     _desktopUpdateRestartService?.provideRestartHold(hold: restartImpactService.hold);
+    final desktopUpdateRestartPollListener = switch (_desktopUpdateRestartService) {
+      final service? => DesktopUpdateRestartPollListener(service: service),
+      null => null,
+    };
     final scheduledTaskTimer = ScheduledTaskTimerListener(
       service: scheduledTaskRunService,
       duties: dutyService,
@@ -2014,6 +2019,7 @@ class Orchestrator({
       oneOffTaskTimer: OneOffTaskTimerListener(service: oneOffTaskService),
       checkInTimer: checkInTimer,
       lowDiskSpaceTimer: lowDiskSpaceTimer,
+      desktopUpdateRestartPollListener: desktopUpdateRestartPollListener,
       scheduledCommandService: scheduledCommandService,
       config: config,
       client: _client,
@@ -2367,6 +2373,7 @@ class OrchestratorSession._({
   required final OneOffTaskTimerListener _oneOffTaskTimer,
   required final CheckInTimerListener _checkInTimer,
   required final LowDiskSpaceTimerListener _lowDiskSpaceTimer,
+  required final DesktopUpdateRestartPollListener? _desktopUpdateRestartPollListener,
   required final ScheduledCommandService _scheduledCommandService,
   required final McpService _mcpService,
   required final McpAuthenticationService _mcpAuthenticationService,
@@ -2636,6 +2643,7 @@ class OrchestratorSession._({
     _oneOffTaskTimer.start();
     _checkInTimer.start();
     _lowDiskSpaceTimer.start();
+    _desktopUpdateRestartPollListener?.start();
     // Before the PR monitor starts polling, so no settled PR is missed.
     _workLinkPullRequestListener.start();
     _toolGroupsStarted = _startToolGroups();
@@ -2969,6 +2977,7 @@ class OrchestratorSession._({
       attempt(_oneOffTaskTimer.dispose),
       attempt(_checkInTimer.dispose),
       attempt(_lowDiskSpaceTimer.dispose),
+      attempt(() => _desktopUpdateRestartPollListener?.dispose()),
       attempt(_sessionBindingCommitListener.dispose),
       attempt(_harnessAccountsListener.dispose),
       attempt(_chatHistoryActivityListener.dispose),

@@ -22,7 +22,9 @@ class const DesktopUpdateNotReadyException() implements Exception {
 /// Desktop reports its ready update over the control channel
 /// ([handleUpdateAvailability]); the Orchestrator tells when sessions start or
 /// stop working ([handleActivityChanged]) and maps [changes] to
-/// `desktopUpdate.changed`.
+/// `desktopUpdate.changed`. This service keeps the restart-policy decisions;
+/// the recurring re-check while a request waits is a Layer-4 trigger owned by
+/// `DesktopUpdateRestartPollListener`, which calls [checkWhileWaiting].
 ///
 /// A pending request lives only in memory: a bridge restart drops it, and the
 /// offer reads plain "ready" again.
@@ -37,7 +39,6 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
-  Timer? _checkTimer;
   bool _checking = false;
 
   /// Set while a check is reading if activity changed meanwhile, so the check
@@ -51,6 +52,12 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   Future<RestartHold> Function()? _restartHold;
 
   DesktopUpdateOffer get currentOffer => _offer.value;
+
+  /// True while a "when idle" request is pending, so the recurring re-check
+  /// (owned by `DesktopUpdateRestartPollListener`) should keep running. A
+  /// disposed service is never waiting, so a late poll tick after dispose does
+  /// nothing.
+  bool get _waiting => !_offer.isClosed && _offer.value is DesktopUpdateOfferRestartWhenIdle;
 
   /// Every offer change after subscribing. The current offer is not replayed:
   /// clients read it from `GET /desktop-update` when they connect.
@@ -80,12 +87,16 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// Looks at once when sessions start or stop working while a request waits.
   void handleActivityChanged() {
-    if (_checkTimer == null) return;
+    if (!_waiting) return;
     // A check already reading must read again: its snapshot predates this
     // change and could otherwise restart into a turn that just started.
     _recheckWanted = true;
     unawaited(_check());
   }
+
+  /// Looks again while a request waits; the recurring trigger is owned by
+  /// `DesktopUpdateRestartPollListener`, which calls this every [checkInterval].
+  Future<void> checkWhileWaiting() => _check();
 
   /// Restarts Desktop into its ready update now, or once the restart loses
   /// nothing, and returns the resulting offer.
@@ -106,9 +117,11 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
         _stopWaiting();
         _emit(DesktopUpdateOffer.ready(update: update));
       case DesktopRestartTiming.whenIdle:
-        if (_checkTimer == null) {
+        if (!_waiting) {
+          // Emitting the pending offer starts the poll listener's timer; the
+          // first look here means the returned offer already says what it waits
+          // for.
           _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: null));
-          _checkTimer = Timer.periodic(checkInterval, (_) => unawaited(_check()));
           await _check();
         }
     }
@@ -130,9 +143,9 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     await _offer.close();
   }
 
+  /// Drops the state a waiting request kept; the poll listener stops its timer
+  /// on its own once the offer leaves [DesktopUpdateOfferRestartWhenIdle].
   void _stopWaiting() {
-    _checkTimer?.cancel();
-    _checkTimer = null;
     _quietSince.clear();
   }
 
@@ -146,7 +159,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
         _recheckWanted = false;
         final hold = await _restartHold?.call().timeout(checkInterval);
         // Canceled or restarted meanwhile.
-        if (hold == null || _checkTimer == null) return;
+        if (hold == null || !_waiting) return;
         // Activity changed while reading, so this snapshot is stale: read again
         // before it can restart into a turn that started during the read.
         if (_recheckWanted) continue;

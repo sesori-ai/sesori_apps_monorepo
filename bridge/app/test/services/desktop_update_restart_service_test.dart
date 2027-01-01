@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/foundation/control_channel_client.dart";
+import "package:sesori_bridge/src/listeners/desktop_update_restart_poll_listener.dart";
 import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
 import "package:sesori_bridge/src/services/restart_impact_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -79,6 +80,11 @@ void main() {
 
     int restartsSent() => client.sentMessages.whereType<ControlRestartToUpdate>().length;
 
+    // The recurring re-check is owned by the poll listener. Tests that rely on
+    // the periodic look start it inside their fakeAsync zone so its timer runs
+    // under fakeAsync control.
+    void startPolling() => DesktopUpdateRestartPollListener(service: service).start();
+
     test("starts with no offer and follows Desktop's ready update", () {
       fakeAsync((async) {
         expect(service.currentOffer, const DesktopUpdateOffer.none());
@@ -130,6 +136,7 @@ void main() {
 
     test("now with the channel down propagates and leaves a pending request waiting", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
         async.flushMicrotasks();
@@ -169,6 +176,7 @@ void main() {
 
     test("waits for whatever a restart would lose and says so", () {
       fakeAsync((async) {
+        startPolling();
         for (final holding in [
           _holds(impact: _impact),
           _holds(impact: _nothing.copyWith(subAgentCount: 1)),
@@ -204,6 +212,7 @@ void main() {
 
     test("a harness that can't tell about its commands must be quiet for the idle window", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         async.elapse(const Duration(hours: 1));
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
@@ -229,6 +238,7 @@ void main() {
 
     test("a check that fails or hangs keeps the request waiting", () {
       fakeAsync((async) {
+        startPolling();
         service.provideRestartHold(hold: () => Future.error(StateError("no list")));
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
@@ -245,6 +255,7 @@ void main() {
 
     test("an activity read that could not be established keeps the request waiting", () {
       fakeAsync((async) {
+        startPolling();
         hold = _holds(activityIncomplete: true);
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
@@ -307,6 +318,7 @@ void main() {
 
     test("cancel returns to ready and stops the clock", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
 
@@ -327,6 +339,7 @@ void main() {
 
     test("a newer update while a request waits keeps it waiting with the new version", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
         async.elapse(const Duration(minutes: 10));
@@ -345,6 +358,7 @@ void main() {
 
     test("losing the ready update clears a waiting request and its clock", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
 
@@ -360,6 +374,7 @@ void main() {
 
     test("a fired clock whose send fails still returns to ready", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
         client.throwOnSend = true;
@@ -375,6 +390,7 @@ void main() {
 
     test("dispose stops a waiting clock", () {
       fakeAsync((async) {
+        startPolling();
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
 
