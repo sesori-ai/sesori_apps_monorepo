@@ -493,6 +493,44 @@ void main() {
   });
 
   group("CursorPluginDescriptor.start", () {
+    test("a hung status check holds up the start of Cursor for 5 seconds only", () async {
+      final started = StateError("Cursor was started");
+      final processes = _ProbeProcessService(
+        spawnOutcomes: [
+          _ProbeProcess(pid: 1, stdoutBytes: const [], exitCode: Completer<int>().future),
+          started,
+        ],
+      );
+      final factories = <AcpProcessFactory>[];
+      final descriptor = CursorPluginDescriptor(
+        buildPlugin:
+            ({
+              required String binaryPath,
+              required String launchDirectory,
+              required String? apiEndpoint,
+              required AcpProcessFactory processFactory,
+              required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
+              required SesoriMcpAccess? sesoriMcp,
+            }) {
+              factories.add(processFactory);
+              throw StateError("stop after the handoff");
+            },
+      );
+      await expectLater(descriptor.start(_StartPluginHost(processes: processes)), throwsStateError);
+
+      final waited = Stopwatch()..start();
+      await expectLater(
+        factories.single(CursorBinary.launchSpec(binary: "cursor-agent", cwd: "/tmp", apiEndpoint: null)),
+        throwsA(same(started)),
+      );
+      expect(waited.elapsed, lessThan(const Duration(seconds: 8)));
+      expect(processes.spawnedArguments, [
+        const ["status"],
+        const ["acp"],
+      ]);
+    });
+
     test("asks Cursor's status before it starts Cursor, and only a clear no stops the start", () async {
       _ProbeProcess status(String text) =>
           _ProbeProcess(pid: 1, stdoutBytes: utf8.encode("$text\n"), exitCode: Future<int>.value(0));

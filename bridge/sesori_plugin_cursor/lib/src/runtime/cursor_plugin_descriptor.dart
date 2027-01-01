@@ -476,7 +476,8 @@ class const CursorPluginDescriptor({
           processes: host.processes,
           environment: host.environment,
           timeout: _connectStatusTimeout,
-        );
+          // Ending a hung status takes longer; the start doesn't wait for that.
+        ).timeout(_connectStatusTimeout, onTimeout: () => null);
         if (signedIn == false) {
           throw PluginAuthenticationRequiredException(
             operation: AcpMethods.authenticate,
