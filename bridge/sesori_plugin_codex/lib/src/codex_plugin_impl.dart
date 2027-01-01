@@ -30,6 +30,7 @@ import "repositories/codex_mcp_repository.dart";
 import "repositories/codex_message_repository.dart";
 import "repositories/codex_model_repository.dart";
 import "repositories/codex_rate_limit_repository.dart";
+import "repositories/codex_sesori_script_tracker.dart";
 import "repositories/codex_skill_repository.dart";
 import "repositories/codex_thread_repository.dart";
 import "repositories/codex_tool_lifecycle_tracker.dart";
@@ -73,6 +74,7 @@ class CodexPlugin._({
   required final CodexEventMapper _eventMapper,
   required final CodexRolloutTailer _rolloutTailer,
   required final CodexToolLifecycleTracker _toolLifecycleTracker,
+  required final CodexSesoriScriptTracker _sesoriScriptTracker,
   required final CodexTurnUsageTracker _turnUsage,
   required final CodexToolOutcomeRepository _toolOutcomeRepository,
   required final CodexCommandExecutionParser _commandExecutionParser,
@@ -297,6 +299,7 @@ class CodexPlugin._({
     required CodexEventMapper eventMapper,
     required CodexRolloutTailer rolloutTailer,
     required CodexToolLifecycleTracker toolLifecycleTracker,
+    required CodexSesoriScriptTracker sesoriScriptTracker,
     required CodexTurnUsageTracker turnUsage,
     required CodexToolOutcomeRepository toolOutcomeRepository,
     required CodexCommandExecutionParser commandExecutionParser,
@@ -318,6 +321,7 @@ class CodexPlugin._({
          eventMapper: eventMapper,
          rolloutTailer: rolloutTailer,
          toolLifecycleTracker: toolLifecycleTracker,
+         sesoriScriptTracker: sesoriScriptTracker,
          turnUsage: turnUsage,
          toolOutcomeRepository: toolOutcomeRepository,
          commandExecutionParser: commandExecutionParser,
@@ -552,6 +556,7 @@ class CodexPlugin._({
     _sessionService.detachAppServerRepositories();
     _rolloutTailer.stopAll();
     _toolLifecycleTracker.clear();
+    _sesoriScriptTracker.clear();
     _eventMapper.resetLiveItemTimes();
     _keepaliveTimer?.cancel();
     _keepaliveTimer = null;
@@ -921,8 +926,15 @@ class CodexPlugin._({
       threadId: append.sessionId,
       line: append.line,
     );
-    for (final tool in tools) {
-      _mapProjectedTool(threadId: append.sessionId, tool: tool).forEach(_eventBuffer.add);
+    final replacedScriptId = _sesoriScriptTracker.observe(threadId: append.sessionId, line: append.line);
+    if (replacedScriptId == null) {
+      for (final tool in tools) {
+        _mapProjectedTool(threadId: append.sessionId, tool: tool).forEach(_eventBuffer.add);
+      }
+    } else {
+      _eventBuffer.add(
+        BridgeSseMessageRemoved(sessionID: append.sessionId, messageID: replacedScriptId, isUnreadNotice: false),
+      );
     }
     final subAgentFact = _messageRepository.subAgentRolloutFact(
       line: append.line,
@@ -2209,6 +2221,7 @@ class CodexPlugin._({
       _threadDirectory.remove(deletedId);
       _rolloutTailer.stop(sessionId: deletedId);
       _toolLifecycleTracker.clearThread(threadId: deletedId);
+      _sesoriScriptTracker.clearThread(threadId: deletedId);
       _eventMapper.forgetThread(threadId: deletedId);
     }
     lifecycleEvents.forEach(_eventBuffer.add);
@@ -2434,6 +2447,7 @@ class CodexPlugin._({
     _routing = null;
     _sessionService.detachAppServerRepositories();
     _toolLifecycleTracker.clear();
+    _sesoriScriptTracker.clear();
     await capture(_eventBuffer.close);
     await capture(_workState.close);
     if (firstFailure case (:final error, :final stackTrace)?) {

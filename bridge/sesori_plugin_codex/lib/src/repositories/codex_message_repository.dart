@@ -7,6 +7,7 @@ import "../codex_config_reader.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_replay_tool_disposition.dart";
 import "../models/codex_rewind_refusal.dart";
+import "codex_sesori_script_tracker.dart";
 import "codex_sub_agent_tracker.dart";
 import "codex_tool_lifecycle_tracker.dart";
 import "mappers/codex_rollout_tool_mapper.dart";
@@ -178,7 +179,8 @@ class CodexMessageRepository({
           CodexRolloutCompletedUserMessageDto(:final id) ||
           CodexRolloutCompletedContextCompactionDto(:final id) ||
           CodexRolloutCompletedSubAgentActivityDto(:final id) ||
-          CodexRolloutCompletedCollabAgentToolCallDto(:final id) => [id],
+          CodexRolloutCompletedCollabAgentToolCallDto(:final id) ||
+          CodexRolloutCompletedMcpToolCallDto(:final id) => [id],
           CodexRolloutUnknownCompletedItemDto() => const [],
         },
       ),
@@ -393,6 +395,7 @@ class CodexMessageRepository({
             CodexRolloutCompletedCollabAgentToolCallDto() ||
             CodexRolloutCompletedContextCompactionDto() ||
             CodexRolloutCompletedUserMessageDto() ||
+            CodexRolloutCompletedMcpToolCallDto() ||
             CodexRolloutUnknownCompletedItemDto():
           break;
       }
@@ -518,6 +521,10 @@ class CodexMessageRepository({
       threadId: sessionId,
       lines: lines,
     );
+    final sesoriScripts = CodexSesoriScriptTracker(rolloutToolMapper: _rolloutToolMapper);
+    final replacedScriptIds = {
+      for (final line in lines) ?sesoriScripts.observe(threadId: sessionId, line: line),
+    };
     final messages = <PluginMessageWithParts?>[];
     final toolMessageIndexById = <String, int>{};
     final pendingUserMessages = <_PendingUserMessage>[];
@@ -566,6 +573,7 @@ class CodexMessageRepository({
       required CodexProjectedTool tool,
       required String? timestamp,
     }) {
+      if (replacedScriptIds.contains(tool.canonicalId)) return;
       if (subAgentTracker.hasRenderedTile(parentId: sessionId, callId: tool.canonicalId)) return;
       final existingIndex = toolMessageIndexById[tool.canonicalId];
       final existing = existingIndex == null ? null : messages[existingIndex];
@@ -636,6 +644,15 @@ class CodexMessageRepository({
       );
       for (final tool in toolTracker.observeRolloutLine(threadId: sessionId, line: line)) {
         upsertTool(tool: tool, timestamp: lineTimestamp);
+      }
+      if (line case CodexRolloutEventMessageLineDto(
+        payload: CodexRolloutItemCompletedEventDto(:final CodexRolloutCompletedMcpToolCallDto item),
+      )) {
+        final tool = _rolloutToolMapper.mapSesoriScriptCall(
+          item: item,
+          time: _messageTimeFrom(raw: lineTimestamp),
+        );
+        if (tool != null) upsertTool(tool: tool, timestamp: lineTimestamp);
       }
       switch (subAgentFact) {
         case CodexSubAgentSpawnFact():

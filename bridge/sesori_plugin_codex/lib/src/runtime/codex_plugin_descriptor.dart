@@ -25,6 +25,7 @@ import "../repositories/codex_account_home_repository.dart";
 import "../repositories/codex_authentication_repository.dart";
 import "../repositories/codex_catalog_repository.dart";
 import "../repositories/codex_message_repository.dart";
+import "../repositories/codex_sesori_script_tracker.dart";
 import "../repositories/codex_sub_agent_tracker.dart";
 import "../repositories/codex_tool_lifecycle_tracker.dart";
 import "../repositories/codex_tool_outcome_repository.dart";
@@ -115,6 +116,7 @@ CodexPlugin buildCodexPlugin({
     toolLifecycleTracker: CodexToolLifecycleTracker(
       rolloutToolMapper: rolloutToolMapper,
     ),
+    sesoriScriptTracker: CodexSesoriScriptTracker(rolloutToolMapper: rolloutToolMapper),
     turnUsage: CodexTurnUsageTracker(),
     toolOutcomeRepository: toolOutcomeRepository,
     commandExecutionParser: const CodexCommandExecutionParser(),

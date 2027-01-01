@@ -1643,6 +1643,10 @@ CodexRolloutCompletedItemDto _$CodexRolloutCompletedItemDtoFromJson(
           return CodexRolloutCompletedUserMessageDto.fromJson(
             json
           );
+                case 'McpToolCall':
+          return CodexRolloutCompletedMcpToolCallDto.fromJson(
+            json
+          );
         
           default:
             return CodexRolloutUnknownCompletedItemDto.fromJson(
@@ -1987,6 +1991,94 @@ class _$CodexRolloutCompletedUserMessageDtoCopyWithImpl<$Res>
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self._content : content // ignore: cast_nullable_to_non_nullable
 as List<CodexUserInputDto>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexRolloutCompletedMcpToolCallDto implements CodexRolloutCompletedItemDto {
+  const CodexRolloutCompletedMcpToolCallDto({required this.id, required this.server, required this.tool, @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) required this.status, @JsonKey(name: "result")@CodexMcpResultContentConverter() required  List<CodexImageBearingContentDto> content, @CodexToolErrorConverter() required this.error,  String? $type}): _content = content,$type = $type ?? 'McpToolCall';
+  factory CodexRolloutCompletedMcpToolCallDto.fromJson(Map<String, dynamic> json) => _$CodexRolloutCompletedMcpToolCallDtoFromJson(json);
+
+ final  String id;
+ final  String? server;
+ final  String? tool;
+@JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) final  CodexToolCallStatus status;
+ final  List<CodexImageBearingContentDto> _content;
+@JsonKey(name: "result")@CodexMcpResultContentConverter() List<CodexImageBearingContentDto> get content {
+  if (_content is EqualUnmodifiableListView) return _content;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_content);
+}
+
+@CodexToolErrorConverter() final  String? error;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of CodexRolloutCompletedItemDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexRolloutCompletedMcpToolCallDtoCopyWith<CodexRolloutCompletedMcpToolCallDto> get copyWith => _$CodexRolloutCompletedMcpToolCallDtoCopyWithImpl<CodexRolloutCompletedMcpToolCallDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutCompletedMcpToolCallDto&&(identical(other.id, id) || other.id == id)&&(identical(other.server, server) || other.server == server)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.content, _content)&&(identical(other.error, error) || other.error == error));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,server,tool,status,const DeepCollectionEquality().hash(_content),error);
+}
+
+@override
+String toString() {
+    return 'CodexRolloutCompletedItemDto.mcpToolCall(id: $id, server: $server, tool: $tool, status: $status, content: $content, error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexRolloutCompletedMcpToolCallDtoCopyWith<$Res> implements $CodexRolloutCompletedItemDtoCopyWith<$Res> {
+  factory $CodexRolloutCompletedMcpToolCallDtoCopyWith(CodexRolloutCompletedMcpToolCallDto value, $Res Function(CodexRolloutCompletedMcpToolCallDto) _then) = _$CodexRolloutCompletedMcpToolCallDtoCopyWithImpl;
+@useResult
+$Res call({
+ String id, String? server, String? tool,@JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) CodexToolCallStatus status,@JsonKey(name: "result")@CodexMcpResultContentConverter() List<CodexImageBearingContentDto> content,@CodexToolErrorConverter() String? error
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexRolloutCompletedMcpToolCallDtoCopyWithImpl<$Res>
+    implements $CodexRolloutCompletedMcpToolCallDtoCopyWith<$Res> {
+  _$CodexRolloutCompletedMcpToolCallDtoCopyWithImpl(this._self, this._then);
+
+  final CodexRolloutCompletedMcpToolCallDto _self;
+  final $Res Function(CodexRolloutCompletedMcpToolCallDto) _then;
+
+/// Create a copy of CodexRolloutCompletedItemDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? server = freezed,Object? tool = freezed,Object? status = null,Object? content = null,Object? error = freezed,}) {
+  return _then(CodexRolloutCompletedMcpToolCallDto(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,server: freezed == server ? _self.server : server // ignore: cast_nullable_to_non_nullable
+as String?,tool: freezed == tool ? _self.tool : tool // ignore: cast_nullable_to_non_nullable
+as String?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as CodexToolCallStatus,content: null == content ? _self._content : content // ignore: cast_nullable_to_non_nullable
+as List<CodexImageBearingContentDto>,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
