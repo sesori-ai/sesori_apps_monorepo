@@ -122,4 +122,5 @@ BridgeControlState _state({
   controlStatus: status,
   updateState: const DesktopUpdateManagedBySystem(),
   otherBridgeSurvived: survived,
+  stoppingCommandCount: 0,
 );
