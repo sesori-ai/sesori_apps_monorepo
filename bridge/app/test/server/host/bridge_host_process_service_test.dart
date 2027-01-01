@@ -29,7 +29,7 @@ void main() {
       processRepository = _FakeProcessRepository();
     });
 
-    BridgeHostProcessService service({bool isWindows = false}) {
+    BridgeHostProcessService service({bool isWindows = false, Map<String, String> bridgeEnvironment = const {}}) {
       return BridgeHostProcessService(
         pluginId: 'agent',
         processStarter: starter.call,
@@ -44,6 +44,7 @@ void main() {
         clock: _FakeServerClock(),
         currentUser: ProcessUser.fromRawUser('alex'),
         isWindows: isWindows,
+        bridgeEnvironment: bridgeEnvironment,
       );
     }
 
@@ -74,6 +75,32 @@ void main() {
       expect(starter.workingDirectory, '/tmp/workdir');
       expect(starter.runInShell, isFalse);
       expect(starter.includeParentEnvironment, isTrue);
+    });
+
+    test('children reach local addresses directly, from the inherited or their own environment', () async {
+      const direct = 'localhost,127.0.0.1,::1';
+      for (final (inherited, own, includeParentEnvironment, expected) in [
+        (const {'HTTPS_PROXY': 'http://proxy:1'}, null, true, {'NO_PROXY': direct, 'no_proxy': direct}),
+        (const {'HTTPS_PROXY': 'http://proxy:1'}, null, false, null),
+        (
+          const <String, String>{},
+          const {'http_proxy': 'http://proxy:1'},
+          false,
+          {'http_proxy': 'http://proxy:1', 'NO_PROXY': direct, 'no_proxy': direct},
+        ),
+      ]) {
+        starter.process = _FakeProcess(pidValue: 42);
+        await service(bridgeEnvironment: inherited).spawn(
+          includeParentEnvironment: includeParentEnvironment,
+          executable: 'agent',
+          arguments: const ['--version'],
+          environment: own,
+          workingDirectory: null,
+          runInShell: false,
+          lifetime: const ProcessLifetime.endsWithBridge(sharedHelperArguments: <String>{}),
+        );
+        expect(starter.environment, expected);
+      }
     });
 
     test('spawn forwards explicit environment isolation to the OS starter', () async {
@@ -607,6 +634,7 @@ void main() {
           clock: const ServerClock(),
           currentUser: null,
           isWindows: Platform.isWindows,
+          bridgeEnvironment: const {},
         );
 
         final spawned = await realService.spawn(
@@ -651,6 +679,7 @@ void main() {
           clock: const ServerClock(),
           currentUser: null,
           isWindows: false,
+          bridgeEnvironment: const {},
         );
         // Like a harness running a tool command: the shell dies on SIGTERM
         // and would leave its `sleep` behind, reparented to init.
@@ -701,6 +730,7 @@ void main() {
           clock: const ServerClock(),
           currentUser: null,
           isWindows: false,
+          bridgeEnvironment: const {},
         );
         const descriptor = ClaudePluginDescriptor();
         final stop = StartAbortController();
@@ -749,6 +779,7 @@ void main() {
           clock: const ServerClock(),
           currentUser: null,
           isWindows: false,
+          bridgeEnvironment: const {},
         );
         // Stands in for `hermes acp` with a tool command and the gateway it
         // started, which runs a command of the user's.

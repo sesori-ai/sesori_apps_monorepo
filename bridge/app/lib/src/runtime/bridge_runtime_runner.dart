@@ -761,6 +761,7 @@ class const BridgeRuntimeRunner._() {
         clock: serverClock,
         currentUser: currentUser,
         isWindows: io.Platform.isWindows,
+        bridgeEnvironment: environment,
       );
       final pluginRuntimeRegistrations = <PluginRuntimeRegistration>[];
       for (final MapEntry(key: descriptor, value: config) in pluginConfigs.entries) {

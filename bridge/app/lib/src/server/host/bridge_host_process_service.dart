@@ -18,6 +18,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
 import "../models/harness_process_record.dart";
 import "../repositories/harness_process_repository.dart";
 import "../repositories/process_repository.dart";
+import "local_addresses_environment.dart";
 
 /// Spawn seam for [BridgeHostProcessService]; production passes
 /// `io.Process.start`. Unlike `OpenCodeProcessStarter` it carries
@@ -43,6 +44,9 @@ class BridgeHostProcessService({
   required final ServerClock _clock,
   required final ProcessUser? _currentUser,
   required final bool _isWindows,
+
+  /// The bridge's own environment, which children inherit unless told not to.
+  required final Map<String, String> _bridgeEnvironment,
 }) implements HostProcessService {
   /// Running children spawned with [ProcessLifetime.endsWithBridge] that the
   /// bridge stops as a tree itself, each with its shared-helper arguments:
@@ -63,6 +67,10 @@ class BridgeHostProcessService({
     required bool includeParentEnvironment,
     required ProcessLifetime lifetime,
   }) async {
+    final localAddresses = localAddressesEnvironment(
+      environment: {if (includeParentEnvironment) ..._bridgeEnvironment, ...?environment},
+    );
+    final childEnvironment = localAddresses.isEmpty ? environment : {...?environment, ...localAddresses};
     // A Windows child that shares helpers stays out of the job object, which
     // would otherwise end those helpers with the bridge.
     final startInJob = _isWindows && lifetime is ProcessEndsWithBridge && lifetime.sharedHelperArguments.isEmpty;
@@ -70,7 +78,7 @@ class BridgeHostProcessService({
         ? await _startEndingWithBridge(
             executable: executable,
             arguments: arguments,
-            environment: environment,
+            environment: childEnvironment,
             workingDirectory: workingDirectory,
             runInShell: runInShell,
             includeParentEnvironment: includeParentEnvironment,
@@ -78,7 +86,7 @@ class BridgeHostProcessService({
         : await _processStarter(
             executable,
             arguments,
-            environment: environment,
+            environment: childEnvironment,
             workingDirectory: workingDirectory,
             runInShell: runInShell,
             includeParentEnvironment: includeParentEnvironment,

@@ -181,6 +181,9 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - Host process spawning explicitly selects environment inheritance. Each harness
   retains its declared inheritance policy; an isolated launch must not receive
   parent variables again through either the OS spawn or ACP host adapter.
+- Everything the bridge starts of a harness reaches addresses on this computer directly: with a proxy in its environment,
+  `NO_PROXY` and `no_proxy` both hold the user's entries from either plus `localhost`, `127.0.0.1` and `::1`. `*` stays `*`,
+  and without a proxy nothing is added.
 - Plugin JSON child scopes select one directory segment without filesystem I/O, retain
   bare-file/reserved-name restrictions, and share the root's per-directory atomic-update
   lock owner across authentication and live hosting. An interrupted update leaves the

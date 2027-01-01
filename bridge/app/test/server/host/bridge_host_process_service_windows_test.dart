@@ -40,6 +40,7 @@ void main() {
       clock: const ServerClock(),
       currentUser: null,
       isWindows: true,
+      bridgeEnvironment: const {},
     );
     // Like `omp acp`: one ordinary child (a tool command) and one helper whose
     // command line carries the marker (the shared daemon). Start-Process does
