@@ -165,7 +165,7 @@ class const DesktopSesoriScreen({
           agentsService: getIt<SesoriAgentsService>(),
           sseEventTracker: getIt<SseEventTracker>(),
           connectionService: getIt<ConnectionService>(),
-          abortService: getIt<SessionAbortService>(),
+          stopService: getIt<AgentStopService>(),
           aiWriteService: getIt<SesoriAiWriteService>(),
         ),
         aiWritesOf: ({required agentId}) => getIt<SesoriAiWriteService>().of(target: agentId),

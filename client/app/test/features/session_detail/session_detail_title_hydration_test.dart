@@ -191,6 +191,13 @@ void _registerDependencies({
   getIt.registerSingleton<SessionInteractionCalculator>(const SessionInteractionCalculator());
   getIt.registerSingleton<SessionRepository>(promptDispatcher);
   getIt.registerSingleton<SessionAbortService>(SessionAbortService(repository: promptDispatcher));
+  getIt.registerLazySingleton<AgentStopService>(
+    () => AgentStopService(
+      abortService: getIt<SessionAbortService>(),
+      sessionRepository: promptDispatcher,
+      composerDraftRepository: getIt<ComposerDraftRepository>(),
+    ),
+  );
   getIt.registerLazySingleton<QueuedPromptTakeBackService>(
     () => QueuedPromptTakeBackService(
       sessionRepository: promptDispatcher,

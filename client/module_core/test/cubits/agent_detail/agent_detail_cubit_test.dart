@@ -98,6 +98,7 @@ class _MockSessionAbortService() extends Mock implements SessionAbortService;
 
 void main() {
   late _MockSessionAbortService abortService;
+  late ComposerDraftRepository drafts;
   late MockSesoriProfileService profileService;
   late MockAgentsRepository agentsRepository;
   late MockCalendarRepository calendarRepository;
@@ -136,7 +137,11 @@ void main() {
       agentsService: agentsService,
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
-      abortService: abortService,
+      stopService: AgentStopService(
+        abortService: abortService,
+        sessionRepository: sessionRepository,
+        composerDraftRepository: drafts,
+      ),
       aiWriteService: service,
     );
     addTearDown(cubit.close);
@@ -148,6 +153,7 @@ void main() {
   setUp(() {
     aiWriteService = null;
     abortService = _MockSessionAbortService();
+    drafts = inMemoryComposerDraftRepository();
     pluginManagement = stubbedPluginManagementService();
     profileService = MockSesoriProfileService();
     agentsRepository = MockAgentsRepository();
@@ -928,6 +934,9 @@ void main() {
 
   test("stops the agent's turn with its sub-agents, or says it could not", () async {
     when(
+      () => sessionRepository.getQueuedPrompts(sessionId: "seo-session"),
+    ).thenAnswer((_) async => ApiResponse.success(const QueuedPromptResponse(data: [])));
+    when(
       () => abortService.abortSession(
         computer: any(named: "computer"),
         sessionId: "seo-session",
@@ -946,6 +955,43 @@ void main() {
       ),
     ).thenThrow(GenericError());
     expect(await cubit.stop(), isFalse);
+  });
+
+  test("a stop puts the message that waited into the agent's field, above what was typed there", () async {
+    await drafts.saveForSession(
+      sessionId: "seo-session",
+      draft: ComposerDraft.typed(text: "half typed"),
+    );
+    when(() => sessionRepository.getQueuedPrompts(sessionId: "seo-session")).thenAnswer(
+      (_) async => ApiResponse.success(
+        const QueuedPromptResponse(
+          data: [
+            QueuedSessionPrompt(
+              commandSource: null,
+              handoff: null,
+              id: "prm_1",
+              dispatchState: QueuedPromptDispatchState.dispatched,
+              text: "and check the links",
+              command: null,
+              createdAt: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    when(
+      () => abortService.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
+    ).thenAnswer((_) async {});
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect(await cubit.stop(), isTrue);
+
+    expect(drafts.readForSession(sessionId: "seo-session").text, "and check the links\n\nhalf typed");
   });
 
   test("pauses and resumes the agent, and tells an older bridge apart", () async {

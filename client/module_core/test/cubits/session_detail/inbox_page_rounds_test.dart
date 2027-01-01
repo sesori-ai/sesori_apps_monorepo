@@ -517,6 +517,17 @@ void main() {
         ..setChoice(questionId: "when", optionId: "a")
         ..setSecretKey(questionId: "key", key: "sk-fixture");
       await cubit.sendAnswers();
+      await pumpEventQueue();
+      // Only the user sends it again.
+      verify(
+        () => repository.returnPage(
+          pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
+          answers: any(named: "answers"),
+          note: any(named: "note"),
+          computer: any(named: "computer"),
+        ),
+      ).called(1);
       final state = cubit.state as PageEditing;
       expect(state.feedback, isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.sendAnswers));
       expect(state.draft.answers.keys, ["when", "key"]);
