@@ -609,7 +609,26 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     });
   }
 
-  /// Creates the row if absent, then advances its timestamps.
+  /// The watermark of a transcript known to miss something the harness has.
+  /// Below every time, so the store stays behind until a full import.
+  static const int _incompleteWatermark = -1;
+
+  /// Marks the stored transcript behind its harness until the next import.
+  ///
+  /// `syncedAt` stays, unlike in [clearSyncedAt], so that import still knows
+  /// which rows the last one wrote.
+  Future<void> markIncomplete({required String sessionId}) async {
+    // Asked for every streamed piece, so an already marked row isn't written.
+    await (update(historySyncStateTable)..where(
+          (table) => table.sessionId.equals(sessionId) & table.watermark.equals(_incompleteWatermark).not(),
+        ))
+        .write(
+          const HistorySyncStateTableCompanion(watermark: Value(_incompleteWatermark)),
+        );
+  }
+
+  /// Creates the row if absent, then advances its timestamps. A transcript
+  /// marked by [markIncomplete] stays so.
   Future<void> advanceSyncState({
     required String sessionId,
     required int watermark,
@@ -642,7 +661,18 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       ),
       onConflict: DoUpdate(
         (old) => HistorySyncStateTableCompanion.custom(
-          watermark: _greatest(left: old.watermark, right: Constant(watermark)),
+          // Only a full import, which sets `syncedAt`, catches up on what was missed.
+          watermark: syncedAt.present
+              ? _greatest(left: old.watermark, right: Constant(watermark))
+              : CaseWhenExpression(
+                  cases: [
+                    CaseWhen(
+                      old.watermark.equals(_incompleteWatermark),
+                      then: const Constant(_incompleteWatermark),
+                    ),
+                  ],
+                  orElse: _greatest(left: old.watermark, right: Constant(watermark)),
+                ),
           backendActivityAt: _greatest(left: old.backendActivityAt, right: Constant(backendActivityAt)),
           syncedAt: syncedAt.present ? Constant(syncedAt.value) : null,
         ),

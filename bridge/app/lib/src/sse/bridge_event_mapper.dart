@@ -41,6 +41,8 @@ class BridgeEventMapper({
         BridgeSseSessionDeleted(:final info) => _tryParseSseEvent({"type": "session.deleted", "info": info}),
         BridgeSseSessionError(:final sessionID) => SesoriSseEvent.sessionError(sessionID: sessionID),
         BridgeSseSessionCompacted(:final sessionID) => SesoriSseEvent.sessionCompacted(sessionID: sessionID),
+        // Read by ChatHistoryListener; clients never see it.
+        BridgeSseSessionHistoryIncomplete() => null,
         BridgeSsePromptSettled(:final sessionID, :final promptID) => SesoriSseEvent.sessionPromptSettled(
           sessionID: sessionID,
           promptID: promptID,

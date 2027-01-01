@@ -1530,6 +1530,10 @@ class ChatHistoryRepository({
     );
   }
 
+  Future<void> markIncomplete({required String sessionId}) {
+    return _chatHistoryDao.markIncomplete(sessionId: sessionId);
+  }
+
   Future<void> clearSyncedAt({required String sessionId}) {
     return _chatHistoryDao.clearSyncedAt(sessionId: sessionId);
   }

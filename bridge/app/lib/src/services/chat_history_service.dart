@@ -1070,6 +1070,19 @@ class ChatHistoryService({
     }
   }
 
+  /// Records that the live events left out part of the session's transcript,
+  /// so the next open reads it from the harness again.
+  Future<void> markIncomplete({required String sessionId}) => _enqueue(
+    sessionId: sessionId,
+    write: () async {
+      try {
+        await _chatHistoryRepository.markIncomplete(sessionId: sessionId);
+      } on Object catch (error, stackTrace) {
+        Log.w("Failed to mark the stored transcript of session $sessionId incomplete", error, stackTrace);
+      }
+    },
+  );
+
   /// Records a finalized message from the live event stream.
   Future<void> captureMessage({required String sessionId, required Message message}) {
     return _capture(

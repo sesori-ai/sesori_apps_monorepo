@@ -87,6 +87,11 @@ class const BridgeSseSessionSignInFailed({
 
 class const BridgeSseSessionCompacted({required final String sessionID}) extends BridgeSseEvent;
 
+/// The live events of [sessionID] leave out part of its transcript, such as the
+/// prompt of a turn another client sent. The bridge reads the transcript from
+/// the harness again at the next open; the event never reaches clients.
+class const BridgeSseSessionHistoryIncomplete({required final String sessionID}) extends BridgeSseEvent;
+
 /// Confirms that an accepted prompt completed without a queue or transcript representation.
 class const BridgeSsePromptSettled({required final String sessionID, required final String promptID})
     extends BridgeSseEvent;

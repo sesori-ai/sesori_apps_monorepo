@@ -57,6 +57,7 @@ class const SessionEventMapper() {
     BridgeSseSessionError() ||
     BridgeSseSessionSignInFailed() ||
     BridgeSseSessionCompacted() ||
+    BridgeSseSessionHistoryIncomplete() ||
     BridgeSsePromptSettled() ||
     BridgeSseSessionIdle() ||
     BridgeSseCommandExecuted() ||
@@ -98,6 +99,7 @@ class const SessionEventMapper() {
       BridgeSseSessionError() ||
       BridgeSseSessionSignInFailed() ||
       BridgeSseSessionCompacted() ||
+      BridgeSseSessionHistoryIncomplete() ||
       BridgeSsePromptSettled() ||
       BridgeSseSessionStatus() ||
       BridgeSseSessionIdle() ||
@@ -131,6 +133,7 @@ class const SessionEventMapper() {
     return switch (event) {
       BridgeSseTerminalHandoff(:final event) => backendSessionIds(event: event),
       BridgeSseSessionCompacted(:final sessionID) ||
+      BridgeSseSessionHistoryIncomplete(:final sessionID) ||
       BridgeSseSessionQuotaBlocked(:final sessionID) ||
       BridgeSseSessionSignInFailed(:final sessionID) ||
       BridgeSsePromptSettled(:final sessionID) ||
@@ -200,6 +203,7 @@ class const SessionEventMapper() {
     BridgeSseSessionError() ||
     BridgeSseSessionSignInFailed() ||
     BridgeSseSessionCompacted() ||
+    BridgeSseSessionHistoryIncomplete() ||
     BridgeSsePromptSettled() ||
     BridgeSseSessionStatus() ||
     BridgeSseSessionIdle() ||
@@ -281,6 +285,10 @@ class const SessionEventMapper() {
       },
       BridgeSseSessionCompacted(:final sessionID) => switch (mapped(sessionID)) {
         final sessionId? => BridgeSseSessionCompacted(sessionID: sessionId),
+        null => null,
+      },
+      BridgeSseSessionHistoryIncomplete(:final sessionID) => switch (mapped(sessionID)) {
+        final sessionId? => BridgeSseSessionHistoryIncomplete(sessionID: sessionId),
         null => null,
       },
       BridgeSsePromptSettled(:final sessionID, :final promptID) => switch (mapped(sessionID)) {

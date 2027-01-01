@@ -1253,6 +1253,7 @@ final class ClaudePlugin({
     BridgeSseSessionError() ||
     BridgeSseSessionSignInFailed() ||
     BridgeSseSessionCompacted() ||
+    BridgeSseSessionHistoryIncomplete() ||
     BridgeSsePromptSettled() ||
     BridgeSseSessionStatus() ||
     BridgeSseSessionIdle() ||
