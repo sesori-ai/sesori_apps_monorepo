@@ -28,6 +28,31 @@ void main() {
         bridgeId: "br_abc12345",
         identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
       ),
+      "restart_impact_request": const ControlMessage.restartImpactRequest(id: "ri-1"),
+      "restart_impact_response": const ControlMessage.restartImpactResponse(id: "ri-1", impact: null),
+      "restart_when_idle": const ControlMessage.restartWhenIdle(),
+      "cancel_scheduled_restart": const ControlMessage.cancelScheduledRestart(),
+      "update_offer": const ControlMessage.updateOffer(
+        offer: DesktopUpdateOfferRestartWhenIdle(
+          update: DesktopUpdateVersion(version: "1.4.0", internalBuildNumber: 42),
+          waitingFor: RestartWait(
+            impact: RestartImpact(
+              commandCount: 2,
+              commandNames: ["build", "test"],
+              subAgentCount: 1,
+              subAgentsResumable: true,
+              requestCount: 1,
+              secretCount: 3,
+              scheduledJobCount: 1,
+              scheduledJobNames: ["nightly"],
+              unseenPluginIds: ["pi"],
+              agentTurnRunning: true,
+            ),
+            sessionCount: 2,
+            quietPluginIds: ["codex"],
+          ),
+        ),
+      ),
     };
 
     variants.forEach((type, original) {

@@ -85,7 +85,7 @@ class const RestartChoiceBody({
                   fullWidth: true,
                   onPressed: busy ? null : () => choose(RestartChoice.cancelScheduled),
                 )
-              else if (offersWhenIdle)
+              else if (offersWhenIdle && impact != null)
                 PregoButtonsSolid(
                   key: const Key("desktop_restart_when_idle"),
                   label: loc.settingsDesktopRestartWhenIdle,

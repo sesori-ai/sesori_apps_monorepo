@@ -76,8 +76,9 @@ Sesori restarts at once. Otherwise the window comes up with **Restart to update?
 stops as the phone's sheet does (see `bridge-installation-and-updates.md`), with **Restart now**,
 **Restart when idle** and **Cancel**; a bridge that can't say gets "Commands that are still running
 may stop." and no **Restart when idle**. While a restart waits, asked for here or on another device,
-the Settings row names what it waits for, and every way above opens the sheet with **Cancel scheduled
-restart** and **Keep waiting**, also when nothing would be lost. When the bridge drops before the click,
+the Settings row names what it waits for, or just that it waits when the bridge couldn't say, and every
+way above opens the sheet with **Cancel scheduled restart** and **Keep waiting**, also when nothing
+would be lost. When the bridge drops before the click,
 a notice says "Bridge disconnected", or "Couldn't cancel the scheduled restart. Try again." A restart
 asked for on another device was confirmed there and asks nothing here. Quit while the bridge still
 answers quits. Failure signals: a restart from the tray that ends a background command without a

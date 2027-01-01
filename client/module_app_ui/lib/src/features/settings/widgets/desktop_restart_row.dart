@@ -339,7 +339,8 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         impact: impact,
         scheduled: scheduled,
         busy: busy,
-        offersWhenIdle: true,
+        // A bridge that couldn't say what a restart stops can't be asked to wait either.
+        offersWhenIdle: impact != null,
       ),
     );
   }

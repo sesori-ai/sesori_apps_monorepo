@@ -150,6 +150,9 @@ void main() {
   testWidgets("a ready update names its build and opens the confirm sheet", (tester) async {
     stubState(_ready(running: 2, busy: false));
     when(
+      () => cubit.restartImpact(computer: any(named: "computer")),
+    ).thenAnswer((_) async => _nothing.copyWith(commandCount: 1, commandNames: ["npm run dev"]));
+    when(
       () => cubit.restart(
         timing: DesktopRestartTiming.whenIdle,
         computer: any(named: "computer"),
@@ -164,7 +167,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
-    expect(find.text("Commands that are still running may stop."), findsOneWidget);
+    expect(find.textContaining("Restarting stops 1 command: npm run dev."), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_now")), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_dismiss")), findsOneWidget);
 
@@ -177,6 +180,19 @@ void main() {
       ),
     ).called(1);
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
+  });
+
+  testWidgets("a bridge that can't say what a restart stops does not offer Restart when idle", (tester) async {
+    stubState(_ready(running: 2, busy: false));
+    // restartImpact stays null (the setUp default): the bridge couldn't answer.
+    await pumpRow(tester, offline: false);
+
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pumpAndSettle();
+    expect(find.text("Commands that are still running may stop."), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_now")), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
+    expect(find.byKey(const Key("desktop_restart_dismiss")), findsOneWidget);
   });
 
   testWidgets("the title follows the restart, stands alone once updated, and offers it again if it fails", (
@@ -451,7 +467,6 @@ void main() {
     await pumpRow(tester, offline: false);
     final command = _waitsForCommand.impact;
     for (final (impact, rule) in [
-      (null, "Restart when idle waits until no session has run for 15 minutes."),
       (command, "Restart when idle waits until nothing would be lost."),
       (
         command.copyWith(unseenPluginIds: ["cursor", "grok"]),
@@ -814,6 +829,9 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       stubState(_ready(running: 2, busy: false));
+      when(
+        () => cubit.restartImpact(computer: any(named: "computer")),
+      ).thenAnswer((_) async => _nothing.copyWith(commandCount: 1, commandNames: ["npm run dev"]));
       await pumpRow(tester, offline: false);
       await tester.tap(find.byKey(const Key("desktop_restart_setting")));
       await tester.pumpAndSettle();

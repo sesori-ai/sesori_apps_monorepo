@@ -272,6 +272,8 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
       _client.send(frame: jsonEncode(ControlMessage.updateOffer(offer: _offer.value).toJson()));
     } on ControlChannelNotConnectedException {
       Log.d("[desktop-update] Sesori Desktop is not connected to hear about its update offer");
+    } on Object catch (error, stackTrace) {
+      Log.w("[desktop-update] failed to send its update offer", error, stackTrace);
     }
   }
 }

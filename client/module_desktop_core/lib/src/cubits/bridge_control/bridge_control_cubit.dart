@@ -521,11 +521,12 @@ class BridgeControlCubit._create({
   }
 
   /// Restarts once nothing would be lost; the state's update offer then says
-  /// what it waits for. False when the bridge isn't connected to be asked.
-  bool restartWhenIdle() => _restartImpactService.restartWhenIdle();
+  /// what it waits for. False when controls are locked or the bridge isn't
+  /// connected to be asked.
+  bool restartWhenIdle() => !_controlsLocked && _restartImpactService.restartWhenIdle();
 
-  /// False when the bridge isn't connected to be asked.
-  bool cancelScheduledRestart() => _restartImpactService.cancelScheduledRestart();
+  /// False when controls are locked or the bridge isn't connected to be asked.
+  bool cancelScheduledRestart() => !_controlsLocked && _restartImpactService.cancelScheduledRestart();
 
   /// Quits so the installed update starts in its place.
   Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);

@@ -39,8 +39,9 @@ class DesktopRestartImpactService({required final ControlCommandRepository _cont
     }
   }
 
-  /// Restarts once nothing would be lost. The bridge answers with its offer.
-  /// False when it isn't connected to be asked.
+  /// Restarts once restartable work is idle; in-memory secrets are not an idle
+  /// blocker and may be lost, as the sheet warns. The bridge answers with its
+  /// offer. False when it isn't connected to be asked.
   bool restartWhenIdle() => _send(send: _controlCommands.requestRestartWhenIdle);
 
   /// Withdraws a waiting restart. False when the bridge isn't connected.
