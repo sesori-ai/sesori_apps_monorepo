@@ -56,11 +56,21 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
       case RestartChoice.now:
         await control.restartToUpdate();
       case RestartChoice.whenIdle:
-        control.restartWhenIdle();
+        if (!control.restartWhenIdle()) _sayFailed(text: (loc) => loc.bridgeDisconnectedTitle);
       case RestartChoice.cancelScheduled:
-        control.cancelScheduledRestart();
+        if (!control.cancelScheduledRestart()) _sayFailed(text: (loc) => loc.settingsDesktopRestartCancelFailed);
       case null:
     }
+  }
+
+  /// The bridge went between the question and the click.
+  void _sayFailed({required String Function(AppLocalizations loc) text}) {
+    final navigator = widget.navigatorKey.currentContext;
+    final overlay = widget.navigatorKey.currentState?.overlay;
+    if (navigator == null || overlay == null) return;
+    PregoPopupAlertPresenter.fromOverlayState(
+      overlay,
+    ).show(title: text(navigator.loc), variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
   @override

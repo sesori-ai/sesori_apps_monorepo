@@ -48,6 +48,8 @@ void main() {
     when(() => cubit.state).thenReturn(state);
     when(() => cubit.restartQuestions).thenAnswer((_) => questions.stream);
     when(() => cubit.restartToUpdate()).thenAnswer((_) async {});
+    when(() => cubit.restartWhenIdle()).thenReturn(true);
+    when(() => cubit.cancelScheduledRestart()).thenReturn(true);
   });
 
   Future<void> pump(WidgetTester tester) async {
@@ -121,5 +123,31 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => cubit.cancelScheduledRestart()).called(1);
     verifyNever(() => cubit.restartToUpdate());
+  });
+
+  testWidgets("says so when the bridge went before the click", (tester) async {
+    when(() => cubit.restartWhenIdle()).thenReturn(false);
+    when(() => cubit.cancelScheduledRestart()).thenReturn(false);
+    await pump(tester);
+
+    questions.add(_impact);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Bridge disconnected"), findsOneWidget);
+    await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+    await tester.pumpAndSettle();
+
+    updateOffer = const DesktopUpdateOffer.restartWhenIdle(
+      update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: []),
+    );
+    questions.add(_impact);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Couldn't cancel the scheduled restart. Try again."), findsOneWidget);
+    await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+    await tester.pumpAndSettle();
   });
 }

@@ -521,10 +521,11 @@ class BridgeControlCubit._create({
   }
 
   /// Restarts once nothing would be lost; the state's update offer then says
-  /// what it waits for.
-  void restartWhenIdle() => _restartImpactService.restartWhenIdle();
+  /// what it waits for. False when the bridge isn't connected to be asked.
+  bool restartWhenIdle() => _restartImpactService.restartWhenIdle();
 
-  void cancelScheduledRestart() => _restartImpactService.cancelScheduledRestart();
+  /// False when the bridge isn't connected to be asked.
+  bool cancelScheduledRestart() => _restartImpactService.cancelScheduledRestart();
 
   /// Quits so the installed update starts in its place.
   Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);

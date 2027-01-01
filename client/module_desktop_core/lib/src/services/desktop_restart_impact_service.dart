@@ -40,16 +40,19 @@ class DesktopRestartImpactService({required final ControlCommandRepository _cont
   }
 
   /// Restarts once nothing would be lost. The bridge answers with its offer.
-  void restartWhenIdle() => _send(send: _controlCommands.requestRestartWhenIdle);
+  /// False when it isn't connected to be asked.
+  bool restartWhenIdle() => _send(send: _controlCommands.requestRestartWhenIdle);
 
-  /// Withdraws a waiting restart.
-  void cancelScheduledRestart() => _send(send: _controlCommands.cancelScheduledRestart);
+  /// Withdraws a waiting restart. False when the bridge isn't connected.
+  bool cancelScheduledRestart() => _send(send: _controlCommands.cancelScheduledRestart);
 
-  void _send({required void Function() send}) {
+  bool _send({required void Function() send}) {
     try {
       send();
+      return true;
     } on ControlHelperNotConnectedException catch (error, stackTrace) {
       logw("The bridge isn't connected to change a waiting restart", error, stackTrace);
+      return false;
     }
   }
 
