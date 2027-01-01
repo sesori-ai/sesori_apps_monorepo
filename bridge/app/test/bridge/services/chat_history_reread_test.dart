@@ -120,6 +120,49 @@ void main() {
     expect(await storedIds(), ["a", "live"]);
   });
 
+  test("a chat keeps what came before a compaction when its harness replays only what came after", () async {
+    await import(
+      transcript: [
+        _prompt(id: "u1", text: "Fix it"),
+        _reply(id: "a1", text: "fixed"),
+        _prompt(id: "u2", text: "now the tests"),
+        _reply(id: "a2", text: "tested"),
+      ],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    final compacted = [
+      _prompt(id: "u2", text: "now the tests"),
+      _reply(id: "a2", text: "tested"),
+      _prompt(id: "u3", text: "and the docs"),
+    ];
+    await import(transcript: compacted, lastImportedAt: 100, syncedAt: 200);
+    await import(transcript: compacted, lastImportedAt: 200, syncedAt: 300);
+
+    expect(await storedIds(), ["u1", "a1", "u2", "a2", "u3"]);
+  });
+
+  test("an opening prompt the replay holds under another id gives way to it", () async {
+    await import(
+      transcript: [
+        _prompt(id: "old", text: "Fix it"),
+        _prompt(id: "u2", text: "now the tests"),
+      ],
+      lastImportedAt: null,
+      syncedAt: 100,
+    );
+    await import(
+      transcript: [
+        _prompt(id: "new", text: "Fix it, please"),
+        _prompt(id: "u2", text: "now the tests"),
+      ],
+      lastImportedAt: 100,
+      syncedAt: 200,
+    );
+
+    expect(await storedIds(), ["new", "u2"]);
+  });
+
   test("a part whose message never followed gives way to the replay's message", () async {
     for (final id in ["a", "lost"]) {
       await history.repository.upsertPart(
@@ -192,6 +235,19 @@ MessageWithParts _reply({required String id, required String text}) => MessageWi
     sender: MessageSender.agent,
     time: null,
     notice: null,
+  ),
+  parts: [MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text)],
+);
+
+MessageWithParts _prompt({required String id, required String text}) => MessageWithParts(
+  info: Message.user(
+    id: id,
+    sessionID: _sessionId,
+    agent: null,
+    promptId: null,
+    handoff: null,
+    invocation: null,
+    time: null,
   ),
   parts: [MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text)],
 );

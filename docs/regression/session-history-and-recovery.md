@@ -487,6 +487,11 @@ reconnect or restart.
   the turn's prompt, so a Codex reply the rollout never recorded and the
   Stopped row of a harness that records no stop survive re-imports. A rollback
   that removes the prompt removes them too.
+  The start of a chat is the other exception: when the replay begins at a turn
+  the store already holds, with no other user message before it, the harness
+  compacted the session and replays what came after, so the turns stored
+  before it stay. Failure signal: a chat loses its first messages after a
+  compaction and a bridge restart.
 - Live streamed messages and parts become queryable immediately after they
   finalize, with the same visibility filtering and tool-output bound a backend
   fetch returns. Reasoning finalizes when the stream advances to assistant or
