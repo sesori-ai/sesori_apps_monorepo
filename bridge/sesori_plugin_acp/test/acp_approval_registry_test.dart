@@ -59,7 +59,7 @@ void main() {
       expect(asked.allowAlways, isTrue);
     });
 
-    test("an approval names each file its title leaves out, once", () async {
+    test("an approval says in full what it is for", () async {
       List<Map<String, String>> at(List<String> paths) => [
         for (final path in paths) {"path": path},
       ];
@@ -136,6 +136,29 @@ void main() {
           ["Edit /w/a", "  /w/b"],
         ),
         ({"title": "cd /w\nls", "kind": "execute"}, ["cd /w", "ls"]),
+        (
+          {
+            "title": "cd /w && ec",
+            "kind": "execute",
+            "rawInput": {"command": "cd /w && echo *a*\nrm b"},
+          },
+          ["cd /w && echo *a*", "rm b"],
+        ),
+        (
+          {
+            "title": "Execute `npm test`",
+            "kind": "execute",
+            "rawInput": {"command": "npm test"},
+          },
+          ["Execute `npm test`"],
+        ),
+        (
+          {
+            "toolCallId": "call_1",
+            "locations": at(["/w/a"]),
+          },
+          ["/w/a"],
+        ),
         (
           {
             "title": "Think",
@@ -369,7 +392,7 @@ void main() {
       await pump();
       final asked = emitted.single as BridgeSsePermissionAsked;
       expect(asked.tool, "tool");
-      expect(asked.description, "permission requested");
+      expect(asked.description, "The agent didn't say what it wants to do.");
     });
 
     test("unknown server methods get a soft -32601 error", () async {
