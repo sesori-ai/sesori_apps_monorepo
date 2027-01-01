@@ -3553,6 +3553,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceDictationCutOff => 'Dictation was cut off. Check your words before sending.';
 
   @override
+  String get voiceEngineAdvancedModel => 'Google\'s new model';
+
+  @override
+  String get voiceEngineNotDownloaded => 'Today\'s recognizer: the model isn\'t downloaded yet';
+
+  @override
+  String get voiceEngineNeedsUnmeteredNetwork =>
+      'Today\'s recognizer: the model needs an unmetered network to download';
+
+  @override
+  String get voiceEngineNotOnThisPhone => 'Today\'s recognizer: the model isn\'t available on this phone';
+
+  @override
+  String get voiceEngineFailed => 'Today\'s recognizer: the model failed';
+
+  @override
   String get voiceDictationLimitReached => 'Dictation limit reached';
 
   @override

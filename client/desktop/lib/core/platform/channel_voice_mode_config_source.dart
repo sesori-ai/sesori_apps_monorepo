@@ -20,5 +20,5 @@ class ChannelVoiceModeConfigSource({
   Future<bool> fetchOnDeviceEnabled() async => false;
 
   @override
-  Future<bool> fetchAdvancedModelEnabled() async => false;
+  Future<AdvancedModelSwitch> fetchAdvancedModelSwitch() async => AdvancedModelSwitch.off;
 }

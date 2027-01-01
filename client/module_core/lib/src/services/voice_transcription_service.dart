@@ -3,6 +3,7 @@ import "dart:typed_data";
 
 import "package:injectable/injectable.dart";
 
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_mode.dart";
@@ -73,16 +74,24 @@ class VoiceTranscriptionService({
   }
 
   Future<void> _prepareAdvancedModel() async {
-    if (await _voiceModeRepository.isAdvancedModelEnabled()) await _repository.prepareAdvancedModel();
+    final advancedModel = await _voiceModeRepository.readAdvancedModelSwitch();
+    if (advancedModel != AdvancedModelSwitch.off) await _repository.prepareAdvancedModel();
   }
 
   /// Reads the advanced model's switch once, so a dictation keeps its engine whatever
   /// the switch does next. The microphone is already recording meanwhile.
-  Future<VoiceRealtimeConnection> _openOnDevice() async => await _repository.openOnDevice(
-    useAdvancedModel: await _voiceModeRepository.isAdvancedModelEnabled(),
-    sampleRate: voiceCapturePcmSampleRate,
-    preferredWords: {"Sesori", "VESPR", ..._agentsService.knownNames}.toList(),
-  );
+  Future<VoiceRealtimeConnection> _openOnDevice({required VoiceTranscriptionSession session}) async {
+    session._advancedModelUse = null;
+    final advancedModel = await _voiceModeRepository.readAdvancedModelSwitch();
+    return await _repository.openOnDevice(
+      useAdvancedModel: advancedModel != AdvancedModelSwitch.off,
+      onAdvancedModelUse: advancedModel == AdvancedModelSwitch.onShowingUse
+          ? ({required use}) => session._advancedModelUse = use
+          : null,
+      sampleRate: voiceCapturePcmSampleRate,
+      preferredWords: {"Sesori", "VESPR", ..._agentsService.knownNames}.toList(),
+    );
+  }
 
   /// The two switches are independent: the device's engine runs whenever it can,
   /// and the live switch decides whether the words show while the user speaks.
@@ -110,6 +119,10 @@ class VoiceTranscriptionService({
     final state = session._state;
     return state is _VoiceSessionLiveRecording && state.mode != VoiceDictationMode.onDeviceHidden;
   }
+
+  /// Which engine wrote the last dictation on the device, while the console asks to
+  /// show that, and null otherwise.
+  AdvancedModelUse? advancedModelUse({required VoiceTranscriptionSession session}) => session._advancedModelUse;
 
   /// Whether a start still waits for the microphone, so it can be cancelled with
   /// no recorder to settle first.
@@ -208,7 +221,7 @@ class VoiceTranscriptionService({
             session: session,
             generation: generation,
             mode: mode,
-            connecting: _openOnDevice(),
+            connecting: _openOnDevice(session: session),
           );
       }
     } on VoiceCapturePermissionDenied catch (error) {
@@ -232,6 +245,8 @@ class VoiceTranscriptionService({
     required int generation,
     required bool fellBackFromLive,
   }) async {
+    // The server transcribes a recording, so neither engine on the device has a part in it.
+    session._advancedModelUse = null;
     await session._captureSession.start();
     if (!_ownsGeneration(session: session, generation: generation)) {
       await session._captureSession.cancel();
@@ -725,6 +740,7 @@ class VoiceTranscriptionSession._({
   /// False until the on-device switch and this device both allow it, which is also the
   /// answer for a session that doesn't allow live.
   bool _canRunOnDevice = false;
+  AdvancedModelUse? _advancedModelUse;
   int _generation = 0;
 }
 

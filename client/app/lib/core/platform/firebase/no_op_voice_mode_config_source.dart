@@ -13,5 +13,5 @@ class NoOpVoiceModeConfigSource() implements VoiceModeConfigSource {
   Future<bool> fetchOnDeviceEnabled() async => true;
 
   @override
-  Future<bool> fetchAdvancedModelEnabled() async => false;
+  Future<AdvancedModelSwitch> fetchAdvancedModelSwitch() async => AdvancedModelSwitch.off;
 }

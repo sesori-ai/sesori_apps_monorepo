@@ -85,7 +85,7 @@ void main() {
   VoiceMode mode = const VoiceModeLive();
   bool onDeviceEnabled = false;
   bool onDeviceReady = false;
-  bool advancedModelEnabled = false;
+  AdvancedModelSwitch advancedModel = AdvancedModelSwitch.off;
 
   setUpAll(() {
     registerFallbackValue(_artifact);
@@ -128,7 +128,7 @@ void main() {
     mode = const VoiceModeLive();
     onDeviceEnabled = false;
     onDeviceReady = false;
-    advancedModelEnabled = false;
+    advancedModel = AdvancedModelSwitch.off;
     frames = StreamController<Uint8List>();
     repository = _MockVoiceRepository();
     voiceModeRepository = _MockVoiceModeRepository();
@@ -151,7 +151,7 @@ void main() {
     when(() => voiceModeRepository.mode).thenAnswer((_) => mode);
     when(() => voiceModeRepository.onDeviceEnabled).thenAnswer((_) => onDeviceEnabled);
     when(repository.prepareOnDevice).thenAnswer((_) async => onDeviceReady);
-    when(voiceModeRepository.isAdvancedModelEnabled).thenAnswer((_) async => advancedModelEnabled);
+    when(voiceModeRepository.readAdvancedModelSwitch).thenAnswer((_) async => advancedModel);
     when(repository.prepareAdvancedModel).thenAnswer((_) async {});
     when(() => capture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
     when(capture.supportsPcmStream).thenAnswer((_) async => true);
@@ -205,6 +205,7 @@ void main() {
       when(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -221,6 +222,7 @@ void main() {
       verify(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: ["Sesori", "VESPR", "Codex", "Scout"],
         ),
@@ -271,6 +273,7 @@ void main() {
       verify(
         () => repository.openOnDevice(
           useAdvancedModel: false,
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -279,18 +282,19 @@ void main() {
     });
 
     test("switching the advanced model off midway leaves that dictation alone and stops the next", () async {
-      advancedModelEnabled = true;
+      advancedModel = AdvancedModelSwitch.on;
       session = await createSession();
       verify(repository.prepareAdvancedModel).called(1);
       await service.start(session: session);
       await pumpEventQueue();
-      advancedModelEnabled = false;
+      advancedModel = AdvancedModelSwitch.off;
 
       final result = await service.stopAndTranscribe(session: session);
       expect(result.transcript, "device words");
       verify(
         () => repository.openOnDevice(
           useAdvancedModel: true,
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -303,11 +307,49 @@ void main() {
       verify(
         () => repository.openOnDevice(
           useAdvancedModel: false,
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
       ).called(1);
       await service.cancel(session: session);
+    });
+
+    test("says which engine ran only while the switch asks for it, and forgets it for the next one", () async {
+      void answerUse({required AdvancedModelUse use}) =>
+          when(
+            () => repository.openOnDevice(
+              useAdvancedModel: true,
+              onAdvancedModelUse: any(named: "onAdvancedModelUse"),
+              sampleRate: any(named: "sampleRate"),
+              preferredWords: any(named: "preferredWords"),
+            ),
+          ).thenAnswer((call) async {
+            final report = call.namedArguments[#onAdvancedModelUse];
+            if (report is void Function({required AdvancedModelUse use})) report(use: use);
+            connection = _FakeOnDeviceConnection();
+            scheduleMicrotask(() => connection.controller.add(const VoiceRealtimeReady()));
+            return connection;
+          });
+
+      Future<AdvancedModelUse?> dictate() async {
+        frames = StreamController<Uint8List>();
+        await service.start(session: session);
+        await pumpEventQueue();
+        await service.stopAndTranscribe(session: session);
+        return service.advancedModelUse(session: session);
+      }
+
+      advancedModel = AdvancedModelSwitch.onShowingUse;
+      answerUse(use: AdvancedModelUse.notDownloaded);
+      session = await createSession();
+      expect(await dictate(), AdvancedModelUse.notDownloaded);
+
+      answerUse(use: AdvancedModelUse.used);
+      expect(await dictate(), AdvancedModelUse.used);
+
+      advancedModel = AdvancedModelSwitch.on;
+      expect(await dictate(), isNull);
     });
 
     test("the on-device switch keeps the dictation on the server and never asks the device", () async {
@@ -321,6 +363,7 @@ void main() {
       verifyNever(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -337,6 +380,7 @@ void main() {
       verifyNever(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -356,6 +400,7 @@ void main() {
       verifyNever(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -367,6 +412,7 @@ void main() {
       verify(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -377,6 +423,7 @@ void main() {
       when(
         () => repository.openOnDevice(
           useAdvancedModel: any(named: "useAdvancedModel"),
+          onAdvancedModelUse: any(named: "onAdvancedModelUse"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),

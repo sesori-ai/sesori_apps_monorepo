@@ -1258,15 +1258,33 @@ class _PromptInputState() extends State<PromptInput> {
 
   /// After recording, the limit's notice came when the recording stopped.
   void _showDictationOutcomeNotice({required VoiceDictationOutcome outcome, required VoiceDictationMode mode}) {
-    switch ((outcome, mode)) {
-      case (VoiceDictationOutcome.interrupted, _):
-        _showComposerNotice(context.loc.voiceDictationCutOff);
-      case (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive):
-        _showComposerNotice(context.loc.voiceDictationLimitReached);
-      case (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden):
-      case (VoiceDictationOutcome.finished, _):
-        break;
-    }
+    final loc = context.loc;
+    // The model can still answer after a dictation fell back to the server.
+    final engine = switch (mode) {
+      VoiceDictationMode.onDeviceLive || VoiceDictationMode.onDeviceHidden => _voiceCubit.advancedModelUse,
+      VoiceDictationMode.live || VoiceDictationMode.afterRecording => null,
+    };
+    final engineNotice = switch (engine) {
+      null => null,
+      AdvancedModelUse.used => loc.voiceEngineAdvancedModel,
+      AdvancedModelUse.notDownloaded => loc.voiceEngineNotDownloaded,
+      AdvancedModelUse.needsUnmeteredNetwork => loc.voiceEngineNeedsUnmeteredNetwork,
+      AdvancedModelUse.notOnThisPhone => loc.voiceEngineNotOnThisPhone,
+      AdvancedModelUse.failed => loc.voiceEngineFailed,
+    };
+    final outcomeNotice = switch ((outcome, mode)) {
+      (VoiceDictationOutcome.interrupted, _) => loc.voiceDictationCutOff,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.live || VoiceDictationMode.onDeviceLive) =>
+        loc.voiceDictationLimitReached,
+      // Its notice came when the recording stopped, and the engine's would replace it.
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.onDeviceHidden) when engineNotice != null =>
+        loc.voiceRecordingLimitReached,
+      (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
+      (VoiceDictationOutcome.finished, _) => null,
+    };
+    // One notice, because a second would replace the first.
+    final notices = [?outcomeNotice, ?engineNotice];
+    if (notices.isNotEmpty) _showComposerNotice(notices.join("\n"));
   }
 
   /// Sends the words now in the draft when the gesture and the outcome both

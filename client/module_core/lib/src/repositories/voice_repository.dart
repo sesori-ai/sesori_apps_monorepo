@@ -8,6 +8,7 @@ import "../api/on_device_speech_api.dart";
 import "../capabilities/voice/realtime_voice_client.dart";
 import "../capabilities/voice/realtime_voice_protocol.dart";
 import "../capabilities/voice/voice_api.dart";
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/models/voice/voice_dictation_outcome.dart";
 import "../foundation/models/voice/voice_live.dart";
 import "../foundation/models/voice/voice_realtime.dart";
@@ -88,10 +89,12 @@ class VoiceRepository({
 
   /// Opens a dictation on the device's own engine. It is ready as soon as this
   /// returns. With [useAdvancedModel] the recognizer still takes over whenever the
-  /// model can't start or stops. Throws a [VoiceTranscriptionError] holding the
-  /// original as its `innerError`.
+  /// model can't start or stops, and [onAdvancedModelUse] hears each time which of the
+  /// two wrote the words on screen. Throws a [VoiceTranscriptionError] holding the original as
+  /// its `innerError`.
   Future<VoiceRealtimeConnection> openOnDevice({
     required bool useAdvancedModel,
+    required void Function({required AdvancedModelUse use})? onAdvancedModelUse,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   }) async {
@@ -110,9 +113,16 @@ class VoiceRepository({
         sampleRate: sampleRate,
         preferredWords: preferredWords,
       );
-      return _AdvancedModelVoiceConnection(model: model, openRecognizer: openRecognizer);
+      onAdvancedModelUse?.call(use: AdvancedModelUse.used);
+      return _AdvancedModelVoiceConnection(
+        model: model,
+        openRecognizer: openRecognizer,
+        onRecognizerWords: () => onAdvancedModelUse?.call(use: AdvancedModelUse.failed),
+      );
     } on VoiceTranscriptionError catch (error, stackTrace) {
-      logw("The advanced speech model did not start; using the recognizer", _causeOf(error: error), stackTrace);
+      final cause = _causeOf(error: error);
+      logw("The advanced speech model did not start; using the recognizer", cause, stackTrace);
+      onAdvancedModelUse?.call(use: cause is AdvancedModelNotReady ? cause.use : AdvancedModelUse.failed);
       return await openRecognizer();
     }
   }
@@ -318,6 +328,9 @@ final class _OnDeviceVoiceConnection({
 final class _AdvancedModelVoiceConnection({
   required VoiceRealtimeConnection model,
   required final Future<VoiceRealtimeConnection> Function() _openRecognizer,
+
+  /// The recognizer's words took the place of the model's.
+  required final void Function() _onRecognizerWords,
 }) implements VoiceRealtimeConnection {
   final StreamController<VoiceRealtimeEvent> _events = StreamController<VoiceRealtimeEvent>();
   final List<Uint8List> _recording = [];
@@ -383,7 +396,10 @@ final class _AdvancedModelVoiceConnection({
   /// A replay starts over, so the words on screen stay until it has caught up.
   void _show() {
     final text = _words.text;
-    if (_replaying && text.length < _shown.length) return;
+    if (_replaying) {
+      if (text.length < _shown.length) return;
+      if (text.trim().isNotEmpty) _onRecognizerWords();
+    }
     _shown = text;
     _events.add(VoiceRealtimeWords(confirmedDelta: "", provisional: text));
   }

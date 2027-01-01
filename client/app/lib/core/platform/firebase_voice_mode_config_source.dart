@@ -17,6 +17,18 @@ class FirebaseVoiceModeConfigSource({
   Future<bool> fetchOnDeviceEnabled() => _remoteConfigClient.getBool(config: BoolRemoteConfig.voiceOnDeviceEnabled);
 
   @override
-  Future<bool> fetchAdvancedModelEnabled() =>
-      _remoteConfigClient.isConfirmedOn(config: BoolRemoteConfig.voiceAdvancedModelEnabled);
+  Future<AdvancedModelSwitch> fetchAdvancedModelSwitch() async {
+    final value = await _remoteConfigClient.getConfirmedString(config: StringRemoteConfig.voiceAdvancedModel);
+    switch (value) {
+      case null || "off":
+        return AdvancedModelSwitch.off;
+      case "on":
+        return AdvancedModelSwitch.on;
+      case "on_show_use":
+        return AdvancedModelSwitch.onShowingUse;
+      default:
+        logw("Unknown Remote Config value for ${StringRemoteConfig.voiceAdvancedModel.key}; leaving it off");
+        return AdvancedModelSwitch.off;
+    }
+  }
 }

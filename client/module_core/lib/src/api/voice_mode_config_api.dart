@@ -1,5 +1,6 @@
 import "package:injectable/injectable.dart";
 
+import "../foundation/models/voice/advanced_model.dart";
 import "../foundation/platform/voice_mode_config_source.dart";
 
 @lazySingleton
@@ -8,5 +9,5 @@ class VoiceModeConfigApi({required final VoiceModeConfigSource _source}) {
 
   Future<bool> fetchOnDeviceEnabled() => _source.fetchOnDeviceEnabled();
 
-  Future<bool> fetchAdvancedModelEnabled() => _source.fetchAdvancedModelEnabled();
+  Future<AdvancedModelSwitch> fetchAdvancedModelSwitch() => _source.fetchAdvancedModelSwitch();
 }
