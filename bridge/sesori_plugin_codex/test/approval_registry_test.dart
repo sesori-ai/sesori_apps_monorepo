@@ -835,7 +835,15 @@ void main() {
         ),
       );
       await pump();
-      expect(emitted, isEmpty);
+      final declined = emitted.single as BridgeSseFormDeclined;
+      expect(
+        (declined.sessionID, declined.serverName, declined.reason),
+        (
+          "t-3",
+          null,
+          PluginFormDeclineReason.secret,
+        ),
+      );
       expect(registry.pendingForSession(sessionId: "t-3"), isEmpty);
       expect(respondCalls, isEmpty);
       expect(errorCalls.single.id, 191);

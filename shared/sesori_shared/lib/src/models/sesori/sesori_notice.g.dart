@@ -289,6 +289,24 @@ Map<String, dynamic> _$SesoriNoticeOneOffTaskEndedToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeFormsDeclined _$SesoriNoticeFormsDeclinedFromJson(Map json) => SesoriNoticeFormsDeclined(
+  forms: (json['forms'] as List<dynamic>)
+      .map(
+        (e) => SesoriDeclinedForm.fromJson(
+          Map<String, dynamic>.from(e as Map),
+        ),
+      )
+      .toList(),
+  $type: json['kind'] as String?,
+);
+
+Map<String, dynamic> _$SesoriNoticeFormsDeclinedToJson(
+  SesoriNoticeFormsDeclined instance,
+) => <String, dynamic>{
+  'forms': instance.forms.map((e) => e.toJson()).toList(),
+  'kind': instance.$type,
+};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) => SesoriNoticeUnknown($type: json['kind'] as String?);
 
 Map<String, dynamic> _$SesoriNoticeUnknownToJson(

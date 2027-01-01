@@ -57,6 +57,7 @@ export "src/models/plugin_catalog_snapshot.dart";
 export "src/models/plugin_command.dart";
 export "src/models/plugin_command_invocation.dart";
 export "src/models/plugin_compaction_result.dart";
+export "src/models/plugin_form_decline_reason.dart";
 export "src/models/plugin_mcp.dart";
 export "src/models/plugin_mcp_authentication.dart";
 export "src/models/plugin_mcp_connector_setup.dart";

@@ -1,5 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "sesori_declined_form.dart";
 import "sesori_message_direction.dart";
 import "sesori_work_list.dart";
 
@@ -137,6 +138,9 @@ sealed class SesoriNotice with _$SesoriNotice {
     required bool done,
     required String preview,
   }) = SesoriNoticeOneOffTaskEnded;
+
+  /// Sesori declined [forms] in a turn of this session without showing them.
+  const factory formsDeclined({required List<SesoriDeclinedForm> forms}) = SesoriNoticeFormsDeclined;
 
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;

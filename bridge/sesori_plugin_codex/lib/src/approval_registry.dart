@@ -308,6 +308,13 @@ class ApprovalRegistry({
       final input = _questionParser.parseUserInput(params: request.params);
       if (input.questions.any((question) => question.isSecret)) {
         _respondError(request.id, -32602, "Secret question input is not supported by Sesori.");
+        emitEvent(
+          event: BridgeSseFormDeclined(
+            sessionID: displaySessionId,
+            serverName: null,
+            reason: PluginFormDeclineReason.secret,
+          ),
+        );
         return;
       }
       pendingId = registerPendingQuestion(
@@ -374,16 +381,21 @@ class ApprovalRegistry({
       );
       final turnId = _extractNativeTurnId(params: request.params);
       if (turnId != null) _nativeTurnIdByPendingId[id] = turnId;
-    } on Object catch (error, stackTrace) {
-      Log.w("[codex] unsupported MCP request ${request.id}", error, stackTrace);
+    } on Object {
+      final reason = PluginFormDeclineReason.ofSchema(schema: request.params["requestedSchema"]);
+      // The error can quote the form.
+      Log.w("[codex] declined MCP request ${request.id}: ${reason.name}");
       _respond(request.id, const {"action": "decline"});
       final sessionId = _extractSessionId(params: request.params);
+      if (sessionId == null) return;
       emitEvent(
-        event: BridgeSseTuiToastShow(
-          sessionID: sessionId == null ? null : _resolvePendingInputScope(sessionId: sessionId).displaySessionId,
-          title: "MCP request unavailable",
-          message: "This MCP form or external-action request is not supported by this bridge.",
-          variant: "warning",
+        event: BridgeSseFormDeclined(
+          sessionID: _resolvePendingInputScope(sessionId: sessionId).displaySessionId,
+          serverName: switch (request.params["serverName"]) {
+            final String name when name.isNotEmpty => name,
+            _ => null,
+          },
+          reason: reason,
         ),
       );
     }

@@ -92,6 +92,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeOneOffTaskEnded.fromJson(
             json
           );
+                case 'formsDeclined':
+          return SesoriNoticeFormsDeclined.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -1513,6 +1517,87 @@ as String,harnessName: null == harnessName ? _self.harnessName : harnessName // 
 as String,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
 as bool,preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeFormsDeclined implements SesoriNotice {
+  const SesoriNoticeFormsDeclined({required  List<SesoriDeclinedForm> forms,  String? $type}): _forms = forms,$type = $type ?? 'formsDeclined';
+  factory SesoriNoticeFormsDeclined.fromJson(Map<String, dynamic> json) => _$SesoriNoticeFormsDeclinedFromJson(json);
+
+ final  List<SesoriDeclinedForm> _forms;
+ List<SesoriDeclinedForm> get forms {
+  if (_forms is EqualUnmodifiableListView) return _forms;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_forms);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeFormsDeclinedCopyWith<SesoriNoticeFormsDeclined> get copyWith => _$SesoriNoticeFormsDeclinedCopyWithImpl<SesoriNoticeFormsDeclined>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeFormsDeclinedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeFormsDeclined&&const DeepCollectionEquality().equals(other.forms, _forms));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_forms));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.formsDeclined(forms: $forms)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeFormsDeclinedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeFormsDeclinedCopyWith(SesoriNoticeFormsDeclined value, $Res Function(SesoriNoticeFormsDeclined) _then) = _$SesoriNoticeFormsDeclinedCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriDeclinedForm> forms
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeFormsDeclinedCopyWithImpl<$Res>
+    implements $SesoriNoticeFormsDeclinedCopyWith<$Res> {
+  _$SesoriNoticeFormsDeclinedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeFormsDeclined _self;
+  final $Res Function(SesoriNoticeFormsDeclined) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? forms = null,}) {
+  return _then(SesoriNoticeFormsDeclined(
+forms: null == forms ? _self._forms : forms // ignore: cast_nullable_to_non_nullable
+as List<SesoriDeclinedForm>,
   ));
 }
 

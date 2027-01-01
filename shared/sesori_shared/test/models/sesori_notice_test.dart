@@ -235,6 +235,36 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a formsDeclined notice, and reads a newer reason as unknown", () {
+      const notice = SesoriNotice.formsDeclined(
+        forms: [
+          SesoriDeclinedForm(serverName: "Team Notes", reason: SesoriFormDeclineReason.secret),
+          SesoriDeclinedForm(serverName: null, reason: SesoriFormDeclineReason.unsupported),
+        ],
+      );
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "formsDeclined",
+        "forms": [
+          {"serverName": "Team Notes", "reason": "secret"},
+          {"reason": "unsupported"},
+        ],
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+      expect(
+        SesoriNotice.fromJson({
+          "kind": "formsDeclined",
+          "forms": [
+            {"reason": "fromANewerBridge"},
+          ],
+        }),
+        const SesoriNotice.formsDeclined(
+          forms: [SesoriDeclinedForm(serverName: null, reason: SesoriFormDeclineReason.unknown)],
+        ),
+      );
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

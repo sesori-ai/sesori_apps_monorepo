@@ -184,7 +184,7 @@ void main() {
         await pump();
 
         expect(responses.single.$2, const {"action": "decline"});
-        expect(emitted, isEmpty);
+        expect(emitted, everyElement(isA<BridgeSseFormDeclined>()));
         expect(registry.pendingForSession(sessionId: "session-1"), isEmpty);
       });
     }
@@ -531,7 +531,7 @@ void main() {
         (1, const {"action": "decline"}),
         (2, const {"action": "decline"}),
       ]);
-      expect(emitted, isEmpty);
+      expect(emitted, everyElement(isA<BridgeSseFormDeclined>()));
       expect(registry.pendingForSession(sessionId: "session-1"), isEmpty);
     });
 
@@ -560,7 +560,15 @@ void main() {
         await pump();
 
         expect(responses.single.$2, const {"action": "decline"});
-        expect(emitted, isEmpty);
+        final event = emitted.single as BridgeSseFormDeclined;
+        expect(
+          (event.sessionID, event.serverName, event.reason),
+          (
+            "session-1",
+            null,
+            name == "an unknown format" ? PluginFormDeclineReason.unsupported : PluginFormDeclineReason.secret,
+          ),
+        );
         expect(registry.pendingForSession(sessionId: "session-1"), isEmpty);
       });
     }

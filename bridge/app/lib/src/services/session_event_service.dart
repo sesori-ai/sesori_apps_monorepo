@@ -326,6 +326,7 @@ class SessionEventService({
           BridgeSseSessionDeleted() ||
           BridgeSseSessionError() ||
           BridgeSseSessionSignInFailed() ||
+          BridgeSseFormDeclined() ||
           BridgeSseSessionCompacted() ||
           BridgeSseSessionHistoryIncomplete() ||
           BridgeSsePromptSettled() ||
@@ -513,6 +514,7 @@ class SessionEventService({
         BridgeSseSessionDeleted() ||
         BridgeSseSessionError() ||
         BridgeSseSessionSignInFailed() ||
+        BridgeSseFormDeclined() ||
         BridgeSseSessionCompacted() ||
         BridgeSseSessionHistoryIncomplete() ||
         BridgeSsePromptSettled() ||
@@ -690,6 +692,7 @@ class SessionEventService({
       BridgeSseSessionDeleted() ||
       BridgeSseSessionError() ||
       BridgeSseSessionSignInFailed() ||
+      BridgeSseFormDeclined() ||
       BridgeSseSessionCompacted() ||
       BridgeSseSessionHistoryIncomplete() ||
       BridgeSsePromptSettled() ||
@@ -775,6 +778,7 @@ class SessionEventService({
       BridgeSseSessionPromptDefaultsChanged() ||
       BridgeSseSessionError() ||
       BridgeSseSessionSignInFailed() ||
+      BridgeSseFormDeclined() ||
       BridgeSseSessionCompacted() ||
       BridgeSseSessionHistoryIncomplete() ||
       BridgeSsePromptSettled() ||
