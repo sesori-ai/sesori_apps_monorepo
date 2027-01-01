@@ -61,8 +61,10 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - Stop on an agent's page returns what the user sent and the agent had not read to the message field of the agent's
   chat, above what was typed there, oldest first. Nothing is sent by itself. An open chat on this device gets it at
   once, with its images and files; a closed one shows the words when it opens. A message whose files the app no longer
-  has keeps its row there when the app still holds that row. A refused stop moves nothing. Failure signal: a message
-  sent to a working agent is gone after Stop.
+  has keeps its row there when the app still holds that row. A refused stop moves nothing. Stop still stops the agent
+  when the waiting messages can't be read within five seconds. A message the open chat has not sent yet waits for the
+  stop. Failure signals: a message sent to a working agent is gone after Stop, or one sends by itself and starts the
+  agent again.
 - **Open chat**, beside the AI chip, opens the agent's own session (its chat), retired and paused agents included. It is
   the page's only way into that session.
 

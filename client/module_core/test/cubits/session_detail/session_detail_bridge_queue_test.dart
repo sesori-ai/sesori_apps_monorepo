@@ -2949,6 +2949,79 @@ void main() {
       expect(drafts.readForSession(sessionId: _sessionId).text, "look\n\nhalf typed");
     });
 
+    for (final refused in [false, true]) {
+      test(
+        "a message staged behind a send ${refused ? "goes out after a refused" : "does not go out during a"} stop from the agent's page",
+        () async {
+          final drafts = inMemoryComposerDraftRepository();
+          final cubit = await createLoadedCubit(drafts: drafts);
+          final firstSend = Completer<ApiResponse<void>>();
+          final sent = <String>[];
+          when(
+            () => mockSessionRepository.sendMessage(
+              sessionId: _sessionId,
+              promptId: any(named: "promptId"),
+              text: any(named: "text"),
+              attachments: any(named: "attachments"),
+              agent: any(named: "agent"),
+              model: any(named: "model"),
+              variant: any(named: "variant"),
+              fastMode: any(named: "fastMode"),
+              command: any(named: "command"),
+              commandSource: any(named: "commandSource"),
+              computer: any(named: "computer"),
+            ),
+          ).thenAnswer((invocation) {
+            sent.add(invocation.namedArguments[#text] as String);
+            return sent.length == 1 ? firstSend.future : Future.value(ApiResponse.success(null));
+          });
+          for (final text in ["first", "second"]) {
+            unawaited(
+              cubit.sendMessage(text: text, command: null, inputMode: ComposerInputMode.typed, attachments: const []),
+            );
+          }
+          await pumpEventQueue();
+          when(
+            () => mockSessionRepository.getQueuedPrompts(sessionId: _sessionId),
+          ).thenAnswer((_) async => ApiResponse.success(const QueuedPromptResponse(data: [])));
+          final abortService = _MockSessionAbortService();
+          when(
+            () => abortService.abortSession(
+              computer: any(named: "computer"),
+              sessionId: _sessionId,
+              subAgents: SessionAbortSubAgentPolicy.stop,
+            ),
+          ).thenAnswer((_) async {
+            // The first send ends while the stop is not answered yet.
+            firstSend.complete(ApiResponse.success(null));
+            await pumpEventQueue();
+            expect(sent, ["first"]);
+            if (refused) {
+              throw SessionAbortRejectedException(
+                rejection: const SessionAbortRejection(runningSubAgentCount: 1, mainAgentRunning: true),
+                innerError: StateError("409"),
+              );
+            }
+          });
+
+          final stop =
+              AgentStopService(
+                abortService: abortService,
+                sessionRepository: mockSessionRepository,
+                composerDraftRepository: drafts,
+              ).stop(
+                computer: const OnlyComputer(bridgeId: "bridge-a"),
+                sessionId: _sessionId,
+              );
+          await (refused ? expectLater(stop, throwsA(isA<SessionAbortRejectedException>())) : stop);
+          await pumpEventQueue();
+
+          expect(sent, refused ? ["first", "second"] : ["first"]);
+          expect(cubit.composerDraft.text, refused ? isEmpty : contains("second"));
+        },
+      );
+    }
+
     test("an accepted stop leaves a send's summary request out of the composer and keeps its marker", () async {
       const summaryRequest = QueuedSessionPrompt(
         commandSource: null,
@@ -5514,5 +5587,7 @@ PromptSendFailure? _failureOf({required SessionDetailLoaded state}) => switch (s
   LocalSendFailed(:final failure) => failure,
   LocalSendIdle() || LocalSendSending() => null,
 };
+
+class _MockSessionAbortService() extends Mock implements SessionAbortService;
 
 class _MockSessionLaunchService() extends Mock implements SessionLaunchService;

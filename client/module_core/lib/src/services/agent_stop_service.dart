@@ -32,7 +32,15 @@ class AgentStopService({
   /// [SessionAbortService.abortSession] throws; only a refused stop leaves the
   /// waiting messages queued.
   Future<void> stop({required OnlyComputer computer, required String sessionId}) async {
-    _composerDraftRepository.announceStop(sessionId: sessionId);
+    _composerDraftRepository.announceStop(sessionId: sessionId, running: true);
+    try {
+      await _stopAndReturn(computer: computer, sessionId: sessionId);
+    } finally {
+      _composerDraftRepository.announceStop(sessionId: sessionId, running: false);
+    }
+  }
+
+  Future<void> _stopAndReturn({required OnlyComputer computer, required String sessionId}) async {
     // Read first: the bridge drops its queue as the stop lands.
     final waiting = await _waitingPrompts(sessionId: sessionId);
     try {

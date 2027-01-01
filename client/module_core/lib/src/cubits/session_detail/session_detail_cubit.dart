@@ -5353,8 +5353,13 @@ class SessionDetailCubit(
     }
   }
 
-  void _onStopElsewhere(String sessionId) {
-    if (sessionId == _sessionId) _queuedAtStopElsewhere = _unsentQueuedPrompts();
+  /// What is staged here waits for a stop from the agent's page too, or it
+  /// would start the stopped session again.
+  void _onStopElsewhere(StopElsewhere stop) {
+    if (stop.sessionId != _sessionId) return;
+    _abortRequestInFlight = stop.running;
+    _queuedAtStopElsewhere = stop.running ? _unsentQueuedPrompts() : const [];
+    if (!stop.running && _isConnected) unawaited(_drainQueuedMessages());
   }
 
   /// The agent's page stopped this session, which ends here as a stop from
@@ -5375,7 +5380,6 @@ class SessionDetailCubit(
       bridgeListedAtStop: {for (final prompt in stopped.prompts) prompt.id},
       bridgeDropped: stopped.bridgeDropped,
     );
-    _queuedAtStopElsewhere = const [];
     // The stored draft got them without what this composer holds.
     unawaited(_storeDraft());
   }

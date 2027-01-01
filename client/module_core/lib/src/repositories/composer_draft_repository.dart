@@ -19,6 +19,9 @@ import "../foundation/models/composer/restored_submission.dart";
 /// whether that stop surely took it off the queue.
 typedef StoppedPrompts = ({String sessionId, List<QueuedSessionPrompt> prompts, bool bridgeDropped});
 
+/// Whether a stop of [sessionId] from outside its chat is [running] or answered.
+typedef StopElsewhere = ({String sessionId, bool running});
+
 /// The words of each session its computer does not have yet: the composer's
 /// draft, and the messages it has not accepted or has lost. A session id is unique across
 /// accounts, profiles and computers, so it alone names them.
@@ -32,7 +35,7 @@ class ComposerDraftRepository({
   late final StreamSubscription<void> _accountEnds;
   late final StreamSubscription<AuthState> _authStates;
   late final StreamSubscription<SseEvent> _events;
-  final StreamController<String> _stops = StreamController.broadcast(sync: true);
+  final StreamController<StopElsewhere> _stops = StreamController.broadcast(sync: true);
   final StreamController<StoppedPrompts> _returned = StreamController.broadcast(sync: true);
 
   /// The files of the composers a session's end closed, in memory only.
@@ -356,14 +359,16 @@ class ComposerDraftRepository({
     ),
   };
 
-  /// The sessions being stopped outside their chat, each before its stop is sent.
-  Stream<String> get stopsElsewhere => _stops.stream;
+  /// The stops sent from outside a session's chat, each before it is sent and
+  /// again once it is answered and [returnedElsewhere] has what it returned.
+  Stream<StopElsewhere> get stopsElsewhere => _stops.stream;
 
   /// What a stop outside the chat put into the stored draft, for an open chat,
   /// whose composer no longer reads that draft.
   Stream<StoppedPrompts> get returnedElsewhere => _returned.stream;
 
-  void announceStop({required String sessionId}) => _stops.add(sessionId);
+  void announceStop({required String sessionId, required bool running}) =>
+      _stops.add((sessionId: sessionId, running: running));
 
   void announceReturned({
     required String sessionId,
