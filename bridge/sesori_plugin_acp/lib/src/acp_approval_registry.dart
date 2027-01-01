@@ -356,43 +356,57 @@ class AcpApprovalRegistry({
     if (command != null && !subject.contains(command)) {
       return (tool: "execute", description: markdownCodeBlock(text: command));
     }
-    final text = _withPaths(toolCall: toolCall, title: subject);
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: text.isEmpty
-          ? "The agent didn't say what it wants to do."
-          : markdownCodeBlock(
-              text: [
-                ...approvalToolCallLines(
-                  server: null,
-                  tool: text,
-                  arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
-                ),
-                ...permissionChanges(toolCall: toolCall),
-              ].join("\n"),
-            ),
+      description: acpPermissionText(
+        title: subject,
+        kind: _str(toolCall["kind"]),
+        // Only an ACP diff has a path in its content.
+        paths: [..._paths(toolCall["locations"]), ..._paths(toolCall["content"])],
+        arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
+        changes: permissionChanges(toolCall: toolCall),
+      ),
     );
   }
 
-  /// The most characters the paths below a title take, each with its line break
-  /// and indent.
-  static const _maxPathsLength = 4000;
+  Iterable<String> _paths(Object? entries) => [
+    if (entries is List)
+      for (final entry in entries) ?_str(_asMap(entry)?["path"]),
+  ];
 
-  /// [title], and below it the files and folders of [toolCall] that it doesn't
-  /// name in full. None for a command, where a line below would read as part of
-  /// it. Later lines of a path are indented, so they can't pass for another one.
-  /// Paths past [_maxPathsLength] are only counted.
-  String _withPaths({required Map<String, dynamic> toolCall, required String title}) {
-    if (toolCall["kind"] == "execute") return title;
-    Set<String> pathsOf(Object? entries) => {
-      if (entries is List)
-        for (final entry in entries) ?_str(_asMap(entry)?["path"]),
-    };
-    var text = title;
-    var pathsLength = 0;
-    var hidden = 0;
-    // Only an ACP diff has a path in its content.
-    for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
+  static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
+
+  bool _allowsAlways(Map<String, dynamic> params) =>
+      _optionsFrom(params).any((option) => option["kind"] == "allow_always");
+
+  Map<String, dynamic>? _asMap(Object? value) {
+    if (value is Map) return value.cast<String, dynamic>();
+    return null;
+  }
+}
+
+/// The most characters the paths below a title take, each with its line break
+/// and indent.
+const _maxPathsLength = 4000;
+
+/// The text of an ACP approval: [title], and below it the [paths] of the files
+/// and folders it doesn't name in full. None for a command, where a line below
+/// would read as part of it. Later lines of a path are indented, so they can't
+/// pass for another one. Paths past [_maxPathsLength] are only counted. The
+/// [arguments] of a tool call follow, one line each, then the lines of its
+/// [changes].
+String acpPermissionText({
+  required String title,
+  required String? kind,
+  required Iterable<String> paths,
+  required Map<String, Object?> arguments,
+  required List<String> changes,
+}) {
+  var text = title;
+  var pathsLength = 0;
+  var hidden = 0;
+  if (kind != "execute") {
+    for (final path in paths.toSet()) {
       final shown = path.replaceAll("\n", "\n  ");
       final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
       if (whole.hasMatch(title)) {
@@ -404,21 +418,15 @@ class AcpApprovalRegistry({
         text = [if (text.isNotEmpty) text, shown].join("\n");
       }
     }
-    return [
-      if (text.isNotEmpty) text,
-      if (hidden > 0) "… $hidden more ${hidden == 1 ? "path" : "paths"} not shown",
-    ].join("\n");
   }
-
-  static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
-
-  bool _allowsAlways(Map<String, dynamic> params) =>
-      _optionsFrom(params).any((option) => option["kind"] == "allow_always");
-
-  Map<String, dynamic>? _asMap(Object? value) {
-    if (value is Map) return value.cast<String, dynamic>();
-    return null;
-  }
+  text = [
+    if (text.isNotEmpty) text,
+    if (hidden > 0) "… $hidden more ${hidden == 1 ? "path" : "paths"} not shown",
+  ].join("\n");
+  if (text.isEmpty) return "The agent didn't say what it wants to do.";
+  return markdownCodeBlock(
+    text: [...approvalToolCallLines(server: null, tool: text, arguments: arguments), ...changes].join("\n"),
+  );
 }
 
 List<Map<String, dynamic>> _optionsFrom(Map<String, dynamic> params) {

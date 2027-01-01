@@ -211,7 +211,7 @@ reaches the backend so the turn continues.
   unambiguous warning-free `allow_once` and an optional warning-free `reject_once`. Persistent `allow_always` choices
   are always excluded as a separate policy, and any choice of any kind with non-null `agy.security.warning` metadata is
   independently excluded. Invalid or ambiguous input cancels instead of guessing, escalating, or leaving hidden work.
-- An ACP approval shows the harness's own title. Below it, one line each, stand
+- An ACP approval, Antigravity's included, shows the harness's own title. Below it, one line each, stand
   the files and folders the request names and the title doesn't, such as the
   path below Copilot's "Create file". A command gets no such line; one that the
   title doesn't hold in full is shown instead of the title. A tool of an added

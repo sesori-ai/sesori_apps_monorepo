@@ -24,14 +24,22 @@ AcpServerRequest request({
   String session = "session",
   String tool = "command-1",
   String? kind = "execute",
-  String title = "Synthetic question?",
+  String? title = "Synthetic question?",
+  List<Map<String, dynamic>>? locations,
+  List<Map<String, dynamic>>? content,
   List<Map<String, dynamic>>? options,
 }) => AcpServerRequest(
   id: id,
   method: AcpMethods.sessionRequestPermission,
   params: {
     "sessionId": session,
-    "toolCall": {"toolCallId": tool, "title": title, "kind": ?kind},
+    "toolCall": {
+      "toolCallId": tool,
+      "title": ?title,
+      "kind": ?kind,
+      "locations": ?locations,
+      "content": ?content,
+    },
     "options": options ?? [_allow, _always, _reject],
   },
 );
@@ -111,6 +119,51 @@ void main() {
       harness.receive(incoming: request(kind: kind));
       final pending = harness.registry.pendingPermissionsForSession(sessionId: "session").single;
       expect(pending.tool, "tool");
+      harness.registry.replyPermission(requestId: pending.id, reply: PluginPermissionReply.reject);
+    }
+  });
+
+  test("a permission shows the whole command or every file", () {
+    const file = "/work/project/lib/a.dart";
+    const unsaid = "    Antigravity didn't say what it wants to do.";
+    final command = "cat > notes.txt <<'END'\n${"line\n" * 1000}END";
+    const diff = {"type": "diff", "path": file, "oldText": "a", "newText": "b"};
+    const text = {
+      "type": "content",
+      "content": {"type": "text", "text": "A note"},
+    };
+    final cases = [
+      (request(title: command), markdownCodeBlock(text: command)),
+      (
+        request(
+          title: "ls",
+          locations: [
+            {"path": file},
+          ],
+        ),
+        "    ls",
+      ),
+      (
+        request(
+          kind: "edit",
+          title: "File lib/a.dart",
+          locations: [
+            {"path": file, "line": 3},
+          ],
+          content: [diff],
+        ),
+        "    File lib/a.dart\n    $file",
+      ),
+      (request(kind: "edit", title: "File lib/a.dart", content: [text, diff, diff]), "    File lib/a.dart\n    $file"),
+      (request(kind: "edit", title: "File $file", content: [diff]), "    File $file"),
+      (request(title: null), unsaid),
+      (request(title: " "), unsaid),
+      (request(kind: "edit", title: null, content: [diff]), "$unsaid\n    $file"),
+    ];
+    for (final (incoming, description) in cases) {
+      harness.receive(incoming: incoming);
+      final pending = harness.registry.pendingPermissionsForSession(sessionId: "session").single;
+      expect(pending.description, description);
       harness.registry.replyPermission(requestId: pending.id, reply: PluginPermissionReply.reject);
     }
   });
@@ -294,8 +347,9 @@ void main() {
     final inputs = [
       const AcpServerRequest(id: 1, method: AcpMethods.sessionRequestPermission, params: {}),
       request(session: ""),
-      request(title: " " * 10),
-      request(title: "x" * 4097),
+      request(tool: "interaction_1", title: " " * 10),
+      request(tool: "interaction_1", title: null),
+      request(tool: "interaction_1", title: "x" * 4097),
       request(tool: "x" * 257),
       request(options: List.filled(33, _allow)),
       request(
