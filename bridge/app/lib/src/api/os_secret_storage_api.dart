@@ -29,6 +29,9 @@ final class const OsSecretStorageAvailable() extends OsSecretStorageCheck;
 final class const OsSecretStorageUnavailable({
   /// Why, for the log; never shown to agents or the user.
   required final String reason,
+
+  /// It works again once the user unlocks the computer.
+  required final bool isLocked,
 }) extends OsSecretStorageCheck;
 
 /// A secret store call failed with the store's own [status] code.
@@ -36,6 +39,10 @@ final class const OsSecretStorageException({required final int status}) implemen
   /// The macOS keychain refused code its item doesn't trust, without a
   /// prompt: errSecInteractionNotAllowed, or errSecAuthFailed.
   bool get isUntrustedCodeRefusal => status == _interactionNotAllowed || status == _authFailed;
+
+  /// The keychain is locked, when a [OsSecretStorageApi.check] found this build
+  /// to be one its items trust.
+  bool get isLocked => status == _interactionNotAllowed;
 
   /// errSecInteractionNotAllowed: the keychain would have shown a dialog.
   static const int _interactionNotAllowed = -25308;
@@ -145,7 +152,7 @@ final class const _NoSecretStorageApi() implements OsSecretStorageApi {
 
   @override
   Future<OsSecretStorageCheck> check() async =>
-      const OsSecretStorageUnavailable(reason: "this platform has no prompt-free secret store yet");
+      const OsSecretStorageUnavailable(reason: "this platform has no prompt-free secret store yet", isLocked: false);
 
   @override
   Future<void> write({required String id, required Uint8List value}) => throw StateError("No secret store");
@@ -257,12 +264,18 @@ final class const _MacosKeychainApi({
   Future<OsSecretStorageCheck> check() async {
     // Process-wide and first: nothing below may ever show a dialog.
     if (_disableInteraction() case final status when status != _success) {
-      return OsSecretStorageUnavailable(reason: "keychain interaction could not be turned off ($status)");
+      return OsSecretStorageUnavailable(
+        reason: "keychain interaction could not be turned off ($status)",
+        isLocked: false,
+      );
     }
     if (_requirement case final requirement?) {
       final status = using((arena) => _checkCode(requirement.toNativeUtf8(allocator: arena)));
       if (status != _success) {
-        return OsSecretStorageUnavailable(reason: "this build is not a signed Sesori release ($status)");
+        return OsSecretStorageUnavailable(
+          reason: "this build is not a signed Sesori release ($status)",
+          isLocked: false,
+        );
       }
     }
     final sentinel = Uint8List.fromList(utf8.encode(_sentinelId));
@@ -270,10 +283,13 @@ final class const _MacosKeychainApi({
       if (await read(id: _sentinelId) == null) await write(id: _sentinelId, value: sentinel);
       final stored = await read(id: _sentinelId);
       if (stored == null || !_sameBytes(a: stored, b: sentinel)) {
-        return const OsSecretStorageUnavailable(reason: "the keychain did not keep its check item");
+        return const OsSecretStorageUnavailable(reason: "the keychain did not keep its check item", isLocked: false);
       }
     } on OsSecretStorageException catch (error) {
-      return OsSecretStorageUnavailable(reason: "the keychain refused its check item (${error.status})");
+      return OsSecretStorageUnavailable(
+        reason: "the keychain refused its check item (${error.status})",
+        isLocked: error.isLocked,
+      );
     }
     return const OsSecretStorageAvailable();
   }
@@ -386,10 +402,16 @@ final class const _WindowsCredentialApi({
       await write(id: _sentinelId, value: sentinel);
       final stored = await read(id: _sentinelId);
       if (stored == null || utf8.decode(stored, allowMalformed: true) != _sentinelId) {
-        return const OsSecretStorageUnavailable(reason: "Credential Manager did not keep its check item");
+        return const OsSecretStorageUnavailable(
+          reason: "Credential Manager did not keep its check item",
+          isLocked: false,
+        );
       }
     } on OsSecretStorageException catch (error) {
-      return OsSecretStorageUnavailable(reason: "Credential Manager refused its check item (${error.status})");
+      return OsSecretStorageUnavailable(
+        reason: "Credential Manager refused its check item (${error.status})",
+        isLocked: false,
+      );
     }
     return const OsSecretStorageAvailable();
   }

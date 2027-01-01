@@ -1846,6 +1846,9 @@ class _MemoryJsonStore() implements HostJsonStore {
   final Map<String, String> files = <String, String>{};
 
   @override
+  Future<String?> readRestricted({required String name}) => read(name: name);
+
+  @override
   Future<String?> read({required String name}) async => files[name];
 
   @override

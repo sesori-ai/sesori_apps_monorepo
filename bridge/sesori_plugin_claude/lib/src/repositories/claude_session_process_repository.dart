@@ -150,6 +150,19 @@ final class _ResidentProcess({
   Future<void> cancelMessages() => messages.cancel();
 }
 
+/// The token of an added account can't be read until the user unlocks the Mac.
+final class const ClaudeKeychainLockedException({required super.cause}) extends PluginRefusalException {
+  this
+    : super(
+        operation: "claude session",
+        userFacingReason:
+            "This Mac's keychain is locked, so Claude Code can't use this account right now. Unlock the Mac.",
+      );
+
+  /// For a turn that waits for the unlock.
+  String get waitingMessage => "$userFacingReason Waiting work then continues by itself.";
+}
+
 /// Owns resident Claude processes and all transport-facing session state.
 final class ClaudeSessionProcessRepository({
   required final ClaudeProcessFactory _processFactory,
@@ -207,7 +220,11 @@ final class ClaudeSessionProcessRepository({
     final launched = _sessionAccounts[sessionId];
     if (launched?.accountId != accountId) return true;
     if (launched == null) return false;
-    return await _accountTokens.read(accountId: launched.accountId) != launched.token;
+    try {
+      return await _readToken(accountId: launched.accountId) != launched.token;
+    } on ClaudeKeychainLockedException {
+      return false;
+    }
   }
 
   /// Stops every process, running or starting, on the added account
@@ -381,7 +398,7 @@ final class ClaudeSessionProcessRepository({
   }) async {
     if (_disposed) throw StateError("Claude process repository is disposed");
     // A new account or a fresh sign-in needs a new process: the token is in its environment.
-    final token = accountId == null ? null : await _accountTokens.read(accountId: accountId);
+    final token = accountId == null ? null : await _tokenFor(sessionId: sessionId, accountId: accountId);
     final resident = _resident[sessionId];
     if (resident != null) {
       final launched = _sessionAccounts[sessionId];
@@ -808,8 +825,28 @@ final class ClaudeSessionProcessRepository({
     await _events.close();
   }
 
+  /// The token of [accountId]'s sign-in. While the keychain is locked, a
+  /// process already on that account keeps the one it has.
+  Future<String?> _tokenFor({required String sessionId, required String accountId}) async {
+    try {
+      return await _readToken(accountId: accountId);
+    } on ClaudeKeychainLockedException {
+      final launched = _sessionAccounts[sessionId];
+      if (_resident.containsKey(sessionId) && launched?.accountId == accountId) return launched?.token;
+      rethrow;
+    }
+  }
+
+  Future<String?> _readToken({required String accountId}) async {
+    try {
+      return await _accountTokens.read(accountId: accountId);
+    } on HostSecretStoreLockedException catch (error) {
+      throw ClaudeKeychainLockedException(cause: error);
+    }
+  }
+
   Future<String> _accountToken({required String accountId}) async {
-    final token = await _accountTokens.read(accountId: accountId);
+    final token = await _readToken(accountId: accountId);
     if (token != null) return token;
     throw const PluginAuthenticationRequiredException(
       operation: "claude session",

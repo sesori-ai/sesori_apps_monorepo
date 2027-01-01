@@ -33,6 +33,12 @@ abstract class HostJsonStore() {
   /// Deletes [name]. A no-op when the file does not exist.
   Future<void> delete({required String name});
 
+  /// The contents [writeRestricted] saved as [name], or null. Where the file is
+  /// missing, the computer's secret store may hold them instead. Throws
+  /// [HostSecretStoreLockedException] while that store is locked, so nobody
+  /// knows whether it does.
+  Future<String?> readRestricted({required String name});
+
   /// Moves a corrupt [name] aside to [quarantinedName] (same directory) so a
   /// fresh file can be started without destroying the evidence. A no-op when
   /// [name] does not exist.
@@ -55,4 +61,11 @@ abstract class HostJsonStore() {
     required String name,
     required FutureOr<String?> Function(String? current) transform,
   });
+}
+
+/// The computer's secret store is locked: a value in it can be read again once
+/// the user unlocks the computer.
+class const HostSecretStoreLockedException() implements Exception {
+  @override
+  String toString() => "HostSecretStoreLockedException";
 }

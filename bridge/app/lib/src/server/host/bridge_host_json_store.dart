@@ -2,15 +2,22 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show HostJsonStore;
 
+import "../../repositories/restricted_value_repository.dart";
 import "../api/runtime_file_api.dart";
 
 class BridgeHostJsonStore({
   required final RuntimeFileApi _fileApi,
+
+  /// Null where the computer has no secret store for restricted values.
+  required final RestrictedValueRepository? _restrictedValues,
 }) implements HostJsonStore {
   @override
   HostJsonStore scope({required String directoryName}) {
     _validateName(directoryName);
-    return BridgeHostJsonStore(fileApi: _fileApi.scope(directoryName: directoryName));
+    return BridgeHostJsonStore(
+      fileApi: _fileApi.scope(directoryName: directoryName),
+      restrictedValues: _restrictedValues,
+    );
   }
 
   @override
@@ -30,6 +37,11 @@ class BridgeHostJsonStore({
     _validateName(name);
     return _fileApi.writeRestrictedFile(name: name, contents: contents);
   }
+
+  /// The file wins: a sign-in always writes it.
+  @override
+  Future<String?> readRestricted({required String name}) async =>
+      await read(name: name) ?? await _restrictedValues?.read(name: name);
 
   @override
   Future<void> delete({required String name}) {

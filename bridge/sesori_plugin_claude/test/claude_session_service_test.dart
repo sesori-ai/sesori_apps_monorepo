@@ -2138,6 +2138,111 @@ void main() {
         expect(harness.specs.last.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-new");
       });
 
+      group("while the keychain that holds its token is locked", () {
+        const waiting =
+            "This Mac's keychain is locked, so Claude Code can't use this account right now. Unlock the Mac. "
+            "Waiting work then continues by itself.";
+
+        String? shownMessage() => switch (harness.service.sessionStatuses[testSessionId]) {
+          PluginSessionStatusRetry(:final message) => message,
+          PluginSessionStatusBusy() || PluginSessionStatusIdle() || null => null,
+        };
+
+        Future<void> untilShown() async {
+          while (shownMessage() == null) {
+            await pump();
+          }
+        }
+
+        setUp(() async {
+          await harness.accountTokens.write(accountId: "account-a", token: "sk-ant-oat01-a");
+          harness.accountStore.isLocked = true;
+        });
+
+        test("queued work waits with the reason, looks again every 30 seconds, and goes out once", () async {
+          final failures = <Object>[];
+          final subscription = harness.service.turnFailures.listen((failure) => failures.add(failure.cause));
+          unawaited(harness.enqueue("first", accountId: "account-a"));
+          await untilShown();
+          expect(shownMessage(), waiting);
+          expect(harness.service.queuedPrompts(sessionId: testSessionId).single.text, "first");
+          expect(harness.clock.delays, [const Duration(seconds: 30)]);
+
+          harness.clock.elapse();
+          await pump();
+          expect(harness.clock.delays, hasLength(2));
+          expect(harness.specs, isEmpty);
+
+          harness.accountStore.isLocked = false;
+          harness.clock.elapse();
+          final process = await harness.firstProcess;
+          await _waitForUserFrames(process, 1);
+          expect(shownMessage(), isNull);
+          expect(_userFrames(process), hasLength(1));
+          expect(harness.specs.single.environment["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-a");
+          await subscription.cancel();
+          expect(failures, isEmpty);
+        });
+
+        test("a Stop ends the wait at once and nothing goes out after the unlock", () async {
+          unawaited(harness.enqueue("first", accountId: "account-a", isSynthetic: true));
+          final reach = harness.service.sesoriPromptReachesAgent(sessionId: testSessionId, promptId: "prompt-first");
+          await untilShown();
+          await harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+          await harness.waitForIdle();
+          expect(await reach, PluginSesoriPromptReach.dropped);
+
+          harness.accountStore.isLocked = false;
+          harness.clock.elapse();
+          await pump();
+          expect(harness.specs, isEmpty);
+        });
+
+        test("cancelling the prompt that waits ends the wait at once", () async {
+          unawaited(harness.enqueue("first", accountId: "account-a"));
+          await untilShown();
+          expect(harness.service.cancelQueuedPrompt(sessionId: testSessionId, promptId: "prompt-first"), isTrue);
+          await harness.waitForIdle();
+          expect(harness.specs, isEmpty);
+        });
+
+        test("a process already on the account goes on", () async {
+          harness.accountStore.isLocked = false;
+          unawaited(harness.enqueue("first", accountId: "account-a"));
+          final process = await harness.firstProcess;
+          await _waitForUserFrames(process, 1);
+
+          harness.accountStore.isLocked = true;
+          unawaited(harness.enqueue("second", accountId: "account-a"));
+          await _waitForUserFrames(process, 2);
+          expect(harness.specs, hasLength(1));
+        });
+
+        test("a new session is refused with the reason, as its creation can't wait", () async {
+          await expectLater(
+            harness.service.enqueueInitialTurn(
+              accountId: "account-a",
+              sessionId: testSessionId,
+              directory: "/tmp/project",
+              createNew: true,
+              parts: const [PluginPromptPart.text(text: "hello")],
+              model: null,
+              effort: null,
+              permissionMode: null,
+              fastMode: false,
+              isSynthetic: false,
+            ),
+            throwsA(
+              isA<PluginRefusalException>().having(
+                (error) => error.userFacingReason,
+                "reason",
+                "This Mac's keychain is locked, so Claude Code can't use this account right now. Unlock the Mac.",
+              ),
+            ),
+          );
+        });
+      });
+
       test("refuses a queued turn on an account whose project sets its own key, with a reason row", () async {
         final project = Directory.systemTemp.createTempSync("claude-own-key-");
         addTearDown(() => project.deleteSync(recursive: true));
@@ -2401,7 +2506,8 @@ final class _ServiceHarness({
 }) {
   /// Mutable so tests can exercise runtime settings changes.
   Duration? idleTimeout = const Duration(minutes: 5);
-  final ClaudeAccountTokenStorage accountTokens = ClaudeAccountTokenStorage(store: MemoryHostJsonStore());
+  final _LockableStore accountStore = _LockableStore();
+  late final ClaudeAccountTokenStorage accountTokens = ClaudeAccountTokenStorage(store: accountStore);
   final StreamController<Duration?> idleTimeoutChanges = StreamController<Duration?>.broadcast(sync: true);
 
   this {
@@ -2601,6 +2707,14 @@ final class _ServiceHarness({
 const String _firstPrompt = "00000000-0000-4000-8000-000000000001";
 const String _cutEntry = "00000000-0000-4000-8000-000000000002";
 const String _secondPrompt = "00000000-0000-4000-8000-000000000003";
+
+final class _LockableStore() extends MemoryHostJsonStore {
+  bool isLocked = false;
+
+  @override
+  Future<String?> readRestricted({required String name}) async =>
+      isLocked ? throw const HostSecretStoreLockedException() : await super.readRestricted(name: name);
+}
 
 final class _ControlledClock() extends ServerClock {
   final List<Completer<void>> _delays = [];

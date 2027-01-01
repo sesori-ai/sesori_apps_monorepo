@@ -84,6 +84,14 @@ final class _SessionTurnState() {
   /// residency.
   Completer<void>? aborting;
 
+  /// Set while the next turn waits for the Mac's keychain to be unlocked.
+  /// Completing it has the turn look again at once, as after a Stop.
+  Completer<void>? unlockWait;
+
+  void endUnlockWait() {
+    if (unlockWait case final wait? when !wait.isCompleted) wait.complete();
+  }
+
   /// True while the CLI runs a turn the bridge did not enqueue.
   ///
   /// A `ScheduleWakeup` loop wakeup starts a turn inside the resident process
@@ -362,6 +370,7 @@ final class ClaudeSessionService({
     if (index == -1) return false;
     // The user cancelled it: nothing sends it again.
     state.queue.removeAt(index).settleReach(reach: PluginSesoriPromptReach.read);
+    state.endUnlockWait();
     _emitQueueUpdate(sessionId: sessionId, state: state);
     return true;
   }
@@ -727,19 +736,36 @@ final class ClaudeSessionService({
         return _finish(sessionId: sessionId, state: state, outcome: null);
       }
       final modelBefore = _processes.appliedSelection(sessionId: sessionId)?.model;
-      await _processes.ensureResident(
-        accountId: accountId,
-        sessionId: sessionId,
-        directory: directory,
-        createNew: createNew,
-        purpose: ClaudeProcessPurpose.session,
-        model: model,
-        effort: effort,
-        // Read again here: an Always answered during the boundary wait counts.
-        permissionMode: _approvals.permissionModeFor(sessionId: sessionId, requested: permissionMode),
-        fastMode: fastMode,
-        allowedTools: _approvals.allowedToolsForSession(sessionId: sessionId),
-      );
+      for (var attempt = 1; ; attempt++) {
+        try {
+          await _processes.ensureResident(
+            accountId: accountId,
+            sessionId: sessionId,
+            directory: directory,
+            createNew: createNew,
+            purpose: ClaudeProcessPurpose.session,
+            model: model,
+            effort: effort,
+            // Read again here: an Always answered during the boundary wait counts.
+            permissionMode: _approvals.permissionModeFor(sessionId: sessionId, requested: permissionMode),
+            fastMode: fastMode,
+            allowedTools: _approvals.allowedToolsForSession(sessionId: sessionId),
+          );
+          if (attempt > 1 && _retryStatuses.remove(sessionId) != null) {
+            _emit(BridgeSseSessionStatus(sessionID: sessionId, status: const PluginSessionStatus.busy()));
+          }
+          break;
+        } on ClaudeKeychainLockedException catch (error) {
+          // Whoever creates a session waits for its first turn's answer.
+          if (mode is _BlockingTurnMode) rethrow;
+          await _waitForUnlock(sessionId: sessionId, state: state, message: error.waitingMessage, attempt: attempt);
+          if (!_isCurrent(sessionId: sessionId, state: state, generation: generation) ||
+              _isCancelled(mode: mode, state: state)) {
+            mode.settleUnaccepted();
+            return _finish(sessionId: sessionId, state: state, outcome: null);
+          }
+        }
+      }
       // The process sends no new reading for a model change, so the old model's own limit would count for the new one.
       final isModelChange = model != null && model != modelBefore;
       if (isModelChange && state.lastRateLimit?.info.rateLimitType.limitedModel != null) state.lastRateLimit = null;
@@ -825,6 +851,29 @@ final class ClaudeSessionService({
       );
     }
   }
+
+  /// Shows [message] in the chat until the turn gets another try, in
+  /// [_unlockRecheck] or once the user stops or cancels it.
+  Future<void> _waitForUnlock({
+    required String sessionId,
+    required _SessionTurnState state,
+    required String message,
+    required int attempt,
+  }) async {
+    if (attempt == 1) Log.i("[claude] $sessionId waits for the keychain to be unlocked");
+    final status = PluginSessionStatus.retry(
+      attempt: attempt,
+      message: message,
+      next: _clock.now().add(_unlockRecheck).millisecondsSinceEpoch,
+    );
+    recordRetryStatus(sessionId: sessionId, status: status);
+    _emit(BridgeSseSessionStatus(sessionID: sessionId, status: status));
+    final wait = state.unlockWait = Completer<void>();
+    await Future.any([_clock.delay(duration: _unlockRecheck), wait.future]);
+    state.unlockWait = null;
+  }
+
+  static const Duration _unlockRecheck = Duration(seconds: 30);
 
   bool _requiresTurnBoundary({
     required String sessionId,
@@ -1072,6 +1121,7 @@ final class ClaudeSessionService({
     try {
       state.generation++;
       state.idleGeneration++;
+      state.endUnlockWait();
       if (state.queue.isNotEmpty) {
         // Never written to the CLI, even when the process was still starting:
         // its dispatch then fails, which would otherwise count it as read.
@@ -1161,6 +1211,7 @@ final class ClaudeSessionService({
     if (state != null) {
       state.generation++;
       state.idleGeneration++;
+      state.endUnlockWait();
       _completeSelfStartedTurn(state: state);
     }
     _retryStatuses.remove(sessionId);
@@ -1179,6 +1230,7 @@ final class ClaudeSessionService({
     for (final state in _turns.values) {
       state.generation++;
       state.idleGeneration++;
+      state.endUnlockWait();
       _completeSelfStartedTurn(state: state);
     }
     await _subscriptions.cancel();
