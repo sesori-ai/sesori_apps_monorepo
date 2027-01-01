@@ -9,6 +9,10 @@ import "pull_request_activity_calculator.dart";
 class const PullRequestReadinessAssessment({
   /// Why the PR may not be marked ready automatically, as report text.
   required final List<String> blockers,
+
+  /// Only others can move the PR on: all that blocks it is a missing approval
+  /// or the PR it is stacked on.
+  required final bool waitsOnlyForOthers,
   required final int awaitingThreadReplies,
   required final bool awaitingUnthreadedReply,
 }) {
@@ -41,9 +45,10 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   };
 
   PullRequestReadinessAssessment assess({required PullRequestSnapshot snapshot}) {
+    final stacked = stackedBlocker(snapshot: snapshot);
     final blockers = <String>[
       if (snapshot.state != PullRequestState.open) "PR is ${snapshot.state.name}",
-      ?stackedBlocker(snapshot: snapshot),
+      ?stacked,
       if (!ciIsReady(snapshot: snapshot))
         _activity.ciPhase(snapshot: snapshot) == PullRequestCiPhase.running ? "CI is running" : "CI is failing",
       ?switch (snapshot.mergeable) {
@@ -74,8 +79,10 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
       );
     }
 
+    final waitingForOthers = snapshot.awaitingApprovalFrom.length + (stacked == null ? 0 : 1);
     return PullRequestReadinessAssessment(
       blockers: blockers,
+      waitsOnlyForOthers: waitingForOthers > 0 && blockers.length == waitingForOthers,
       awaitingThreadReplies: awaitingThreadReplies,
       awaitingUnthreadedReply: awaitingUnthreadedReply,
     );

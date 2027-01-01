@@ -60,8 +60,12 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   and the report is the agent's guidance. Reports leave comment bodies out; the agent reads them with
   `get_pr_feedback`.
 - An idle reminder goes to each watcher of an open PR with no activity and no report for the idle delay (default 25
-  minutes), after the turn, and repeats one delay later. It never goes out while reminders are off or while the PR
-  carries the ready label without auto-merge.
+  minutes), after the turn, once until there is new activity; a restart may cost one extra. It never goes out while
+  reminders are off, while the PR carries the ready label without auto-merge, or while all that blocks the PR is a
+  missing approval of a required reviewer or its base not being the default branch. While Codex holds readiness, the
+  reminder waits for the hold to end.
+- A change of the base branch is activity. Its report has a `Retargeted from "X" to "Y"` line, also for a PR that was
+  not ready.
 - Each watch has at most one delivery in flight; activity meanwhile goes into the next report. Right before the send,
   the session's lane checks the watch still stands with the baseline the report was built on; otherwise the report is
   dropped. A sent report advances that watcher's baseline. A delivery the bridge drops is sent again at the next
@@ -390,6 +394,10 @@ profiles with a card open, and reconnect with the PRs tab open. Use only scratch
 
 ## Known Limitations
 
+- After its one idle reminder, or with none while only an approval or the base is missing, an unchanged PR stays
+  silent: a check that hangs, a review that never comes, or a parent that merged without its child being retargeted
+  starts no report, and neither does the end of the linked work that held its readiness. A PR aimed at a long-lived
+  branch counts as stacked.
 - An edited review-thread comment, or a change past the first 100 reviews, threads or labels that leaves the PR's
   `updatedAt` as it was, shows up at the next full read, at most 30 minutes later.
 - Codex's 30-minute review window starts at the head commit's committed date, not its push: a commit pushed long

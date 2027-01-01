@@ -105,6 +105,7 @@ class const PullRequestActivityCalculator() {
     // A push starts a fresh review and CI wave even before GitHub registers
     // checks for the new head.
     if (previous.headSha != next.headSha) return true;
+    if (previous.baseBranch != next.baseBranch) return true;
     if (_mergeableChanged(lastDefiniteMergeable: lastDefiniteMergeable, next: next)) return true;
     if (_reviewSignature(snapshot: previous) != _reviewSignature(snapshot: next)) return true;
     if (_reviewThreadsChanged(previous: previous.reviewThreads, next: next.reviewThreads)) return true;

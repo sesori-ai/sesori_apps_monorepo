@@ -42,7 +42,7 @@ class const PullRequestReportBuilder({
     required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
-    required String? retargetedFrom,
+    required PullRequestRetarget? retarget,
     required List<PullRequestLinkedWork> linkedWork,
     required PullRequestReportOpening opening,
   }) {
@@ -72,7 +72,7 @@ class const PullRequestReportBuilder({
         autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: mergeAttempt,
-        retargetedFrom: retargetedFrom,
+        retarget: retarget,
         linkedWork: linkedWork,
       ),
       if (snapshot.labels.isNotEmpty) "- Labels: ${snapshot.labels.join(", ")}",
@@ -144,7 +144,7 @@ class const PullRequestReportBuilder({
         autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
-        retargetedFrom: null,
+        retarget: null,
         linkedWork: const [],
       )
     else
@@ -196,7 +196,7 @@ class const PullRequestReportBuilder({
         autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
-        retargetedFrom: null,
+        retarget: null,
         linkedWork: linkedWork,
       ),
       if (autoMerge.enabled && _readiness.hasReadyLabel(snapshot: snapshot)) _stuckMergeLine(target: target),
@@ -298,7 +298,7 @@ class const PullRequestReportBuilder({
     required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
-    required String? retargetedFrom,
+    required PullRequestRetarget? retarget,
     required List<PullRequestLinkedWork> linkedWork,
   }) {
     final ready = _readiness.hasReadyLabel(snapshot: snapshot);
@@ -318,11 +318,15 @@ class const PullRequestReportBuilder({
       _autoMergeLine(autoMerge: autoMerge, open: snapshot.state == PullRequestState.open),
       if (readinessFailure != null) "- Readiness automation failed: ${readinessFailureText(retry: readinessFailure)}",
       if (mergeAttempt != null) "- ${mergeAttemptText(target: target, attempt: mergeAttempt)}",
-      if (retargetedFrom != null)
-        '- Retargeted from "$retargetedFrom" to "${snapshot.baseBranch}": readiness for the old base no longer applies.',
+      if (retarget != null) _retargetLine(retarget: retarget, to: snapshot.baseBranch),
       if (blockers.isNotEmpty) "- Automatic readiness blocked by: ${blockers.join("; ")}.",
       if (!ready && snapshot.state == PullRequestState.open) _requiredNextStepLine(target: target),
     ];
+  }
+
+  String _retargetLine({required PullRequestRetarget retarget, required String to}) {
+    final readiness = retarget.endedReadiness ? ": readiness for the old base no longer applies" : "";
+    return '- Retargeted from "${retarget.from}" to "$to"$readiness.';
   }
 
   /// Names an open work item that holds [target]'s merge, and how to end
