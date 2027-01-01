@@ -376,7 +376,7 @@ $HermesMetaDtoCopyWith<$Res>? get hermes {
 /// @nodoc
 mixin _$HermesMetaDto {
 
- bool? get compactionSummary; HermesSessionProvenanceDto? get sessionProvenance;
+ bool? get compactionSummary; bool? get containsCompactionSummary; HermesSessionProvenanceDto? get sessionProvenance;
 /// Create a copy of HermesMetaDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -390,20 +390,20 @@ $HermesMetaDtoCopyWith<HermesMetaDto> get copyWith => _$HermesMetaDtoCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as HermesMetaDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesMetaDto&&(identical(other.compactionSummary, _this.compactionSummary) || other.compactionSummary == _this.compactionSummary)&&(identical(other.sessionProvenance, _this.sessionProvenance) || other.sessionProvenance == _this.sessionProvenance));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesMetaDto&&(identical(other.compactionSummary, _this.compactionSummary) || other.compactionSummary == _this.compactionSummary)&&(identical(other.containsCompactionSummary, _this.containsCompactionSummary) || other.containsCompactionSummary == _this.containsCompactionSummary)&&(identical(other.sessionProvenance, _this.sessionProvenance) || other.sessionProvenance == _this.sessionProvenance));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HermesMetaDto;
-  return Object.hash(runtimeType,_this.compactionSummary,_this.sessionProvenance);
+  return Object.hash(runtimeType,_this.compactionSummary,_this.containsCompactionSummary,_this.sessionProvenance);
 }
 
 @override
 String toString() {
   final _this = this as HermesMetaDto;
-  return 'HermesMetaDto(compactionSummary: ${_this.compactionSummary}, sessionProvenance: ${_this.sessionProvenance})';
+  return 'HermesMetaDto(compactionSummary: ${_this.compactionSummary}, containsCompactionSummary: ${_this.containsCompactionSummary}, sessionProvenance: ${_this.sessionProvenance})';
 }
 
 
@@ -414,7 +414,7 @@ abstract mixin class $HermesMetaDtoCopyWith<$Res>  {
   factory $HermesMetaDtoCopyWith(HermesMetaDto value, $Res Function(HermesMetaDto) _then) = _$HermesMetaDtoCopyWithImpl;
 @useResult
 $Res call({
- bool? compactionSummary, HermesSessionProvenanceDto? sessionProvenance
+ bool? compactionSummary, bool? containsCompactionSummary, HermesSessionProvenanceDto? sessionProvenance
 });
 
 
@@ -431,9 +431,10 @@ class _$HermesMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? compactionSummary = freezed,Object? sessionProvenance = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? compactionSummary = freezed,Object? containsCompactionSummary = freezed,Object? sessionProvenance = freezed,}) {
   return _then(HermesMetaDto(
 compactionSummary: freezed == compactionSummary ? _self.compactionSummary : compactionSummary // ignore: cast_nullable_to_non_nullable
+as bool?,containsCompactionSummary: freezed == containsCompactionSummary ? _self.containsCompactionSummary : containsCompactionSummary // ignore: cast_nullable_to_non_nullable
 as bool?,sessionProvenance: freezed == sessionProvenance ? _self.sessionProvenance : sessionProvenance // ignore: cast_nullable_to_non_nullable
 as HermesSessionProvenanceDto?,
   ));
@@ -459,10 +460,11 @@ $HermesSessionProvenanceDtoCopyWith<$Res>? get sessionProvenance {
 @JsonSerializable()
 
 class _HermesMetaDto implements HermesMetaDto {
-  const _HermesMetaDto({required this.compactionSummary, required this.sessionProvenance});
+  const _HermesMetaDto({required this.compactionSummary, required this.containsCompactionSummary, required this.sessionProvenance});
   factory _HermesMetaDto.fromJson(Map<String, dynamic> json) => _$HermesMetaDtoFromJson(json);
 
 @override final  bool? compactionSummary;
+@override final  bool? containsCompactionSummary;
 @override final  HermesSessionProvenanceDto? sessionProvenance;
 
 /// Create a copy of HermesMetaDto
@@ -478,18 +480,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesMetaDto&&(identical(other.compactionSummary, compactionSummary) || other.compactionSummary == compactionSummary)&&(identical(other.sessionProvenance, sessionProvenance) || other.sessionProvenance == sessionProvenance));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesMetaDto&&(identical(other.compactionSummary, compactionSummary) || other.compactionSummary == compactionSummary)&&(identical(other.containsCompactionSummary, containsCompactionSummary) || other.containsCompactionSummary == containsCompactionSummary)&&(identical(other.sessionProvenance, sessionProvenance) || other.sessionProvenance == sessionProvenance));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,compactionSummary,sessionProvenance);
+    return Object.hash(runtimeType,compactionSummary,containsCompactionSummary,sessionProvenance);
 }
 
 @override
 String toString() {
-    return 'HermesMetaDto(compactionSummary: $compactionSummary, sessionProvenance: $sessionProvenance)';
+    return 'HermesMetaDto(compactionSummary: $compactionSummary, containsCompactionSummary: $containsCompactionSummary, sessionProvenance: $sessionProvenance)';
 }
 
 
@@ -500,7 +502,7 @@ abstract mixin class _$HermesMetaDtoCopyWith<$Res> implements $HermesMetaDtoCopy
   factory _$HermesMetaDtoCopyWith(_HermesMetaDto value, $Res Function(_HermesMetaDto) _then) = __$HermesMetaDtoCopyWithImpl;
 @override @useResult
 $Res call({
- bool? compactionSummary, HermesSessionProvenanceDto? sessionProvenance
+ bool? compactionSummary, bool? containsCompactionSummary, HermesSessionProvenanceDto? sessionProvenance
 });
 
 
@@ -517,9 +519,10 @@ class __$HermesMetaDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesMetaDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? compactionSummary = freezed,Object? sessionProvenance = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? compactionSummary = freezed,Object? containsCompactionSummary = freezed,Object? sessionProvenance = freezed,}) {
   return _then(_HermesMetaDto(
 compactionSummary: freezed == compactionSummary ? _self.compactionSummary : compactionSummary // ignore: cast_nullable_to_non_nullable
+as bool?,containsCompactionSummary: freezed == containsCompactionSummary ? _self.containsCompactionSummary : containsCompactionSummary // ignore: cast_nullable_to_non_nullable
 as bool?,sessionProvenance: freezed == sessionProvenance ? _self.sessionProvenance : sessionProvenance // ignore: cast_nullable_to_non_nullable
 as HermesSessionProvenanceDto?,
   ));
