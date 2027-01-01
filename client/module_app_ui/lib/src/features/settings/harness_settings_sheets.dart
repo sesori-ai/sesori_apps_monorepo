@@ -532,12 +532,6 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() => null,
     };
-    final pluginId = context.select(
-      (PluginManagementCubit cubit) => switch (cubit.state) {
-        final PluginManagementReady ready => ready.authenticationPluginId,
-        PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => null,
-      },
-    );
     final site = challenge is PluginAuthenticationLinkChallenge
         ? linkSignInSite(context: context, challenge: challenge)
         : null;
