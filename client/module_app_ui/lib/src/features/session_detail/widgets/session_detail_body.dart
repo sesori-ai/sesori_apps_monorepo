@@ -1716,10 +1716,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
           ].join(" · "),
           null => null,
         },
-        harnessName: switch (askingSession) {
-          final session? => PregoBrandLogo.displayNameFor(session.pluginId),
-          null => null,
-        },
+        harnessId: askingSession?.pluginId,
         isPendingStream: cubit.stream.map((_) => isPending()).distinct(),
         isPending: isPending,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,

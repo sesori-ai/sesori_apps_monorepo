@@ -209,9 +209,21 @@ reaches the backend so the turn continues.
   presents Always only when the request offers `allow_always`. The registry maps
   a choice to an exact offered ACP option; if Once or Reject has no matching
   option, it cancels rather than escalating or selecting another scope.
+- A Claude Code approval that offers Always ends with what it covers: every rule
+  by its own text under "Always approve covers:" (reads of a whole folder as
+  "Read files in <folder>"), "Always approve covers every Bash command." for a
+  rule without a pattern, or for an edit "Always approve covers every file
+  change in this chat's folder, and some commands there, such as deleting files
+  (rm).". On desktop it stays above the final Always approve button, and that
+  step says that the approval lasts for this chat (for Codex it says nothing
+  about how long). Failure signal: an offered
+  Always without that text, or a rule missing from it.
 - Claude Code offers Always only when its `can_use_tool` request does not set
   `suppress_always_allow_rule` and carries either at least one `addRules`
-  suggestion with rules or a `setMode` suggestion to `acceptEdits`. Always sends
+  suggestion with rules or a `setMode` suggestion to `acceptEdits`. It is not
+  offered when the request also suggests a folder outside the chat's folder
+  (`addDirectories`, a command that writes to a file there), because Claude
+  would ask again; in the chat's folder it stays. Always sends
   the rules back with the `session`
   destination, even when Claude suggested a settings file (Bash and Skill rules
   arrive as `localSettings`), so the same command runs again in that session

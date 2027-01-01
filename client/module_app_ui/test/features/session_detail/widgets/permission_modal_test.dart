@@ -45,6 +45,7 @@ class _ReplyCapture() {
 GoRouter _createRouter({
   required SesoriPermissionAsked permission,
   required _ReplyCapture capture,
+  String? harnessId,
   ExternalLinkOpener openExternalLink = _ignoreExternalLink,
 }) {
   addTearDown(capture.pending.close);
@@ -62,7 +63,7 @@ GoRouter _createRouter({
                     context,
                     permission: permission,
                     requestedBy: null,
-                    harnessName: null,
+                    harnessId: harnessId,
                     onReply: capture.onReply,
                     isPendingStream: capture.pending.stream,
                     isPending: () => capture.isPending,
@@ -395,6 +396,30 @@ void main() {
     expect(find.text("plan_mode"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (harnessId, hint) in [
+    (Harness.claude.name, "What counts as matching depends on Claude Code. It lasts for this chat."),
+    (Harness.codex.name, "What counts as matching depends on Codex."),
+    (
+      Harness.copilot.name,
+      "What counts as matching depends on GitHub Copilot. You can change it in GitHub Copilot's settings.",
+    ),
+    (null, "What counts as matching depends on the harness. You can change it in the harness's own settings."),
+  ]) {
+    testWidgets("the desktop step before Always approve says how long it lasts for $harnessId", (tester) async {
+      final router = _createRouter(permission: _permission, capture: _ReplyCapture(), harnessId: harnessId);
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.pointer,
+          child: _buildApp(router: router),
+        ),
+      );
+      await _openPermissionModal(tester);
+      await tester.tap(find.byKey(const Key("permission-always")));
+      await tester.pumpAndSettle();
+      expect(find.text(hint), findsOneWidget);
+    });
+  }
 
   testWidgets("hides always approve when the backend forbids it", (tester) async {
     final router = _createRouter(permission: _permission.copyWith(allowAlways: false), capture: _ReplyCapture());

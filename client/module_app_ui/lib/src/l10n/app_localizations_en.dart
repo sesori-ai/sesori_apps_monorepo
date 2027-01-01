@@ -3378,11 +3378,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diffPermissionAlwaysHint =>
-      'What counts as matching depends on the harness, and Sesori can\'t show its exact rule. You can change it in the harness\'s own settings.';
+      'What counts as matching depends on the harness. You can change it in the harness\'s own settings.';
 
   @override
   String diffPermissionAlwaysHintNamed(String harness) {
-    return 'What counts as matching depends on $harness, and Sesori can\'t show its exact rule. You can change it in $harness\'s settings.';
+    return 'What counts as matching depends on $harness. You can change it in $harness\'s settings.';
+  }
+
+  @override
+  String diffPermissionAlwaysHintMatching(String harness) {
+    return 'What counts as matching depends on $harness.';
+  }
+
+  @override
+  String diffPermissionAlwaysHintThisChat(String harness) {
+    return 'What counts as matching depends on $harness. It lasts for this chat.';
   }
 
   @override

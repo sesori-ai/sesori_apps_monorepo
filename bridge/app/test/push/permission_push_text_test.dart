@@ -89,6 +89,7 @@ BridgeSsePermissionAsked _claude({required String tool}) {
     respond: ({required sessionId, required requestId, required payload}) => true,
   ).handle(
     sessionId: "s-1",
+    chatFolder: "/work/chat",
     message: switch (ClaudeStreamMessage.parse({
       "type": "control_request",
       "request_id": "r-1",

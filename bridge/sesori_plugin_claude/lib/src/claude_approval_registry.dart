@@ -1,3 +1,4 @@
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
@@ -43,12 +44,45 @@ final class const _PendingPermission({
 /// `updatedPermissions`.
 sealed class const _AlwaysGrant() {
   List<Map<String, Object?>> get updatedPermissions;
+
+  /// The Markdown that says what the grant lets through, for the approval.
+  String get covers;
 }
 
 /// Allow rules Claude suggested, already scoped to the session.
 final class const _SessionRulesGrant({required final List<Map<String, Object?>> rules}) extends _AlwaysGrant {
   @override
   List<Map<String, Object?>> get updatedPermissions => rules;
+
+  /// A rule for one whole folder, such as `//work/out/**`. The first of its two
+  /// slashes says that the path starts at the root.
+  static final _folderRule = RegExp(r"^/(/[^*?\[\]!\\\n]+)/\*\*$");
+
+  /// Every rule by its own text, a read of a whole folder in words. Later lines
+  /// of a rule are indented, so they can't pass for another one.
+  @override
+  String get covers {
+    final named = <String>[];
+    final whole = <String>[];
+    for (final (:toolName, :content) in rules.expand(_toolRules)) {
+      switch ((toolName, content)) {
+        case ("Bash", null):
+          whole.add("Always approve covers every Bash command.");
+        case (_, null):
+          whole.add("Always approve covers every use of ${markdownWords(text: toolName)}.");
+        case ("Bash", final content?):
+          named.add(content.replaceAll("\n", "\n  "));
+        case ("Read", final content?) when _folderRule.hasMatch(content):
+          named.add(content.replaceFirstMapped(_folderRule, (match) => "Read files in ${match[1]}"));
+        case (_, final content?):
+          named.add("$toolName ${content.replaceAll("\n", "\n  ")}");
+      }
+    }
+    return [
+      ...whole,
+      if (named.isNotEmpty) ...["Always approve covers:", markdownCodeBlock(text: named.join("\n"))],
+    ].join("\n\n");
+  }
 }
 
 /// Switching the session to accept-edits, Claude's only suggestion for a file
@@ -58,6 +92,12 @@ final class const _AcceptEditsGrant() extends _AlwaysGrant {
   List<Map<String, Object?>> get updatedPermissions => [
     {"type": "setMode", "mode": ClaudePermissionMode.acceptEdits.controlValue, "destination": "session"},
   ];
+
+  /// Seen live with Claude Code 2.1.358: accept-edits also runs `rm` and
+  /// `mkdir` in the chat's folder without a request.
+  @override
+  String get covers =>
+      "Always approve covers every file change in this chat's folder, and some commands there, such as deleting files (rm).";
 }
 
 final class const _PendingExternalAction({
@@ -166,7 +206,13 @@ final class ClaudeApprovalRegistry({
   final Set<String> _acceptEditsSessions = {};
   int _sequence = 0;
 
-  void handle({required String sessionId, required ClaudeControlRequestMessage message}) {
+  /// [chatFolder] is the folder the session's process runs in, or null when it
+  /// is unknown.
+  void handle({
+    required String sessionId,
+    required String? chatFolder,
+    required ClaudeControlRequestMessage message,
+  }) {
     final attributedSessionId = _nonEmptyString(sessionId);
     final requestId = _nonEmptyString(message.requestId);
     if (attributedSessionId == null || requestId == null) return;
@@ -228,21 +274,25 @@ final class ClaudeApprovalRegistry({
       return;
     }
 
+    final alwaysGrant = request["suppress_always_allow_rule"] == true
+        ? null
+        : _alwaysGrant(suggestions: request["permission_suggestions"], chatFolder: chatFolder);
     final pending = _PendingPermission(
       id: id,
       requestId: requestId,
       sessionId: attributedSessionId,
       ownerSessionId: ownerSessionId,
       tool: tool,
-      description: ClaudePermissionDescriptionMapper.map(
-        tool: tool,
-        input: request["input"],
-        mcpServer: _mcpServer(request: request),
-      ),
+      description: [
+        ClaudePermissionDescriptionMapper.map(
+          tool: tool,
+          input: request["input"],
+          mcpServer: _mcpServer(request: request),
+        ),
+        ?alwaysGrant?.covers,
+      ].join("\n\n"),
       input: input,
-      alwaysGrant: request["suppress_always_allow_rule"] == true
-          ? null
-          : _alwaysGrant(suggestions: request["permission_suggestions"]),
+      alwaysGrant: alwaysGrant,
     );
     _pending[id] = pending;
     _emitActivity(
@@ -687,7 +737,13 @@ final class ClaudeApprovalRegistry({
 /// the `session` destination switched the process to accept-edits (reported on
 /// `system/status`), the next edit ran without a request, and no settings file
 /// was written.
-_AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
+///
+/// A command that writes to a file comes with `addDirectories` too. Sesori
+/// doesn't let a whole folder in. In the chat's own folder the rule alone is
+/// enough, but for a folder outside it Claude Code 2.1.358 asked again for the
+/// same command, so Always is not offered there.
+_AlwaysGrant? _alwaysGrant({required Object? suggestions, required String? chatFolder}) {
+  if (_suggestsFolderOutside(suggestions: suggestions, chatFolder: chatFolder)) return null;
   final rules = _sessionRules(suggestions: suggestions);
   if (rules.isNotEmpty) return _SessionRulesGrant(rules: rules);
   final acceptsEdits = _maps(suggestions).any(
@@ -696,6 +752,19 @@ _AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
         ClaudePermissionMode.tryParse(_nonEmptyString(suggestion["mode"])) == ClaudePermissionMode.acceptEdits,
   );
   return acceptsEdits ? const _AcceptEditsGrant() : null;
+}
+
+bool _suggestsFolderOutside({required Object? suggestions, required String? chatFolder}) {
+  for (final suggestion in _maps(suggestions)) {
+    if (suggestion["type"] != "addDirectories") continue;
+    final folders = suggestion["directories"];
+    if (chatFolder == null || folders is! List) return true;
+    for (final folder in folders) {
+      if (folder is! String) return true;
+      if (!p.equals(chatFolder, folder) && !p.isWithin(chatFolder, folder)) return true;
+    }
+  }
+  return false;
 }
 
 /// Claude suggests saving most allow rules to a settings file: Bash and Skill
@@ -709,16 +778,18 @@ _AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
 /// file was written.
 List<Map<String, Object?>> _sessionRules({required Object? suggestions}) => [
   for (final suggestion in _maps(suggestions))
-    if (suggestion["type"] == "addRules" && _maps(suggestion["rules"]).isNotEmpty)
+    if (suggestion["type"] == "addRules" && _toolRules(suggestion).isNotEmpty)
       {...suggestion, "destination": "session"},
 ];
 
-Iterable<String> _allowedToolRules(Map<String, Object?> suggestion) sync* {
+Iterable<String> _allowedToolRules(Map<String, Object?> suggestion) => _toolRules(
+  suggestion,
+).map((rule) => rule.content == null ? rule.toolName : "${rule.toolName}(${rule.content})");
+
+Iterable<({String toolName, String? content})> _toolRules(Map<String, Object?> suggestion) sync* {
   for (final rule in _maps(suggestion["rules"])) {
     final toolName = _nonEmptyString(rule["toolName"]);
-    if (toolName == null) continue;
-    final content = _nonEmptyString(rule["ruleContent"]);
-    yield content == null ? toolName : "$toolName($content)";
+    if (toolName != null) yield (toolName: toolName, content: _nonEmptyString(rule["ruleContent"]));
   }
 }
 
