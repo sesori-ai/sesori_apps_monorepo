@@ -4200,9 +4200,19 @@ class SessionDetailCubit(
       _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments;
 
   /// Those of the composer, those an edit set aside, and those of messages on
-  /// their way.
-  int _countUnsentFiles() =>
-      _heldAttachments.length + (_edit?.held.attachments.length ?? 0) + _promptQueue.unsentFileCount;
+  /// their way. The launch's handed-off files count until the composer reports
+  /// its own, so a restart while that composer mounts still names them. Host
+  /// files the bridge already holds are left out: a restart doesn't lose them.
+  int _countUnsentFiles() {
+    final launch = _heldAttachments.isEmpty ? _launchAttachments : const <ComposerAttachment>[];
+    return _countUnsentAttachments(launch) +
+        _countUnsentAttachments(_heldAttachments) +
+        _countUnsentAttachments(_edit?.held.attachments ?? const []) +
+        _promptQueue.unsentFileCount;
+  }
+
+  static int _countUnsentAttachments(List<ComposerAttachment> attachments) =>
+      attachments.where((attachment) => attachment is! ComposerHostFileAttachment).length;
 
   /// A side question takes no images, so staging one leaves that mode.
   void trackComposerAttachments({required List<ComposerAttachment> attachments}) {
