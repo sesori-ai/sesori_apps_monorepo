@@ -1205,6 +1205,26 @@ void main() {
         expect(relaunchApi.relaunches, 1);
       });
 
+      test("a waiting restart is asked about even when nothing is lost", () async {
+        const offer = DesktopUpdateOffer.restartWhenIdle(
+          update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+          waitingFor: null,
+        );
+        statusTracker
+          ..markHelperConnected()
+          ..applyUpdateOffer(offer: offer);
+        await pumpEventQueue();
+        expect(cubit.state.controlStatus.updateOffer, offer);
+
+        await cubit.askToRestartToUpdate();
+        await pumpEventQueue();
+        expect(questions, [_nothingLost]);
+        expect(relaunchApi.relaunches, 0);
+
+        statusTracker.markHelperDisconnected();
+        expect(statusTracker.status.updateOffer, const DesktopUpdateOffer.none());
+      });
+
       test("a stopped bridge has nothing to ask about", () async {
         processService.emit(state: const BridgeProcessStopped(), desiredState: BridgeProcessDesiredState.off);
         await cubit.askToRestartToUpdate();
@@ -1795,6 +1815,12 @@ class _FakeRestartImpactService() implements DesktopRestartImpactService {
     reads++;
     return impact;
   }
+
+  @override
+  bool restartWhenIdle() => throw UnimplementedError();
+
+  @override
+  bool cancelScheduledRestart() => throw UnimplementedError();
 
   @override
   void handleAnswer({required String id, required RestartImpact? impact}) => throw UnimplementedError();

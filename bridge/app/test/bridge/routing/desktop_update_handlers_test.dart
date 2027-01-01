@@ -60,7 +60,7 @@ void main() {
     final response = await restart(timing: DesktopRestartTiming.now);
 
     expect(response.status, 200);
-    expect(client.sentMessages, const [ControlMessage.restartToUpdate()]);
+    expect(client.sentMessages, contains(const ControlMessage.restartToUpdate()));
   });
 
   test("POST without a ready update is a conflict", () async {

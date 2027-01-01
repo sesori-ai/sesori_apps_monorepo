@@ -41,28 +41,83 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
     // The tray can ask again while the question is still open.
     if (_open || navigator == null || update is! DesktopUpdateReady) return;
     _open = true;
-    final loc = navigator.loc;
-    final bool? confirmed;
+    final RestartChoice? choice;
     try {
-      confirmed = await showPregoModal<bool>(
+      choice = await showPregoModal<RestartChoice>(
         context: navigator,
-        title: loc.settingsDesktopRestartSheetTitle,
+        title: navigator.loc.settingsDesktopRestartSheetTitle,
         width: PregoModalWidth.request,
-        builder: (_) => RestartQuestionBody(
-          lead: loc.settingsDesktopRestartSheetReady(switch (update.internalBuildNumber) {
-            final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
-            null => update.version,
-          }),
-          impact: impact,
-          after: null,
-        ),
+        builder: (_) => _RestartQuestion(impact: impact, update: update),
       );
     } finally {
       _open = false;
     }
-    if (confirmed ?? false) await control.restartToUpdate();
+    switch (choice) {
+      case RestartChoice.now:
+        await control.restartToUpdate();
+      case RestartChoice.whenIdle:
+        if (!control.restartWhenIdle()) _sayFailed(text: (loc) => loc.bridgeDisconnectedTitle);
+      case RestartChoice.cancelScheduled:
+        if (!control.cancelScheduledRestart()) _sayFailed(text: (loc) => loc.settingsDesktopRestartCancelFailed);
+      case null:
+    }
+  }
+
+  /// The bridge went between the question and the click.
+  void _sayFailed({required String Function(AppLocalizations loc) text}) {
+    final navigator = widget.navigatorKey.currentContext;
+    final overlay = widget.navigatorKey.currentState?.overlay;
+    if (navigator == null || overlay == null) return;
+    PregoPopupAlertPresenter.fromOverlayState(
+      overlay,
+    ).show(title: text(navigator.loc), variant: PregoPopupAlertsNotificationsVariant.error);
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Follows a waiting restart, which another client can schedule or cancel.
+class const _RestartQuestion({required final RestartImpact? impact, required final DesktopUpdateReady update})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final version = switch (update.internalBuildNumber) {
+      final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
+      null => update.version,
+    };
+    final offer = context.select((BridgeControlCubit control) => control.state.controlStatus.updateOffer);
+    // The offer clears for two distinct reasons: the update genuinely withdrew,
+    // or the helper's control socket dropped while Desktop still holds the
+    // verified update (markHelperDisconnected resets the offer but not the
+    // separately tracked local update state). The latter can still install
+    // locally, so tell them apart by whether a verified update remains.
+    final updateStillReady = context.select(
+      (BridgeControlCubit control) => control.state.updateState is DesktopUpdateReady,
+    );
+    final (String? lead, bool scheduled, bool busy) = switch (offer) {
+      DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
+        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
+        true,
+        false,
+      ),
+      DesktopUpdateOfferReady() => (loc.settingsDesktopRestartSheetReady(version), false, false),
+      // Helper gone but the update is still verified locally: keep the ask and
+      // Restart now live so a disconnected helper can't block the local install.
+      DesktopUpdateOfferNone() when updateStillReady => (loc.settingsDesktopRestartSheetReady(version), false, false),
+      // The update withdrew: keep the sheet open so nothing jumps, but drop the
+      // stale ask and leave only Cancel live to dismiss it.
+      DesktopUpdateOfferNone() => (null, false, true),
+    };
+    return RestartChoiceBody(
+      lead: lead,
+      impact: impact,
+      scheduled: scheduled,
+      busy: busy,
+      // When-idle needs the connected helper to watch for idle, so don't offer
+      // it once the offer has cleared, nor when we don't know the impact.
+      offersWhenIdle: impact != null && offer is! DesktopUpdateOfferNone,
+    );
+  }
 }

@@ -68,6 +68,7 @@ void main() {
     late FakeControlChannelClient client;
     late DesktopUpdateRestartService service;
     late List<DesktopUpdateOffer> changes;
+    late List<DesktopUpdateOffer> offers;
     late List<Object> announced;
     late RestartHold hold;
 
@@ -78,6 +79,8 @@ void main() {
       service.provideRestartHold(hold: () async => hold);
       changes = [];
       service.changes.listen(changes.add);
+      offers = [];
+      service.offerBroadcasts.listen(offers.add);
       announced = [];
       service.changes.listen(announced.add);
       service.idleRestarts.listen(announced.add);
@@ -240,6 +243,49 @@ void main() {
         async.elapse(DesktopUpdateRestartService.checkInterval);
         expect(restartsSent(), 1);
       });
+    });
+
+    test("Desktop's own request waits too, and the offer snapshot is broadcast", () {
+      fakeAsync((async) {
+        service.handleRestartWhenIdle();
+        async.flushMicrotasks();
+        // Only the seeded initial none; a request without a ready update emits nothing more.
+        expect(offers, const [DesktopUpdateOffer.none()], reason: "no update is ready");
+
+        hold = _holds(impact: _impact);
+        service.handleUpdateAvailability(ready: _update);
+        service.handleRestartWhenIdle();
+        async.flushMicrotasks();
+        expect(offers.last, service.currentOffer);
+        expect(service.currentOffer, isA<DesktopUpdateOfferRestartWhenIdle>());
+
+        // A reconnected Desktop reports its update again, so the snapshot is
+        // re-broadcast even though the offer is unchanged.
+        final count = offers.length;
+        service.handleUpdateAvailability(ready: _update);
+        async.flushMicrotasks();
+        expect(offers.skip(count), [service.currentOffer]);
+      });
+    });
+
+    test("a subscriber that attaches after an offer was emitted still gets the latest", () {
+      fakeAsync((async) {
+        service.handleUpdateAvailability(ready: _update);
+        async.flushMicrotasks();
+
+        // The notifier can subscribe after Desktop's connection-time report; the
+        // replay means it still receives the current offer, not nothing.
+        final late = <DesktopUpdateOffer>[];
+        service.offerBroadcasts.listen(late.add);
+        async.flushMicrotasks();
+
+        expect(late, const [DesktopUpdateOffer.ready(update: _update)]);
+      });
+    });
+
+    test("a report after dispose does not throw", () async {
+      await service.dispose();
+      expect(() => service.handleUpdateAvailability(ready: _update), returnsNormally);
     });
 
     test("a check that fails or hangs keeps the request waiting", () {

@@ -22,6 +22,10 @@ sealed class BridgeControlStatus with _$BridgeControlStatus {
     /// Retained across helper disconnects — the offline-unregister fallback
     /// needs it exactly when the helper is gone.
     required String? bridgeId,
+
+    /// What the helper offers clients about Desktop's ready update, so a
+    /// restart that waits shows here too.
+    required DesktopUpdateOffer updateOffer,
   }) = _BridgeControlStatus;
 
   /// Baseline before any helper has connected: bridge off, nothing known.
@@ -32,5 +36,6 @@ sealed class BridgeControlStatus with _$BridgeControlStatus {
     unhealthyPlugins: [],
     activeSessionCount: 0,
     bridgeId: null,
+    updateOffer: DesktopUpdateOffer.none(),
   );
 }

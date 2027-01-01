@@ -41,6 +41,12 @@ class ControlCommandRepository({required final ControlChannelApi _api}) {
     _api.send(message: ControlMessage.restartImpactRequest(id: id));
   }
 
+  /// Restarts into the ready update once that loses nothing.
+  void requestRestartWhenIdle() => _api.send(message: const ControlMessage.restartWhenIdle());
+
+  /// Withdraws a waiting restart.
+  void cancelScheduledRestart() => _api.send(message: const ControlMessage.cancelScheduledRestart());
+
   /// Answers the helper's update check, which a client asked for.
   void reportCheckFinished({required DesktopUpdateCheckResult result}) {
     _api.send(message: ControlMessage.updateCheckFinished(result: result));

@@ -127,6 +127,7 @@ void main() {
           unhealthyPlugins: [],
           activeSessionCount: 0,
           bridgeId: "demo",
+          updateOffer: DesktopUpdateOffer.none(),
         ),
       ),
     );
@@ -189,6 +190,7 @@ void main() {
       unhealthyPlugins: [],
       activeSessionCount: 0,
       bridgeId: "demo",
+      updateOffer: DesktopUpdateOffer.none(),
     );
     await pumpPopover(
       tester: tester,

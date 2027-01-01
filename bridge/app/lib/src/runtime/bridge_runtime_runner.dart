@@ -972,6 +972,7 @@ class const BridgeRuntimeRunner._() {
         pluginMetadata: activePluginLifecycleService.metadataSnapshots,
         relayConnectionState: relayClient.connectionState,
         registrations: bridgeRegistrationService.registrations,
+        desktopUpdateOffers: desktopUpdateRestartService?.offerBroadcasts,
       );
 
       // Run startup diagnostics before composing the runtime so the

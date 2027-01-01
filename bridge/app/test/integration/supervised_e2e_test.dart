@@ -551,6 +551,9 @@ class _ControlHost({
           ControlRestartToUpdate() ||
           ControlRestartImpactRequest() ||
           ControlRestartImpactResponse() ||
+          ControlRestartWhenIdle() ||
+          ControlCancelScheduledRestart() ||
+          ControlUpdateOffer() ||
           ControlCheckForUpdates() ||
           ControlUpdateCheckFinished() ||
           ControlUnregisterAndExit() ||

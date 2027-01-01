@@ -84,6 +84,14 @@ class BridgeStatusTracker({required BridgeIdStorage bridgeIdStorage}) {
     _status.add(BridgeControlStatus.offline.copyWith(bridgeId: status.bridgeId));
   }
 
+  /// An `update_offer` push from the helper.
+  void applyUpdateOffer({required DesktopUpdateOffer offer}) {
+    if (_status.isClosed || !status.helperOnline) {
+      return;
+    }
+    _status.add(status.copyWith(updateOffer: offer));
+  }
+
   /// A `status` push from the helper.
   ///
   /// Ignored while no helper is online. The dispatcher consumes one ordered

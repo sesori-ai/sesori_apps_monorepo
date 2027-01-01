@@ -76,6 +76,18 @@ ControlMessage _$ControlMessageFromJson(
           return ControlRestartImpactResponse.fromJson(
             json
           );
+                case 'restart_when_idle':
+          return ControlRestartWhenIdle.fromJson(
+            json
+          );
+                case 'cancel_scheduled_restart':
+          return ControlCancelScheduledRestart.fromJson(
+            json
+          );
+                case 'update_offer':
+          return ControlUpdateOffer.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -1146,6 +1158,168 @@ $RestartImpactCopyWith<$Res>? get impact {
 
   return $RestartImpactCopyWith<$Res>(_self.impact!, (value) {
     return _then(_self.copyWith(impact: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlRestartWhenIdle implements ControlMessage {
+  const ControlRestartWhenIdle({ String? $type}): $type = $type ?? 'restart_when_idle';
+  factory ControlRestartWhenIdle.fromJson(Map<String, dynamic> json) => _$ControlRestartWhenIdleFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlRestartWhenIdleToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRestartWhenIdle);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ControlMessage.restartWhenIdle()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlCancelScheduledRestart implements ControlMessage {
+  const ControlCancelScheduledRestart({ String? $type}): $type = $type ?? 'cancel_scheduled_restart';
+  factory ControlCancelScheduledRestart.fromJson(Map<String, dynamic> json) => _$ControlCancelScheduledRestartFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlCancelScheduledRestartToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlCancelScheduledRestart);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ControlMessage.cancelScheduledRestart()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlUpdateOffer implements ControlMessage {
+  const ControlUpdateOffer({required this.offer,  String? $type}): $type = $type ?? 'update_offer';
+  factory ControlUpdateOffer.fromJson(Map<String, dynamic> json) => _$ControlUpdateOfferFromJson(json);
+
+ final  DesktopUpdateOffer offer;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ControlUpdateOfferCopyWith<ControlUpdateOffer> get copyWith => _$ControlUpdateOfferCopyWithImpl<ControlUpdateOffer>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlUpdateOfferToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlUpdateOffer&&(identical(other.offer, offer) || other.offer == offer));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,offer);
+}
+
+@override
+String toString() {
+    return 'ControlMessage.updateOffer(offer: $offer)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ControlUpdateOfferCopyWith<$Res> implements $ControlMessageCopyWith<$Res> {
+  factory $ControlUpdateOfferCopyWith(ControlUpdateOffer value, $Res Function(ControlUpdateOffer) _then) = _$ControlUpdateOfferCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateOffer offer
+});
+
+
+$DesktopUpdateOfferCopyWith<$Res> get offer;
+
+}
+/// @nodoc
+class _$ControlUpdateOfferCopyWithImpl<$Res>
+    implements $ControlUpdateOfferCopyWith<$Res> {
+  _$ControlUpdateOfferCopyWithImpl(this._self, this._then);
+
+  final ControlUpdateOffer _self;
+  final $Res Function(ControlUpdateOffer) _then;
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? offer = null,}) {
+  return _then(ControlUpdateOffer(
+offer: null == offer ? _self.offer : offer // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateOffer,
+  ));
+}
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopUpdateOfferCopyWith<$Res> get offer {
+  
+  return $DesktopUpdateOfferCopyWith<$Res>(_self.offer, (value) {
+    return _then(_self.copyWith(offer: value));
   });
 }
 }

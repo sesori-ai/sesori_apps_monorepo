@@ -27,9 +27,13 @@ import "../foundation/relay_client.dart";
 /// - active-session summary: fed by the Orchestrator's SSE pipeline through
 ///   [handleProjectsSummary] (the same already-built summary event phones
 ///   receive), so no second derivation path into the plugin exists;
+/// - Desktop update offer: the restart-scheduling service's typed offer
+///   broadcasts (`DesktopUpdateRestartService.offerBroadcasts`), pushed as
+///   `update_offer` so the GUI shows a waiting restart; the scheduling service
+///   keeps no control-channel transport of its own for this;
 /// - the control channel's own connection state: after a reconnect the GUI
-///   may have missed edge-triggered pushes, so the current snapshot (and the
-///   `registered` event) is re-sent to converge.
+///   may have missed edge-triggered pushes, so the current snapshot, the
+///   `registered` event and the latest update offer are re-sent to converge.
 ///
 /// Sends are best-effort and never throw to callers: status is informational,
 /// and a frame lost to a channel blip is repaired by the reconnect re-sync.
@@ -51,6 +55,7 @@ class ControlStatusNotifier({
   ControlStartupState _startup = ControlStartupState.starting;
   ControlStatus? _lastSentStatus;
   String? _bridgeId;
+  DesktopUpdateOffer? _lastOffer;
   bool _started = false;
 
   /// Subscribes to the observed streams. Idempotent — a second call while
@@ -73,10 +78,13 @@ class ControlStatusNotifier({
     required Stream<List<PluginMetadata>> pluginMetadata,
     required Stream<RelayConnectionState> relayConnectionState,
     required Stream<String> registrations,
+    // Null outside supervised mode, where there is no GUI to hear the offer.
+    required Stream<DesktopUpdateOffer>? desktopUpdateOffers,
   }) {
     pluginMetadata.listen(_handlePluginMetadata).addTo(_subscriptions);
     relayConnectionState.listen(_handleRelayConnectionState).addTo(_subscriptions);
     registrations.listen(_handleRegistered).addTo(_subscriptions);
+    desktopUpdateOffers?.listen(_handleUpdateOffer).addTo(_subscriptions);
   }
 
   Future<void> dispose() async {
@@ -119,6 +127,13 @@ class ControlStatusNotifier({
     _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: _identityKey));
   }
 
+  /// The scheduling service re-broadcasts on every report, so the offer is
+  /// pushed each time without deduping; the reconnect re-sync sends the latest.
+  void _handleUpdateOffer(DesktopUpdateOffer offer) {
+    _lastOffer = offer;
+    _send(ControlMessage.updateOffer(offer: offer));
+  }
+
   /// After a control-channel blip the GUI may have missed edge-triggered
   /// pushes (sends throw while the channel is down), so a reconnect re-sends
   /// the `registered` event and the current status snapshot, bypassing the
@@ -131,6 +146,8 @@ class ControlStatusNotifier({
       _send(ControlMessage.registered(bridgeId: bridgeId, identityKey: _identityKey));
     }
     _pushStatus(force: true);
+    final offer = _lastOffer;
+    if (offer != null) _send(ControlMessage.updateOffer(offer: offer));
   }
 
   void _pushStatus({bool force = false}) {
