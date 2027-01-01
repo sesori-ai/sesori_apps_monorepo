@@ -364,6 +364,9 @@ class FakeSessionRepository({
   final AppDatabase? _persistenceDatabase,
 }) implements SessionRepository {
   @override
+  Future<List<PluginRestartWork>> restartImpacts() async => const [];
+
+  @override
   Future<List<StoppedSubAgent>> stoppedSubAgents({
     required String pluginId,
     required Set<String> sessionIds,

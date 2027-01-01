@@ -102,6 +102,7 @@ class CodexPlugin._({
     AccountProcessesPluginApi,
     BridgeDerivedProjectsPluginApi,
     ManagedRuntimeApi,
+    RestartImpactPluginApi,
     McpManagementPluginApi,
     McpConnectorSetupPluginApi,
     McpAuthenticationPluginApi,
@@ -117,6 +118,16 @@ class CodexPlugin._({
   @override
   String? subAgentResumeStep({required String sessionId}) =>
       'call resume_agent with id "$sessionId", then send it a message with send_input';
+
+  @override
+  Future<PluginRestartImpact> restartImpact() async => switch (await _sessionService.allBackgroundCommands()) {
+    final commands? => PluginRestartStops(backgroundCommands: commands),
+    null => throw const PluginOperationException(
+      operation: "restartImpact",
+      statusCode: 501,
+      message: "this Codex has no list of background commands",
+    ),
+  };
 
   /// Moves the account's sessions to the computer's login, then stops its
   /// app-server, which withdraws its open questions and approvals. A turn

@@ -71,6 +71,9 @@ class DutyScriptService({
   /// The running scripts, by duty id.
   final Map<String, Future<void>> _running = {};
 
+  /// The names of the duties whose script process runs now, by duty id.
+  final Map<String, String> _runningNames = {};
+
   /// Failed runs in a row, by duty id.
   final Map<String, int> _failures = {};
 
@@ -125,6 +128,9 @@ class DutyScriptService({
     _disposing = true;
     await Future.wait(_running.values.toList());
   }
+
+  /// The duties whose script a restart would stop now, by name.
+  List<String> get runningNames => _runningNames.values.toList();
 
   /// Runs [due]'s script; [approved] when the user approved this run with
   /// its secret.
@@ -250,23 +256,26 @@ class DutyScriptService({
         }
         secret = cleared;
       }
-      final result = await _commands.runForResult(
-        outputKey: outputKey,
-        folder: outputFolder,
-        command: due.script,
-        workingDirectory: folder,
-        timeout: timeout,
-        environment: {
-          "SESORI_DUTY_STATE_DIR": stateDirectory,
-          "SESORI_DUTY_ID": duty.id,
-          ...?secret?.value.environment,
-        },
-        // Output never reaches the disk or memory with the secret in it.
-        redactor: switch (secret) {
-          null => null,
-          final secret => SecretOutputRedactor(value: secret.value),
-        },
-      );
+      _runningNames[duty.id] = duty.name;
+      final result = await _commands
+          .runForResult(
+            outputKey: outputKey,
+            folder: outputFolder,
+            command: due.script,
+            workingDirectory: folder,
+            timeout: timeout,
+            environment: {
+              "SESORI_DUTY_STATE_DIR": stateDirectory,
+              "SESORI_DUTY_ID": duty.id,
+              ...?secret?.value.environment,
+            },
+            // Output never reaches the disk or memory with the secret in it.
+            redactor: switch (secret) {
+              null => null,
+              final secret => SecretOutputRedactor(value: secret.value),
+            },
+          )
+          .whenComplete(() => _runningNames.remove(duty.id));
       return (result: result, secret: secret?.value);
     } on Object catch (error, stackTrace) {
       // Nothing that throws here holds the secret: the command runner never

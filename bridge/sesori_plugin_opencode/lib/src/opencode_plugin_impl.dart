@@ -46,11 +46,17 @@ class OpenCodePlugin._({
   required final OpenCodeService _service,
   required final OpenCodeMcpAuthenticationService _mcpAuthentication,
   required final io.HttpClient _httpClient,
+  required final bool _outlivesBridge,
   required String serverUrl,
   required String? password,
   void Function()? onConnected,
   void Function()? onDisconnected,
-}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi {
+}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi, RestartImpactPluginApi {
+  /// OpenCode 1 runs no command in the background.
+  @override
+  Future<PluginRestartImpact> restartImpact() async =>
+      _outlivesBridge ? const PluginRestartGoesOn() : const PluginRestartStops(backgroundCommands: []);
+
   @override
   Future<PluginMcpAuthenticationOperation> beginMcpAuthentication({required PluginMcpServerTarget target}) =>
       _mcpAuthentication.begin(target: target);
@@ -113,9 +119,12 @@ class OpenCodePlugin._({
   ///
   /// [onConnected]/[onDisconnected] follow the SSE transport's live state for
   /// lifecycle reporting.
+  ///
+  /// [outlivesBridge] tells whether the server runs on when the bridge stops.
   factory({
     required String serverUrl,
     required String? password,
+    required bool outlivesBridge,
     void Function()? onConnected,
     void Function()? onDisconnected,
   }) {
@@ -134,6 +143,7 @@ class OpenCodePlugin._({
       service: service,
       mcpAuthentication: OpenCodeMcpAuthenticationService(repository: repository),
       httpClient: httpClient,
+      outlivesBridge: outlivesBridge,
       serverUrl: serverUrl,
       password: password,
       onConnected: onConnected,

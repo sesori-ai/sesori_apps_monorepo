@@ -102,6 +102,7 @@ export "src/models/sesori/rename_project_request.dart";
 export "src/models/sesori/rename_session_request.dart";
 export "src/models/sesori/reply_to_permission_request.dart";
 export "src/models/sesori/reply_to_question_request.dart";
+export "src/models/sesori/restart_impact.dart";
 export "src/models/sesori/rewind_session_request.dart";
 export "src/models/sesori/scheduled_task.dart";
 export "src/models/sesori/scheduled_task_requests.dart";

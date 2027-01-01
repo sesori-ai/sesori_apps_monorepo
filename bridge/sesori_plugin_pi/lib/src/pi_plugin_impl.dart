@@ -31,7 +31,11 @@ final class PiPlugin._({
   required final BufferedUntilFirstListener<BridgeSseEvent> _eventBuffer,
   required final ServerClock _clock,
   required final String _launchDirectory,
-}) extends BridgeDerivedProjectsPluginApi implements PersistedSessionCleanupApi {
+}) extends BridgeDerivedProjectsPluginApi implements PersistedSessionCleanupApi, RestartImpactPluginApi {
+  /// Pi itself runs no command in the background.
+  @override
+  Future<PluginRestartImpact> restartImpact() async => const PluginRestartStops(backgroundCommands: []);
+
   this {
     _subscriptions.add(_sessionService.events.listen(_eventBuffer.add, onError: _eventBuffer.addError));
     _subscriptions.add(_extensionUiService.events.listen(_handleExtensionEvent));

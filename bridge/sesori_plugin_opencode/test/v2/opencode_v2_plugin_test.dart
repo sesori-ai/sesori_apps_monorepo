@@ -47,6 +47,7 @@ void main() {
       serverUrl: server.url,
       password: "fixture",
       scratchRoot: scratchRoot,
+      outlivesBridge: false,
       sesoriMcp: null,
       onConnected: () {},
       onDisconnected: () {},

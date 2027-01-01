@@ -31,11 +31,22 @@ class OpenCodeV2Plugin._({
   required final OpenCodeV2Service _service,
   required final io.HttpClient _httpClient,
   required final String? _scratchRoot,
+  required final bool _outlivesBridge,
   required String serverUrl,
   required String? password,
   required void Function() onConnected,
   required void Function() onDisconnected,
-}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi {
+}) implements OpenCodeManagedApi, McpManagementPluginApi, McpAuthenticationPluginApi, RestartImpactPluginApi {
+  /// OpenCode 2 can run commands in the background but lists none.
+  @override
+  Future<PluginRestartImpact> restartImpact() async => _outlivesBridge
+      ? const PluginRestartGoesOn()
+      : throw const PluginOperationException(
+          operation: "restartImpact",
+          statusCode: 501,
+          message: "OpenCode doesn't list its background commands",
+        );
+
   static final _id = Harness.opencode.name;
   static const _parser = V2EventParser();
   final _eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>();
@@ -52,6 +63,9 @@ class OpenCodeV2Plugin._({
     /// Null for an attached server, whose machine may not have this folder;
     /// such requests then name no folder.
     required String? scratchRoot,
+
+    /// Whether the server runs on when the bridge stops.
+    required bool outlivesBridge,
 
     /// Null when the server cannot carry Sesori's tools.
     required SesoriMcpAccess? sesoriMcp,
@@ -96,6 +110,7 @@ class OpenCodeV2Plugin._({
       ),
       httpClient: httpClient,
       scratchRoot: scratchRoot,
+      outlivesBridge: outlivesBridge,
       serverUrl: serverUrl,
       password: password,
       onConnected: onConnected,

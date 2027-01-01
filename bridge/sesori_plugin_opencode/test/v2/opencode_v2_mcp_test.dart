@@ -355,6 +355,7 @@ void main() {
       serverUrl: "http://127.0.0.1:${server.port}",
       password: null,
       scratchRoot: scratch.path,
+      outlivesBridge: false,
       sesoriMcp: null,
       onConnected: () {},
       onDisconnected: () {},

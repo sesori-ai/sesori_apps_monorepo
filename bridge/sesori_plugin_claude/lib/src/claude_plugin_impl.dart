@@ -46,6 +46,7 @@ final class ClaudePlugin({
         AccountProcessesPluginApi,
         BackgroundCommandStopPluginApi,
         PersistedSessionCleanupApi,
+        RestartImpactPluginApi,
         McpManagementPluginApi,
         McpAuthenticationPluginApi,
         FormInteractionPluginApi,
@@ -881,6 +882,10 @@ final class ClaudePlugin({
     final id? => 'send a message to "$id" with SendMessage',
     null => null,
   };
+
+  @override
+  Future<PluginRestartImpact> restartImpact() async =>
+      PluginRestartStops(backgroundCommands: _sessions.allBackgroundCommands());
 
   @override
   Future<void> stopBackgroundCommand({required String sessionId, required String commandId}) =>

@@ -328,18 +328,24 @@ class CodexThreadRepository({
   /// Whether a command [threadId]'s turns started still runs in the
   /// background.
   Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) async {
+    final commands = await backgroundCommands(threadId: threadId);
+    if (commands == null) return CodexBackgroundTerminals.unsupported;
+    return commands.isEmpty ? CodexBackgroundTerminals.none : CodexBackgroundTerminals.running;
+  }
+
+  /// The text of each command [threadId]'s turns left running in the
+  /// background, or null when the app-server predates the method.
+  Future<List<String?>?> backgroundCommands({required String threadId}) async {
     const operation = "thread/backgroundTerminals/list";
     try {
       final terminals = await _appServerApi.listBackgroundTerminals(threadId: threadId);
-      return terminals.data.isEmpty ? CodexBackgroundTerminals.none : CodexBackgroundTerminals.running;
+      return [for (final terminal in terminals.data) terminal.command];
     } on CodexRpcException catch (error, stackTrace) {
       // Like `thread/revert`, older app-servers may answer -32600 "unknown
       // variant" rather than JSON-RPC's method-not-found.
-      if (error.code == -32601 || error.message.contains("unknown variant")) {
-        return CodexBackgroundTerminals.unsupported;
-      }
+      if (error.code == -32601 || error.message.contains("unknown variant")) return null;
       // An unloaded thread runs nothing: Codex answers "thread not found".
-      if (_isThreadNotFound(error: error)) return CodexBackgroundTerminals.none;
+      if (_isThreadNotFound(error: error)) return const [];
       Error.throwWithStackTrace(_operationException(operation: operation, error: error), stackTrace);
     }
   }

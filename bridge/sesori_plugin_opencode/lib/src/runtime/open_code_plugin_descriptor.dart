@@ -58,6 +58,9 @@ typedef OpenCodeManagedApiFactory = OpenCodeManagedApi Function({
   /// server, which may run on another machine where this folder is missing.
   required String? scratchRoot,
 
+  /// Whether the server runs on when the bridge stops.
+  required bool outlivesBridge,
+
   /// Null when the server cannot carry Sesori's tools.
   required SesoriMcpAccess? sesoriMcp,
   required PathAccessGuard pathAccess,
@@ -76,6 +79,7 @@ OpenCodeManagedApi _buildProductionApi({
   required String serverUrl,
   required String? password,
   required String? scratchRoot,
+  required bool outlivesBridge,
   required SesoriMcpAccess? sesoriMcp,
   required PathAccessGuard pathAccess,
   required void Function() onConnected,
@@ -84,6 +88,7 @@ OpenCodeManagedApi _buildProductionApi({
   OpenCodeProtocolV1() => OpenCodePlugin(
     serverUrl: serverUrl,
     password: password,
+    outlivesBridge: outlivesBridge,
     onConnected: onConnected,
     onDisconnected: onDisconnected,
   ),
@@ -91,6 +96,7 @@ OpenCodeManagedApi _buildProductionApi({
     serverUrl: serverUrl,
     password: password,
     scratchRoot: scratchRoot,
+    outlivesBridge: outlivesBridge,
     sesoriMcp: sesoriMcp,
     pathAccess: pathAccess,
     onConnected: onConnected,
@@ -1020,6 +1026,14 @@ class const OpenCodePluginDescriptor({
       scratchRoot: switch (mode) {
         _OpenCodeServerMode.attached => null,
         _OpenCodeServerMode.shared || _OpenCodeServerMode.managed => sesoriScratchDirectory(),
+      },
+      outlivesBridge: switch (mode) {
+        _OpenCodeServerMode.attached => true,
+        // systemd sets either for what it runs, and ends a service's processes
+        // with it, the shared server too when this bridge started it.
+        _OpenCodeServerMode.shared =>
+          !host.environment.containsKey("INVOCATION_ID") && !host.environment.containsKey("NOTIFY_SOCKET"),
+        _OpenCodeServerMode.managed => false,
       },
       sesoriMcp: switch (protocol) {
         OpenCodeProtocolV2(:final version) when version.version.compareTo(openCodeClientMcpMinimumVersion) >= 0 =>

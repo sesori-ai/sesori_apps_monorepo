@@ -27,6 +27,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginPromptOrigin,
         PluginQuotaReportingSupport,
         PluginRefusalException,
+        PluginRestartImpact,
         PluginSession,
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
@@ -35,6 +36,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginSessionStatus,
         PluginSessionVariant,
         PluginSideExchange,
+        RestartImpactPluginApi,
         SessionForkPluginApi,
         SessionRewindPluginApi,
         SideQuestionPluginApi,
@@ -132,6 +134,15 @@ typedef SessionBindingsCommitted = ({
 });
 
 typedef SessionFamilyScope = ({String rootSessionId, String pluginId});
+
+/// What a restart does to a running plugin's work: [impact] is null where the
+/// plugin can't tell. [sessions] are its sessions with anything going on.
+typedef PluginRestartWork = ({
+  String pluginId,
+  PluginRestartImpact? impact,
+  bool subAgentsResumable,
+  List<ActiveSession> sessions,
+});
 
 /// A sub-agent's session a restart stopped, and how its agent resumes it; see
 /// [SubAgentResumePluginApi.subAgentResumeStep].
@@ -1106,6 +1117,52 @@ class SessionRepository({
           message: "plugin ${binding.pluginId} declares side questions but does not implement SideQuestionPluginApi",
         );
       },
+    );
+  }
+
+  /// What a restart does to the work of each running plugin. A plugin that
+  /// isn't running has none.
+  Future<List<PluginRestartWork>> restartImpacts() async {
+    final active = [
+      for (final summary in await getProjectActivitySummaries()) ...summary.activeSessions,
+    ];
+    final pluginOf = {
+      for (final session in active) session.id: (await _sessionDao.getSession(sessionId: session.id))?.pluginId,
+    };
+    return await Future.wait([
+      for (final pluginId in _runtime.activePluginIds)
+        _restartWork(
+          pluginId: pluginId,
+          sessions: [
+            for (final session in active)
+              if (pluginOf[session.id] == pluginId) session,
+          ],
+        ),
+    ]);
+  }
+
+  Future<PluginRestartWork> _restartWork({required String pluginId, required List<ActiveSession> sessions}) async {
+    ({PluginRestartImpact? impact, bool subAgentsResumable})? answer;
+    try {
+      answer = await _runtime.useIfActive(
+        pluginId: pluginId,
+        operation: SessionOperation.getProjectActivitySummaries,
+        body: (plugin, _) async {
+          PluginRestartImpact? impact;
+          if (plugin case final RestartImpactPluginApi api) {
+            impact = await api.restartImpact().timeout(_aggregateSourceDeadline);
+          }
+          return (impact: impact, subAgentsResumable: plugin is SubAgentResumePluginApi);
+        },
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Plugin $pluginId can't tell what a restart stops", error, stackTrace);
+    }
+    return (
+      pluginId: pluginId,
+      impact: answer?.impact,
+      subAgentsResumable: answer?.subAgentsResumable ?? false,
+      sessions: sessions,
     );
   }
 

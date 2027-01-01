@@ -19,6 +19,9 @@ class AgentApprovalRepository({required final Random _random}) {
 
   /// Pending approvals by request id, oldest first.
   final Map<String, AgentApproval> _byRequest = {};
+
+  /// How many approvals wait for the user.
+  int get pendingCount => _byRequest.length;
   final StreamController<AgentApprovalEvent> _events = StreamController.broadcast();
 
   /// Every request asked and settled, already in the shared permission shape.
