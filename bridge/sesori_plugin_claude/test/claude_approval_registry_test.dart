@@ -465,6 +465,15 @@ void main() {
           "\n\nAlways approve covers every file change in this chat's folder, and some commands there, such as deleting files (rm).",
         ),
         (const <Map<String, Object?>>[], ""),
+        // A rule that names no tool covers nothing, so Always approve is not offered.
+        (
+          [
+            rules([
+              {"ruleContent": "echo *"},
+            ]),
+          ],
+          "",
+        ),
       ]) {
         events.clear();
         registry.handle(

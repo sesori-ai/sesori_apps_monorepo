@@ -289,7 +289,7 @@ final class ClaudeApprovalRegistry({
           input: request["input"],
           mcpServer: _mcpServer(request: request),
         ),
-        if (alwaysGrant != null && alwaysGrant.covers.isNotEmpty) alwaysGrant.covers,
+        ?alwaysGrant?.covers,
       ].join("\n\n"),
       input: input,
       alwaysGrant: alwaysGrant,
@@ -778,7 +778,7 @@ bool _suggestsFolderOutside({required Object? suggestions, required String? chat
 /// file was written.
 List<Map<String, Object?>> _sessionRules({required Object? suggestions}) => [
   for (final suggestion in _maps(suggestions))
-    if (suggestion["type"] == "addRules" && _maps(suggestion["rules"]).isNotEmpty)
+    if (suggestion["type"] == "addRules" && _toolRules(suggestion).isNotEmpty)
       {...suggestion, "destination": "session"},
 ];
 
