@@ -902,13 +902,16 @@ class ChatHistoryRepository({
     final pace = _EventLoopPace();
     final importedIds = {for (final message in messages) message.info.id};
     final (messages: writtenRows, parts: writtenPartRows) = await _storedRowsInSteps(sessionId: sessionId);
+    // After every row already stored: one captured in the same millisecond
+    // would pass for a row this import wrote.
+    final importedAt = writtenRows.map((row) => row.updatedAt + 1).fold(syncedAt, max);
     final (:newIds, :keptPlaces) = replayRenamesMessages && lastImportedAt != null
         ? await _turnsTheReplayLacks(
             messages: messages,
             storedRows: writtenRows,
             storedPartRows: writtenPartRows,
             lastImportedAt: lastImportedAt,
-            syncedAt: syncedAt,
+            syncedAt: importedAt,
             pace: pace,
           )
         : (newIds: const <String, String>{}, keptPlaces: const <String, int>{});
@@ -952,7 +955,7 @@ class ChatHistoryRepository({
           messageId: message.info.id,
           seq: seq,
           infoJson: infoJson,
-          updatedAt: syncedAt,
+          updatedAt: importedAt,
         ),
       );
       for (var index = 0; index < message.parts.length; index++) {
@@ -966,7 +969,7 @@ class ChatHistoryRepository({
             partId: part.id,
             orderIndex: index,
             partJson: partJson,
-            updatedAt: syncedAt,
+            updatedAt: importedAt,
           ),
         );
       }
@@ -1531,7 +1534,7 @@ class ChatHistoryRepository({
       retainedMessageIds: retainedIds.difference(keptPlaces.keys.toSet()),
       watermark: watermark,
       backendActivityAt: backendActivityAt,
-      syncedAt: syncedAt,
+      syncedAt: importedAt,
       // The full transcript: nothing is missing any more.
       keepIncomplete: false,
     );

@@ -290,6 +290,29 @@ void main() {
       );
     });
 
+    test("a message captured in the millisecond of an import doesn't stay beside its replayed copy", () async {
+      for (final live in [_prompt(id: "p1-user", text: "A"), _reply(id: "p1-halt", text: "stopped")]) {
+        await history.repository.upsertMessage(sessionId: _sessionId, message: live.info, updatedAt: 100);
+        await history.repository.upsertPart(
+          sessionId: _sessionId,
+          storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+          part: live.parts.single,
+          updatedAt: 100,
+        );
+      }
+      int? lastImportedAt;
+      for (final syncedAt in [100, 200]) {
+        await import(
+          transcript: numbered(texts: ["A", "ra"]),
+          lastImportedAt: lastImportedAt,
+          syncedAt: syncedAt,
+          replayRenamesMessages: true,
+        );
+        lastImportedAt = (await history.repository.getSyncState(sessionId: _sessionId))?.syncedAt;
+      }
+      expect(await shown(), ["A", "ra"]);
+    });
+
     test("a live message kept by one re-read stays once", () async {
       await import(
         transcript: numbered(texts: whole),
