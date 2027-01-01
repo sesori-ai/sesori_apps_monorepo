@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io" show Directory, FileSystemException, HttpStatus;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -17,6 +18,7 @@ import "../repositories/opencode_v2_command_echo_tracker.dart";
 import "../repositories/opencode_v2_compaction_tracker.dart";
 import "../repositories/opencode_v2_repository.dart";
 import "../repositories/opencode_v2_turn_usage_tracker.dart";
+import "../repositories/v2_message_mapper.dart";
 import "../repositories/v2_model_mapper.dart";
 import "../sse/v2_event_mapper.dart";
 import "v2_mcp_authentication_service.dart";
@@ -52,6 +54,17 @@ class OpenCodeV2Service({
   /// About 5 s.
   static const _emptyModelsReads = 20;
 
+  /// The owner OpenCode names for a form of an MCP server, which belongs to a
+  /// folder and no session.
+  static const _folderFormSessionId = "global";
+
+  /// The messages admitted to each session since its last turn ended. Null
+  /// stands for those of a turn that began while no event could tell of them.
+  final Map<String, Set<String?>> _turnMessageIds = {};
+
+  /// The messages sent from here without a prompt id, which their id would name.
+  final Set<String> _unnamedMessageIds = {};
+
   PluginWorkState get workState => _tracker.workState;
 
   /// Replaces the activity baseline and returns the status changes it reveals.
@@ -76,6 +89,9 @@ class OpenCodeV2Service({
       permissions: [for (final (permissions, _) in pending) ...permissions],
       forms: [for (final (_, forms) in pending) ...forms],
     );
+    _turnMessageIds
+      ..clear()
+      ..addEntries(active.map((id) => MapEntry(id, {null})));
     // A session that started after the listing has no metadata, and the
     // activity summary cannot place a session without it.
     await Future.wait([
@@ -135,6 +151,8 @@ class OpenCodeV2Service({
     _tracker.reset();
     _compactions.reset();
     _commandEchoes.reset();
+    _turnMessageIds.clear();
+    _unnamedMessageIds.clear();
     _turnUsage.reset();
   }
 
@@ -395,7 +413,8 @@ class OpenCodeV2Service({
   }) async {
     await _select(sessionId: sessionId, agent: agent, model: model, variant: variant);
     await _attachSesoriTools(sessionId: sessionId);
-    await _repository.sendPrompt(sessionId: sessionId, promptId: promptId, parts: parts);
+    final messageId = await _repository.sendPrompt(sessionId: sessionId, promptId: promptId, parts: parts);
+    if (promptId == null) _unnamedMessageIds.add(messageId);
     // Native events own activity; acceptance can arrive after a fast terminal event.
   }
 
@@ -655,8 +674,44 @@ class OpenCodeV2Service({
         message: "OpenCode form is no longer pending.",
       );
     }
-    await _repository.cancelForm(sessionId: owner, formId: questionId);
+    await _repository.cancelForm(sessionId: owner, formId: questionId, directory: null);
     _tracker.removeForm(formId: questionId);
+  }
+
+  /// Declines [form] when Sesori can show none of its fields, so its agent
+  /// doesn't wait for an answer nobody can give here.
+  ///
+  /// Another client of a shared server can answer it, so it stays when a turn
+  /// that didn't get all its messages from here may have asked.
+  void _declineUnshowable({required FormInfo form, required String? directory}) {
+    if (V2ModelMapper.visibleFormFields(form: form).isNotEmpty) return;
+    final askedBy = switch (form.sessionID) {
+      _folderFormSessionId when directory != null => _tracker.runningSessionIds(directory: directory),
+      final sessionId => {sessionId},
+    };
+    final isOurs =
+        askedBy.isNotEmpty && askedBy.every((id) => _isOurTurn(sessionId: _tracker.rootSessionId(sessionId: id) ?? id));
+    if (isOurs) unawaited(_decline(form: form, directory: directory));
+  }
+
+  /// Whether every message of [sessionId]'s running turn was sent from here.
+  bool _isOurTurn({required String sessionId}) =>
+      _turnMessageIds[sessionId]?.every(
+        (id) =>
+            id != null &&
+            (V2MessageMapper.promptIdForMessage(messageId: id) != null ||
+                _commandEchoes.promptIdFor(messageId: id) != null ||
+                _unnamedMessageIds.contains(id)),
+      ) ??
+      false;
+
+  Future<void> _decline({required FormInfo form, required String? directory}) async {
+    try {
+      await _repository.cancelForm(sessionId: form.sessionID, formId: form.id, directory: directory);
+      Log.w("OpenCode v2 form ${form.id} declined: it has no field Sesori can show");
+    } catch (error, stack) {
+      Log.w("OpenCode v2 form ${form.id} could not be declined", error, stack);
+    }
   }
 
   Future<void> replyToPermission({
@@ -717,9 +772,18 @@ class OpenCodeV2Service({
     }
     final deleted = event is V2SessionDeleted ? _tracker.session(sessionId: event.sessionID) : null;
     var changed = _tracker.apply(event: event);
+    if (event
+        case V2SessionInboxEnqueued(:final sessionID, :final inboxID) ||
+            V2SessionInboxDelivered(:final sessionID, :final inboxID)) {
+      (_turnMessageIds[sessionID] ??= {}).add(inboxID);
+    }
+    if (event case V2FormCreated(:final form)) {
+      _declineUnshowable(form: form, directory: envelope.location?.directory);
+    }
     final result = _mapper.map(envelope: envelope);
     _turnUsage.observe(event: event);
     if (V2EventMapper.status(event: event) case (:final sessionId, status: PluginSessionStatusIdle())) {
+      _turnMessageIds.remove(sessionId);
       result.addAll(_endedTurnUsage(sessionId: sessionId));
     }
     if (event case V2SessionExecutionInterrupted(

@@ -413,7 +413,7 @@ void main() {
       formId: "f",
       body: FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"choice": "yes"})),
     );
-    await api.cancelForm(sessionId: "s", formId: "f");
+    await api.cancelForm(sessionId: "s", formId: "f", directory: null);
     await api.removeWorktree(
       body: const WorktreeRemoveInput(projectID: "p", directory: "/fixture/tree", force: false),
     );

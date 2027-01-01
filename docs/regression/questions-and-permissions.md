@@ -663,7 +663,11 @@ the prompt write is held, proving cancellation does not remove the later request
   entry, not specialized controls. Native required/conditional/external
   validation remains authoritative; a form needing those native interactions
   may need to be completed in OpenCode's own interface. A form with no supported
-  visible fields is logged and not presented as an empty answerable card.
+  visible fields, such as one that only opens a link, is declined so its agent
+  goes on. OpenCode names only the folder of an MCP server's form, and a shared
+  server's other clients can answer it. So it stays open when a turn that may have
+  asked didn't get all its messages from Sesori, or ran while the bridge
+  reconnected.
 - A live OMP 18.19.0 single-choice `askDialog` roundtrip (default, listed
   option, "Other" text, decline) has run on the iOS simulator. OMP multi-select
   has automated mapper/plugin/bridge/widget coverage but no live roundtrip yet;

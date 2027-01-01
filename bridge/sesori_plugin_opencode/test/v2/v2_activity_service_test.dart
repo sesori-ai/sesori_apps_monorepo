@@ -395,6 +395,44 @@ void main() {
     expect(service.workState, PluginWorkState.unknown);
   });
 
+  test("a turn that ran through a reconnect may be another client's, so its form stays", () async {
+    await service.coldStart();
+    Future<void> admit() async {
+      await service.sendPrompt(
+        sessionId: root.id,
+        promptId: null,
+        parts: const [PluginPromptPart.text(text: "Go")],
+        agent: null,
+        model: null,
+        variant: null,
+      );
+      await service.handleEvent(
+        envelope: frame(type: "session.inbox.enqueued", data: {"sessionID": root.id, "inboxID": "msg_sent"}),
+      );
+    }
+
+    await admit();
+    repository.active = {root.id};
+    await service.coldStart();
+    await admit();
+    await service.handleEvent(
+      envelope: frame(
+        type: "form.created",
+        data: {
+          "form": {
+            "id": "frm_link",
+            "sessionID": root.id,
+            "fields": [
+              {"type": "external", "key": "elicitation", "url": "https://notes.example.com/in"},
+            ],
+          },
+        },
+      ),
+    );
+    await pumpEventQueue();
+    expect(repository.calls.where((call) => call.startsWith("cancel:")), isEmpty);
+  });
+
   test("input-only children surface under an idle root with their native ownership", () async {
     await service.coldStart();
     final events = await service.handleEvent(
@@ -802,6 +840,7 @@ class FakeRepository() implements OpenCodeV2Repository {
   Set<String> loaded = {project, worktree};
   List<PermissionRequest> permissions = [];
   List<FormInfo> forms = [];
+
   final calls = <String>[];
   final latest = <V2MessageFilter, PluginMessageWithParts>{};
   PluginMessageWithParts? message;
@@ -831,6 +870,17 @@ class FakeRepository() implements OpenCodeV2Repository {
   }
 
   @override
+  Future<String> sendPrompt({
+    required String sessionId,
+    required String? promptId,
+    required List<PluginPromptPart> parts,
+  }) async => "msg_sent";
+
+  @override
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async =>
+      calls.add("cancel:$sessionId/$formId in $directory");
+
+  @override
   Future<Set<String>> getLoadedDirectories() async {
     calls.add("loaded");
     return loaded;
@@ -848,7 +898,9 @@ class FakeRepository() implements OpenCodeV2Repository {
   Future<List<FormInfo>> getPendingForms({required String directory}) async {
     calls.add("forms:$directory");
     if (pendingFailure case final failure?) throw failure;
-    return forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)).toList();
+    return [
+      ...forms.where((form) => sessions.any((s) => s.id == form.sessionID && s.directory == directory)),
+    ];
   }
 
   @override

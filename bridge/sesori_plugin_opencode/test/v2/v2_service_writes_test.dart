@@ -30,6 +30,7 @@ const models = V2ModelMapper(pluginId: "fixture-plugin");
 final native = SessionInfo.fromJson(v2SessionFixture);
 final root = models.mapSessionMetadata(session: native, projectId: directory);
 final child = root.copyWith(id: "child", parentID: root.id);
+final other = root.copyWith(id: "other");
 final session = models.mapSession(session: native, projectId: directory);
 final form = FormInfo.fromJson(const <String, dynamic>{
   "id": "form",
@@ -502,6 +503,129 @@ void main() {
     );
   });
 
+  group("a form without a field Sesori can show", () {
+    // As OpenCode 2.7.0 sent it for a link of an MCP server, with made-up ids.
+    Map<String, dynamic> linkForm({required String owner, List<Map<String, Object>> others = const []}) => {
+      "id": "frm_link",
+      "sessionID": owner,
+      "title": "team_notes is requesting input",
+      "metadata": {"kind": "mcp-elicitation", "server": "team_notes", "elicitationID": "e1", "message": "Sign in"},
+      "fields": [
+        {"key": "elicitation", "type": "external", "url": "https://notes.example.com/in"},
+        ...others,
+      ],
+    };
+
+    Future<List<BridgeSseEvent>> ask({required Map<String, dynamic> form}) async {
+      final events = await service.handleEvent(
+        envelope: V2EventEnvelope.fromJson({
+          "id": "evt_form",
+          "created": 42,
+          "type": "form.created",
+          "location": {"directory": root.directory},
+          "data": {"form": form},
+        }),
+      );
+      await pumpEventQueue();
+      return events;
+    }
+
+    Future<void> native({required String type, required Map<String, Object> data}) => service.handleEvent(
+      envelope: V2EventEnvelope.fromJson({"id": "evt", "created": 42, "type": type, "data": data}),
+    );
+
+    Future<void> admit({required String messageId}) =>
+        native(type: "session.inbox.enqueued", data: {"sessionID": root.id, "inboxID": messageId});
+
+    Future<void> prompt() async {
+      await service.sendPrompt(
+        sessionId: root.id,
+        promptId: null,
+        parts: const [PluginPromptPart.text(text: "Go")],
+        agent: null,
+        model: null,
+        variant: null,
+      );
+      await admit(messageId: "msg_sent");
+    }
+
+    void run({required Set<String> sessionIds}) =>
+        tracker.seed(sessions: [root, child, other], activeSessionIds: sessionIds, permissions: [], forms: []);
+
+    Iterable<String> declined() => repository.calls.where((call) => call.startsWith("cancel:"));
+
+    test("is declined in its folder, for the session or a sub-agent of it", () async {
+      await prompt();
+      for (final running in [
+        {root.id},
+        {root.id, child.id},
+      ]) {
+        run(sessionIds: running);
+        repository.calls.clear();
+        expect((await ask(form: linkForm(owner: "global"))).whereType<BridgeSseQuestionAsked>(), isEmpty);
+        expect(declined(), ["cancel:global/frm_link in ${root.directory}"]);
+      }
+    });
+
+    test("is declined when its session asked", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      await ask(form: linkForm(owner: root.id));
+      expect(declined(), ["cancel:${root.id}/frm_link in ${root.directory}"]);
+    });
+
+    test("stays when work of another client may have asked", () async {
+      run(sessionIds: {root.id});
+      await ask(form: linkForm(owner: "global"));
+      await ask(form: linkForm(owner: root.id));
+      await prompt();
+      run(sessionIds: {root.id, other.id});
+      await ask(form: linkForm(owner: "global"));
+      run(sessionIds: {});
+      await ask(form: linkForm(owner: "global"));
+      run(sessionIds: {root.id, "not loaded yet"});
+      await ask(form: linkForm(owner: "global"));
+      expect(declined(), isEmpty);
+    });
+
+    test("stays once its session goes on in another client", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      await admit(messageId: "msg_elsewhere");
+      await ask(form: linkForm(owner: "global"));
+
+      await native(type: "session.execution.succeeded", data: {"sessionID": root.id});
+      run(sessionIds: {root.id});
+      await admit(messageId: "msg_elsewhere_2");
+      await ask(form: linkForm(owner: "global"));
+      await ask(form: linkForm(owner: root.id));
+      expect(declined(), isEmpty);
+
+      await native(type: "session.execution.succeeded", data: {"sessionID": root.id});
+      run(sessionIds: {root.id});
+      await admit(
+        messageId: V2MessageMapper.withPromptId(messageId: "msg_3", promptId: "p3"),
+      );
+      await ask(form: linkForm(owner: "global"));
+      expect(declined(), hasLength(1));
+    });
+
+    test("is another case than one with a field to show, which still asks", () async {
+      await prompt();
+      run(sessionIds: {root.id});
+      final events = await ask(
+        form: linkForm(
+          owner: root.id,
+          others: const [
+            {"key": "city", "title": "City", "required": true, "type": "string"},
+          ],
+        ),
+      );
+      expect(events.whereType<BridgeSseQuestionAsked>().single.questions, hasLength(1));
+      expect(declined(), isEmpty);
+    });
+  });
+
   test("scoped stop confirms children, preserves keep and dispatches stop without invented settlement", () async {
     tracker.seed(sessions: [root, child], activeSessionIds: {root.id, "child"}, permissions: [], forms: []);
     expect(
@@ -593,7 +717,7 @@ class WritableRepository() implements OpenCodeV2Repository {
   }
 
   @override
-  Future<void> sendPrompt({
+  Future<String> sendPrompt({
     required String sessionId,
     required String? promptId,
     required List<PluginPromptPart> parts,
@@ -602,6 +726,7 @@ class WritableRepository() implements OpenCodeV2Repository {
     this.parts = parts;
     if (!promptEntered.isCompleted) promptEntered.complete();
     await promptAccepted?.future;
+    return "msg_sent";
   }
 
   @override
@@ -731,8 +856,8 @@ class WritableRepository() implements OpenCodeV2Repository {
   }
 
   @override
-  Future<void> cancelForm({required String sessionId, required String formId}) async {
-    calls.add("cancel:$sessionId/$formId");
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async {
+    calls.add(["cancel:$sessionId/$formId", ?directory].join(" in "));
   }
 
   @override

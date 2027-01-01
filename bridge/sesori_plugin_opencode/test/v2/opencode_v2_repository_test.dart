@@ -323,7 +323,7 @@ void main() {
     final form = FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"count": 2}));
     await repository.replyToForm(sessionId: "session-fixture", formId: "form", body: form);
     expect(api.formBody, same(form));
-    await repository.cancelForm(sessionId: "session-fixture", formId: "form");
+    await repository.cancelForm(sessionId: "session-fixture", formId: "form", directory: null);
     expect(
       api.calls,
       containsAll([
@@ -648,7 +648,7 @@ class FakeV2Api({
   }
 
   @override
-  Future<void> cancelForm({required String sessionId, required String formId}) async {
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async {
     calls.add("cancel:$sessionId/$formId");
   }
 

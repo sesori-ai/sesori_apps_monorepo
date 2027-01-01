@@ -208,7 +208,7 @@ class const V2ModelMapper({required final String _pluginId}) {
   PluginPendingQuestion? mapForm({required FormInfo form, required String? displaySessionId}) {
     final fields = visibleFormFields(form: form);
     if (fields.isEmpty) {
-      Log.w("OpenCode v2 form ${form.id} has no supported visible fields; answer it in the native OpenCode interface");
+      Log.w("OpenCode v2 form ${form.id} has no field Sesori can show");
       return null;
     }
     return PluginPendingQuestion(

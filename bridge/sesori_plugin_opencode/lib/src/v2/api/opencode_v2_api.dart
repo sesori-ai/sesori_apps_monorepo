@@ -486,10 +486,12 @@ class OpenCodeV2Api({
     );
   }
 
-  Future<void> cancelForm({required String sessionId, required String formId}) async {
+  /// [directory] finds a form of no session; a session's own needs none.
+  Future<void> cancelForm({required String sessionId, required String formId, required String? directory}) async {
     await _response(
       request: _client.delete(
         path: "${_sessionPath(sessionId: sessionId)}/form/${Uri.encodeComponent(formId)}",
+        queryParameters: _location(directory: directory),
         body: null,
       ),
     );
