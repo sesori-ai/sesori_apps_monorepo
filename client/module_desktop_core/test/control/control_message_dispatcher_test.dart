@@ -35,6 +35,7 @@ void main() {
   late BridgePromptTracker promptTracker;
   late _MockDesktopUpdateService updateService;
   late _MockHostedBridgeIdentityKeyService identityKeyService;
+  late DesktopRestartImpactService restartImpactService;
   late ControlMessageDispatcher dispatcher;
 
   setUp(() async {
@@ -54,6 +55,9 @@ void main() {
         identityKey: any(named: "identityKey"),
       ),
     ).thenAnswer((_) async {});
+    restartImpactService = DesktopRestartImpactService(
+      controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
+    );
     dispatcher = ControlMessageDispatcher(
       server: server,
       tokenProvider: tokenProvider,
@@ -63,6 +67,7 @@ void main() {
       updateService: updateService,
       controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
       identityKeyService: identityKeyService,
+      restartImpactService: restartImpactService,
     );
     await dispatcher.start();
     addTearDown(() async {
@@ -212,6 +217,20 @@ void main() {
     expect(promptTracker.prompts.single.id, "p1");
   });
 
+  test("what a restart stops is asked over the channel, and a gone helper can't say", () async {
+    expect(await restartImpactService.read(), isNull);
+
+    final WebSocket helper = await connectHelper();
+    helper.listen((frame) {
+      if (frame is! String) return;
+      if (ControlMessage.fromJson(jsonDecodeMap(frame)) case ControlRestartImpactRequest(:final id)) {
+        sendFromHelper(helper, const ControlMessage.restartImpactResponse(id: "stale", impact: null));
+        sendFromHelper(helper, ControlMessage.restartImpactResponse(id: id, impact: _impact));
+      }
+    });
+    expect(await restartImpactService.read(), _impact);
+  });
+
   test("restart_to_update asks the update service for a remote restart", () async {
     final WebSocket helper = await connectHelper();
 
@@ -319,3 +338,16 @@ void main() {
     expect(promptTracker.prompts, isEmpty);
   });
 }
+
+const _impact = RestartImpact(
+  commandCount: 1,
+  commandNames: ["npm run dev"],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: false,
+);

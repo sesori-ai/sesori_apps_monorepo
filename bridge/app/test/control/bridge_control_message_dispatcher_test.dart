@@ -44,6 +44,13 @@ void main() {
       addTearDown(dispatcher.dispose);
     });
 
+    test("routes restart_impact_request to the update restart service", () async {
+      dispatcher.start();
+      client.emit(_encode(const ControlMessage.restartImpactRequest(id: "r-1")));
+      await pumpEventQueue();
+      expect(desktopUpdateRestartService.impactRequests, ["r-1"]);
+    });
+
     test("routes token_response to the token service delegate", () async {
       dispatcher.start();
       client.emit(_encode(const ControlMessage.tokenResponse(id: "t-1", accessToken: "tok")));
@@ -252,6 +259,11 @@ class _RecordingDesktopUpdateRestartService() implements DesktopUpdateRestartSer
 
   @override
   void handleUpdateAvailability({required DesktopUpdateVersion? ready}) => availabilities.add(ready);
+
+  final List<String> impactRequests = [];
+
+  @override
+  Future<void> handleRestartImpactRequest({required String id}) async => impactRequests.add(id);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

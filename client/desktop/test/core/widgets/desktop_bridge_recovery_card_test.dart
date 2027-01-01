@@ -71,6 +71,7 @@ void main() {
     when(() => update.states).thenAnswer((_) => BehaviorSubject.seeded(const DesktopUpdateIdle()));
     when(() => update.currentState).thenReturn(const DesktopUpdateIdle());
     when(() => update.restartRequests).thenAnswer((_) => const Stream.empty());
+    when(() => update.remoteRestartRequests).thenAnswer((_) => const Stream.empty());
     when(() => instance.focusRequests).thenAnswer((_) => const Stream.empty());
     when(launchAtLogin.isEnabled).thenAnswer((_) async => false);
     when(relay.recoverFromRefusal).thenAnswer((_) async {});
@@ -176,6 +177,7 @@ void main() {
       launchAtLogin: launchAtLogin,
       updateService: update,
       exitOrchestrator: DesktopExitOrchestrator(processService: process, updateService: update),
+      restartImpactService: _RestartImpact(),
       hiddenLaunch: false,
     );
     final refusedConnection = DesktopRefusedConnectionOrchestrator(
@@ -268,3 +270,5 @@ class _Logs() extends Mock implements BridgeProcessLogRepository;
 class _Urls() extends Mock implements UrlLauncher;
 
 class _Stdin() extends Mock implements IOSink;
+
+class _RestartImpact() extends Fake implements DesktopRestartImpactService;

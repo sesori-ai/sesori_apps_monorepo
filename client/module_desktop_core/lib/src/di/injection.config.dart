@@ -96,6 +96,8 @@ import 'package:sesori_desktop_core/src/services/desktop_product_analytics_deliv
     as _i1045;
 import 'package:sesori_desktop_core/src/services/desktop_relay_connection_service.dart'
     as _i314;
+import 'package:sesori_desktop_core/src/services/desktop_restart_impact_service.dart'
+    as _i19;
 import 'package:sesori_desktop_core/src/services/desktop_update_service.dart'
     as _i407;
 import 'package:sesori_desktop_core/src/services/hosted_bridge_identity_key_service.dart'
@@ -309,6 +311,11 @@ extension GetItInjectableX on _i174.GetIt {
         failureReporter: gh<_i553.FailureReporter>(),
       ),
     );
+    gh.lazySingleton<_i19.DesktopRestartImpactService>(
+      () => _i19.DesktopRestartImpactService(
+        controlCommands: gh<_i171.ControlCommandRepository>(),
+      ),
+    );
     gh.lazySingleton<_i175.ControlCommandService>(
       () => _i175.ControlCommandService(
         repository: gh<_i171.ControlCommandRepository>(),
@@ -323,19 +330,6 @@ extension GetItInjectableX on _i174.GetIt {
         controlChannelServer: gh<_i464.ControlChannelServer>(),
         authSession: gh<_i948.AuthSession>(),
         executablePathResolver: gh<_i962.BridgeExecutablePathResolver>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
-    gh.lazySingleton<_i21.ControlMessageDispatcher>(
-      () => _i21.ControlMessageDispatcher(
-        server: gh<_i464.ControlChannelServer>(),
-        tokenProvider: gh<_i948.AuthTokenProvider>(),
-        authSession: gh<_i948.AuthSession>(),
-        statusTracker: gh<_i227.BridgeStatusTracker>(),
-        promptTracker: gh<_i686.BridgePromptTracker>(),
-        updateService: gh<_i407.DesktopUpdateService>(),
-        controlCommands: gh<_i171.ControlCommandRepository>(),
-        identityKeyService: gh<_i969.HostedBridgeIdentityKeyService>(),
       ),
       dispose: (i) => i.dispose(),
     );
@@ -363,6 +357,20 @@ extension GetItInjectableX on _i174.GetIt {
         server: gh<_i464.ControlChannelServer>(),
         updateService: gh<_i407.DesktopUpdateService>(),
         repository: gh<_i171.ControlCommandRepository>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i21.ControlMessageDispatcher>(
+      () => _i21.ControlMessageDispatcher(
+        server: gh<_i464.ControlChannelServer>(),
+        tokenProvider: gh<_i948.AuthTokenProvider>(),
+        authSession: gh<_i948.AuthSession>(),
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+        promptTracker: gh<_i686.BridgePromptTracker>(),
+        updateService: gh<_i407.DesktopUpdateService>(),
+        controlCommands: gh<_i171.ControlCommandRepository>(),
+        identityKeyService: gh<_i969.HostedBridgeIdentityKeyService>(),
+        restartImpactService: gh<_i19.DesktopRestartImpactService>(),
       ),
       dispose: (i) => i.dispose(),
     );

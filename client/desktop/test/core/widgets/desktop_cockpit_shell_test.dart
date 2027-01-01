@@ -654,7 +654,7 @@ void main() {
     const ready = DesktopUpdateReady(version: "1.10.0", internalBuildNumber: 1341);
     final staged = _state(processState: const BridgeProcessRunning(pid: 42), updateState: ready);
 
-    setUp(() => when(bridgeControlCubit.restartToUpdate).thenAnswer((_) async {}));
+    setUp(() => when(bridgeControlCubit.askToRestartToUpdate).thenAnswer((_) async {}));
 
     testWidgets("shows only once an update is staged", (tester) async {
       for (final update in const <DesktopUpdateState>[
@@ -705,7 +705,7 @@ void main() {
 
       await tester.tap(restartButton);
       await tester.pump();
-      verify(bridgeControlCubit.restartToUpdate).called(1);
+      verify(bridgeControlCubit.askToRestartToUpdate).called(1);
     });
 
     testWidgets("an update arriving on an open page slides in with the page's clearance", (tester) async {
@@ -752,7 +752,7 @@ void main() {
       await tester.tap(restartButton);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text(reason), findsOneWidget);
-      verifyNever(bridgeControlCubit.restartToUpdate);
+      verifyNever(bridgeControlCubit.askToRestartToUpdate);
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
 
@@ -795,7 +795,7 @@ void main() {
         find.ancestor(of: find.text(answer), matching: find.byType(FadeTransition)).first,
       );
       expect(fade.opacity.value, 1);
-      verifyNever(bridgeControlCubit.restartToUpdate);
+      verifyNever(bridgeControlCubit.askToRestartToUpdate);
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
 

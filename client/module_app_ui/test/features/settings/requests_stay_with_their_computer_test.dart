@@ -185,7 +185,7 @@ void main() {
       await tester.tap(find.byKey(const Key("host_update_setting")));
       await tester.pumpAndSettle();
 
-      await confirm(tester, confirmation: find.byKey(const Key("host_restart_now")));
+      await confirm(tester, confirmation: find.byKey(const Key("restart_question_now")));
 
       expect(computers.changes["a"], expected ?? ["POST /host-update/restart"]);
       expect(find.text("Couldn't restart the bridge. Try again."), switched ? findsOneWidget : findsNothing);

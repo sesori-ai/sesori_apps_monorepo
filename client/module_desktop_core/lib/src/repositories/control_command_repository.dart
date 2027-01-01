@@ -36,6 +36,11 @@ class ControlCommandRepository({required final ControlChannelApi _api}) {
     _api.send(message: ControlMessage.updateAvailability(ready: ready));
   }
 
+  /// Asks the helper what a restart would stop right now.
+  void requestRestartImpact({required String id}) {
+    _api.send(message: ControlMessage.restartImpactRequest(id: id));
+  }
+
   /// Answers the helper's update check, which a client asked for.
   void reportCheckFinished({required DesktopUpdateCheckResult result}) {
     _api.send(message: ControlMessage.updateCheckFinished(result: result));

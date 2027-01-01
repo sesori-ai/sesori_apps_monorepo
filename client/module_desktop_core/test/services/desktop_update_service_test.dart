@@ -315,7 +315,7 @@ void main() {
       });
     });
 
-    test("a remote restart joins the Sparkle restart requests only while an update is ready", () async {
+    test("a remote restart passes only while an update is ready, apart from the Mac menu's", () async {
       final StreamController<void> sparkleRestarts = StreamController<void>.broadcast(sync: true);
       addTearDown(sparkleRestarts.close);
       when(() => sparkleEngine.restartRequests).thenAnswer((_) => sparkleRestarts.stream);
@@ -323,17 +323,22 @@ void main() {
       addTearDown(updates.dispose);
       await updates.start();
       int requests = 0;
+      int remoteRequests = 0;
       final StreamSubscription<void> subscription = updates.restartRequests.listen((_) => requests++);
+      final StreamSubscription<void> remote = updates.remoteRestartRequests.listen((_) => remoteRequests++);
       addTearDown(subscription.cancel);
+      addTearDown(remote.cancel);
 
       updates.requestRemoteRestart();
       await pumpEventQueue();
-      expect(requests, 0);
+      expect(remoteRequests, 0);
 
       sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
       updates.requestRemoteRestart();
       sparkleRestarts.add(null);
+      sparkleRestarts.add(null);
       await pumpEventQueue();
+      expect(remoteRequests, 1);
       expect(requests, 2);
     });
 

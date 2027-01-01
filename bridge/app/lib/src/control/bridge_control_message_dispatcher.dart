@@ -74,12 +74,15 @@ class BridgeControlMessageDispatcher({
         _desktopUpdateRestartService.handleUpdateAvailability(ready: ready);
       case ControlUpdateCheckFinished(:final result):
         _desktopHostUpdateCheckService.handleCheckFinished(result: result);
+      case ControlRestartImpactRequest(:final id):
+        unawaited(_desktopUpdateRestartService.handleRestartImpactRequest(id: id));
       case ControlTokenRequest():
       case ControlStatus():
       case ControlPromptRequest():
       case ControlRegistered():
       case ControlRestartToUpdate():
       case ControlCheckForUpdates():
+      case ControlRestartImpactResponse():
         // Helper→GUI variants have no inbound meaning here.
         Log.d("[control][dispatcher] ignoring inbound ${message.runtimeType}");
     }

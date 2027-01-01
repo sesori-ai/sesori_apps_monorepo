@@ -194,6 +194,35 @@ Map<String, dynamic> _$ControlRestartToUpdateToJson(
   ControlRestartToUpdate instance,
 ) => <String, dynamic>{'type': instance.$type};
 
+ControlRestartImpactRequest _$ControlRestartImpactRequestFromJson(Map json) =>
+    ControlRestartImpactRequest(
+      id: json['id'] as String,
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$ControlRestartImpactRequestToJson(
+  ControlRestartImpactRequest instance,
+) => <String, dynamic>{'id': instance.id, 'type': instance.$type};
+
+ControlRestartImpactResponse _$ControlRestartImpactResponseFromJson(Map json) =>
+    ControlRestartImpactResponse(
+      id: json['id'] as String,
+      impact: json['impact'] == null
+          ? null
+          : RestartImpact.fromJson(
+              Map<String, dynamic>.from(json['impact'] as Map),
+            ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$ControlRestartImpactResponseToJson(
+  ControlRestartImpactResponse instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'impact': ?instance.impact?.toJson(),
+  'type': instance.$type,
+};
+
 _ControlUnhealthyPlugin _$ControlUnhealthyPluginFromJson(Map json) =>
     _ControlUnhealthyPlugin(
       displayName: json['displayName'] as String,

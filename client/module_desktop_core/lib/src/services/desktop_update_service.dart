@@ -60,12 +60,14 @@ class DesktopUpdateService._create({
 
   DesktopAutomaticUpdates get currentAutomaticUpdates => _automaticUpdates.value;
 
-  /// Each "Restart to Update" chosen in the macOS app menu or update window
-  /// (only a started Sparkle emits those), and each restart a client asked for
-  /// through the supervised bridge while an update was ready.
-  /// `BridgeControlCubit` owns the exit they start and drops them while desktop
-  /// controls are locked.
-  Stream<void> get restartRequests => Rx.merge([_updateRepository.sparkleRestartRequests, _remoteRestartRequests]);
+  /// Each "Restart to Update" chosen in the macOS app menu or update window;
+  /// only a started Sparkle emits those. `BridgeControlCubit` asks first when
+  /// the restart stops something.
+  Stream<void> get restartRequests => _updateRepository.sparkleRestartRequests;
+
+  /// Each restart a client asked for through the supervised bridge while an
+  /// update was ready. The client asked its user already.
+  Stream<void> get remoteRestartRequests => _remoteRestartRequests.stream;
 
   /// A client asked, through the supervised bridge, to restart into the ready
   /// update. Dropped unless an update is ready, so Desktop only ever restarts

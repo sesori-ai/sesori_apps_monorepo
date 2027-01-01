@@ -13,6 +13,7 @@ import "package:theme_prego/module_prego.dart";
 import "core/di/injection.dart";
 import "core/routing/desktop_router.dart";
 import "core/widgets/desktop_escape_dismissal.dart";
+import "core/widgets/desktop_restart_question_listener.dart";
 import "core/widgets/desktop_text_size_scope.dart";
 import "core/widgets/desktop_title_line.dart";
 import "core/widgets/desktop_window_brightness.dart";
@@ -152,6 +153,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
               launchAtLogin: getIt(),
               updateService: getIt(),
               exitOrchestrator: getIt(),
+              restartImpactService: getIt(),
               hiddenLaunch: hiddenLaunch,
             );
             final initialized = cubit.initialize();
@@ -263,7 +265,7 @@ class const _DesktopRootEffects({required final Widget child, required final Glo
     return DesktopEscapeDismissal(
       child: SseToastListener(
         navigatorKey: navigatorKey,
-        child: child,
+        child: DesktopRestartQuestionListener(navigatorKey: navigatorKey, child: child),
       ),
     );
   }

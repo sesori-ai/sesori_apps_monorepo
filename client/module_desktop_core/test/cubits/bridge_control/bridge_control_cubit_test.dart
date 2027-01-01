@@ -27,6 +27,7 @@ void main() {
     late DesktopLogoutTracker logoutTracker;
     late _FakeUrlLauncher urlLauncher;
     late _FakeLaunchAtLogin launchAtLogin;
+    late _FakeRestartImpactService restartImpact;
     late _FakeInstalledDesktopBundleSource bundleSource;
     late _FakeDesktopRelaunchApi relaunchApi;
     late DesktopUpdateService updateService;
@@ -47,6 +48,7 @@ void main() {
       logoutTracker = DesktopLogoutTracker();
       urlLauncher = _FakeUrlLauncher();
       launchAtLogin = _FakeLaunchAtLogin();
+      restartImpact = _FakeRestartImpactService();
       bundleSource = _FakeInstalledDesktopBundleSource();
       relaunchApi = _FakeDesktopRelaunchApi();
       updateService = DesktopUpdateService(
@@ -81,6 +83,7 @@ void main() {
         launchAtLogin: launchAtLogin,
         updateService: updateService,
         exitOrchestrator: exitOrchestrator,
+        restartImpactService: restartImpact,
         hiddenLaunch: false,
       );
     });
@@ -638,6 +641,7 @@ void main() {
         launchAtLogin: launchAtLogin,
         updateService: updateService,
         exitOrchestrator: exitOrchestrator,
+        restartImpactService: restartImpact,
         hiddenLaunch: true,
       );
       addTearDown(hiddenCubit.close);
@@ -666,6 +670,7 @@ void main() {
         launchAtLogin: launchAtLogin,
         updateService: updateService,
         exitOrchestrator: exitOrchestrator,
+        restartImpactService: restartImpact,
         hiddenLaunch: true,
       );
       addTearDown(hiddenCubit.close);
@@ -1054,6 +1059,7 @@ void main() {
         launchAtLogin: launchAtLogin,
         updateService: updateService,
         exitOrchestrator: exitOrchestrator,
+        restartImpactService: restartImpact,
         hiddenLaunch: false,
       );
       addTearDown(quittingCubit.close);
@@ -1154,6 +1160,82 @@ void main() {
       expect(relaunchApi.relaunches, 1);
       expect(instanceService.writes, isEmpty);
       expect(applicationTerminator.terminations, 1);
+    });
+
+    group("asking before a restart", () {
+      late List<RestartImpact?> questions;
+
+      setUp(() async {
+        processService.emit(
+          state: const BridgeProcessRunning(pid: 42),
+          desiredState: BridgeProcessDesiredState.on,
+        );
+        bundleSource.installed = _installedUpdate;
+        await updateService.check();
+        await cubit.initialize();
+        questions = [];
+        final asked = cubit.restartQuestions.listen(questions.add);
+        addTearDown(asked.cancel);
+      });
+
+      for (final (what, impact) in [
+        ("a command runs", _nothingLost.copyWith(commandCount: 1)),
+        ("the bridge can't say", null),
+      ]) {
+        test("the tray's restart asks in the window when $what", () async {
+          restartImpact.impact = Future.value(impact);
+          final shown = windowHost.showCalls;
+
+          systemTray.emit(command: SystemTrayCommand.restartToUpdate);
+          await pumpEventQueue();
+
+          expect(questions, [impact]);
+          expect(windowHost.showCalls, shown + 1);
+          expect(relaunchApi.relaunches, 0);
+          expect(cubit.state.activity, BridgeControlActivity.idle);
+
+          await cubit.restartToUpdate();
+          expect(relaunchApi.relaunches, 1);
+        });
+      }
+
+      test("nothing lost restarts without a question", () async {
+        await cubit.askToRestartToUpdate();
+        expect(questions, isEmpty);
+        expect(relaunchApi.relaunches, 1);
+      });
+
+      test("a stopped bridge has nothing to ask about", () async {
+        processService.emit(state: const BridgeProcessStopped(), desiredState: BridgeProcessDesiredState.off);
+        await cubit.askToRestartToUpdate();
+        expect(restartImpact.reads, 0);
+        expect(relaunchApi.relaunches, 1);
+      });
+
+      test("a remote restart was confirmed on its own device", () async {
+        restartImpact.impact = Future.value(null);
+        updateService.requestRemoteRestart();
+        await pumpEventQueue();
+        expect(questions, isEmpty);
+        expect(relaunchApi.relaunches, 1);
+      });
+
+      test("Quit goes first while the bridge still answers", () async {
+        final answer = Completer<RestartImpact?>();
+        restartImpact.impact = answer.future;
+        final asked = cubit.askToRestartToUpdate();
+        expect(cubit.state.activity, BridgeControlActivity.checkingRestart);
+        // A second click asks nothing new.
+        await cubit.askToRestartToUpdate();
+        expect(restartImpact.reads, 1);
+
+        await cubit.quit();
+        answer.complete(null);
+        await asked;
+        expect(questions, isEmpty);
+        expect(relaunchApi.relaunches, 0);
+        expect(applicationTerminator.terminations, 1);
+      });
     });
 
     test("Restart to update names its own activity while the helper stops, unlike Quit", () async {
@@ -1689,4 +1771,31 @@ class _FakeLaunchAtLogin() implements LaunchAtLogin {
     }
     enabled = false;
   }
+}
+
+const _nothingLost = RestartImpact(
+  commandCount: 0,
+  commandNames: [],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: true,
+);
+
+class _FakeRestartImpactService() implements DesktopRestartImpactService {
+  Future<RestartImpact?> impact = Future.value(_nothingLost);
+  int reads = 0;
+
+  @override
+  Future<RestartImpact?> read() {
+    reads++;
+    return impact;
+  }
+
+  @override
+  void handleAnswer({required String id, required RestartImpact? impact}) => throw UnimplementedError();
 }
