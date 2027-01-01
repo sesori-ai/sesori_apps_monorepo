@@ -184,6 +184,30 @@ void main() {
       expect(failure?.state.error, "failed");
     });
 
+    test("a tool the user refused shows it was not allowed, not the bridge's deny message", () {
+      tracker.start(
+        sessionId: "session-1",
+        messageId: "message-1",
+        blockIndex: 0,
+        toolId: "toolu-refused",
+        name: "Bash",
+        input: null,
+      );
+      // The bridge sends Claude "User denied permission." on reject and Claude
+      // returns it as the tool's error; the card says so plainly instead.
+      final refused = tracker.complete(
+        sessionId: "session-1",
+        toolId: "toolu-refused",
+        output: "User denied permission.",
+        isError: true,
+        attachments: const [],
+        result: const ClaudeToolUseResultAbsent(),
+      );
+
+      expect(refused?.state.status, PluginToolStatus.error);
+      expect(refused?.state.error, "You didn't allow this step");
+    });
+
     test("ignores unmatched results instead of inventing an orphan tool", () {
       expect(
         tracker.complete(

@@ -1,6 +1,7 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 
+import "../../claude_refused_step.dart";
 import "../../models/claude_subagent_session_id.dart";
 import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
@@ -287,7 +288,7 @@ final class ClaudeToolTracker() {
     tool
       ..status = isError ? PluginToolStatus.error : PluginToolStatus.completed
       ..output = isError ? null : output
-      ..error = isError ? output : null
+      ..error = claudeToolErrorText(isError: isError, output: output)
       ..attachments = List.unmodifiable(attachments);
     return tool.snapshot(todoRefreshRequired: tool.isTodoWrite);
   }
