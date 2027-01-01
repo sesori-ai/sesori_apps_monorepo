@@ -271,7 +271,7 @@ void main() {
       expect(find.text("Context compacted"), findsOneWidget);
     });
 
-    testWidgets("a failure or an unreported end is a quiet note that names a known reason", (tester) async {
+    testWidgets("a failure, a stop or an unreported end is a quiet note that names a known reason", (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(_row(state: _failed));
 
@@ -283,7 +283,7 @@ void main() {
 
       for (final (reason, text) in [
         (CompactionFailureReason.nothingToCompact, "Compaction failed · nothing to compact yet"),
-        (CompactionFailureReason.cancelled, "Compaction failed · stopped"),
+        (CompactionFailureReason.cancelled, "Compaction stopped"),
         (CompactionFailureReason.turnEnded, "Compaction stopped · the turn ended first"),
         (null, "Compaction failed"),
       ]) {

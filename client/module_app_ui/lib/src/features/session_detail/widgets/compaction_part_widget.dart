@@ -17,7 +17,8 @@ import "transcript_token_count_formatter.dart";
 /// streamed summary words fading in after it on the same line. It then
 /// settles in place, keyed by its part, into the quiet "Context compacted" row
 /// with any reported details, a quiet "Compaction failed" note with any known
-/// reason, or "Compaction stopped" when its end was never reported. Only the icon cross-fades and the words fade out, so the row
+/// reason, or "Compaction stopped" when it was cancelled or its end was never
+/// reported. Only the icon cross-fades and the words fade out, so the row
 /// keeps its one-line height and nothing around it moves.
 ///
 /// Tapping a compacted row opens its carried-forward summary; without one,
@@ -78,19 +79,17 @@ class const CompactionPartWidget({
       ),
       CompactionStateFailed(:final reason) => _settled(
         label: switch (reason) {
-          CompactionFailureReason.turnEnded => loc.sessionDetailCompactionStopped,
+          CompactionFailureReason.cancelled || CompactionFailureReason.turnEnded => loc.sessionDetailCompactionStopped,
           CompactionFailureReason.nothingToCompact ||
           CompactionFailureReason.alreadyCompacted ||
-          CompactionFailureReason.cancelled ||
           null => loc.sessionDetailCompactionFailed,
         },
         details: [
           ?switch (reason) {
             CompactionFailureReason.nothingToCompact => loc.sessionDetailCompactionNothingToCompact,
             CompactionFailureReason.alreadyCompacted => loc.sessionDetailCompactionAlreadyCompacted,
-            CompactionFailureReason.cancelled => loc.sessionDetailCompactionCancelled,
             CompactionFailureReason.turnEnded => loc.sessionDetailCompactionTurnEnded,
-            null => null,
+            CompactionFailureReason.cancelled || null => null,
           },
         ],
         icon: TablerRegular.alert_circle,

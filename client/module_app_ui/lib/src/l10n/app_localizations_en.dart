@@ -3508,9 +3508,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailCompactionAlreadyCompacted => 'already compacted';
 
   @override
-  String get sessionDetailCompactionCancelled => 'stopped';
-
-  @override
   String get sessionDetailTurnStopped => 'Stopped';
 
   @override

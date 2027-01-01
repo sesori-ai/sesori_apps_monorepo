@@ -148,8 +148,9 @@ sub-agent parts.
   the transcript as a quiet "Compaction failed" note in secondary text, with a
   short human reason when one is known ("Compaction failed · already
   compacted") and no detail otherwise; it is inert and has no retry. A
-  compaction whose end was never reported is not called failed: the same quiet
-  note reads "Compaction stopped · the turn ended first". On OpenCode v2 the words stream from the native
+  compaction the user stopped, or one whose end was never reported, is not
+  called failed: the same quiet note reads "Compaction stopped" or "Compaction
+  stopped · the turn ended first". On OpenCode v2 the words stream from the native
   compaction deltas once the bridge has loaded the running snapshot, at the
   start or, after a bridge reconnect mid-compaction, at the next delta. After
   a reload or reconnect mid-compaction they resume with the next words,
