@@ -527,6 +527,42 @@ void main() {
 
     // --- v2 permissions escalation (decision-less; grants a profile) ---
 
+    test("a command shows the extra access it asks for", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 108,
+          method: "item/commandExecution/requestApproval",
+          params: {
+            "threadId": "t-1",
+            "turnId": "turn-1",
+            "itemId": "i-1",
+            "startedAtMs": 0,
+            "command": "make install",
+            "cwd": "/repo",
+            "reason": "install it",
+            "additionalPermissions": {
+              "network": {"enabled": true},
+              "fileSystem": {
+                "entries": [
+                  {
+                    "path": {"type": "path", "path": "/opt/tool"},
+                    "access": "write",
+                  },
+                ],
+              },
+            },
+          },
+        ),
+      );
+      await pump();
+      expect(
+        (emitted.single as BridgeSsePermissionAsked).description,
+        "    make install\n\nWorking directory: `/repo`\n\n"
+        "Codex wants access to the internet and to write in `/opt/tool`\n\n"
+        "    Internet\n    Read and write: /opt/tool\n\nCodex's reason: install it",
+      );
+    });
+
     test("a request for more access names all of it", () async {
       const lasts =
           "This lasts until Codex finishes its answer. "
