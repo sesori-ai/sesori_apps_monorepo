@@ -54,14 +54,13 @@ sealed class CodexFileChangeItemDto with _$CodexFileChangeItemDto {
   factory fromJson(Map<String, dynamic> json) => _$CodexFileChangeItemDtoFromJson(json);
 }
 
-/// One `{path, kind, diff}` entry of a `fileChange` item. [movePath] is where
-/// an update moves the file, when it does.
+/// One `{path, kind, diff}` entry of a `fileChange` item.
 @Freezed(fromJson: true, toJson: false)
 sealed class CodexFileChangeEntryDto with _$CodexFileChangeEntryDto {
   const factory({
     @JsonKey(fromJson: _stringOrNull) required String? path,
     @JsonKey(fromJson: _stringOrNull) required String? diff,
-    @JsonKey(name: "kind", fromJson: _movePathFromKind) required String? movePath,
+    @JsonKey(fromJson: _fileChangeKindFromJson) required CodexFileChangeKindDto kind,
   }) = _CodexFileChangeEntryDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexFileChangeEntryDtoFromJson(json);
@@ -69,10 +68,27 @@ sealed class CodexFileChangeEntryDto with _$CodexFileChangeEntryDto {
 
 String? _stringOrNull(Object? value) => value is String ? value : null;
 
-String? _movePathFromKind(Object? kind) => switch (kind) {
-  {"move_path": final String path} => path,
-  _ => null,
+CodexFileChangeKindDto _fileChangeKindFromJson(Object? value) => switch (value) {
+  final Map<String, dynamic> json => CodexFileChangeKindDto.fromJson(json),
+  _ => const CodexFileChangeKindDto.unknown(type: null),
 };
+
+/// What happens to the file. An update can also move it.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: false)
+sealed class CodexFileChangeKindDto with _$CodexFileChangeKindDto {
+  const factory add() = CodexFileChangeAdd;
+
+  const factory delete() = CodexFileChangeDelete;
+
+  const factory update({
+    @JsonKey(name: "move_path", fromJson: _stringOrNull) required String? movePath,
+  }) = CodexFileChangeUpdate;
+
+  /// A kind Codex added later, or none at all.
+  const factory unknown({@JsonKey(fromJson: _stringOrNull) required String? type}) = CodexFileChangeUnknown;
+
+  factory fromJson(Map<String, dynamic> json) => _$CodexFileChangeKindDtoFromJson(json);
+}
 
 /// An entry that is not an object still counts as a change, with neither a
 /// path nor a diff.
@@ -83,6 +99,10 @@ List<CodexFileChangeEntryDto> _fileChangeEntriesFromJson(Object? value) {
       if (entry case final Map<String, dynamic> json)
         CodexFileChangeEntryDto.fromJson(json)
       else
-        const CodexFileChangeEntryDto(path: null, diff: null, movePath: null),
+        const CodexFileChangeEntryDto(
+          path: null,
+          diff: null,
+          kind: CodexFileChangeKindDto.unknown(type: null),
+        ),
   ];
 }

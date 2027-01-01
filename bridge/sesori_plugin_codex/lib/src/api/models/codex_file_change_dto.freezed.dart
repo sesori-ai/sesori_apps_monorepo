@@ -327,7 +327,7 @@ as List<CodexFileChangeEntryDto>,
 /// @nodoc
 mixin _$CodexFileChangeEntryDto {
 
-@JsonKey(fromJson: _stringOrNull) String? get path;@JsonKey(fromJson: _stringOrNull) String? get diff;@JsonKey(name: "kind", fromJson: _movePathFromKind) String? get movePath;
+@JsonKey(fromJson: _stringOrNull) String? get path;@JsonKey(fromJson: _stringOrNull) String? get diff;@JsonKey(fromJson: _fileChangeKindFromJson) CodexFileChangeKindDto get kind;
 /// Create a copy of CodexFileChangeEntryDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -339,20 +339,20 @@ $CodexFileChangeEntryDtoCopyWith<CodexFileChangeEntryDto> get copyWith => _$Code
 @override
 bool operator ==(Object other) {
   final _this = this as CodexFileChangeEntryDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeEntryDto&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.diff, _this.diff) || other.diff == _this.diff)&&(identical(other.movePath, _this.movePath) || other.movePath == _this.movePath));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeEntryDto&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.diff, _this.diff) || other.diff == _this.diff)&&(identical(other.kind, _this.kind) || other.kind == _this.kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CodexFileChangeEntryDto;
-  return Object.hash(runtimeType,_this.path,_this.diff,_this.movePath);
+  return Object.hash(runtimeType,_this.path,_this.diff,_this.kind);
 }
 
 @override
 String toString() {
   final _this = this as CodexFileChangeEntryDto;
-  return 'CodexFileChangeEntryDto(path: ${_this.path}, diff: ${_this.diff}, movePath: ${_this.movePath})';
+  return 'CodexFileChangeEntryDto(path: ${_this.path}, diff: ${_this.diff}, kind: ${_this.kind})';
 }
 
 
@@ -363,11 +363,11 @@ abstract mixin class $CodexFileChangeEntryDtoCopyWith<$Res>  {
   factory $CodexFileChangeEntryDtoCopyWith(CodexFileChangeEntryDto value, $Res Function(CodexFileChangeEntryDto) _then) = _$CodexFileChangeEntryDtoCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _stringOrNull) String? path,@JsonKey(fromJson: _stringOrNull) String? diff,@JsonKey(name: "kind", fromJson: _movePathFromKind) String? movePath
+@JsonKey(fromJson: _stringOrNull) String? path,@JsonKey(fromJson: _stringOrNull) String? diff,@JsonKey(fromJson: _fileChangeKindFromJson) CodexFileChangeKindDto kind
 });
 
 
-
+$CodexFileChangeKindDtoCopyWith<$Res> get kind;
 
 }
 /// @nodoc
@@ -380,15 +380,24 @@ class _$CodexFileChangeEntryDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexFileChangeEntryDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? path = freezed,Object? diff = freezed,Object? movePath = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? path = freezed,Object? diff = freezed,Object? kind = null,}) {
   return _then(CodexFileChangeEntryDto(
 path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String?,diff: freezed == diff ? _self.diff : diff // ignore: cast_nullable_to_non_nullable
-as String?,movePath: freezed == movePath ? _self.movePath : movePath // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as CodexFileChangeKindDto,
   ));
 }
-
+/// Create a copy of CodexFileChangeEntryDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CodexFileChangeKindDtoCopyWith<$Res> get kind {
+  
+  return $CodexFileChangeKindDtoCopyWith<$Res>(_self.kind, (value) {
+    return _then(_self.copyWith(kind: value));
+  });
+}
 }
 
 
@@ -397,12 +406,12 @@ as String?,
 @JsonSerializable(createToJson: false)
 
 class _CodexFileChangeEntryDto implements CodexFileChangeEntryDto {
-  const _CodexFileChangeEntryDto({@JsonKey(fromJson: _stringOrNull) required this.path, @JsonKey(fromJson: _stringOrNull) required this.diff, @JsonKey(name: "kind", fromJson: _movePathFromKind) required this.movePath});
+  const _CodexFileChangeEntryDto({@JsonKey(fromJson: _stringOrNull) required this.path, @JsonKey(fromJson: _stringOrNull) required this.diff, @JsonKey(fromJson: _fileChangeKindFromJson) required this.kind});
   factory _CodexFileChangeEntryDto.fromJson(Map<String, dynamic> json) => _$CodexFileChangeEntryDtoFromJson(json);
 
 @override@JsonKey(fromJson: _stringOrNull) final  String? path;
 @override@JsonKey(fromJson: _stringOrNull) final  String? diff;
-@override@JsonKey(name: "kind", fromJson: _movePathFromKind) final  String? movePath;
+@override@JsonKey(fromJson: _fileChangeKindFromJson) final  CodexFileChangeKindDto kind;
 
 /// Create a copy of CodexFileChangeEntryDto
 /// with the given fields replaced by the non-null parameter values.
@@ -414,18 +423,18 @@ _$CodexFileChangeEntryDtoCopyWith<_CodexFileChangeEntryDto> get copyWith => __$C
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexFileChangeEntryDto&&(identical(other.path, path) || other.path == path)&&(identical(other.diff, diff) || other.diff == diff)&&(identical(other.movePath, movePath) || other.movePath == movePath));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexFileChangeEntryDto&&(identical(other.path, path) || other.path == path)&&(identical(other.diff, diff) || other.diff == diff)&&(identical(other.kind, kind) || other.kind == kind));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,diff,movePath);
+    return Object.hash(runtimeType,path,diff,kind);
 }
 
 @override
 String toString() {
-    return 'CodexFileChangeEntryDto(path: $path, diff: $diff, movePath: $movePath)';
+    return 'CodexFileChangeEntryDto(path: $path, diff: $diff, kind: $kind)';
 }
 
 
@@ -436,11 +445,11 @@ abstract mixin class _$CodexFileChangeEntryDtoCopyWith<$Res> implements $CodexFi
   factory _$CodexFileChangeEntryDtoCopyWith(_CodexFileChangeEntryDto value, $Res Function(_CodexFileChangeEntryDto) _then) = __$CodexFileChangeEntryDtoCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _stringOrNull) String? path,@JsonKey(fromJson: _stringOrNull) String? diff,@JsonKey(name: "kind", fromJson: _movePathFromKind) String? movePath
+@JsonKey(fromJson: _stringOrNull) String? path,@JsonKey(fromJson: _stringOrNull) String? diff,@JsonKey(fromJson: _fileChangeKindFromJson) CodexFileChangeKindDto kind
 });
 
 
-
+@override $CodexFileChangeKindDtoCopyWith<$Res> get kind;
 
 }
 /// @nodoc
@@ -453,11 +462,288 @@ class __$CodexFileChangeEntryDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexFileChangeEntryDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? path = freezed,Object? diff = freezed,Object? movePath = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? path = freezed,Object? diff = freezed,Object? kind = null,}) {
   return _then(_CodexFileChangeEntryDto(
 path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String?,diff: freezed == diff ? _self.diff : diff // ignore: cast_nullable_to_non_nullable
-as String?,movePath: freezed == movePath ? _self.movePath : movePath // ignore: cast_nullable_to_non_nullable
+as String?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as CodexFileChangeKindDto,
+  ));
+}
+
+/// Create a copy of CodexFileChangeEntryDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CodexFileChangeKindDtoCopyWith<$Res> get kind {
+  
+  return $CodexFileChangeKindDtoCopyWith<$Res>(_self.kind, (value) {
+    return _then(_self.copyWith(kind: value));
+  });
+}
+}
+
+CodexFileChangeKindDto _$CodexFileChangeKindDtoFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'add':
+          return CodexFileChangeAdd.fromJson(
+            json
+          );
+                case 'delete':
+          return CodexFileChangeDelete.fromJson(
+            json
+          );
+                case 'update':
+          return CodexFileChangeUpdate.fromJson(
+            json
+          );
+        
+          default:
+            return CodexFileChangeUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$CodexFileChangeKindDto {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeKindDto);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CodexFileChangeKindDto()';
+}
+
+
+}
+
+/// @nodoc
+class $CodexFileChangeKindDtoCopyWith<$Res>  {
+$CodexFileChangeKindDtoCopyWith(CodexFileChangeKindDto _, $Res Function(CodexFileChangeKindDto) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexFileChangeAdd implements CodexFileChangeKindDto {
+  const CodexFileChangeAdd({ String? $type}): $type = $type ?? 'add';
+  factory CodexFileChangeAdd.fromJson(Map<String, dynamic> json) => _$CodexFileChangeAddFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeAdd);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CodexFileChangeKindDto.add()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexFileChangeDelete implements CodexFileChangeKindDto {
+  const CodexFileChangeDelete({ String? $type}): $type = $type ?? 'delete';
+  factory CodexFileChangeDelete.fromJson(Map<String, dynamic> json) => _$CodexFileChangeDeleteFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeDelete);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'CodexFileChangeKindDto.delete()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexFileChangeUpdate implements CodexFileChangeKindDto {
+  const CodexFileChangeUpdate({@JsonKey(name: "move_path", fromJson: _stringOrNull) required this.movePath,  String? $type}): $type = $type ?? 'update';
+  factory CodexFileChangeUpdate.fromJson(Map<String, dynamic> json) => _$CodexFileChangeUpdateFromJson(json);
+
+@JsonKey(name: "move_path", fromJson: _stringOrNull) final  String? movePath;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of CodexFileChangeKindDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexFileChangeUpdateCopyWith<CodexFileChangeUpdate> get copyWith => _$CodexFileChangeUpdateCopyWithImpl<CodexFileChangeUpdate>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeUpdate&&(identical(other.movePath, movePath) || other.movePath == movePath));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,movePath);
+}
+
+@override
+String toString() {
+    return 'CodexFileChangeKindDto.update(movePath: $movePath)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexFileChangeUpdateCopyWith<$Res> implements $CodexFileChangeKindDtoCopyWith<$Res> {
+  factory $CodexFileChangeUpdateCopyWith(CodexFileChangeUpdate value, $Res Function(CodexFileChangeUpdate) _then) = _$CodexFileChangeUpdateCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: "move_path", fromJson: _stringOrNull) String? movePath
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexFileChangeUpdateCopyWithImpl<$Res>
+    implements $CodexFileChangeUpdateCopyWith<$Res> {
+  _$CodexFileChangeUpdateCopyWithImpl(this._self, this._then);
+
+  final CodexFileChangeUpdate _self;
+  final $Res Function(CodexFileChangeUpdate) _then;
+
+/// Create a copy of CodexFileChangeKindDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? movePath = freezed,}) {
+  return _then(CodexFileChangeUpdate(
+movePath: freezed == movePath ? _self.movePath : movePath // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class CodexFileChangeUnknown implements CodexFileChangeKindDto {
+  const CodexFileChangeUnknown({@JsonKey(fromJson: _stringOrNull) required this.type});
+  factory CodexFileChangeUnknown.fromJson(Map<String, dynamic> json) => _$CodexFileChangeUnknownFromJson(json);
+
+@JsonKey(fromJson: _stringOrNull) final  String? type;
+
+/// Create a copy of CodexFileChangeKindDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexFileChangeUnknownCopyWith<CodexFileChangeUnknown> get copyWith => _$CodexFileChangeUnknownCopyWithImpl<CodexFileChangeUnknown>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexFileChangeUnknown&&(identical(other.type, type) || other.type == type));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,type);
+}
+
+@override
+String toString() {
+    return 'CodexFileChangeKindDto.unknown(type: $type)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexFileChangeUnknownCopyWith<$Res> implements $CodexFileChangeKindDtoCopyWith<$Res> {
+  factory $CodexFileChangeUnknownCopyWith(CodexFileChangeUnknown value, $Res Function(CodexFileChangeUnknown) _then) = _$CodexFileChangeUnknownCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(fromJson: _stringOrNull) String? type
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexFileChangeUnknownCopyWithImpl<$Res>
+    implements $CodexFileChangeUnknownCopyWith<$Res> {
+  _$CodexFileChangeUnknownCopyWithImpl(this._self, this._then);
+
+  final CodexFileChangeUnknown _self;
+  final $Res Function(CodexFileChangeUnknown) _then;
+
+/// Create a copy of CodexFileChangeKindDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? type = freezed,}) {
+  return _then(CodexFileChangeUnknown(
+type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

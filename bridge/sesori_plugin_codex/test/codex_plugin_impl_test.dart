@@ -364,7 +364,7 @@ void main() {
       );
       await approvalSummary.future.timeout(const Duration(seconds: 2));
       final pending = await plugin.getPendingPermissions(sessionId: "t-running");
-      expect(pending.single.description, "    /repo/a.md");
+      expect(pending.single.description, "    Create: /repo/a.md");
 
       final completed = plugin.events
           .where((event) => event is BridgeSseSessionIdle)
