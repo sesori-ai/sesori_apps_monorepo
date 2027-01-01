@@ -214,6 +214,13 @@ class PromptSendQueue() {
     return true;
   }
 
+  /// The files of the submissions the bridge didn't accept yet.
+  int get unsentFileCount => [
+    if (!isActiveSettledElsewhere) ?_active,
+    ?_failed?.submission,
+    ..._items,
+  ].fold(0, (total, submission) => total + submission.attachments.length);
+
   /// The submissions nothing else shows yet: accepted and not listed, sending
   /// and not settled meanwhile, failed or pending.
   Set<String> get owedPromptIds => {for (final submission in _submissions) submission.promptId};

@@ -430,6 +430,7 @@ class SessionDetailCubit(
       _emitQueueUpdate();
     }
     _restoreQueue();
+    _composerDraftRepository.countUnsentFiles(count: _countUnsentFiles);
     _streamingBuffer = StreamingTextBuffer(onFlush: _emitStreamingSnapshot);
     // Seed the connection state so the BehaviorSubject's immediate replay isn't
     // treated as a reconnect transition.
@@ -4198,6 +4199,11 @@ class SessionDetailCubit(
   List<ComposerAttachment> get _heldAttachments =>
       _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments;
 
+  /// Those of the composer, those an edit set aside, and those of messages on
+  /// their way.
+  int _countUnsentFiles() =>
+      _heldAttachments.length + (_edit?.held.attachments.length ?? 0) + _promptQueue.unsentFileCount;
+
   /// A side question takes no images, so staging one leaves that mode.
   void trackComposerAttachments({required List<ComposerAttachment> attachments}) {
     final removedLast = _composerAttachments.isNotEmpty && attachments.isEmpty;
@@ -5844,6 +5850,7 @@ class SessionDetailCubit(
             ),
       attachments: [...?edit?.held.attachments, ..._heldAttachments, ..._launchAttachments],
     );
+    _composerDraftRepository.forgetUnsentFiles(count: _countUnsentFiles);
     _sessionViewingService.clearViewingSession(_sessionId);
     _pendingSessionEvents.clear();
     _pendingGlobalEvents.clear();

@@ -970,6 +970,11 @@
     "description": "Like restartImpactUnseenToo, when no other command is listed.",
     "placeholders": {"harnesses": {"type": "String"}}
   },
+  "restartImpactUnsentFiles": "{count, plural, =1{1 file in a message you haven't sent is removed. The text stays.} other{{count} files in a message you haven't sent are removed. The text stays.}}",
+  "@restartImpactUnsentFiles": {
+    "description": "A line in the restart sheet of this computer's own app: files attached to messages that weren't sent or delivered yet.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "restartImpactAgentsGoOn": "Sesori's agents go on by themselves.",
   "@restartImpactAgentsGoOn": {
     "description": "Last restart sheet line, when no agent is in the middle of a turn."
@@ -1005,6 +1010,10 @@
   "@settingsDesktopRestartSheetLossAndQuietRule": {
     "description": "Like settingsDesktopRestartSheetLossRule, when tools at work don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.",
     "placeholders": {"harnesses": {"type": "String"}}
+  },
+  "settingsDesktopRestartSheetFilesRule": "It doesn't wait for files you haven't sent.",
+  "@settingsDesktopRestartSheetFilesRule": {
+    "description": "Follows what Restart when idle waits for, when a message that wasn't sent yet has files."
   },
   "settingsDesktopRestartSheetSecretRule": "It doesn't wait for secrets kept only until a restart.",
   "@settingsDesktopRestartSheetSecretRule": {

@@ -30,7 +30,7 @@ const _impact = RestartImpact(
 
 void main() {
   late _MockBridgeControlCubit cubit;
-  late StreamController<RestartImpact?> questions;
+  late StreamController<DesktopRestartQuestion> questions;
   late DesktopUpdateOffer updateOffer;
 
   setUp(() {
@@ -74,9 +74,9 @@ void main() {
 
   testWidgets("names what stops and restarts only on Restart now", (tester) async {
     await pump(tester);
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     // The tray can ask again meanwhile.
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     await tester.pumpAndSettle();
     expect(
       find.text("Restarting stops 1 command: npm run dev. It doesn't start again by itself."),
@@ -88,7 +88,7 @@ void main() {
     verifyNever(() => cubit.restartToUpdate());
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
 
-    questions.add(null);
+    questions.add((impact: null, unsentFileCount: 0));
     await tester.pumpAndSettle();
     expect(find.text("Commands that are still running may stop."), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
@@ -97,9 +97,38 @@ void main() {
     verify(() => cubit.restartToUpdate()).called(1);
   });
 
+  testWidgets("names the files of unsent messages, which no restart waits for", (tester) async {
+    await pump(tester);
+    const files = "2 files in a message you haven't sent are removed. The text stays.";
+    const rule = "It doesn't wait for files you haven't sent.";
+
+    questions.add((impact: _impact.copyWith(commandCount: 0, commandNames: const []), unsentFileCount: 2));
+    await tester.pumpAndSettle();
+    expect(find.text(files), findsOneWidget);
+    // It would restart at once.
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
+    await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+    await tester.pumpAndSettle();
+
+    questions.add((impact: _impact, unsentFileCount: 2));
+    await tester.pumpAndSettle();
+    expect(find.text("Restart when idle waits until nothing would be lost. $rule"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+    await tester.pumpAndSettle();
+
+    updateOffer = const DesktopUpdateOffer.restartWhenIdle(
+      update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+      waitingFor: null,
+    );
+    questions.add((impact: _impact, unsentFileCount: 2));
+    await tester.pumpAndSettle();
+    expect(find.text(files), findsOneWidget);
+    expect(find.text(rule), findsOneWidget);
+  });
+
   testWidgets("restarts when idle, and a waiting restart can be cancelled", (tester) async {
     await pump(tester);
-    questions.add(_impact.copyWith(secretCount: 1));
+    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -115,7 +144,7 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add(_impact.copyWith(secretCount: 1));
+    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0));
     await tester.pumpAndSettle();
     expect(find.text("Version 2.1.0 is waiting for npm run dev."), findsOneWidget);
     expect(find.text("It doesn't wait for secrets kept only until a restart."), findsOneWidget);
@@ -180,7 +209,7 @@ void main() {
     when(() => cubit.cancelScheduledRestart()).thenReturn(false);
     await pump(tester);
 
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
     await tester.pump(const Duration(milliseconds: 500));
@@ -192,7 +221,7 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
     await tester.pump(const Duration(milliseconds: 500));

@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/logging.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart" show ComposerDraftRepository;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
@@ -13,12 +14,19 @@ import "../repositories/control_command_repository.dart";
 /// It goes over the control channel, since the window can show another
 /// computer. `ControlMessageDispatcher` hands the answers back.
 @lazySingleton
-class DesktopRestartImpactService({required final ControlCommandRepository _controlCommands}) {
+class DesktopRestartImpactService({
+  required final ControlCommandRepository _controlCommands,
+  required final ComposerDraftRepository _drafts,
+}) {
   /// How long the restart question waits for the answer before it does without.
   static const Duration timeout = Duration(seconds: 5);
 
   final Map<String, Completer<RestartImpact?>> _pending = {};
   int _requests = 0;
+
+  /// The files in unsent messages a restart of this app drops. The bridge
+  /// doesn't know of them, and its waiting restart doesn't wait for them.
+  int get unsentFileCount => _drafts.unsentFileCount;
 
   /// Null when the bridge can't say or doesn't answer in time.
   Future<RestartImpact?> read() async {

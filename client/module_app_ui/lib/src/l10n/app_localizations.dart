@@ -1624,6 +1624,12 @@ abstract class AppLocalizations {
   /// **'Commands running in {harnesses} may stop. Sesori can\'t see them.'**
   String restartImpactUnseen(String harnesses);
 
+  /// A line in the restart sheet of this computer's own app: files attached to messages that weren't sent or delivered yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file in a message you haven\'t sent is removed. The text stays.} other{{count} files in a message you haven\'t sent are removed. The text stays.}}'**
+  String restartImpactUnsentFiles(int count);
+
   /// Last restart sheet line, when no agent is in the middle of a turn.
   ///
   /// In en, this message translates to:
@@ -1671,6 +1677,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart when idle waits until nothing would be lost, and for 15 quiet minutes in {harnesses}.'**
   String settingsDesktopRestartSheetLossAndQuietRule(String harnesses);
+
+  /// Follows what Restart when idle waits for, when a message that wasn't sent yet has files.
+  ///
+  /// In en, this message translates to:
+  /// **'It doesn\'t wait for files you haven\'t sent.'**
+  String get settingsDesktopRestartSheetFilesRule;
 
   /// Follows settingsDesktopRestartSheetLossRule, settingsDesktopRestartSheetLossAndQuietRule or, while a restart waits, settingsDesktopRestartSheetWaiting as long as such a secret exists.
   ///

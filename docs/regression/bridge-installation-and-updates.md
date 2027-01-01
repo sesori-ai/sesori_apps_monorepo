@@ -213,6 +213,13 @@ client's update steps shown wherever a feature needs a newer bridge.
     idle** say "It doesn't wait for secrets kept only until a restart."
     Above 1.5 times the text size the row shows a chevron instead of the button. Every client of
     that bridge sees the same pending state through `desktopUpdate.changed`.
+  - On the computer itself, the question also counts the files attached to unsent messages in
+    its open chats, those of messages still on their way included: "2 files in a message you
+    haven't sent are removed. The text stays." Files alone are enough to ask, also when the
+    bridge is off; **Restart when idle** isn't offered then, as it would restart at once.
+    Where it is offered or waits, the sheet says "It doesn't wait for files you haven't sent."
+    Another client's sheet can't know of them. Failure signal: attached files gone after a
+    restart from that computer that didn't name them.
   - The pending request lives only in the bridge's memory. A bridge restart drops it,
     and the row returns to ready.
   - A request with no ready update answers 409, and the row refetches. A request that

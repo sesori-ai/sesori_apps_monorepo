@@ -311,11 +311,6 @@ extension GetItInjectableX on _i174.GetIt {
         failureReporter: gh<_i553.FailureReporter>(),
       ),
     );
-    gh.lazySingleton<_i19.DesktopRestartImpactService>(
-      () => _i19.DesktopRestartImpactService(
-        controlCommands: gh<_i171.ControlCommandRepository>(),
-      ),
-    );
     gh.lazySingleton<_i175.ControlCommandService>(
       () => _i175.ControlCommandService(
         repository: gh<_i171.ControlCommandRepository>(),
@@ -332,6 +327,12 @@ extension GetItInjectableX on _i174.GetIt {
         executablePathResolver: gh<_i962.BridgeExecutablePathResolver>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i19.DesktopRestartImpactService>(
+      () => _i19.DesktopRestartImpactService(
+        controlCommands: gh<_i171.ControlCommandRepository>(),
+        drafts: gh<_i948.ComposerDraftRepository>(),
+      ),
     );
     gh.lazySingleton<_i165.DesktopLogoutOrchestrator>(
       () => _i165.DesktopLogoutOrchestrator(

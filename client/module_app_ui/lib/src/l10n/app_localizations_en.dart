@@ -1018,6 +1018,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restartImpactUnsentFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files in a message you haven\'t sent are removed. The text stays.',
+      one: '1 file in a message you haven\'t sent is removed. The text stays.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get restartImpactAgentsGoOn => 'Sesori\'s agents go on by themselves.';
 
   @override
@@ -1048,6 +1059,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsDesktopRestartSheetLossAndQuietRule(String harnesses) {
     return 'Restart when idle waits until nothing would be lost, and for 15 quiet minutes in $harnesses.';
   }
+
+  @override
+  String get settingsDesktopRestartSheetFilesRule => 'It doesn\'t wait for files you haven\'t sent.';
 
   @override
   String get settingsDesktopRestartSheetSecretRule => 'It doesn\'t wait for secrets kept only until a restart.';

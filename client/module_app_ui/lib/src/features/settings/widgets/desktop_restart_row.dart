@@ -337,6 +337,7 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
       child: RestartChoiceBody(
         lead: lead,
         impact: impact,
+        unsentFileCount: 0,
         scheduled: scheduled,
         busy: busy,
         // A bridge that couldn't say what a restart stops can't be asked to wait either.

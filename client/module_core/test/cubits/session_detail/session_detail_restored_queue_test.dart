@@ -1653,6 +1653,18 @@ void main() {
       expect(app.refusals, isEmpty);
     });
 
+    test("counts the files of the box and of waiting messages while the chat is open", () async {
+      final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+      final app = await openBehindSend();
+      await app.send(text: "kept", attachments: [image]);
+      expect(app.drafts.unsentFileCount, 1);
+      app.cubit.trackComposerAttachments(attachments: [image, image]);
+      expect(app.drafts.unsentFileCount, 3);
+
+      await app.cubit.close();
+      expect(app.drafts.unsentFileCount, 0);
+    });
+
     test("brings its images behind the box's, and says how many are gone until the box is cleared", () async {
       ComposerImageAttachment image(int byte) =>
           ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([byte]), filename: null);

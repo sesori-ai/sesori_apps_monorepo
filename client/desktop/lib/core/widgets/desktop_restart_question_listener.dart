@@ -19,13 +19,13 @@ class const DesktopRestartQuestionListener({
 }
 
 class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestionListener> {
-  late final StreamSubscription<RestartImpact?> _questions;
+  late final StreamSubscription<DesktopRestartQuestion> _questions;
   bool _open = false;
 
   @override
   void initState() {
     super.initState();
-    _questions = context.read<BridgeControlCubit>().restartQuestions.listen((impact) => unawaited(_ask(impact)));
+    _questions = context.read<BridgeControlCubit>().restartQuestions.listen((question) => unawaited(_ask(question)));
   }
 
   @override
@@ -34,7 +34,7 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
     super.dispose();
   }
 
-  Future<void> _ask(RestartImpact? impact) async {
+  Future<void> _ask(DesktopRestartQuestion question) async {
     final control = context.read<BridgeControlCubit>();
     final navigator = widget.navigatorKey.currentContext;
     final update = control.state.updateState;
@@ -47,7 +47,7 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
         context: navigator,
         title: navigator.loc.settingsDesktopRestartSheetTitle,
         width: PregoModalWidth.request,
-        builder: (_) => _RestartQuestion(impact: impact, update: update),
+        builder: (_) => _RestartQuestion(question: question, update: update),
       );
     } finally {
       _open = false;
@@ -78,11 +78,12 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
 }
 
 /// Follows a waiting restart, which another client can schedule or cancel.
-class const _RestartQuestion({required final RestartImpact? impact, required final DesktopUpdateReady update})
+class const _RestartQuestion({required final DesktopRestartQuestion question, required final DesktopUpdateReady update})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
+    final (:impact, :unsentFileCount) = question;
     final version = switch (update.internalBuildNumber) {
       final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
       null => update.version,
@@ -113,11 +114,13 @@ class const _RestartQuestion({required final RestartImpact? impact, required fin
     return RestartChoiceBody(
       lead: lead,
       impact: impact,
+      unsentFileCount: unsentFileCount,
       scheduled: scheduled,
       busy: busy,
-      // When-idle needs the connected helper to watch for idle, so don't offer
-      // it once the offer has cleared, nor when we don't know the impact.
-      offersWhenIdle: impact != null && offer is! DesktopUpdateOfferNone,
+      // When-idle needs the connected helper to watch for idle: don't offer it
+      // once the offer has cleared, when we don't know the impact, or when a
+      // restart would lose nothing (it would just restart at once).
+      offersWhenIdle: impact != null && !impact.stopsNothing && offer is! DesktopUpdateOfferNone,
     );
   }
 }

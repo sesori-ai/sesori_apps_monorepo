@@ -29,7 +29,7 @@ class const RestartQuestionBody({
         spacing: PregoSpacing.md,
         children: [
           Text(lead, style: bodyStyle),
-          RestartImpactLines(impact: impact),
+          RestartImpactLines(impact: impact, unsentFileCount: 0),
           if (after case final after?) Text(after, style: bodyStyle),
           const SizedBox(height: PregoSpacing.md),
           PregoButtonsSolid(

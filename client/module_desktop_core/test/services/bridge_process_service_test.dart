@@ -1102,6 +1102,7 @@ void main() {
       identityKeyService: _MockHostedBridgeIdentityKeyService(),
       restartImpactService: DesktopRestartImpactService(
         controlCommands: ControlCommandRepository(api: ControlChannelApi(server: server)),
+        drafts: _MockComposerDraftRepository(),
       ),
     );
     final BridgeProcessService service = BridgeProcessService.forTesting(
@@ -1454,3 +1455,5 @@ class _FakeAuthTokenProvider() implements AuthTokenProvider {
     bool forceRefresh = false,
   }) async => "fresh-token";
 }
+
+class _MockComposerDraftRepository() extends Mock implements ComposerDraftRepository;

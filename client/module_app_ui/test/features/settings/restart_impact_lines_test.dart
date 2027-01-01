@@ -21,14 +21,14 @@ const _none = RestartImpact(
 const _goOn = "Sesori's agents go on by themselves.";
 
 void main() {
-  Future<List<String>> lines(WidgetTester tester, RestartImpact? impact) async {
+  Future<List<String>> lines(WidgetTester tester, RestartImpact? impact, {int unsentFileCount = 0}) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildPregoThemeData(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(child: RestartImpactLines(impact: impact)),
+          body: SingleChildScrollView(child: RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount)),
         ),
       ),
     );
@@ -36,6 +36,13 @@ void main() {
       for (final line in tester.widgetList<PregoIconTextLine>(find.byType(PregoIconTextLine))) line.text,
     ];
   }
+
+  testWidgets("names the files unsent messages lose, also when the bridge can't say", (tester) async {
+    const one = "1 file in a message you haven't sent is removed. The text stays.";
+    const two = "2 files in a message you haven't sent are removed. The text stays.";
+    expect(await lines(tester, _none, unsentFileCount: 1), [one, _goOn]);
+    expect(await lines(tester, null, unsentFileCount: 2), [isNot(two), two]);
+  });
 
   for (final (count, names, line) in [
     (1, ["npm run dev"], "Restarting stops 1 command: npm run dev. It doesn't start again by itself."),
