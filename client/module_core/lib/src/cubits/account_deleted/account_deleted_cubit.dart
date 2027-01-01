@@ -33,8 +33,10 @@ class AccountDeletedCubit({required final AccountDeletionService _service}) exte
   @override
   Future<void> close() async {
     _timer?.cancel();
-    await _deleted.cancel();
+    final cancelled = _deleted.cancel();
+    // At once, for a sign-in screen that opens before the rest is done.
     _service.dismissDeleted();
+    await cancelled;
     return await super.close();
   }
 }
