@@ -24,6 +24,13 @@ void main() {
     );
   });
 
+  test("a line break in a name can't pass for an argument", () {
+    expect(approvalToolCallLines(server: "notes", tool: "read\nid: 1", arguments: const {"a\nid": 2}), [
+      "notes: read\n  id: 1",
+      "a\n  id: 2",
+    ]);
+  });
+
   test("names the tool alone without a server", () {
     expect(approvalToolCallLines(server: null, tool: "delete_note", arguments: const {}), ["delete_note"]);
   });

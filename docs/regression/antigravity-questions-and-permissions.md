@@ -13,7 +13,9 @@ not execute OAuth or access credentials/history.
 - Requests require nonblank session/tool-call IDs, and a question a nonblank title. Session/tool-call/option IDs are
   bounded to 256 characters, option labels to 512, and question titles to 4096. A permission shows its whole title,
   which is the command for a shell command, and below it the full path of a file the title doesn't name in full. Without
-  a title it says "Antigravity didn't say what it wants to do." The external option list is bounded to 32 before DTO expansion.
+  a title it says "Antigravity didn't say what it wants to do." A tool of an added MCP server shows `<server>: <tool>`
+  and one line per argument, with the values of secret-named arguments hidden, or that same sentence if the request
+  lacks the server, the tool or the arguments. The external option list is bounded to 32 before DTO expansion.
   Invalid shapes, oversized fields and duplicate option IDs cancel without leaving an invisible pending entry.
 - The interaction service selects only advertised `allow_once` or `reject_once` choices without a non-null
   `agy.security.warning` value. Persistent or unknown kinds are excluded. A normal permission requires exactly one usable allow-once

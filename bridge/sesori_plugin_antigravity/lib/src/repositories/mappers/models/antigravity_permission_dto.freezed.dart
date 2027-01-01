@@ -63,7 +63,7 @@ class _AntigravityPermissionRequestDto implements AntigravityPermissionRequestDt
 /// @nodoc
 mixin _$AntigravityPermissionToolDto {
 
- String get toolCallId; String? get title;@JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) AntigravityPermissionToolKind? get kind; List<AntigravityPermissionPathDto>? get locations; List<AntigravityPermissionPathDto>? get content;
+ String get toolCallId; String? get title;@JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) AntigravityPermissionToolKind? get kind; List<AntigravityPermissionPathDto>? get locations; List<AntigravityPermissionPathDto>? get content;@JsonKey(unknownEnumValue: AntigravityPermissionToolName.unknown) AntigravityPermissionToolName? get name;@JsonKey(fromJson: _mcpCallOrNull) AntigravityPermissionMcpCallDto? get rawInput;
 
 
 
@@ -81,7 +81,7 @@ mixin _$AntigravityPermissionToolDto {
 
 @JsonSerializable(checked: true, createToJson: false)
 class _AntigravityPermissionToolDto implements AntigravityPermissionToolDto {
-  const _AntigravityPermissionToolDto({required this.toolCallId, required this.title, @JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) required this.kind, required  List<AntigravityPermissionPathDto>? locations, required  List<AntigravityPermissionPathDto>? content}): _locations = locations,_content = content;
+  const _AntigravityPermissionToolDto({required this.toolCallId, required this.title, @JsonKey(unknownEnumValue: AntigravityPermissionToolKind.unknown) required this.kind, required  List<AntigravityPermissionPathDto>? locations, required  List<AntigravityPermissionPathDto>? content, @JsonKey(unknownEnumValue: AntigravityPermissionToolName.unknown) required this.name, @JsonKey(fromJson: _mcpCallOrNull) required this.rawInput}): _locations = locations,_content = content;
   factory _AntigravityPermissionToolDto.fromJson(Map<String, dynamic> json) => _$AntigravityPermissionToolDtoFromJson(json);
 
 @override final  String toolCallId;
@@ -103,6 +103,57 @@ class _AntigravityPermissionToolDto implements AntigravityPermissionToolDto {
   if (_content is EqualUnmodifiableListView) return _content;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(value);
+}
+
+@override@JsonKey(unknownEnumValue: AntigravityPermissionToolName.unknown) final  AntigravityPermissionToolName? name;
+@override@JsonKey(fromJson: _mcpCallOrNull) final  AntigravityPermissionMcpCallDto? rawInput;
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$AntigravityPermissionMcpCallDto {
+
+@JsonKey(name: "ServerName", fromJson: _textOrNull) String? get serverName;@JsonKey(name: "ToolName", fromJson: _textOrNull) String? get toolName;@JsonKey(name: "Arguments", fromJson: _fieldsOrNull) Map<String, Object?>? get arguments;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, createToJson: false)
+class _AntigravityPermissionMcpCallDto implements AntigravityPermissionMcpCallDto {
+  const _AntigravityPermissionMcpCallDto({@JsonKey(name: "ServerName", fromJson: _textOrNull) required this.serverName, @JsonKey(name: "ToolName", fromJson: _textOrNull) required this.toolName, @JsonKey(name: "Arguments", fromJson: _fieldsOrNull) required  Map<String, Object?>? arguments}): _arguments = arguments;
+  factory _AntigravityPermissionMcpCallDto.fromJson(Map<String, dynamic> json) => _$AntigravityPermissionMcpCallDtoFromJson(json);
+
+@override@JsonKey(name: "ServerName", fromJson: _textOrNull) final  String? serverName;
+@override@JsonKey(name: "ToolName", fromJson: _textOrNull) final  String? toolName;
+ final  Map<String, Object?>? _arguments;
+@override@JsonKey(name: "Arguments", fromJson: _fieldsOrNull) Map<String, Object?>? get arguments {
+  final value = _arguments;
+  if (value == null) return null;
+  if (_arguments is EqualUnmodifiableMapView) return _arguments;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
 }
 
 

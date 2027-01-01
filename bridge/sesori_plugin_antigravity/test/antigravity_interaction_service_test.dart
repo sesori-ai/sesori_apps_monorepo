@@ -168,6 +168,44 @@ void main() {
     }
   });
 
+  test("a server's tool shows the server, the tool and its arguments", () {
+    // As sent by Antigravity 1.5.29.
+    const recorded = {
+      "ServerName": "notes",
+      "ToolName": "delete_note",
+      "Arguments": {"api_token": "made-up-value", "id": "n_1_", "note": "Keep *this*\nsecond line"},
+    };
+    const unsaid = "    Antigravity didn't say what it wants to do.";
+    final cases = <(Object?, String)>[
+      (
+        recorded,
+        "    notes: delete_note\n    api_token: [REDACTED]\n    id: n_1_\n    note: Keep *this*\n      second line",
+      ),
+      ({...recorded, "Arguments": const <String, dynamic>{}}, "    notes: delete_note"),
+      ({...recorded}..remove("Arguments"), unsaid),
+      ({...recorded, "Arguments": "id"}, unsaid),
+      ({...recorded, "ServerName": 4}, unsaid),
+      ({...recorded, "ToolName": " "}, unsaid),
+      ("odd", unsaid),
+      (null, unsaid),
+    ];
+    for (final (rawInput, description) in cases) {
+      final incoming = request();
+      incoming.params["toolCall"] = {
+        "toolCallId": "call_626656d4b4174449",
+        "name": "call_mcp_tool",
+        "status": "pending",
+        "kind": "execute",
+        "title": "MCP Tool delete_note",
+        "rawInput": rawInput,
+      };
+      harness.receive(incoming: incoming);
+      final pending = harness.registry.pendingPermissionsForSession(sessionId: "session").single;
+      expect(pending.description, description, reason: "$rawInput");
+      harness.registry.replyPermission(requestId: pending.id, reply: PluginPermissionReply.reject);
+    }
+  });
+
   test("decoder failures retain field and cause without rendering malformed values", () {
     const secret = "synthetic-prompt-do-not-log";
     final incoming = request();
