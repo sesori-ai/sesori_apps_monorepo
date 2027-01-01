@@ -2689,6 +2689,75 @@ void main() {
       expect(find.byIcon(TablerRegular.chevron_right), findsNothing);
     });
 
+    testWidgets("a one-off task's start line and answer card open its session", (tester) async {
+      final opened = <({String projectId, String sessionId, String? title, bool readOnly})>[];
+      Future<void> pumpTask({required double textScale, required bool done}) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _presentedOpening(
+            createPendingPageCubit: _unusedPage,
+            openExternalLink: ({required url, required mode}) async => false,
+            openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+                opened.add((projectId: projectId, sessionId: sessionId, title: sessionTitle, readOnly: readOnly)),
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: textScale,
+              child: _SessionDetailMessageListHarness(
+                initialMessages: [
+                  sesoriRow(
+                    "turn",
+                    notice: null,
+                    parts: [
+                      sesoriTool(
+                        "start",
+                        name: "start_one_off_task",
+                        detail: const SesoriToolDetail.startedOneOffTask(
+                          sessionId: "task",
+                          projectId: "shop",
+                          name: "Check the order form",
+                          harnessName: "Codex",
+                        ),
+                      ),
+                    ],
+                  ),
+                  sesoriRow(
+                    "ended",
+                    notice: SesoriNotice.oneOffTaskEnded(
+                      sessionId: "task",
+                      projectId: "shop",
+                      name: "Check the order form",
+                      harnessName: "Codex",
+                      done: done,
+                      preview: done ? "Found 2 problems." : "It ended without an answer.",
+                    ),
+                    parts: [text("ended", "“Check the order form” is done")],
+                  ),
+                ],
+                initialStreamingText: const {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpTask(textScale: 1, done: true);
+      expect(find.text("“Check the order form” is done · Codex"), findsOneWidget);
+      expect(find.textContaining("Found 2 problems.", findRichText: true), findsOneWidget);
+      await tester.tap(find.textContaining("Started “Check the order form” · Codex", findRichText: true));
+      await tester.tap(find.text("“Check the order form” is done · Codex"));
+      const task = (projectId: "shop", sessionId: "task", title: "Check the order form", readOnly: false);
+      expect(opened, [task, task]);
+
+      // The largest text size wraps both; an overflow would fail the test.
+      await pumpTask(textScale: 3.1, done: false);
+      expect(find.text("“Check the order form” didn't finish · Codex"), findsOneWidget);
+      expect(find.textContaining("It ended without an answer.", findRichText: true), findsOneWidget);
+      final started = tester.renderObject<RenderParagraph>(
+        find.textContaining("Started “Check the order form” · Codex", findRichText: true).first,
+      );
+      expect(started.didExceedMaxLines, isFalse);
+    });
+
     testWidgets("taken-over tasks show the bridge's line, which says how many are off", (tester) async {
       await tester.pumpWidget(
         _SessionDetailMessageListHarness(

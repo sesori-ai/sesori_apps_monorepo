@@ -103,7 +103,8 @@ enum AgentTool({
       "properties": {
         "name": {
           "type": "string",
-          "description": "A short name for the job. The user sees it.",
+          "description":
+              "A short name for the job, in up to ${OneOffTaskService.maxNameLength} characters. The user sees it.",
         },
         "prompt": {
           "type": "string",

@@ -59,6 +59,17 @@ void main() {
     );
   });
 
+  test("a started one-off task survives the wire", () {
+    const detail = SesoriToolDetail.startedOneOffTask(
+      sessionId: "s1",
+      projectId: "/proj",
+      name: "Second look",
+      harnessName: "Codex",
+    );
+
+    expect(SesoriToolDetail.fromJson(detail.toJson()), detail);
+  });
+
   test("a kind this build does not know decodes as unknown", () {
     expect(SesoriToolDetail.fromJson({"kind": "fromANewerBridge", "x": 1}), const SesoriToolDetail.unknown());
   });

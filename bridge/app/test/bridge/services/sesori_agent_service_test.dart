@@ -33,6 +33,7 @@ import "package:sesori_bridge/src/repositories/home_folder_access_repository.dar
 import "package:sesori_bridge/src/repositories/inbox_relay_repository.dart";
 import "package:sesori_bridge/src/repositories/known_project_folder_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/mappers/plugin_to_shared_mapping.dart";
 import "package:sesori_bridge/src/repositories/models/added_mcp_server.dart";
 import "package:sesori_bridge/src/repositories/models/agent_outage.dart";
 import "package:sesori_bridge/src/repositories/models/approval_answer.dart";
@@ -3919,9 +3920,22 @@ void main() {
       "model": "openai/gpt",
       "effort": "high",
     };
+    final started = await succeeded(tool: "start_one_off_task", sessionId: seo.sessionId, arguments: arguments);
+    // The line the chat's start row reads, within what plugins keep of an output.
     expect(
-      await succeeded(tool: "start_one_off_task", sessionId: seo.sessionId, arguments: arguments),
-      startsWith("Started (session_id: task-session)."),
+      started,
+      startsWith(
+        const SesoriToolDetail.startedOneOffTask(
+          sessionId: "task-session",
+          projectId: "/scratch",
+          name: "Second look",
+          harnessName: "other",
+        ).leading(text: "Started (session_id: task-session)."),
+      ),
+    );
+    await expectLater(
+      call(tool: "start_one_off_task", sessionId: seo.sessionId, arguments: {...arguments, "name": "x" * 61}),
+      throwsA(isA<InvalidToolArguments>().having((error) => error.reason, "reason", contains("60 characters"))),
     );
     expect(taskStarts.started, [
       (
@@ -5212,7 +5226,7 @@ class _OneOffTasks() implements OneOffTaskService {
   OneOffTaskLimitException? limit;
 
   @override
-  Future<String> start({
+  Future<Session> start({
     required SesoriToolCaller caller,
     required String name,
     required String prompt,
@@ -5231,7 +5245,25 @@ class _OneOffTasks() implements OneOffTaskService {
       model: model,
       variant: variant,
     ));
-    return "task-session";
+    return Session(
+      approvalOverride: null,
+      autoContinuation: null,
+      branchName: null,
+      id: "task-session",
+      pluginId: pluginId,
+      projectID: "/scratch",
+      directory: "/scratch",
+      parentID: null,
+      title: name,
+      time: null,
+      promptDefaults: null,
+      lastUserActivityAt: null,
+      pinOrder: null,
+      scheduledTask: null,
+      interruption: null,
+      forkedFrom: null,
+      accountId: null,
+    );
   }
 
   @override

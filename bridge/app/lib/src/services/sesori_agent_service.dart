@@ -1062,7 +1062,7 @@ class SesoriAgentService({
       handoff: await _handoffs.handOff(
         memberName: moved.name,
         previousSessionId: agent.sessionId,
-        previousHarnessName: _harnessName(pluginId: agent.pluginId),
+        previousHarnessName: harnessName(pluginId: agent.pluginId),
         newSessionId: session.id,
       ),
     );
@@ -1195,7 +1195,7 @@ class SesoriAgentService({
 
   /// The display name of [pluginId], or the id once this bridge no longer
   /// runs it.
-  String _harnessName({required String pluginId}) =>
+  String harnessName({required String pluginId}) =>
       _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull?.name ?? pluginId;
 
   /// Lets go of the harness process of [agent]'s session it just left, which

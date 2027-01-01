@@ -74,6 +74,20 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips the oneOffTaskEnded notice", () {
+      const notice = SesoriNotice.oneOffTaskEnded(
+        sessionId: "s1",
+        projectId: "/proj",
+        name: "Second look",
+        harnessName: "Codex",
+        done: false,
+        preview: "It ended without an answer.",
+      );
+
+      expect(notice.toJson()["kind"], "oneOffTaskEnded");
+      expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
     test("round-trips the continueWork and agentStalled notices", () {
       for (final (kind, notice) in const [
         (

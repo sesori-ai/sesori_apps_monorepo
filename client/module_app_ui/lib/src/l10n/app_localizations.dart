@@ -3502,6 +3502,24 @@ abstract class AppLocalizations {
   /// **'Earlier conversation'**
   String get sesoriNoticeHarnessChangedBody;
 
+  /// Transcript line where Sesori or an agent started a one-off task: another AI tool does one job in a session of its own. The AI tool's name follows; tapping opens the task.
+  ///
+  /// In en, this message translates to:
+  /// **'Started “{name}”'**
+  String sesoriOneOffTaskStarted(String name);
+
+  /// Title of the transcript card with a one-off task's answer, naming the task and the AI tool that did it, such as Codex.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is done · {harnessName}'**
+  String sesoriOneOffTaskDone(String name, String harnessName);
+
+  /// Title of the transcript card for a one-off task that failed, was stopped or gave no answer; the body says why.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” didn\'t finish · {harnessName}'**
+  String sesoriOneOffTaskNotFinished(String name, String harnessName);
+
   /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
   ///
   /// In en, this message translates to:

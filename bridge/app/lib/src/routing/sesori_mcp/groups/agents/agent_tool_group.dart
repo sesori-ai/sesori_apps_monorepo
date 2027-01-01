@@ -1,7 +1,9 @@
-import "package:sesori_shared/sesori_shared.dart" show PromptModel, ProviderListResponse, SessionVariant;
+import "package:sesori_shared/sesori_shared.dart"
+    show PromptModel, ProviderListResponse, SesoriToolDetail, SessionVariant;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
+import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/agent_worktree.dart";
 import "../../../../repositories/models/harness_start_blocker.dart";
 import "../../../../repositories/models/sesori_agent.dart";
@@ -193,9 +195,15 @@ class AgentToolGroup({
       case AgentTool.startOneOffTask:
         final args = _arguments.parse(json: arguments, fromJson: StartOneOffTaskArguments.fromJson);
         final (:model, :variant) = _modelPick(model: args.model, effort: args.effort);
-        final sessionId = await _oneOffTasks.start(
+        final name = requiredToolText(value: args.name, field: "name");
+        if (name.length > OneOffTaskService.maxNameLength) {
+          throw const InvalidToolArguments(
+            reason: "name is longer than ${OneOffTaskService.maxNameLength} characters. Shorten it.",
+          );
+        }
+        final session = await _oneOffTasks.start(
           caller: caller,
-          name: requiredToolText(value: args.name, field: "name"),
+          name: name,
           prompt: requiredToolText(value: args.prompt, field: "prompt"),
           pluginId: requiredToolText(value: args.harness, field: "harness"),
           accountId: optionalToolText(value: args.account),
@@ -203,8 +211,16 @@ class AgentToolGroup({
           variant: variant,
           folder: optionalToolText(value: args.folder),
         );
-        return "Started (session_id: $sessionId). Its answer comes to you as a notice when it is done. Go on with "
-            "other work or end your turn; don't poll.";
+        return SesoriToolDetail.startedOneOffTask(
+          sessionId: session.id,
+          projectId: session.projectID,
+          name: name,
+          harnessName: _agents.harnessName(pluginId: session.pluginId),
+        ).leading(
+          text:
+              "Started (session_id: ${session.id}). Its answer comes to you as a notice when it is done. Go on with "
+              "other work or end your turn; don't poll.",
+        );
       case AgentTool.listAgents:
         final agents = await _agents.listAgents(caller: caller);
         if (agents.isEmpty) return "Your profile has no agents yet. Start one with create_agent.";
