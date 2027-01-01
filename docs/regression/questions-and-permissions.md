@@ -163,6 +163,9 @@ reaches the backend so the turn continues.
     notice goes out shares it, one line each.
   - A harness that takes no message into a running turn starts one more turn for
     the notice. The same form sent again in that turn adds no other notice.
+  - The app shows each form as a quiet line like "Stopped", not as a card, and in
+    full at every text size: "Sesori declined a form · Team Notes asked for
+    something secret". For a reason it doesn't know, it says only the first part.
   - The line stays after a reload. An app that doesn't know this notice shows
     its text on the "Sesori Automation" card.
 - An ACP `number` or `integer` property becomes a custom-text question whose

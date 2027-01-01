@@ -121,8 +121,15 @@ class const TranscriptStepRow({
       child: Row(
         crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
-          SizedBox.square(
-            dimension: TranscriptLiveSparkle.size,
+          SizedBox(
+            width: TranscriptLiveSparkle.size,
+            // Beside several lines, the icon centres on the first one at every text size.
+            height: maxLines > 1
+                ? math.max(
+                    TranscriptLiveSparkle.size,
+                    MediaQuery.textScalerOf(context).lineHeightOf(style: prego.textTheme.textSm.regular),
+                  )
+                : TranscriptLiveSparkle.size,
             child: Center(child: leading),
           ),
           SizedBox(width: prego.spacing.md),

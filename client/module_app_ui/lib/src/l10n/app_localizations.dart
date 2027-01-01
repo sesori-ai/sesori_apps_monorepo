@@ -6160,6 +6160,36 @@ abstract class AppLocalizations {
   /// **'You didn\'t allow this step'**
   String get sessionDetailTurnPermissionRefused;
 
+  /// Quiet line in a chat: a tool of the agent asked the user to fill in a form, and Sesori declined it without showing it. Its reason follows after ' · '.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori declined a form'**
+  String get sessionDetailFormDeclined;
+
+  /// Reason after 'Sesori declined a form': it asked for a key or password. server is the name of the MCP server that asked, e.g. 'Team Notes'.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} asked for something secret'**
+  String sessionDetailFormDeclinedSecret(String server);
+
+  /// Reason after 'Sesori declined a form': it asked for a key or password, and it isn't known which tool asked.
+  ///
+  /// In en, this message translates to:
+  /// **'A tool asked for something secret'**
+  String get sessionDetailFormDeclinedSecretUnnamed;
+
+  /// Reason after 'Sesori declined a form': 'It' is Sesori, which can't show this kind of form. server is the name of the MCP server that asked, e.g. 'Team Notes'.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t show what {server} asked for'**
+  String sessionDetailFormDeclinedUnsupported(String server);
+
+  /// Reason after 'Sesori declined a form': 'It' is Sesori, which can't show this kind of form, and it isn't known which tool asked.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t show what a tool asked for'**
+  String get sessionDetailFormDeclinedUnsupportedUnnamed;
+
   /// Quiet line that ends an agent turn cut off because the Sesori bridge stopped (crashed or was restarted) during it. Not an error. Its reason follows after ' · ', e.g. 'Interrupted · Sesori's bridge stopped during this turn'.
   ///
   /// In en, this message translates to:
