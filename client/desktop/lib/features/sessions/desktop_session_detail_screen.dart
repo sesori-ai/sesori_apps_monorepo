@@ -108,12 +108,14 @@ class const DesktopSessionDetailScreen({
               ),
               createSideChatCubit:
                   ({
+                    required computer,
                     required sessionId,
                     required pluginId,
                     required availability,
                     required isArchived,
                     required initialQuestion,
                   }) => SideChatCubit(
+                    computer: computer,
                     repository: getIt<SideChatRepository>(),
                     productAnalyticsService: getIt<ProductAnalyticsService>(),
                     sessionId: sessionId,

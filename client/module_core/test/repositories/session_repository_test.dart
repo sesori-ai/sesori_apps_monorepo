@@ -183,7 +183,12 @@ void main() {
     when(() => api.getPendingPermissions(sessionId: "session-1")).thenAnswer(
       (_) async => ApiResponse.success(const PendingPermissionResponse(data: <PendingPermission>[])),
     );
-    when(() => api.getChildren(sessionId: "session-1")).thenAnswer(
+    when(
+      () => api.getChildren(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])),
     );
     when(api.getSessionStatuses).thenAnswer(
@@ -205,7 +210,11 @@ void main() {
       ),
     ).thenAnswer((_) async => ApiResponse.success(null));
     when(
-      () => api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop),
+      () => api.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).thenAnswer((_) async => ApiResponse.success(const SessionAbortResponse(subAgentsHandled: true)));
     when(
       () => api.replyToQuestion(
@@ -232,7 +241,10 @@ void main() {
     );
     await repository.getPendingQuestions(sessionId: "session-1");
     await repository.getPendingPermissions(sessionId: "session-1");
-    await repository.getChildren(sessionId: "session-1");
+    await repository.getChildren(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
+      sessionId: "session-1",
+    );
     await repository.getSessionStatuses();
     await repository.sendMessage(
       promptId: "prompt-1",
@@ -248,12 +260,13 @@ void main() {
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
     final abortResult = await repository.abortSession(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       sessionId: "session-1",
       subAgents: SessionAbortSubAgentPolicy.stop,
     );
     expect(abortResult, isA<SuccessResponse<bool>>().having((response) => response.data, "acknowledgment", true));
     await repository.replyToQuestion(
-      computer: const OnlyComputer(bridgeId: null),
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       requestId: "question-1",
       sessionId: "session-1",
       answers: const [
@@ -261,7 +274,7 @@ void main() {
       ],
     );
     await repository.rejectQuestion(
-      computer: const OnlyComputer(bridgeId: null),
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       requestId: "question-1",
       sessionId: "session-1",
     );
@@ -275,7 +288,12 @@ void main() {
     ).called(1);
     verify(() => api.getPendingQuestions(sessionId: "session-1")).called(1);
     verify(() => api.getPendingPermissions(sessionId: "session-1")).called(1);
-    verify(() => api.getChildren(sessionId: "session-1")).called(1);
+    verify(
+      () => api.getChildren(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+      ),
+    ).called(1);
     verify(api.getSessionStatuses).called(1);
     verify(
       () => api.sendMessage(
@@ -292,7 +310,13 @@ void main() {
         computer: any(named: "computer"),
       ),
     ).called(1);
-    verify(() => api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.stop)).called(1);
+    verify(
+      () => api.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
+    ).called(1);
     verify(
       () => api.replyToQuestion(
         computer: any(named: "computer"),
@@ -317,6 +341,7 @@ void main() {
       final api = MockSessionApi();
       when(
         () => api.rewindSession(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           messageId: any(named: "messageId"),
           promptId: any(named: "promptId"),
@@ -329,6 +354,7 @@ void main() {
         ),
       ).thenAnswer((_) async => response);
       return SessionRepository(api: api).rewindSession(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
         sessionId: "session-1",
         messageId: "message-1",
         promptId: "prompt-1",
@@ -436,11 +462,19 @@ void main() {
     final transport = NonSuccessCodeError(errorCode: 409, rawErrorString: jsonEncode(refusal.toJson()));
     final apiFailure = SessionAbortApiNotAcceptedException(refusal: refusal, innerError: transport);
     when(
-      () => api.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.confirm),
+      () => api.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "session-1",
+        subAgents: SessionAbortSubAgentPolicy.confirm,
+      ),
     ).thenThrow(apiFailure);
 
     await expectLater(
-      repository.abortSession(sessionId: "session-1", subAgents: SessionAbortSubAgentPolicy.confirm),
+      repository.abortSession(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "session-1",
+        subAgents: SessionAbortSubAgentPolicy.confirm,
+      ),
       throwsA(
         isA<SessionAbortNotAcceptedException>()
             .having((error) => error.refusal, "refusal", refusal)
@@ -884,11 +918,23 @@ void main() {
     Future<PullRequestWatchAutoMergeResult> autoMergeFor({required ApiError error}) {
       final api = MockSessionApi();
       when(
-        () => api.setPullRequestWatchAutoMerge(sessionId: "s1", repository: "acme/web", number: 7, enabled: true),
+        () => api.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
+          sessionId: "s1",
+          repository: "acme/web",
+          number: 7,
+          enabled: true,
+        ),
       ).thenAnswer((_) async => ApiResponse.error(error));
       return SessionRepository(
         api: api,
-      ).setPullRequestWatchAutoMerge(sessionId: "s1", repository: "acme/web", number: 7, enabled: true);
+      ).setPullRequestWatchAutoMerge(
+        computer: const OnlyComputer(bridgeId: "bridge-a"),
+        sessionId: "s1",
+        repository: "acme/web",
+        number: 7,
+        enabled: true,
+      );
     }
 
     test("the bridge's 409 says why the ready pull request was not merged", () async {

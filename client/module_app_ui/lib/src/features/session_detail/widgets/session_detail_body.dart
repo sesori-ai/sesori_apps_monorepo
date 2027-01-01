@@ -643,6 +643,12 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
         PregoPopupAlertsNotificationsVariant.warning,
         const Duration(seconds: 3),
       ),
+      SessionDetailQueueRetryFailed() => (
+        context.loc.sessionDetailSendFailed,
+        null,
+        PregoPopupAlertsNotificationsVariant.error,
+        const Duration(seconds: 3),
+      ),
       SessionDetailTakeBackRefused(:final refusal) => (
         _takeBackRefusalText(refusal: refusal),
         null,

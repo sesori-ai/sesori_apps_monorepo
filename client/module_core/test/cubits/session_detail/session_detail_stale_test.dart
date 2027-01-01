@@ -202,7 +202,12 @@ void main() {
           ),
         );
         verifyNever(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId));
-        verifyNever(() => mockSourceRepository.getChildren(sessionId: sessionId));
+        verifyNever(
+          () => mockSourceRepository.getChildren(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+          ),
+        );
         verifyNever(() => mockSourceRepository.getSessionStatuses());
         verifyNever(
           () => mockSessionApi.listAgents(
@@ -275,7 +280,12 @@ void main() {
         ),
       ).called(1);
       verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(1);
-      verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(1);
+      verify(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).called(1);
       verify(() => mockSourceRepository.getSessionStatuses()).called(1);
       verify(
         () => mockSessionApi.listAgents(
@@ -625,7 +635,10 @@ void main() {
         () => mockSourceRepository.getPendingQuestions(sessionId: sessionId),
       ).thenAnswer((_) async => ApiResponse.success(const PendingQuestionResponse(data: <PendingQuestion>[])));
       when(
-        () => mockSourceRepository.getChildren(sessionId: sessionId),
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
       when(
         () => mockSourceRepository.getSessionStatuses(),
@@ -794,7 +807,12 @@ void main() {
       ).called(1);
       verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(1);
       verify(() => mockSourceRepository.getPendingPermissions(sessionId: any(named: "sessionId"))).called(1);
-      verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(1);
+      verify(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).called(1);
       verify(() => mockSourceRepository.getSessionStatuses()).called(1);
       verify(
         () => mockSessionApi.listAgents(
@@ -1108,7 +1126,10 @@ void main() {
         () => mockSourceRepository.getPendingPermissions(sessionId: any(named: "sessionId")),
       ).thenAnswer((_) async => ApiResponse.success(const PendingPermissionResponse(data: <PendingPermission>[])));
       when(
-        () => mockSourceRepository.getChildren(sessionId: sessionId),
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
       when(
         () => mockSourceRepository.getSessionStatuses(),
@@ -1164,7 +1185,12 @@ void main() {
       ).called(1);
       verify(() => mockSourceRepository.getPendingQuestions(sessionId: sessionId)).called(1);
       verify(() => mockSourceRepository.getPendingPermissions(sessionId: any(named: "sessionId"))).called(1);
-      verify(() => mockSourceRepository.getChildren(sessionId: sessionId)).called(1);
+      verify(
+        () => mockSourceRepository.getChildren(
+          computer: any(named: "computer"),
+          sessionId: sessionId,
+        ),
+      ).called(1);
       verify(() => mockSourceRepository.getSessionStatuses()).called(1);
       verify(
         () => mockSessionApi.listAgents(
@@ -1691,7 +1717,10 @@ void _stubLoadApis(
     ),
   );
   when(
-    () => sourceRepository.getChildren(sessionId: any(named: "sessionId")),
+    () => sourceRepository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: any(named: "sessionId"),
+    ),
   ).thenAnswer(
     (_) => Future<ApiResponse<SessionListResponse>>.value(
       ApiResponse.success(const SessionListResponse(items: <Session>[])),

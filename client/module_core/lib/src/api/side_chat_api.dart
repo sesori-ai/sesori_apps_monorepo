@@ -13,31 +13,38 @@ class SideChatApi({required final RelayHttpApiClient _client}) {
   /// the bridge's own answer or refusal arrives first.
   static const _askTimeout = Duration(minutes: 3, seconds: 30);
 
-  Future<ApiResponse<SideChatListResponse>> listSideChats({required String sessionId}) => _client.postWithTimeout(
+  Future<ApiResponse<SideChatListResponse>> listSideChats({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) => _client.postWithTimeout(
     "/session/side-chats",
     fromJson: SideChatListResponse.fromJson,
     body: SessionIdRequest(sessionId: sessionId),
     timeout: RelayHttpApiClient.defaultRequestTimeout,
-    computer: const ConnectedComputer(),
+    computer: computer,
   );
 
-  Future<ApiResponse<AskSideQuestionResponse>> askSideQuestion({required AskSideQuestionRequest request}) =>
-      _client.postWithTimeout(
-        "/session/side-question",
-        fromJson: AskSideQuestionResponse.fromJson,
-        body: request,
-        timeout: _askTimeout,
-        computer: const ConnectedComputer(),
-      );
+  Future<ApiResponse<AskSideQuestionResponse>> askSideQuestion({
+    required OnlyComputer computer,
+    required AskSideQuestionRequest request,
+  }) => _client.postWithTimeout(
+    "/session/side-question",
+    fromJson: AskSideQuestionResponse.fromJson,
+    body: request,
+    timeout: _askTimeout,
+    computer: computer,
+  );
 
   /// The bridge answers once it has taken the merge on and summarizes on its
   /// own afterwards, so the default timeout fits.
-  Future<ApiResponse<SuccessEmptyResponse>> mergeSideChat({required MergeSideChatRequest request}) =>
-      _client.postWithTimeout(
-        "/session/side-chats/merge",
-        fromJson: SuccessEmptyResponse.fromJson,
-        body: request,
-        timeout: RelayHttpApiClient.defaultRequestTimeout,
-        computer: const ConnectedComputer(),
-      );
+  Future<ApiResponse<SuccessEmptyResponse>> mergeSideChat({
+    required OnlyComputer computer,
+    required MergeSideChatRequest request,
+  }) => _client.postWithTimeout(
+    "/session/side-chats/merge",
+    fromJson: SuccessEmptyResponse.fromJson,
+    body: request,
+    timeout: RelayHttpApiClient.defaultRequestTimeout,
+    computer: computer,
+  );
 }

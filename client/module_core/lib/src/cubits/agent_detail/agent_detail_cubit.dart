@@ -218,7 +218,11 @@ class AgentDetailCubit({
   Future<bool> cancelWakeUp({required String wakeUpId}) async {
     final current = state;
     if (current is! AgentDetailLoaded) return false;
-    final response = await _agentsService.cancelWakeUp(sessionId: current.agent.sessionId, wakeUpId: wakeUpId);
+    final response = await _agentsService.cancelWakeUp(
+      computer: _computer,
+      sessionId: current.agent.sessionId,
+      wakeUpId: wakeUpId,
+    );
     switch (response) {
       case SuccessResponse(data: final wakeUps):
         _wakeUpLoads++;
@@ -238,7 +242,11 @@ class AgentDetailCubit({
     final current = state;
     if (current is! AgentDetailLoaded) return false;
     try {
-      await _abortService.abortSession(sessionId: current.agent.sessionId, subAgents: SessionAbortSubAgentPolicy.stop);
+      await _abortService.abortSession(
+        computer: _computer,
+        sessionId: current.agent.sessionId,
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      );
       return true;
     } on Object catch (error, stackTrace) {
       logw("Could not stop Sesori's agent $_agentId", error, stackTrace);

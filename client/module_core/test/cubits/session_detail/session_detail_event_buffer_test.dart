@@ -1651,7 +1651,12 @@ void main() {
             snapshot: _snapshot(messages: const [], isArchived: true, sideQuestions: sideQuestions),
           ),
         );
-        when(() => mockLoadService.countSideChats(sessionId: _sessionId)).thenAnswer((_) async => 2);
+        when(
+          () => mockLoadService.countSideChats(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+          ),
+        ).thenAnswer((_) async => 2);
         final cubit = createCubit(loadService: mockLoadService);
         await _awaitLoaded(cubit);
         return (cubit, mockLoadService);
@@ -1693,7 +1698,12 @@ void main() {
           ),
         );
         final recount = Completer<int>();
-        when(() => loadService.countSideChats(sessionId: _sessionId)).thenAnswer((_) => recount.future);
+        when(
+          () => loadService.countSideChats(
+            computer: any(named: "computer"),
+            sessionId: _sessionId,
+          ),
+        ).thenAnswer((_) => recount.future);
         final loadedCounts = cubit.stream
             .whereType<SessionDetailLoaded>()
             .map((state) => state.archivedSideChatCount)
@@ -1711,7 +1721,12 @@ void main() {
         ]) {
           final (cubit, loadService) = await load(sideQuestions: availability);
           await pumpEventQueue();
-          verifyNever(() => loadService.countSideChats(sessionId: any(named: "sessionId")));
+          verifyNever(
+            () => loadService.countSideChats(
+              computer: any(named: "computer"),
+              sessionId: any(named: "sessionId"),
+            ),
+          );
           await cubit.close();
         }
       });

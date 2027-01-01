@@ -102,4 +102,17 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets("a stop that could not be sent says so", (tester) async {
+    final cubit = _MockSessionDetailCubit();
+    when(
+      () => cubit.abort(subAgents: SessionAbortSubAgentPolicy.confirm),
+    ).thenAnswer((_) async => const SessionAbortOutcome.failed());
+
+    await _pumpStopButton(tester, cubit);
+
+    expect(find.text("It may still be running. Reconnect and try again."), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
 }

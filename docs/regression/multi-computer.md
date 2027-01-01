@@ -126,6 +126,8 @@ area documents linked below own the detail.
   computer, else in the preview. Moving away and back, or a restart of the same computer's bridge, refuses nothing.
   A chat's permission and question cards follow the same rule: an answer that could not be sent leaves the card open
   and says so, and a queued message that could not be taken back is not shown as sent.
+  So do Stop, retrying or editing a message, the approval mode, auto-continue, wake-ups, background commands, side
+  chats and pull request watches. Each of them says so when it could not be sent, also Stop and Retry.
 - **An open question page shows only on its computer.** Once the app is on another computer, a question page still
   open says it is no longer available, without waiting for that computer's answer. Back on its own computer it returns
   with its picks and texts, or offers to try again when it can't be read.

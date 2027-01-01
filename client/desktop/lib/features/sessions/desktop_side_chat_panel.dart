@@ -13,6 +13,7 @@ import "../../core/widgets/desktop_page_toolbar.dart";
 
 /// Makes the cubit of one opening of a session's side-chat panel.
 typedef DesktopSideChatCubitFactory = SideChatCubit Function({
+  required OnlyComputer computer,
   required String sessionId,
   required String pluginId,
   required SideQuestionAvailability availability,
@@ -132,11 +133,13 @@ class _DesktopSideChatPanelHostState() extends State<DesktopSideChatPanelHost> w
     // unless a question from the composer asks for a new one.
     if (_opening == null || initialQuestion != null) {
       _focusBeforeOpening = FocusManager.instance.primaryFocus;
+      final computer = context.read<SessionDetailCubit>().computer;
       setState(
         () => _opening = (
           key: ValueKey(_openings++),
           pluginId: pluginId,
           createCubit: () => widget.createCubit(
+            computer: computer,
             sessionId: sessionId,
             pluginId: pluginId,
             availability: availability,

@@ -517,11 +517,13 @@ void delegateSessionRepository({
 }) {
   when(
     () => repository.abortSession(
+      computer: any(named: "computer"),
       sessionId: any(named: "sessionId"),
       subAgents: any(named: "subAgents"),
     ),
   ).thenAnswer(
     (invocation) => source.abortSession(
+      computer: _namedArgument<OnlyComputer>(invocation: invocation, name: #computer),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
       subAgents: _namedArgument<SessionAbortSubAgentPolicy>(invocation: invocation, name: #subAgents),
     ),
@@ -587,9 +589,13 @@ void delegateSessionRepository({
     () => repository.getQueuedPrompts(sessionId: any(named: "sessionId")),
   ).thenAnswer((_) async => ApiResponse.success(const QueuedPromptResponse(data: <QueuedSessionPrompt>[])));
   when(
-    () => repository.getChildren(sessionId: any(named: "sessionId")),
+    () => repository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: any(named: "sessionId"),
+    ),
   ).thenAnswer(
     (invocation) => source.getChildren(
+      computer: _namedArgument<OnlyComputer>(invocation: invocation, name: #computer),
       sessionId: _namedArgument<String>(invocation: invocation, name: #sessionId),
     ),
   );
@@ -873,7 +879,12 @@ class MockSideChatRepository() extends Mock implements SideChatRepository;
 
 class MockSessionDetailLoadService() extends Mock implements SessionDetailLoadService {
   this {
-    when(() => countSideChats(sessionId: any(named: "sessionId"))).thenAnswer((_) async => 0);
+    when(
+      () => countSideChats(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
+    ).thenAnswer((_) async => 0);
     when(() => loadMetadata(sessionId: any(named: "sessionId"))).thenAnswer(
       (invocation) async => SessionDetailMetadataLoadResult.found(
         session: testSession(

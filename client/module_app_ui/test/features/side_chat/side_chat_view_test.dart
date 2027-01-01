@@ -29,6 +29,8 @@ final _newestChat = SideChat(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockSideChatRepository repository;
   late MockProductAnalyticsService analytics;
   late Completer<ApiResponse<AskSideQuestionResponse>> answer;
@@ -50,10 +52,14 @@ void main() {
       ),
     ).thenAnswer((_) async => AnalyticsDeliveryResult.acceptedBySdk);
     when(
-      () => repository.listSideChats(sessionId: any(named: "sessionId")),
+      () => repository.listSideChats(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+      ),
     ).thenAnswer((_) async => ApiResponse.success(SideChatListResponse(sideChats: [_newestChat, _earlierChat])));
     when(
       () => repository.askSideQuestion(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         sideChatId: any(named: "sideChatId"),
         question: any(named: "question"),
@@ -65,6 +71,7 @@ void main() {
     // Made inside the test's fake-async zone, so its answer reaches the cubit.
     answer = Completer();
     final cubit = SideChatCubit(
+      computer: const OnlyComputer(bridgeId: "bridge-a"),
       repository: repository,
       productAnalyticsService: analytics,
       sessionId: "session-1",
@@ -237,6 +244,7 @@ void main() {
     expect(find.text("Wait for the answer to arrive first."), findsOneWidget);
     verify(
       () => repository.askSideQuestion(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         sideChatId: any(named: "sideChatId"),
         question: any(named: "question"),
@@ -364,7 +372,10 @@ void main() {
   group("merging", () {
     void listChats({required bool supportsMerge}) =>
         when(
-          () => repository.listSideChats(sessionId: any(named: "sessionId")),
+          () => repository.listSideChats(
+            computer: any(named: "computer"),
+            sessionId: any(named: "sessionId"),
+          ),
         ).thenAnswer(
           (_) async => ApiResponse.success(
             SideChatListResponse(sideChats: [_newestChat, _earlierChat], supportsMerge: supportsMerge),
@@ -385,6 +396,7 @@ void main() {
       final merged = Completer<ApiResponse<SuccessEmptyResponse>>();
       when(
         () => repository.mergeSideChat(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
         ),
@@ -412,7 +424,13 @@ void main() {
 
       expect(closes, 1);
       expect(find.text("Side chat merged into the main chat"), findsOneWidget);
-      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: "chat-earlier")).called(1);
+      verify(
+        () => repository.mergeSideChat(
+          computer: any(named: "computer"),
+          sessionId: "session-1",
+          sideChatId: "chat-earlier",
+        ),
+      ).called(1);
       await settle(tester, step: const Duration(seconds: 4));
     });
 
@@ -429,6 +447,7 @@ void main() {
       expect(closes, 0);
       verifyNever(
         () => repository.mergeSideChat(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
         ),
@@ -440,6 +459,7 @@ void main() {
       listChats(supportsMerge: true);
       when(
         () => repository.mergeSideChat(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
         ),
@@ -468,6 +488,7 @@ void main() {
       expect(find.text("Wait for the answer to arrive first."), findsOneWidget);
       verifyNever(
         () => repository.mergeSideChat(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           sideChatId: any(named: "sideChatId"),
         ),
@@ -493,7 +514,12 @@ void main() {
     "a trackpad overscroll stretches steadily while a copy button slides under a resting cursor",
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     (tester) async {
-      when(() => repository.listSideChats(sessionId: any(named: "sessionId"))).thenAnswer(
+      when(
+        () => repository.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
+      ).thenAnswer(
         (_) async => ApiResponse.success(
           SideChatListResponse(
             sideChats: [

@@ -900,7 +900,13 @@ void main() {
   });
 
   test("cancels a wake-up and shows the ones the bridge has left, or says it could not", () async {
-    when(() => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w1")).thenAnswer(
+    when(
+      () => sessionRepository.cancelWakeUp(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        wakeUpId: "w1",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_recheck])),
     );
     final cubit = createCubit();
@@ -910,7 +916,11 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
 
     when(
-      () => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w2"),
+      () => sessionRepository.cancelWakeUp(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        wakeUpId: "w2",
+      ),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     expect(await cubit.cancelWakeUp(wakeUpId: "w2"), isFalse);
     expect((cubit.state as AgentDetailLoaded).wakeUps, const [_recheck]);
@@ -918,14 +928,22 @@ void main() {
 
   test("stops the agent's turn with its sub-agents, or says it could not", () async {
     when(
-      () => abortService.abortSession(sessionId: "seo-session", subAgents: SessionAbortSubAgentPolicy.stop),
+      () => abortService.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).thenAnswer((_) async {});
     final cubit = createCubit();
     await pumpEventQueue();
 
     expect(await cubit.stop(), isTrue);
     when(
-      () => abortService.abortSession(sessionId: "seo-session", subAgents: SessionAbortSubAgentPolicy.stop),
+      () => abortService.abortSession(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).thenThrow(GenericError());
     expect(await cubit.stop(), isFalse);
   });
@@ -992,7 +1010,13 @@ void main() {
     final refreshed = cubit.refresh();
     await pumpEventQueue();
 
-    when(() => sessionRepository.cancelWakeUp(sessionId: "seo-session", wakeUpId: "w1")).thenAnswer(
+    when(
+      () => sessionRepository.cancelWakeUp(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        wakeUpId: "w1",
+      ),
+    ).thenAnswer(
       (_) async => ApiResponse.success(testSession(id: "seo-session").copyWith(wakeUps: const [_recheck])),
     );
     expect(await cubit.cancelWakeUp(wakeUpId: "w1"), isTrue);

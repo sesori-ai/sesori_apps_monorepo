@@ -115,6 +115,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   /// Removes [messageId] and every later message, then sends the edit as the
   /// session's next prompt. Refusals answer `SessionBranchErrorResponse`.
   Future<ApiResponse<void>> rewindSession({
+    required OnlyComputer computer,
     required String sessionId,
     required String messageId,
     required String promptId,
@@ -140,7 +141,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       ),
       // A first-message edit creates a new harness session.
       timeout: _createTimeout,
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -170,12 +171,16 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   }
 
   /// Sends a prompt the bridge lists as not sent again.
-  Future<ApiResponse<void>> retryQueuedPrompt({required String sessionId, required String promptId}) {
+  Future<ApiResponse<void>> retryQueuedPrompt({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String promptId,
+  }) {
     return _client.post(
       "/session/prompt/retry",
       fromJson: SuccessEmptyResponse.fromJson,
       body: RetryQueuedPromptRequest(sessionId: sessionId, promptId: promptId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -212,29 +217,38 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     filename: attachment.filename,
   );
 
-  Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
+  Future<ApiResponse<Session>> setAutoContinuation({
+    required OnlyComputer computer,
+    required String sessionId,
+    required bool enabled,
+  }) {
     return _client.patch(
       "/session/auto-continuation",
       fromJson: Session.fromJson,
       body: SetSessionAutoContinuationRequest(sessionId: sessionId, enabled: enabled),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Cancels one of a root session's wake-ups. The bridge answers with the
   /// session, also when the wake-up was already gone.
-  Future<ApiResponse<Session>> cancelWakeUp({required String sessionId, required String wakeUpId}) {
+  Future<ApiResponse<Session>> cancelWakeUp({
+    required OnlyComputer computer,
+    required String sessionId,
+    required String wakeUpId,
+  }) {
     return _client.post(
       "/session/wake-up/cancel",
       fromJson: Session.fromJson,
       body: CancelSessionWakeUpRequest(sessionId: sessionId, wakeUpId: wakeUpId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Stops one background command of a root session. A command that already
   /// ended answers stopped.
   Future<ApiResponse<StopBackgroundCommandResponse>> stopBackgroundCommand({
+    required OnlyComputer computer,
     required String sessionId,
     required String commandId,
   }) {
@@ -242,13 +256,14 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/background-command/stop",
       fromJson: StopBackgroundCommandResponse.fromJson,
       body: StopBackgroundCommandRequest(sessionId: sessionId, commandId: commandId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   /// Stops watching one of a root session's pull requests. The bridge
   /// answers with the session, also when the watch was already gone.
   Future<ApiResponse<Session>> stopPullRequestWatch({
+    required OnlyComputer computer,
     required String sessionId,
     required String repository,
     required int number,
@@ -257,7 +272,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/pull-request-watch/stop",
       fromJson: Session.fromJson,
       body: StopPullRequestWatchRequest(sessionId: sessionId, repository: repository, number: number),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -265,6 +280,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   /// watches. The bridge answers with the session, also when the watch was
   /// already gone.
   Future<ApiResponse<Session>> setPullRequestWatchAutoMerge({
+    required OnlyComputer computer,
     required String sessionId,
     required String repository,
     required int number,
@@ -279,11 +295,12 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         number: number,
         enabled: enabled,
       ),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
   Future<ApiResponse<Session>> setApprovalOverride({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) {
@@ -291,25 +308,28 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/approval-override",
       fromJson: Session.fromJson,
       body: SetSessionApprovalOverrideRequest(sessionId: sessionId, approvalOverride: approvalOverride),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
-  Future<ApiResponse<SuccessEmptyResponse>> stopAcceptingEdits({required String sessionId}) {
+  Future<ApiResponse<SuccessEmptyResponse>> stopAcceptingEdits({
+    required OnlyComputer computer,
+    required String sessionId,
+  }) {
     return _client.post(
       "/session/stop-accepting-edits",
       fromJson: SuccessEmptyResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
-  Future<ApiResponse<SessionListResponse>> getChildren({required String sessionId}) {
+  Future<ApiResponse<SessionListResponse>> getChildren({required OnlyComputer computer, required String sessionId}) {
     return _client.post(
       "/session/children",
       fromJson: SessionListResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
   }
 
@@ -515,6 +535,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
   /// Stops a session with the given sub-agent scope. Typed 409 bodies surface
   /// as their exact refusal/rejection; malformed or unknown bodies stay errors.
   Future<ApiResponse<SessionAbortResponse>> abortSession({
+    required OnlyComputer computer,
     required String sessionId,
     required SessionAbortSubAgentPolicy subAgents,
   }) async {
@@ -522,7 +543,7 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/abort",
       fromJson: SessionAbortResponse.fromJson,
       body: AbortSessionRequest(sessionId: sessionId, subAgents: subAgents, useAtomicStop: true),
-      computer: const ConnectedComputer(),
+      computer: computer,
     );
     if (response case ErrorResponse(:final error) when error is NonSuccessCodeError) {
       final rawBody = error.rawErrorString;

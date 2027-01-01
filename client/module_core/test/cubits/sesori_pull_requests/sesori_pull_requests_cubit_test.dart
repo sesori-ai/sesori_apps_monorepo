@@ -23,6 +23,8 @@ PullRequestWatchListItem _listed({required String sessionId, required SessionPul
     PullRequestWatchListItem(sessionId: sessionId, sessionTitle: null, projectId: "scratch", watch: watch);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late MockSesoriProfileService profileService;
   late MockAgentsRepository agentsRepository;
   late MockPullRequestWatchRepository pullRequestWatchRepository;
@@ -142,6 +144,7 @@ void main() {
       final answer = Completer<PullRequestWatchAutoMergeResult>();
       when(
         () => sessionRepository.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
           sessionId: "seo-session",
           repository: "octo/site",
           number: 4,
@@ -173,6 +176,7 @@ void main() {
       required Future<PullRequestWatchAutoMergeResult> Function() answer,
     }) => when(
       () => sessionRepository.setPullRequestWatchAutoMerge(
+        computer: any(named: "computer"),
         sessionId: sessionId,
         repository: "octo/site",
         number: number,
@@ -237,6 +241,7 @@ void main() {
       await pumpEventQueue();
       verifyNever(
         () => sessionRepository.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           repository: "octo/site",
           number: 5,
@@ -250,6 +255,7 @@ void main() {
       // The side chat never gets the older position, and both end off.
       verifyNever(
         () => sessionRepository.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
           sessionId: "side-chat-session",
           repository: "octo/site",
           number: 5,
@@ -259,6 +265,7 @@ void main() {
       for (final sessionId in ["sesori-session", "side-chat-session"]) {
         verify(
           () => sessionRepository.setPullRequestWatchAutoMerge(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             repository: "octo/site",
             number: 5,
@@ -355,6 +362,7 @@ void main() {
       for (final sessionId in ["sesori-session", "side-chat-session"]) {
         when(
           () => sessionRepository.setPullRequestWatchAutoMerge(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             repository: "octo/site",
             number: 5,
@@ -374,6 +382,7 @@ void main() {
       for (final sessionId in ["sesori-session", "side-chat-session"]) {
         verify(
           () => sessionRepository.setPullRequestWatchAutoMerge(
+            computer: any(named: "computer"),
             sessionId: sessionId,
             repository: "octo/site",
             number: 5,
@@ -389,6 +398,7 @@ void main() {
       await pumpEventQueue();
       when(
         () => sessionRepository.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
           sessionId: "sesori-session",
           repository: "octo/site",
           number: 5,
@@ -406,6 +416,7 @@ void main() {
       // The side chat's watch is left alone once the merge failed.
       verifyNever(
         () => sessionRepository.setPullRequestWatchAutoMerge(
+          computer: any(named: "computer"),
           sessionId: "side-chat-session",
           repository: any(named: "repository"),
           number: any(named: "number"),
@@ -418,14 +429,24 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
       when(
-        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+        () => sessionRepository.stopPullRequestWatch(
+          computer: any(named: "computer"),
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+        ),
       ).thenAnswer((_) async => ApiResponse.error(GenericError()));
 
       expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isFalse);
       expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(2));
 
       when(
-        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+        () => sessionRepository.stopPullRequestWatch(
+          computer: any(named: "computer"),
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(testSession(id: "seo-session")));
 
       expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isTrue);
@@ -440,7 +461,12 @@ void main() {
       events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
       await pumpEventQueue();
       when(
-        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+        () => sessionRepository.stopPullRequestWatch(
+          computer: any(named: "computer"),
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(testSession(id: "seo-session")));
       final after = [
         _listed(sessionId: "sesori-session", watch: sesoriWatch),
@@ -462,11 +488,20 @@ void main() {
       await pumpEventQueue();
       final answer = Completer<ApiResponse<Session>>();
       when(
-        () => sessionRepository.stopPullRequestWatch(sessionId: "sesori-session", repository: "octo/site", number: 5),
+        () => sessionRepository.stopPullRequestWatch(
+          computer: any(named: "computer"),
+          sessionId: "sesori-session",
+          repository: "octo/site",
+          number: 5,
+        ),
       ).thenAnswer((_) => answer.future);
       when(
-        () =>
-            sessionRepository.stopPullRequestWatch(sessionId: "side-chat-session", repository: "octo/site", number: 5),
+        () => sessionRepository.stopPullRequestWatch(
+          computer: any(named: "computer"),
+          sessionId: "side-chat-session",
+          repository: "octo/site",
+          number: 5,
+        ),
       ).thenAnswer((_) async => ApiResponse.success(testSession(id: "side-chat-session")));
       final stop = cubit.stop(pullRequest: shown(cubit, number: 5));
 
@@ -500,7 +535,12 @@ void main() {
       };
       for (final MapEntry(key: sessionId, value: answer) in answers.entries) {
         when(
-          () => sessionRepository.stopPullRequestWatch(sessionId: sessionId, repository: "octo/site", number: 5),
+          () => sessionRepository.stopPullRequestWatch(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            repository: "octo/site",
+            number: 5,
+          ),
         ).thenAnswer((_) => answer.future);
       }
       final pullRequest = shown(cubit, number: 5);
@@ -517,10 +557,46 @@ void main() {
       expect(shown(cubit, number: 5).watch.number, 5);
       for (final sessionId in ["sesori-session", "side-chat-session"]) {
         verify(
-          () => sessionRepository.stopPullRequestWatch(sessionId: sessionId, repository: "octo/site", number: 5),
+          () => sessionRepository.stopPullRequestWatch(
+            computer: any(named: "computer"),
+            sessionId: sessionId,
+            repository: "octo/site",
+            number: 5,
+          ),
         ).called(1);
       }
     });
+  });
+
+  test("a pull request still shown after a move is stopped on the computer that listed it", () async {
+    ConnectionStatus on({required String bridgeId}) => ConnectionStatus.connected(
+      config: ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: bridgeId),
+      health: testHealthResponse(),
+    );
+    when(() => connectionService.currentStatus).thenReturn(on(bridgeId: "a"));
+    when(
+      () => sessionRepository.stopPullRequestWatch(
+        computer: any(named: "computer"),
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    when(() => connectionService.currentStatus).thenReturn(on(bridgeId: "b"));
+
+    await cubit.stop(pullRequest: (cubit.state as SesoriPullRequestsLoaded).pullRequests.first);
+
+    final asked = verify(
+      () => sessionRepository.stopPullRequestWatch(
+        computer: captureAny(named: "computer"),
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+      ),
+    ).captured;
+    expect(asked, everyElement(isA<OnlyComputer>().having((it) => it.bridgeId, "bridgeId", "a")));
   });
 
   test("a stop answered after a switch to another profile and back touches nothing", () async {
@@ -528,7 +604,12 @@ void main() {
     await pumpEventQueue();
     final answer = Completer<ApiResponse<Session>>();
     when(
-      () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+      () => sessionRepository.stopPullRequestWatch(
+        computer: any(named: "computer"),
+        sessionId: "seo-session",
+        repository: "octo/site",
+        number: 4,
+      ),
     ).thenAnswer((_) => answer.future);
     when(() => agentsRepository.listAgents(profileId: "side")).thenAnswer((_) async => ApiResponse.success([]));
     when(

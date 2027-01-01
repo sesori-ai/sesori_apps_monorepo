@@ -250,6 +250,7 @@ Widget _composerScope({required Widget child, required ComposerCapabilityProvide
 }
 
 SideChatCubit _unusedSideChatCubit({
+  required OnlyComputer computer,
   required String sessionId,
   required String pluginId,
   required SideQuestionAvailability availability,
@@ -276,8 +277,11 @@ const _sideChat = SideChat(
 Finder _tooltip(String message) => find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == message);
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: "bridge-a")));
+
   testWidgets("desktop renders the transcript and text-first composer", (tester) async {
     final cubit = _MockSessionDetailCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     when(() => cubit.isRouteVisible).thenReturn(true);
     final state = _loadedState(session: _session);
     when(() => cubit.state).thenReturn(state);
@@ -404,6 +408,7 @@ void main() {
 
   testWidgets("desktop delegates child-session navigation", (tester) async {
     final cubit = _MockSessionDetailCubit();
+    when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     when(() => cubit.isRouteVisible).thenReturn(true);
     final state = _loadedState(session: _session);
     when(() => cubit.state).thenReturn(state);
@@ -517,6 +522,7 @@ void main() {
       String? targetId,
     }) async {
       cubit = _MockSessionDetailCubit();
+      when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
       when(() => cubit.isRouteVisible).thenReturn(true);
       final state = initialState ?? _loadedState(session: session).copyWith(promptDefaults: promptDefaults);
       when(() => cubit.state).thenReturn(state);
@@ -531,7 +537,10 @@ void main() {
       sesoriOpens = 0;
       sideChats = MockSideChatRepository();
       when(
-        () => sideChats.listSideChats(sessionId: any(named: "sessionId")),
+        () => sideChats.listSideChats(
+          computer: any(named: "computer"),
+          sessionId: any(named: "sessionId"),
+        ),
       ).thenAnswer((_) async => ApiResponse.success(const SideChatListResponse(sideChats: [_sideChat])));
       createdSideChats = [];
       overlay = _MockConnectionOverlayCubit();
@@ -582,6 +591,7 @@ void main() {
               throw UnimplementedError("External actions are not under test"),
           createSideChatCubit:
               ({
+                required computer,
                 required sessionId,
                 required pluginId,
                 required availability,
@@ -589,6 +599,7 @@ void main() {
                 required initialQuestion,
               }) {
                 final sideChat = SideChatCubit(
+                  computer: const OnlyComputer(bridgeId: "bridge-a"),
                   repository: sideChats,
                   productAnalyticsService: MockProductAnalyticsService(),
                   sessionId: sessionId,
@@ -1350,6 +1361,7 @@ void main() {
         final answer = Completer<ApiResponse<AskSideQuestionResponse>>();
         when(
           () => sideChats.askSideQuestion(
+            computer: any(named: "computer"),
             sessionId: any(named: "sessionId"),
             sideChatId: any(named: "sideChatId"),
             question: any(named: "question"),
@@ -1370,9 +1382,20 @@ void main() {
 
         expect(createdSideChats, hasLength(2));
         expect(shown.isClosed, isTrue);
-        expect(find.descendant(of: panel, matching: find.text("why so slow?")), findsOneWidget);
+        expect(
+          find.descendant(
+            of: panel,
+            matching: find.text("why so slow?"),
+          ),
+          findsOneWidget,
+        );
         verify(
-          () => sideChats.askSideQuestion(sessionId: "session-1", sideChatId: null, question: "why so slow?"),
+          () => sideChats.askSideQuestion(
+            computer: any(named: "computer"),
+            sessionId: "session-1",
+            sideChatId: null,
+            question: "why so slow?",
+          ),
         ).called(1);
       });
 

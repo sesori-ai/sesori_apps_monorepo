@@ -101,7 +101,11 @@ void main() {
       ),
     );
     when(
-      () => sessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+      () => sessionRepository.abortSession(
+        computer: any(named: "computer"),
+        sessionId: _sessionId,
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).thenAnswer((_) async => SuccessResponse(true));
 
     cubit = SessionDetailCubit(
@@ -147,6 +151,7 @@ void main() {
   void answerRewind(SessionRewindResult result) {
     when(
       () => sessionRepository.rewindSession(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         messageId: any(named: "messageId"),
         promptId: any(named: "promptId"),
@@ -162,6 +167,7 @@ void main() {
 
   List<String> rewoundPromptIds() => verify(
     () => sessionRepository.rewindSession(
+      computer: any(named: "computer"),
       sessionId: _sessionId,
       messageId: "m1",
       promptId: captureAny(named: "promptId"),
@@ -310,6 +316,7 @@ void main() {
       final promptIds = <String>[];
       when(
         () => sessionRepository.rewindSession(
+          computer: any(named: "computer"),
           sessionId: any(named: "sessionId"),
           messageId: any(named: "messageId"),
           promptId: any(named: "promptId"),
@@ -374,6 +381,7 @@ void main() {
 
     final promptIds = verify(
       () => sessionRepository.rewindSession(
+        computer: any(named: "computer"),
         sessionId: _sessionId,
         messageId: "m1",
         promptId: captureAny(named: "promptId"),
@@ -435,6 +443,7 @@ void main() {
     expect(notices.whereType<SessionDetailEditBusy>(), isEmpty);
     verifyNever(
       () => sessionRepository.abortSession(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         subAgents: any(named: "subAgents"),
       ),
@@ -454,6 +463,7 @@ void main() {
     expect(notices.last, isA<SessionDetailEditBusy>());
     verifyNever(
       () => sessionRepository.rewindSession(
+        computer: any(named: "computer"),
         sessionId: any(named: "sessionId"),
         messageId: any(named: "messageId"),
         promptId: any(named: "promptId"),
@@ -477,7 +487,11 @@ void main() {
     expect(promptsSent, 1);
 
     verify(
-      () => sessionRepository.abortSession(sessionId: _sessionId, subAgents: SessionAbortSubAgentPolicy.stop),
+      () => sessionRepository.abortSession(
+        computer: any(named: "computer"),
+        sessionId: _sessionId,
+        subAgents: SessionAbortSubAgentPolicy.stop,
+      ),
     ).called(1);
     expect(rewoundPromptIds(), hasLength(1));
     expect(loaded().composerMode, const SessionComposerMode.normal());

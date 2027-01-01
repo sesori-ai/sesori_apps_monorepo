@@ -9,6 +9,8 @@ import "package:test/test.dart";
 class _MockPermissionApi() extends Mock implements PermissionApi;
 
 void main() {
+  setUpAll(() => registerFallbackValue(const OnlyComputer(bridgeId: null)));
+
   late _MockPermissionApi api;
   late PermissionRepository repository;
 
@@ -32,7 +34,7 @@ void main() {
   ).thenAnswer((_) async => response);
 
   Future<ApiResponse<void>> reply() => repository.replyToPermission(
-    computer: const OnlyComputer(bridgeId: null),
+    computer: const OnlyComputer(bridgeId: "bridge-a"),
     requestId: "perm-1",
     sessionId: "session-1",
     reply: PermissionReply.once,

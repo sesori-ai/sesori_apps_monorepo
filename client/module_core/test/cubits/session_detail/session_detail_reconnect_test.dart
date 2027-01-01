@@ -415,7 +415,10 @@ void _stubLoadApis(MockSessionRepository sourceRepository, {required MockSession
     () => sourceRepository.getPendingPermissions(sessionId: any(named: "sessionId")),
   ).thenAnswer((_) async => ApiResponse.success(const PendingPermissionResponse(data: <PendingPermission>[])));
   when(
-    () => sourceRepository.getChildren(sessionId: _sessionId),
+    () => sourceRepository.getChildren(
+      computer: any(named: "computer"),
+      sessionId: _sessionId,
+    ),
   ).thenAnswer((_) async => ApiResponse.success(const SessionListResponse(items: <Session>[])));
   when(() => sourceRepository.getSessionStatuses()).thenAnswer(
     (_) async => ApiResponse.success(const SessionStatusResponse(statuses: <String, SessionStatus>{})),
