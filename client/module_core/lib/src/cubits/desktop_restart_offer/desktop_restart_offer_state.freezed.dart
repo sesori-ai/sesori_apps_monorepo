@@ -457,10 +457,11 @@ $DesktopRestartStageCopyWith(DesktopRestartStage _, $Res Function(DesktopRestart
 
 
 class DesktopRestartStopping implements DesktopRestartStage {
-  const DesktopRestartStopping({required this.runningSessionCount});
+  const DesktopRestartStopping({required this.runningSessionCount, required this.commandCount});
   
 
  final  int runningSessionCount;
+ final  int commandCount;
 
 /// Create a copy of DesktopRestartStage
 /// with the given fields replaced by the non-null parameter values.
@@ -472,18 +473,18 @@ $DesktopRestartStoppingCopyWith<DesktopRestartStopping> get copyWith => _$Deskto
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartStopping&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartStopping&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount)&&(identical(other.commandCount, commandCount) || other.commandCount == commandCount));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,runningSessionCount);
+    return Object.hash(runtimeType,runningSessionCount,commandCount);
 }
 
 @override
 String toString() {
-    return 'DesktopRestartStage.stopping(runningSessionCount: $runningSessionCount)';
+    return 'DesktopRestartStage.stopping(runningSessionCount: $runningSessionCount, commandCount: $commandCount)';
 }
 
 
@@ -494,7 +495,7 @@ abstract mixin class $DesktopRestartStoppingCopyWith<$Res> implements $DesktopRe
   factory $DesktopRestartStoppingCopyWith(DesktopRestartStopping value, $Res Function(DesktopRestartStopping) _then) = _$DesktopRestartStoppingCopyWithImpl;
 @useResult
 $Res call({
- int runningSessionCount
+ int runningSessionCount, int commandCount
 });
 
 
@@ -511,9 +512,10 @@ class _$DesktopRestartStoppingCopyWithImpl<$Res>
 
 /// Create a copy of DesktopRestartStage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? runningSessionCount = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? runningSessionCount = null,Object? commandCount = null,}) {
   return _then(DesktopRestartStopping(
 runningSessionCount: null == runningSessionCount ? _self.runningSessionCount : runningSessionCount // ignore: cast_nullable_to_non_nullable
+as int,commandCount: null == commandCount ? _self.commandCount : commandCount // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }

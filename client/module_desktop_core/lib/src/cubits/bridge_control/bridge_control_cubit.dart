@@ -129,6 +129,7 @@ class BridgeControlCubit._create({
           controlStatus: _statusTracker.status,
           updateState: _updateService.currentState,
           otherBridgeSurvived: false,
+          stoppingCommandCount: 0,
         ),
       );
 
@@ -141,6 +142,7 @@ class BridgeControlCubit._create({
   StreamSubscription<DesktopUpdateState>? _updateSubscription;
   StreamSubscription<void>? _restartRequestSubscription;
   StreamSubscription<void>? _remoteRestartRequestSubscription;
+  int _stoppingCommandCount = 0;
   final StreamController<DesktopRestartQuestion> _restartQuestions = StreamController.broadcast();
   SystemTrayAvailability _trayAvailability = SystemTrayAvailability.initializing;
   BridgeControlActivity _activity = BridgeControlActivity.idle;
@@ -187,6 +189,8 @@ class BridgeControlCubit._create({
         logi("Ignoring a restart request while desktop controls are locked");
         return;
       }
+      // Asked elsewhere, so this app doesn't know what it stops.
+      _stoppingCommandCount = 0;
       unawaited(restartToUpdate());
     });
 
@@ -531,6 +535,7 @@ class BridgeControlCubit._create({
       _rebuildMenu();
       if (_controlsLocked) return;
     }
+    _stoppingCommandCount = impact?.commandCount ?? 0;
     final unsentFileCount = _restartImpactService.unsentFileCount;
     if (!(impact?.stopsNothing ?? false) ||
         unsentFileCount > 0 ||
@@ -631,6 +636,7 @@ class BridgeControlCubit._create({
       controlStatus: controlStatus,
       updateState: _updateService.currentState,
       otherBridgeSurvived: _otherBridgeSurvived,
+      stoppingCommandCount: _stoppingCommandCount,
     );
     emit(nextState);
     if (syncTray && _trayAvailability.isAvailable) {

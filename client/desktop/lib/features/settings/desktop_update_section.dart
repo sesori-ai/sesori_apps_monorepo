@@ -288,6 +288,7 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
     final loc = context.loc;
     final activity = context.select((BridgeControlCubit control) => control.state.activity);
     final agents = context.select((BridgeControlCubit control) => control.state.controlStatus.activeSessionCount);
+    final commands = context.select((BridgeControlCubit control) => control.state.stoppingCommandCount);
     final offer = context.select((BridgeControlCubit control) => control.state.controlStatus.updateOffer);
     final lockedReason = desktopRestartLockedReason(loc: loc, activity: activity);
     final ready = widget.ready;
@@ -299,7 +300,12 @@ class _RestartToUpdateRowState() extends State<_RestartToUpdateRow> {
     // After the click it says what Sesori is doing until the window goes.
     final (String title, String subtitle) = switch (activity) {
       BridgeControlActivity.restartingToUpdate => (
-        loc.desktopUpdatesRestartStopping(agents),
+        RestartImpactLines.stoppingLabel(
+          loc: loc,
+          agents: agents,
+          commands: commands,
+          withoutCommands: loc.desktopUpdatesRestartStopping(agents),
+        ),
         loc.desktopUpdatesRestartStoppingDescription(agents, version),
       ),
       BridgeControlActivity.idle ||

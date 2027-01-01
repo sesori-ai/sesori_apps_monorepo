@@ -47,6 +47,10 @@ class const BridgeControlState({
   /// Whether the other bridge of a [BridgeProcessContention] still runs after
   /// the user took over from it or turned it off.
   required final bool otherBridgeSurvived,
+
+  /// The background commands a restart into the update stops, as last asked.
+  /// 0 when nobody asked or the bridge couldn't say.
+  required final int stoppingCommandCount,
 }) {
   /// Whether an explicit user action can reclaim local or relay ownership.
   bool get canTakeOver =>

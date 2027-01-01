@@ -585,6 +585,7 @@ void main() {
 }
 
 const BridgeControlState _bridgeControlState = BridgeControlState(
+  stoppingCommandCount: 0,
   trayAvailability: SystemTrayAvailability.available,
   activity: BridgeControlActivity.idle,
   statusLabel: "Bridge: Off",
@@ -599,6 +600,7 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
 );
 
 BridgeControlState _bridgeControlStateWith({required BridgeProcessState processState}) => BridgeControlState(
+  stoppingCommandCount: 0,
   trayAvailability: _bridgeControlState.trayAvailability,
   activity: _bridgeControlState.activity,
   statusLabel: _bridgeControlState.statusLabel,

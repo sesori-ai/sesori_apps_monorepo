@@ -975,6 +975,26 @@
     "description": "A line in the restart sheet of this computer's own app: files attached to messages that weren't sent or delivered yet.",
     "placeholders": { "count": { "type": "int" } }
   },
+  "restartStoppingCommands": "{count, plural, =1{Stopping 1 command…} other{Stopping {count} commands…}}",
+  "@restartStoppingCommands": {
+    "description": "Shown while a restart into an update stops background commands and no agent runs.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "restartStoppingAgentsAndCommands": "Stopping {agents} and {commands}…",
+  "@restartStoppingAgentsAndCommands": {
+    "description": "Shown while a restart into an update stops agents and background commands, from restartStoppingAgentCount and restartStoppingCommandCount.",
+    "placeholders": { "agents": { "type": "String" }, "commands": { "type": "String" } }
+  },
+  "restartStoppingAgentCount": "{count, plural, =1{1 agent} other{{count} agents}}",
+  "@restartStoppingAgentCount": {
+    "description": "The agents in restartStoppingAgentsAndCommands.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "restartStoppingCommandCount": "{count, plural, =1{1 command} other{{count} commands}}",
+  "@restartStoppingCommandCount": {
+    "description": "The commands in restartStoppingAgentsAndCommands.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "restartImpactAgentsGoOn": "Sesori's agents go on by themselves.",
   "@restartImpactAgentsGoOn": {
     "description": "Last restart sheet line, when no agent is in the middle of a turn."

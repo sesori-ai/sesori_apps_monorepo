@@ -45,7 +45,7 @@ DesktopRestartOfferState _ready({required int running, required bool busy}) =>
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
     DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
 
-const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0);
+const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0, commandCount: 0);
 
 DesktopRestartOfferState _scheduled({required bool busy, required RestartWait? waitingFor, bool lossAware = true}) =>
     DesktopRestartOfferState.scheduled(
@@ -611,18 +611,21 @@ void main() {
       await tester.pump();
     }
 
-    for (final (count, label) in [
-      (2, "Stopping 2 agents…"),
-      (1, "Stopping 1 agent…"),
-      (0, "Restarting Sesori Desktop…"),
+    for (final (count, commands, label) in [
+      (2, 0, "Stopping 2 agents…"),
+      (1, 0, "Stopping 1 agent…"),
+      (0, 0, "Restarting Sesori Desktop…"),
+      (2, 2, "Stopping 2 agents and 2 commands…"),
+      (1, 1, "Stopping 1 agent and 1 command…"),
+      (0, 3, "Stopping 3 commands…"),
     ]) {
-      testWidgets("stopping $count reads $label", (tester) async {
+      testWidgets("stopping $count agents and $commands commands reads $label", (tester) async {
         await pumpStage(
           tester,
           DesktopRestartOfferState.restarting(
             slow: false,
             update: fixture,
-            stage: DesktopRestartStage.stopping(runningSessionCount: count),
+            stage: DesktopRestartStage.stopping(runningSessionCount: count, commandCount: commands),
           ),
         );
 
@@ -735,7 +738,7 @@ void main() {
           const DesktopRestartOfferState.restarting(
             slow: false,
             update: fixture,
-            stage: DesktopRestartStage.stopping(runningSessionCount: 2),
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 0),
           ),
         );
         await tester.pumpWidget(
@@ -778,7 +781,7 @@ void main() {
           const DesktopRestartOfferState.restarting(
             slow: true,
             update: fixture,
-            stage: DesktopRestartStage.stopping(runningSessionCount: 2),
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 0),
           ),
           const DesktopRestartOfferState.restarting(
             slow: false,

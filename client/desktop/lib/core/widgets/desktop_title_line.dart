@@ -428,8 +428,8 @@ class const _ComputerButton({
 /// which keeps mid-turn agents' continuations and paused agents paused. While
 /// another action locks the controls, a tap shows why instead of restarting.
 /// What the restart button shows: offered, or after the click while Sesori
-/// stops [agents] running agents.
-typedef _RestartActivity = ({bool restarting, int agents});
+/// stops [agents] running agents and [commands] background commands.
+typedef _RestartActivity = ({bool restarting, int agents, int commands});
 
 _RestartActivity _restartActivity({required BridgeControlState state}) => (
   restarting: switch (state.activity) {
@@ -442,6 +442,7 @@ _RestartActivity _restartActivity({required BridgeControlState state}) => (
     BridgeControlActivity.quitting => false,
   },
   agents: state.controlStatus.activeSessionCount,
+  commands: state.stoppingCommandCount,
 );
 
 class const _RestartToUpdateButton({required final DesktopUpdateReady ready}) extends StatefulWidget {
@@ -460,7 +461,12 @@ class const _RestartToUpdateButton({required final DesktopUpdateReady ready}) ex
 
   /// "Restart to update", or after the click what Sesori is doing.
   static String label({required BuildContext context, required _RestartActivity restart}) => restart.restarting
-      ? context.loc.desktopUpdatesRestartStopping(restart.agents)
+      ? RestartImpactLines.stoppingLabel(
+          loc: context.loc,
+          agents: restart.agents,
+          commands: restart.commands,
+          withoutCommands: context.loc.desktopUpdatesRestartStopping(restart.agents),
+        )
       : context.loc.desktopUpdatesRestart;
 
   /// How wide the button is drawn with [label], measured before layout for
