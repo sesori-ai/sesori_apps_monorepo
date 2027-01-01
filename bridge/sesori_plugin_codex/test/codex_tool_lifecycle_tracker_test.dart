@@ -1191,6 +1191,246 @@ void main() {
     expect(result, isA<CodexRolloutToolErrorResult>());
   });
 
+  group("a replayed code-mode command takes the outcome of its CommandExecution item", () {
+    // Rollout lines Codex 0.180 wrote, without the fields Sesori does not read.
+    // The call's own output only says that the script completed.
+    Map<String, dynamic> script({required String id, required String input}) => {
+      "type": "response_item",
+      "payload": {
+        "type": "custom_tool_call",
+        "id": "ctc_$id",
+        "status": "completed",
+        "call_id": id,
+        "name": "exec",
+        "input": input,
+        "internal_chat_message_metadata_passthrough": {"turn_id": "turn-1"},
+      },
+    };
+    Map<String, dynamic> call({required String id, required String command, String extra = ""}) => script(
+      id: id,
+      input: 'const r = await tools.exec_command({"cmd": "$command"}); text(JSON.stringify(r));$extra',
+    );
+    Map<String, dynamic> result({required Map<String, dynamic> fields, String turnId = "turn-1"}) => {
+      "type": "event_msg",
+      "payload": {
+        "type": "item_completed",
+        "thread_id": "thread-1",
+        "turn_id": turnId,
+        "item": {
+          "type": "CommandExecution",
+          "id": "exec-880cb85f-e6e6-4515-bcde-13070c7f870b",
+          ...fields,
+        },
+      },
+    };
+    Map<String, dynamic> item({required String command, required String status, String turnId = "turn-1"}) => result(
+      turnId: turnId,
+      fields: {
+        "command": ["/bin/zsh", "-lc", command],
+        "status": status,
+      },
+    );
+    Map<String, dynamic> output({required String id}) => {
+      "type": "response_item",
+      "payload": {
+        "type": "custom_tool_call_output",
+        "call_id": id,
+        "output": [
+          {"type": "input_text", "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"},
+          {"type": "input_text", "text": "{}"},
+        ],
+      },
+    };
+    Map<String, PluginToolStatus> replay(List<Map<String, dynamic>> lines) {
+      final target = tracker();
+      return {
+        for (final line in lines)
+          for (final tool in target.observeRolloutLine(
+            threadId: "thread-1",
+            line: CodexRolloutLineDto.fromJson(line),
+          ))
+            tool.canonicalId: tool.status,
+      };
+    }
+
+    for (final (status, expected) in [
+      ("failed", PluginToolStatus.error),
+      ("declined", PluginToolStatus.error),
+      ("completed", PluginToolStatus.completed),
+      ("something_new", PluginToolStatus.completed),
+    ]) {
+      test("$status shows as ${expected.name}", () {
+        final tools = replay([
+          call(id: "call-1", command: "echo bad; exit 3"),
+          item(command: "echo bad; exit 3", status: status),
+          output(id: "call-1"),
+        ]);
+        expect(tools, {"call-1": expected});
+      });
+    }
+
+    // Made up from here on: Codex wrote none of these lines.
+    const variable = 'const cmd = "echo bad; exit 3"; const r = await tools.exec_command({cmd}); text(r.output);';
+    const template = r'const n = 3; const r = await tools.exec_command({cmd: `echo bad; exit ${n}`}); text(r.output);';
+    for (final (name, input) in [("a variable", variable), ("a template string", template)]) {
+      test("the only open script takes it when its command is in $name", () {
+        final tools = replay([
+          script(id: "call-1", input: input),
+          item(command: "echo bad; exit 3", status: "failed"),
+          output(id: "call-1"),
+        ]);
+        expect(tools, {"call-1": PluginToolStatus.error});
+      });
+    }
+
+    test("an unreadable script takes a result without a command", () {
+      final tools = replay([
+        script(id: "call-1", input: variable),
+        result(fields: {"status": "failed"}),
+        output(id: "call-1"),
+      ]);
+      expect(tools, {"call-1": PluginToolStatus.error});
+    });
+
+    for (final command in ["make test", "/bin/zsh -lc 'make test'"]) {
+      test("the command may be the text $command", () {
+        final tools = replay([
+          call(id: "call-1", command: "make test"),
+          result(fields: {"command": command, "status": "failed"}),
+          output(id: "call-1"),
+        ]);
+        expect(tools, {"call-1": PluginToolStatus.error});
+      });
+    }
+
+    test("two different scripts open at once each take their own", () {
+      final tools = replay([
+        call(id: "call-1", command: "make test"),
+        call(id: "call-2", command: "make lint"),
+        item(command: "make lint", status: "failed"),
+        item(command: "make test", status: "completed"),
+        output(id: "call-1"),
+        output(id: "call-2"),
+      ]);
+      expect(tools, {"call-1": PluginToolStatus.completed, "call-2": PluginToolStatus.error});
+    });
+
+    test("a late result of an earlier command stays off the open unreadable script", () {
+      final tools = replay([
+        call(id: "call-1", command: "make test"),
+        output(id: "call-1"),
+        script(id: "call-2", input: variable),
+        item(command: "make test", status: "failed"),
+        output(id: "call-2"),
+      ]);
+      expect(tools, {"call-1": PluginToolStatus.error, "call-2": PluginToolStatus.completed});
+    });
+
+    test("a command run again takes its own outcome", () {
+      final tools = replay([
+        call(id: "call-1", command: "make test"),
+        item(command: "make test", status: "failed"),
+        output(id: "call-1"),
+        call(id: "call-2", command: "make test"),
+        item(command: "make test", status: "completed"),
+        output(id: "call-2"),
+      ]);
+      expect(tools, {"call-1": PluginToolStatus.error, "call-2": PluginToolStatus.completed});
+    });
+
+    for (final (name, lines) in [
+      (
+        "the same command runs twice at once",
+        [
+          call(id: "call-1", command: "make test"),
+          call(id: "call-2", command: "make test"),
+          item(command: "make test", status: "failed"),
+          output(id: "call-1"),
+          output(id: "call-2"),
+        ],
+      ),
+      (
+        "the script runs more than one command",
+        [
+          call(id: "call-1", command: "make test", extra: 'await tools.exec_command({"cmd": "ls"});'),
+          item(command: "make test", status: "failed"),
+          output(id: "call-1"),
+        ],
+      ),
+      (
+        "two unreadable scripts are open",
+        [
+          script(id: "call-1", input: variable),
+          script(id: "call-2", input: template),
+          item(command: "echo bad; exit 3", status: "failed"),
+          output(id: "call-1"),
+          output(id: "call-2"),
+        ],
+      ),
+      (
+        "an unreadable script is open beside a readable one",
+        [
+          script(id: "call-1", input: variable),
+          call(id: "call-2", command: "make test"),
+          item(command: "echo bad; exit 3", status: "failed"),
+          output(id: "call-1"),
+          output(id: "call-2"),
+        ],
+      ),
+      (
+        "an earlier unreadable script could still get the result",
+        [
+          script(id: "call-1", input: variable),
+          output(id: "call-1"),
+          script(id: "call-2", input: template),
+          item(command: "echo bad; exit 3", status: "failed"),
+          output(id: "call-2"),
+        ],
+      ),
+      (
+        "an unreadable script may run its command several times",
+        [
+          script(id: "call-1", input: "for (const cmd of cmds) { await tools.exec_command({cmd}); }"),
+          item(command: "make test", status: "failed"),
+          output(id: "call-1"),
+        ],
+      ),
+      (
+        "the result has no status",
+        [
+          call(id: "call-1", command: "make test"),
+          result(
+            fields: {
+              "command": ["/bin/zsh", "-lc", "make test"],
+            },
+          ),
+          output(id: "call-1"),
+        ],
+      ),
+      (
+        "a readable script gets a result without a command",
+        [
+          call(id: "call-1", command: "make test"),
+          result(fields: {"status": "failed"}),
+          output(id: "call-1"),
+        ],
+      ),
+      (
+        "the item is for another command or turn",
+        [
+          call(id: "call-1", command: "make test"),
+          item(command: "make", status: "failed"),
+          item(command: "make test", status: "failed", turnId: "turn-2"),
+          output(id: "call-1"),
+        ],
+      ),
+    ]) {
+      test("no call is marked when $name", () {
+        expect(replay(lines).values, everyElement(PluginToolStatus.completed));
+      });
+    }
+  });
+
   test("a user-rejected exec_command replays as an error", () {
     // Rollout line Codex 0.174 wrote for a shell call the user rejected.
     final line = CodexRolloutLineDto.fromJson(

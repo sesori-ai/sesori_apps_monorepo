@@ -357,6 +357,11 @@ sub-agent parts.
   of its own, failed, went on in the background or ran beside another script
   keeps its row next to the tool's. So does one whose tool returned something the
   tool's row leaves out, such as structured data.
+- A Codex code-mode command that failed or was refused shows as failed, live and
+  when its history is read back. Read back, one that ran twice at once in a turn, or
+  in a script with other commands, can still show as completed. So can one whose
+  text the script builds (a variable, a template string), unless nothing else of
+  the turn was open.
 - ACP command authority is adapter-owned, not inferred from execute kind, title,
   or arbitrary content. Antigravity's native alias normalizer and Grok's exact
   terminal-tool metadata feed the same live/replay command merge. Output-only

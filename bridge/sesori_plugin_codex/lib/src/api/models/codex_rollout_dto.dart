@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "codex_command_execution_dto.dart";
 import "codex_image_bearing_item_dto.dart";
 import "codex_sub_agent_item_dto.dart";
 
@@ -217,6 +218,16 @@ sealed class CodexRolloutCompletedItemDto with _$CodexRolloutCompletedItemDto {
     @JsonKey(name: "result") @CodexRolloutMcpResultConverter() required List<CodexImageBearingContentDto> content,
     @CodexToolErrorConverter() required String? error,
   }) = CodexRolloutCompletedMcpToolCallDto;
+
+  /// A finished shell command. [id] is the live `commandExecution` item id,
+  /// not the tool call's.
+  @FreezedUnionValue("CommandExecution")
+  const factory commandExecution({
+    required String id,
+    @CodexRolloutCommandConverter() required String? command,
+    @JsonKey(unknownEnumValue: CodexCommandExecutionStatus.unknown, defaultValue: CodexCommandExecutionStatus.unknown)
+    required CodexCommandExecutionStatus status,
+  }) = CodexRolloutCompletedCommandExecutionDto;
 
   const factory unknown() = CodexRolloutUnknownCompletedItemDto;
 
@@ -559,4 +570,17 @@ sealed class CodexToolArgumentsDto with _$CodexToolArgumentsDto {
   }) = _CodexToolArgumentsDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexToolArgumentsDtoFromJson(json);
+}
+
+/// A command as called: the text itself, or the last entry of a list, which
+/// comes after the shell that runs it.
+class const CodexRolloutCommandConverter() implements JsonConverter<String?, Object?> {
+  @override
+  String? fromJson(Object? json) => switch (json) {
+    final String command || [..., final String command] => command,
+    _ => null,
+  };
+
+  @override
+  Object? toJson(String? object) => object;
 }
