@@ -691,6 +691,8 @@ class ApprovalRegistry({
       final message = entry.params["message"];
       return [
         if (message is String && message.trim().isNotEmpty) markdownWords(text: message),
+        // Ahead of the arguments, which can be long enough to scroll.
+        if (_allowsAlways(entry: entry) && _isAddedServer(name: entry.params["serverName"])) _alwaysLasts,
         markdownCodeBlock(text: lines.join("\n")),
       ].join("\n\n");
     }
@@ -901,6 +903,14 @@ class ApprovalRegistry({
       },
     };
   }
+
+  /// What Codex does with the "always" that [_allowsAlways] looks for.
+  static const String _alwaysLasts =
+      "Always approve lets Codex use this tool in every chat without asking, "
+      "until you remove it in Codex's settings (config.toml).";
+
+  /// Whether [name] is a server the user added, not Codex's own for its apps.
+  static bool _isAddedServer({required Object? name}) => name is String && name.isNotEmpty && name != "codex_apps";
 
   /// An added server's tool, then its arguments, or null when [params] name no
   /// such tool.

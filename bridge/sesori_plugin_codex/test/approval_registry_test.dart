@@ -1106,7 +1106,43 @@ void main() {
       expect(
         asked.description,
         'Allow the notes MCP server to run tool \\"delete\\_note\\"\\?\n\n'
+        "Always approve lets Codex use this tool in every chat without asking, "
+        "until you remove it in Codex's settings (config.toml).\n\n"
         "    notes: delete_note\n    id: n_1_\n    note: Keep *this*\n      second line\n    api_token: [REDACTED]",
+      );
+    });
+
+    test("only an added server's tool that Codex can always allow says how long that lasts", () async {
+      CodexServerRequest toolCall({required int id, required String server, required List<String> persist}) =>
+          CodexServerRequest(
+            id: id,
+            method: "mcpServer/elicitation/request",
+            params: {
+              "threadId": "t-3",
+              "serverName": server,
+              "mode": "form",
+              "message": "Allow it?",
+              "_meta": {"codex_approval_kind": "mcp_tool_call", "persist": persist, "tool_name": "read"},
+              "requestedSchema": {"type": "object", "properties": <String, Object?>{}},
+            },
+          );
+      requests
+        ..add(toolCall(id: 1, server: "notes", persist: ["session", "always"]))
+        ..add(toolCall(id: 2, server: "notes", persist: ["session"]))
+        ..add(toolCall(id: 3, server: "codex_apps", persist: ["session", "always"]))
+        ..add(
+          const CodexServerRequest(
+            id: 4,
+            method: "item/commandExecution/requestApproval",
+            params: {"threadId": "t-3", "turnId": "turn-1", "command": "ls"},
+          ),
+        );
+      await pump();
+
+      final asked = emitted.cast<BridgeSsePermissionAsked>();
+      expect(
+        [for (final card in asked) card.description.contains("Always approve")],
+        [true, false, false, false],
       );
     });
 
