@@ -157,9 +157,9 @@ class const PregoBottomSheet({
     // sheet from sliding its header under the status bar / notch.
     final maxHeight = MediaQuery.heightOf(context) - topInset;
 
-    // Push the body above the keyboard when it is up, otherwise clear the home
+    // End the body above the keyboard when it is up, otherwise clear the home
     // indicator — but never both at once. Mirrors the app's _ModalSafeArea.
-    final bottomInset = keyboard > 0 ? keyboard : (handleBottomSafeArea ? bottomSafe : 0.0);
+    final safeInset = keyboard > 0 || !handleBottomSafeArea ? 0.0 : bottomSafe;
 
     return Container(
       // A real clipper (not DecoratedBox) so the rounded top corners clip the
@@ -182,20 +182,26 @@ class const PregoBottomSheet({
               // (1) The body — the sole non-positioned child, so the Stack (and
               // thus the sheet) sizes to it: it wraps its content when short and
               // caps at [maxHeight], scrolling, when tall.
-              CustomScrollView(
-                shrinkWrap: true,
-                slivers: [
-                  // Clear the header plus the fade below it, so resting content
-                  // starts fully legible and only dissolves once it scrolls up
-                  // under the bar.
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: contentTopInset),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(padding: contentPadding, child: child),
-                  ),
-                  SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
-                ],
+              //
+              // It ends at the keyboard rather than running on behind it, so
+              // the field being typed in scrolls into the part one can see.
+              Padding(
+                padding: EdgeInsetsDirectional.only(bottom: keyboard),
+                child: CustomScrollView(
+                  shrinkWrap: true,
+                  slivers: [
+                    // Clear the header plus the fade below it, so resting content
+                    // starts fully legible and only dissolves once it scrolls up
+                    // under the bar.
+                    SliverToBoxAdapter(
+                      child: SizedBox(height: contentTopInset),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(padding: contentPadding, child: child),
+                    ),
+                    SliverToBoxAdapter(child: SizedBox(height: safeInset)),
+                  ],
+                ),
               ),
 
               // (2) Scroll-edge fade: content dissolves into the surface just

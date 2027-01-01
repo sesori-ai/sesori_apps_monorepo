@@ -43,6 +43,7 @@ mobile and desktop shells without turning solid content or product menus into gl
   Smaller sizes keep the header as it is.
 - At large text sizes (above 1.3 times) a shared Prego button whose label is too wide wraps it and grows taller instead
   of cutting it. Up to there a button keeps its one line and its height, unless it asks to wrap at every size.
+- A phone sheet's body ends at the top of the keyboard, so a field low in the sheet scrolls above it when tapped.
 - On iOS a status-bar tap animates the foreground Prego glass page (Settings
   and every other page on its own scroll) to the top. A
   touch on the status bar never reaches the row scrolled under it. A page whose

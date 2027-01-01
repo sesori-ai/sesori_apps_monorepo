@@ -363,6 +363,39 @@ void main() {
       expect(tester.getSize(find.byKey(const Key("body"))).height, closeTo(420 - (200 - 34), 0.5));
     });
 
+    testWidgets("a field low in a natural-height sheet scrolls above the rising keyboard", (tester) async {
+      final devicePixelRatio = tester.view.devicePixelRatio;
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showPregoBottomSheet<void>(
+                  context: context,
+                  title: "Form",
+                  builder: (_) => const Column(children: [SizedBox(height: 300), TextField(), SizedBox(height: 80)]),
+                ),
+                child: const Text("Open"),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text("Open"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      for (final height in [100.0, 200.0, 300.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height * devicePixelRatio);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+
+      final screen = tester.view.physicalSize.height / devicePixelRatio;
+      expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(screen - 300));
+    });
+
     testWidgets("bounded body never exceeds space left above the keyboard", (tester) async {
       final devicePixelRatio = tester.view.devicePixelRatio;
       tester.view.viewInsets = FakeViewPadding(bottom: 500 * devicePixelRatio);
