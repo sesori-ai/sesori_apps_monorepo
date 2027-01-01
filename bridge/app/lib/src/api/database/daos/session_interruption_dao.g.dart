@@ -10,6 +10,7 @@ mixin _$SessionInterruptionDaoMixin on DatabaseAccessor<AppDatabase> {
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
   $SessionRunningTurnsTableTable get sessionRunningTurnsTable => attachedDatabase.sessionRunningTurnsTable;
   $SessionInterruptionsTableTable get sessionInterruptionsTable => attachedDatabase.sessionInterruptionsTable;
+  $SessionStoppedCommandsTableTable get sessionStoppedCommandsTable => attachedDatabase.sessionStoppedCommandsTable;
   SessionInterruptionDaoManager get managers => SessionInterruptionDaoManager(this);
 }
 
@@ -37,5 +38,10 @@ class SessionInterruptionDaoManager {
       $$SessionInterruptionsTableTableTableManager(
         _db.attachedDatabase,
         _db.sessionInterruptionsTable,
+      );
+  $$SessionStoppedCommandsTableTableTableManager get sessionStoppedCommandsTable =>
+      $$SessionStoppedCommandsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.sessionStoppedCommandsTable,
       );
 }

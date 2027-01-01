@@ -762,6 +762,16 @@ meanwhile: the reply is done, so the composer shows Send. Verified 2026-12-08 on
 | Hermes, Antigravity | 🚫 No background command lifecycle over ACP. | 🚫 |
 | OpenCode v1, Pi | 🚫 No background shell mode found. | 🚫 |
 
+After a restart, the notice to Sesori and its agents names the background commands the stop ended:
+
+| Harness | Named in the restart notice |
+| --- | --- |
+| Claude, Codex | ✅ Read from the harness just before the stop. |
+| OpenCode v2 | Not needed on the shared server: its commands run on. ⬜ On a private server they end and aren't named. |
+| Grok, DeepSeek | ⬜ Needs the listing above first. |
+| Oh My Pi, Cursor, Copilot, Hermes, Antigravity | 🚫 No background command reaches the bridge. |
+| OpenCode v1, Pi | No background shell mode found, so none to name. |
+
 ## Processes a harness leaves running
 
 When the bridge stops a harness process it started to end with it (bridge shutdown, plugin restart), it signals that

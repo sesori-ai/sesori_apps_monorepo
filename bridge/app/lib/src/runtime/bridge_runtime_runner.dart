@@ -224,6 +224,13 @@ class const BridgeRuntimeRunner._() {
     );
     shutdownCoordinator
       ..addPhase(
+        phase: BridgeShutdownPhase.record,
+        // Before plugin calls are fenced and work is interrupted: afterwards no
+        // harness can list the commands this stop ends.
+        action: () => runtime?.restartNoticeService.recordStoppedCommands() ?? Future<void>.value(),
+        budget: const Duration(seconds: 2),
+      )
+      ..addPhase(
         phase: BridgeShutdownPhase.signal,
         action: startAbortController.abort,
       )
@@ -1132,9 +1139,12 @@ class const BridgeRuntimeRunner._() {
       sessionRun = activeRuntime.session.waitUntilStopped();
       // Abort eager startup promptly, but defer the full coordinator until all
       // startup resources have registered their teardown actions below.
+      // Fencing plugins (beginShutdown) is left to the coordinator's signal
+      // phase, which runs after the record phase: fencing here would reject the
+      // record phase's harness reads with "bridge is shutting down", so the
+      // notice would name no stopped commands on the normal shutdown path.
       activeRuntime.session.shutdownRequested.then((_) {
         startAbortController.abort();
-        activePluginRuntime.beginShutdown();
       }).ignore();
       await activePluginRuntime.startEager(pluginIds: startupPolicy.eagerPluginIds);
       await startDebugServerIfRequested(

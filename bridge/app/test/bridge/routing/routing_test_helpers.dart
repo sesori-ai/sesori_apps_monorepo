@@ -367,6 +367,12 @@ class FakeSessionRepository({
   Future<List<PluginRestartWork>> restartImpacts() async => const [];
 
   @override
+  Set<String> get activePluginIds => const {};
+
+  @override
+  Future<Map<String, List<String?>>> commandsAStopEnds({required String pluginId}) async => const {};
+
+  @override
   Future<List<StoppedSubAgent>> stoppedSubAgents({
     required String pluginId,
     required Set<String> sessionIds,

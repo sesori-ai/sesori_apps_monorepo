@@ -3,11 +3,12 @@ import "package:drift/drift.dart";
 import "../database.dart";
 import "../tables/session_interruptions_table.dart";
 import "../tables/session_running_turns_table.dart";
+import "../tables/session_stopped_commands_table.dart";
 import "../tables/session_table.dart";
 
 part "session_interruption_dao.g.dart";
 
-@DriftAccessor(tables: [SessionRunningTurnsTable, SessionInterruptionsTable, SessionTable])
+@DriftAccessor(tables: [SessionRunningTurnsTable, SessionInterruptionsTable, SessionStoppedCommandsTable, SessionTable])
 class SessionInterruptionDao({required AppDatabase database})
     extends DatabaseAccessor<AppDatabase>
     with _$SessionInterruptionDaoMixin {
@@ -75,4 +76,22 @@ class SessionInterruptionDao({required AppDatabase database})
       (update(sessionInterruptionsTable)
             ..where((row) => row.sessionId.equals(sessionId) & row.afterMessageId.equals(fromMessageId)))
           .write(SessionInterruptionsTableCompanion(afterMessageId: Value(toMessageId)));
+
+  Future<void> insertStoppedCommands({required List<SessionStoppedCommandsTableCompanion> rows}) =>
+      batch((batch) => batch.insertAll(sessionStoppedCommandsTable, rows));
+
+  /// The stopped commands of [pluginId]'s sessions, oldest first.
+  Future<List<SessionStoppedCommandDto>> readStoppedCommands({required String pluginId}) async {
+    final query =
+        select(sessionStoppedCommandsTable).join([
+            innerJoin(sessionTable, sessionTable.sessionId.equalsExp(sessionStoppedCommandsTable.sessionId)),
+          ])
+          ..where(sessionTable.pluginId.equals(pluginId))
+          ..orderBy([OrderingTerm.asc(sessionStoppedCommandsTable.id)]);
+    return [for (final row in await query.get()) row.readTable(sessionStoppedCommandsTable)];
+  }
+
+  Future<void> deleteStoppedCommands({required Set<int> ids}) async {
+    await (delete(sessionStoppedCommandsTable)..where((row) => row.id.isIn(ids))).go();
+  }
 }

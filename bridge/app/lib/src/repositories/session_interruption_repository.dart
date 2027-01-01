@@ -1,8 +1,10 @@
+import "package:drift/drift.dart" show Value;
+
 import "../api/database/daos/session_interruption_dao.dart";
 import "../api/database/database.dart";
 import "models/session_running_turn_record.dart";
 
-/// Sole owner of the running-turn and interruption records. A running row
+/// Sole owner of the records of what a bridge stop cut off. A running row
 /// says a turn is in flight; one left from an earlier bridge run says that
 /// run stopped during the turn, and becomes the session's interruption.
 class const SessionInterruptionRepository({required final SessionInterruptionDao _dao}) {
@@ -104,4 +106,26 @@ class const SessionInterruptionRepository({required final SessionInterruptionDao
     final running = await _dao.readRunning(sessionId: leftover.sessionId);
     return running != null && running.startedAt == leftover.startedAt.millisecondsSinceEpoch;
   }
+
+  /// Keeps the background commands a stop is about to end: per session, each
+  /// command's short name, null where it has none.
+  Future<void> saveStoppedCommands({required Map<String, List<String?>> shortNames}) => _dao.insertStoppedCommands(
+    rows: [
+      for (final MapEntry(key: sessionId, value: names) in shortNames.entries)
+        for (final name in names)
+          SessionStoppedCommandsTableCompanion.insert(sessionId: sessionId, shortName: Value(name)),
+    ],
+  );
+
+  /// The background commands of [pluginId]'s sessions earlier bridge stops
+  /// ended, as [saveStoppedCommands] takes them. They are handed out once.
+  Future<Map<String, List<String?>>> takeStoppedCommands({required String pluginId}) => _dao.transaction(() async {
+    final rows = await _dao.readStoppedCommands(pluginId: pluginId);
+    await _dao.deleteStoppedCommands(ids: {for (final row in rows) row.id});
+    final bySession = <String, List<String?>>{};
+    for (final row in rows) {
+      (bySession[row.sessionId] ??= []).add(row.shortName);
+    }
+    return bySession;
+  });
 }

@@ -4,6 +4,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show Log, PluginStartAbortedException, StartAbortSignal;
 
 enum BridgeShutdownPhase() {
+  /// What must be read before the signal phase interrupts anything.
+  record,
   signal,
   drain,
   pluginDispose,

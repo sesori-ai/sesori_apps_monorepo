@@ -2962,6 +2962,8 @@ void main() {
       expect(events.whereType<BridgeSseSessionIdle>(), isEmpty);
       expect(events.whereType<BridgeSseProjectUpdated>(), isNotEmpty);
       expect(harness.plugin.getActiveSessionsSummary(), isEmpty);
+      // A restart right after doesn't name it as one it stopped.
+      expect(await _backgroundCommandsStopped(harness.plugin), isEmpty);
       await subscription.cancel();
     });
 
@@ -4082,6 +4084,9 @@ final Matcher _isProbeMirror = predicate<String>(
 );
 
 Future<List<String?>> _backgroundCommandsStopped(ClaudePlugin plugin) async => switch (await plugin.restartImpact()) {
-  PluginRestartStops(:final backgroundCommands) => backgroundCommands,
+  PluginRestartStops(:final backgroundCommands) => [
+    for (final (:sessionId, :command) in backgroundCommands)
+      if (sessionId == testSessionId) command else fail("Of another session: $sessionId"),
+  ],
   PluginRestartGoesOn() => fail("Claude Code ends with the bridge"),
 };
