@@ -525,6 +525,54 @@ void main() {
       );
     });
 
+    test("refusedCommandItem names the item on a command reject and nothing else", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 120,
+          method: "item/commandExecution/requestApproval",
+          params: {"threadId": "t-1", "turnId": "turn-1", "itemId": "i-7", "startedAtMs": 0, "command": "rm -rf build"},
+        ),
+      );
+      await pump();
+      final askedId = (emitted.single as BridgeSsePermissionAsked).requestID;
+
+      // An accept (or any non-reject) names nothing.
+      expect(registry.refusedCommandItem(requestId: askedId, reply: PluginPermissionReply.once), isNull);
+      // A reject of a command names the item, read before the reply settles.
+      expect(
+        registry.refusedCommandItem(requestId: askedId, reply: PluginPermissionReply.reject),
+        (threadId: "t-1", itemId: "i-7"),
+      );
+      // Once the reply forgets the entry there is nothing left to name.
+      registry.replyPermission(requestId: askedId, reply: PluginPermissionReply.reject);
+      expect(registry.refusedCommandItem(requestId: askedId, reply: PluginPermissionReply.reject), isNull);
+    });
+
+    test("refusedCommandItem ignores a permissions-escalation reject", () async {
+      requests.add(
+        const CodexServerRequest(
+          id: 121,
+          method: "item/permissions/requestApproval",
+          params: {
+            "threadId": "t-1",
+            "turnId": "turn-1",
+            "itemId": "i-8",
+            "startedAtMs": 0,
+            "cwd": "/repo",
+            "permissions": {
+              "fileSystem": {
+                "writableRoots": <String>["/repo"],
+              },
+            },
+            "reason": "needs write access",
+          },
+        ),
+      );
+      await pump();
+      final askedId = (emitted.single as BridgeSsePermissionAsked).requestID;
+      expect(registry.refusedCommandItem(requestId: askedId, reply: PluginPermissionReply.reject), isNull);
+    });
+
     // --- v2 permissions escalation (decision-less; grants a profile) ---
 
     test("a command shows the extra access it asks for", () async {

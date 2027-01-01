@@ -47,6 +47,15 @@ const Set<String> _questionMethods = {
 /// Asks for a file change that its `item/started` already announced.
 const String _fileChangeMethod = "item/fileChange/requestApproval";
 
+/// The subset of [_permissionMethods] a reject carries out as a declined
+/// command or file-change item, which the tool tracker can later relabel as
+/// the user's choice. The permissions-escalation method is an allow/deny over
+/// a profile, not a step, so it is left out.
+const Set<String> _refusableCommandMethods = {
+  "item/commandExecution/requestApproval",
+  _fileChangeMethod,
+};
+
 /// The v2 permissions-escalation method. Its response is **not** a decision —
 /// it is `{permissions: GrantedPermissionProfile, scope: turn|session}`.
 const String _permissionsRequestMethod = "item/permissions/requestApproval";
@@ -513,6 +522,25 @@ class ApprovalRegistry({
     final replied = super.replyPermission(requestId: requestId, reply: reply);
     if (replied) _nativeTurnIdByPendingId.remove(requestId);
     return replied;
+  }
+
+  /// The command or file-change item the user refused by rejecting its
+  /// approval card, so the tracker can show the step was the user's choice
+  /// rather than Codex's own failure. Null for anything but a reject of a
+  /// command or file-change approval that names its item. Read this BEFORE
+  /// [replyPermission] settles and forgets the pending entry.
+  ({String threadId, String itemId})? refusedCommandItem({
+    required String requestId,
+    required PluginPermissionReply reply,
+  }) {
+    if (reply != PluginPermissionReply.reject) return null;
+    final payload = pendingPermissionPayload(requestId: requestId);
+    if (payload is! _PendingApproval) return null;
+    if (!_refusableCommandMethods.contains(payload.method)) return null;
+    final threadId = _extractSessionId(params: payload.params);
+    final itemId = payload.params["itemId"];
+    if (threadId == null || itemId is! String || itemId.isEmpty) return null;
+    return (threadId: threadId, itemId: itemId);
   }
 
   @override

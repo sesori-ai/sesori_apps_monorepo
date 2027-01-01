@@ -2386,7 +2386,14 @@ class CodexPlugin._({
     required String sessionId,
     required PluginPermissionReply reply,
   }) async {
-    _approvalRegistry?.replyPermission(requestId: requestId, reply: reply);
+    final registry = _approvalRegistry;
+    if (registry == null) return;
+    // Read the refused item before the reply settles and forgets the entry.
+    final refused = registry.refusedCommandItem(requestId: requestId, reply: reply);
+    registry.replyPermission(requestId: requestId, reply: reply);
+    if (refused != null) {
+      _toolLifecycleTracker.markUserRefused(threadId: refused.threadId, itemId: refused.itemId);
+    }
   }
 
   @override

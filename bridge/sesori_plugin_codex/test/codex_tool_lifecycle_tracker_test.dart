@@ -79,6 +79,63 @@ void main() {
     );
   });
 
+  test("a command the user refused through its card shows the step was not allowed", () {
+    final target = tracker()
+      ..observeRolloutLine(
+        threadId: "thread-1",
+        line: _shellCall(callId: "call-1", turnId: "turn-1"),
+      );
+    target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(method: "item/started", itemId: "exec-1", turnId: "turn-1"),
+    );
+    // The user rejected this item's approval card: our own certain signal,
+    // recorded by its app-server item id before the declined event arrives.
+    target.markUserRefused(threadId: "thread-1", itemId: "exec-1");
+
+    final declined = target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(
+        method: "item/completed",
+        itemId: "exec-1",
+        turnId: "turn-1",
+        status: "declined",
+        output: r'exec_command failed: CreateProcess { message: "Rejected(\"rejected by user\")" }',
+      ),
+    );
+
+    expect(declined?.status, PluginToolStatus.error);
+    expect(declined?.output, "You didn't allow this step");
+  });
+
+  test("a step declined without our own reject keeps Codex's own output", () {
+    final target = tracker()
+      ..observeRolloutLine(
+        threadId: "thread-1",
+        line: _shellCall(callId: "call-1", turnId: "turn-1"),
+      );
+    target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(method: "item/started", itemId: "exec-1", turnId: "turn-1"),
+    );
+
+    // A policy/reviewer decline the user never saw: no reject of ours, so the
+    // step keeps Codex's own reason and is never blamed on the user.
+    final declined = target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(
+        method: "item/completed",
+        itemId: "exec-1",
+        turnId: "turn-1",
+        status: "declined",
+        output: "This action was rejected due to unacceptable risk.",
+      ),
+    );
+
+    expect(declined?.status, PluginToolStatus.error);
+    expect(declined?.output, "This action was rejected due to unacceptable risk.");
+  });
+
   for (final (arguments, agentCount) in [
     ('{"targets":["agent-1","agent-2"],"timeout_ms":30000}', 2),
     ('{"timeout_ms":30000}', null),
