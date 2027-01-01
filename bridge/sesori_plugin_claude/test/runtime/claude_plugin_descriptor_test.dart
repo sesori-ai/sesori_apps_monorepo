@@ -190,6 +190,7 @@ void main() {
         reason: "setup-token needs the host terminal, which exists only on macOS and Linux",
       );
       expect(descriptor.accountDefaultName, PluginAccountDefaultName.numbered);
+      expect(descriptor.accountRemovalNotice, PluginAccountRemovalNotice.claudeAiSignInStaysActive);
     });
 
     test("reports ready after ordered version and typed auth probes", () async {

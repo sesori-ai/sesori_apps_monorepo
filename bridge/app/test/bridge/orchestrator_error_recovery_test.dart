@@ -62,6 +62,7 @@ void main() {
           mcpScopes: noMcpScopes,
           sessionBranching: noSessionBranching,
           accountDefaultName: null,
+          accountRemovalNotice: null,
         ),
       ],
       disabledPluginIds: const {"opencode"},

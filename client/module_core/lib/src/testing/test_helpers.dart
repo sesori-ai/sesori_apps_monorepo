@@ -177,6 +177,7 @@ MockPluginManagementService pluginManagementServiceWithAccounts({
           accounts: accounts,
           accountsSupport: HarnessAccountsSupport.supported,
           accountDefaultName: null,
+          accountRemovalNotice: null,
           computerAccountEmail: null,
         ),
       ],

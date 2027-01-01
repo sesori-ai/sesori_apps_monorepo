@@ -1061,6 +1061,7 @@ Future<void> _confirmRemoveAccount({
   required PluginManagementCubit cubit,
   required String pluginId,
   required HarnessAccountSummary account,
+  required HarnessAccountRemovalNotice? notice,
 }) async {
   final computer = cubit.computer;
   final alerts = PregoPopupAlertPresenter.of(context);
@@ -1070,6 +1071,10 @@ Future<void> _confirmRemoveAccount({
     title: context.loc.harnessAccountsRemoveTitle(account.label),
     builder: (_) => _RemoveAccountConfirmation(
       sessionCount: cubit.countAccountSessions(pluginId: pluginId, accountId: account.id),
+      notice: switch (notice) {
+        HarnessAccountRemovalNotice.claudeAiSignInStaysActive => loc.harnessAccountsRemoveClaudeSignIn,
+        HarnessAccountRemovalNotice.unknown || null => null,
+      },
     ),
   );
   if (!(confirmed ?? false)) return;
@@ -1083,7 +1088,10 @@ Future<void> _confirmRemoveAccount({
 /// How many sessions removing the account moves to the computer's login,
 /// then Cancel and a destructive Remove that answers `true`. Remove stays
 /// offered while the count loads and when it could not be read.
-class const _RemoveAccountConfirmation({required final Future<int?> sessionCount}) extends StatelessWidget {
+class const _RemoveAccountConfirmation({
+  required final Future<int?> sessionCount,
+  required final String? notice,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -1111,6 +1119,14 @@ class const _RemoveAccountConfirmation({required final Future<int?> sessionCount
               );
             },
           ),
+          if (notice case final notice?) ...[
+            const SizedBox(height: PregoSpacing.md),
+            Text(
+              key: const Key("harness_account_remove_notice"),
+              notice,
+              style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            ),
+          ],
           const SizedBox(height: PregoSpacing.x2l),
           PregoSheetActions(
             secondary: PregoButtonsSolid(

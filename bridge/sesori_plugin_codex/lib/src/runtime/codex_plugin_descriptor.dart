@@ -330,6 +330,9 @@ class const CodexPluginDescriptor({
   PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.accountEmail;
 
   @override
+  PluginAccountRemovalNotice? get accountRemovalNotice => null;
+
+  @override
   Future<void> forgetAccount({
     required String accountId,
     required HostJsonStore store,

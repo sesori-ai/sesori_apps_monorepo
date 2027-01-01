@@ -2106,6 +2106,7 @@ PluginLifecycleConflict _conflict(List<PluginLifecycleConflictReason> reasons) {
       failureReason: null,
       accountsSupport: null,
       accountDefaultName: null,
+      accountRemovalNotice: null,
       computerAccountEmail: null,
     ),
   );

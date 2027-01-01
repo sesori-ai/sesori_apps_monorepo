@@ -12868,6 +12868,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No sessions use this account.} =1{1 session uses this account. It\'ll use this computer\'s login from its next turn.} other{{count} sessions use this account. They\'ll use this computer\'s login from their next turn.}}'**
   String harnessAccountsRemoveSessions(int count);
 
+  /// Second paragraph of the dialog that removes an added Claude Code account. The names after claude.ai are the menu entries on that website.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude keeps this sign-in active. To end it, open claude.ai › Settings › Account › Where you\'re logged in.'**
+  String get harnessAccountsRemoveClaudeSignIn;
+
   /// No description provided for @harnessAccountsRemoveCountFailed.
   ///
   /// In en, this message translates to:

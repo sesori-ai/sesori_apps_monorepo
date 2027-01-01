@@ -109,6 +109,7 @@ void main() {
 
     test("names an unnamed account by its email", () {
       expect(descriptor.accountDefaultName, PluginAccountDefaultName.accountEmail);
+      expect(descriptor.accountRemovalNotice, isNull);
     });
 
     test("does not advertise install with an explicit binary override", () {

@@ -186,6 +186,7 @@ class FirstSetupDriver({
                 failureReason: null,
                 accountsSupport: null,
                 accountDefaultName: null,
+                accountRemovalNotice: null,
                 computerAccountEmail: null,
               ),
           ],

@@ -135,6 +135,7 @@ const PluginManagementMetadata _plugin = PluginManagementMetadata(
   failureReason: null,
   accountsSupport: null,
   accountDefaultName: null,
+  accountRemovalNotice: null,
   computerAccountEmail: null,
 );
 const PluginManagementResponse _pluginResponse = PluginManagementResponse(

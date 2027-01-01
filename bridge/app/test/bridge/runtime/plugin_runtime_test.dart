@@ -3681,6 +3681,9 @@ class const _AccountsDescriptor({
   PluginAccountDefaultName get accountDefaultName => PluginAccountDefaultName.numbered;
 
   @override
+  PluginAccountRemovalNotice? get accountRemovalNotice => null;
+
+  @override
   Future<String?> accountEmail({
     required String? accountId,
     required Map<String, String> environment,
