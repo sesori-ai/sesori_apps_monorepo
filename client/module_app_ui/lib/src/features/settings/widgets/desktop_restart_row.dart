@@ -268,7 +268,7 @@ Future<void> _askToRestart({required BuildContext context}) async {
 /// offers this directly, since its fixed-wait restart can't report a hold.
 Future<void> _cancelScheduled({required BuildContext context}) => _run(
   context: context,
-  choice: _RestartChoice.cancelScheduled,
+  choice: RestartChoice.cancelScheduled,
   request: context.read<DesktopRestartOfferCubit>().cancelScheduled,
 );
 
