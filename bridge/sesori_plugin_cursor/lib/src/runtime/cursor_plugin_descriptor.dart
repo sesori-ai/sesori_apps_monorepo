@@ -466,6 +466,7 @@ class const CursorPluginDescriptor({
     }
     final executablePath = selected.binaryPath;
     final runtimeVersion = selected.version.raw;
+    final newerRuntimeVersion = selected.newerVersion(manifest: const CursorRuntimeManifest());
     Log.d("[cursor] available: '$executablePath --version' -> $runtimeVersion");
 
     return switch (await _isSignedIn(
@@ -474,10 +475,11 @@ class const CursorPluginDescriptor({
       environment: environment,
       timeout: _versionProbeTimeout,
     )) {
-      true => PluginSetupReady.versioned(runtimeVersion: runtimeVersion),
+      true => PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion),
       false => PluginSetupAuthenticationRequired.versioned(
         actionHint: CursorBinary.loginActionHint(binaryPath: executablePath),
         runtimeVersion: runtimeVersion,
+        newerRuntimeVersion: newerRuntimeVersion,
       ),
       null => PluginSetupUnknown.versioned(
         actionHint:

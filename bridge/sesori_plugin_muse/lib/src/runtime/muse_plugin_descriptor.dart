@@ -216,6 +216,7 @@ final class const MusePluginDescriptor({
         processes: processes,
         environment: environment,
         runtimeVersion: version.raw,
+        newerRuntimeVersion: selection.newerVersion(manifest: manifest),
       ),
       ManagedRuntimeNotSelected() => const ManagedRuntimeSetupStatusMapper().map(
         manifest: manifest,
@@ -237,6 +238,7 @@ final class const MusePluginDescriptor({
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) async {
     final CommandResult result;
     try {
@@ -255,10 +257,13 @@ final class const MusePluginDescriptor({
       );
     }
     final output = "${result.stdout}\n${result.stderr}".toLowerCase();
-    if (!output.contains("not logged in")) return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    if (!output.contains("not logged in")) {
+      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
+    }
     return PluginSetupAuthenticationRequired.versioned(
       actionHint: "Run `muse login` on this machine, then retry setup detection.",
       runtimeVersion: runtimeVersion,
+      newerRuntimeVersion: newerRuntimeVersion,
     );
   }
 

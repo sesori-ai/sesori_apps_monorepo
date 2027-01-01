@@ -124,6 +124,7 @@ const PluginManagementMetadata _plugin = PluginManagementMetadata(
     displayName: "OpenCode",
     state: PluginSetupState.ready,
     runtimeVersion: null,
+    newerRuntimeVersion: null,
     actionHint: null,
   ),
   runtimeState: PluginRuntimeState.active,

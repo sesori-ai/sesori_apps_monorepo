@@ -65,6 +65,15 @@ void main() {
       "https://lookaside.facebook.com/lookaside/muse/download/?channel=muse&version=1.5.5-R11585.1&file=muse-aarch64-macos",
     );
   });
+
+  test("names the target only to a copy behind it", () {
+    RuntimeVersion? newerThan(String installed) =>
+        manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+    expect(newerThan("1.4.28")?.raw, MuseRuntimeManifest.targetVersion);
+    expect(newerThan(MuseRuntimeManifest.targetVersion), isNull);
+    expect(newerThan("99.0.0"), isNull);
+  });
 }
 
 class const _UnusedExecutor() implements CommandExecutor {

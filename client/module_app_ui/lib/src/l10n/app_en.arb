@@ -1636,7 +1636,7 @@
   "notificationCategoryAiInteractionDescription": "Questions and permission requests from active AI sessions",
   "notificationCategoryConnectionStatus": "Connection status",
   "notificationCategoryConnectionStatusDescription": "Bridge online and offline status changes",
-  "notificationCategorySystemUpdate": "System updates",
+  "notificationCategorySystemUpdate": "Setup reminders",
   "notificationSectionSesori": "Sesori",
   "notificationInboxThreshold": "Questions and To-dos",
   "@notificationInboxThreshold": {
@@ -3229,6 +3229,11 @@
   "harnessesAutomationSection": "Automation",
   "harnessesStatusLabel": "Status",
   "harnessesVersionLabel": "Version",
+  "harnessesNewerVersion": "{version} is available.\nUpdate it the way you installed it.",
+  "@harnessesNewerVersion": {
+    "description": "Under the version on a harness's page when the user's own copy is older than the version Sesori knows.",
+    "placeholders": {"version": {"type": "String"}}
+  },
   "harnessesInstallingStatus": "Installing",
   "harnessesInstallTitle": "Install {name}",
   "@harnessesInstallTitle": {"placeholders": {"name": {"type": "String"}}},

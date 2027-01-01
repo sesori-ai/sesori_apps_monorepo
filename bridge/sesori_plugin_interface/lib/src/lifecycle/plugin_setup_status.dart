@@ -14,6 +14,13 @@ sealed class const PluginSetupStatus() {
   /// Null means inspection did not select a versioned local runtime. Raw
   /// command output must never be exposed through this field.
   String? get runtimeVersion;
+
+  /// Display-ready newer version the plugin knows, when the user's own copy is
+  /// usable but behind it.
+  ///
+  /// Null means nothing to say: the copy is current, can't be compared, or is
+  /// the one Sesori installed and updates itself.
+  String? get newerRuntimeVersion => null;
 }
 
 /// Setup was not inspected because the plugin is disabled, or its first check
@@ -37,7 +44,8 @@ final class const PluginSetupNotInspected() extends PluginSetupStatus {
 
 /// The required runtime and authentication are already available.
 base class const PluginSetupReady() extends PluginSetupStatus {
-  const factory versioned({required String runtimeVersion}) = _VersionedPluginSetupReady;
+  const factory versioned({required String runtimeVersion, required String? newerRuntimeVersion}) =
+      _VersionedPluginSetupReady;
 
   @override
   String? get actionHint => null;
@@ -46,18 +54,26 @@ base class const PluginSetupReady() extends PluginSetupStatus {
   String? get runtimeVersion => null;
 
   @override
-  bool operator ==(Object other) => other is PluginSetupReady && other.runtimeVersion == runtimeVersion;
+  bool operator ==(Object other) =>
+      other is PluginSetupReady &&
+      other.runtimeVersion == runtimeVersion &&
+      other.newerRuntimeVersion == newerRuntimeVersion;
 
   @override
-  int get hashCode => runtimeVersion.hashCode;
+  int get hashCode => Object.hash(runtimeVersion, newerRuntimeVersion);
 
   @override
-  String toString() => "PluginSetupReady(runtimeVersion: $runtimeVersion)";
+  String toString() => "PluginSetupReady(runtimeVersion: $runtimeVersion, newerRuntimeVersion: $newerRuntimeVersion)";
 }
 
-final class const _VersionedPluginSetupReady({@override required final String runtimeVersion})
-    extends PluginSetupReady {
-  this : assert(runtimeVersion != "", "PluginSetupReady.runtimeVersion must not be empty"), super();
+final class const _VersionedPluginSetupReady({
+  @override required final String runtimeVersion,
+  @override required final String? newerRuntimeVersion,
+}) extends PluginSetupReady {
+  this
+    : assert(runtimeVersion != "", "PluginSetupReady.runtimeVersion must not be empty"),
+      assert(newerRuntimeVersion != "", "PluginSetupReady.newerRuntimeVersion must not be empty"),
+      super();
 }
 
 /// No usable backend runtime was found.
@@ -138,6 +154,7 @@ base class const PluginSetupAuthenticationRequired({@override required final Str
   const factory versioned({
     required String? actionHint,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) = _VersionedPluginSetupAuthenticationRequired;
 
   @override
@@ -147,20 +164,27 @@ base class const PluginSetupAuthenticationRequired({@override required final Str
   bool operator ==(Object other) =>
       other is PluginSetupAuthenticationRequired &&
       other.actionHint == actionHint &&
-      other.runtimeVersion == runtimeVersion;
+      other.runtimeVersion == runtimeVersion &&
+      other.newerRuntimeVersion == newerRuntimeVersion;
 
   @override
-  int get hashCode => Object.hash(actionHint, runtimeVersion);
+  int get hashCode => Object.hash(actionHint, runtimeVersion, newerRuntimeVersion);
 
   @override
-  String toString() => "PluginSetupAuthenticationRequired(actionHint: $actionHint, runtimeVersion: $runtimeVersion)";
+  String toString() =>
+      "PluginSetupAuthenticationRequired(actionHint: $actionHint, runtimeVersion: $runtimeVersion, "
+      "newerRuntimeVersion: $newerRuntimeVersion)";
 }
 
 final class const _VersionedPluginSetupAuthenticationRequired({
   required super.actionHint,
   @override required final String runtimeVersion,
+  @override required final String? newerRuntimeVersion,
 }) extends PluginSetupAuthenticationRequired {
-  this : assert(runtimeVersion != "", "PluginSetupAuthenticationRequired.runtimeVersion must not be empty"), super();
+  this
+    : assert(runtimeVersion != "", "PluginSetupAuthenticationRequired.runtimeVersion must not be empty"),
+      assert(newerRuntimeVersion != "", "PluginSetupAuthenticationRequired.newerRuntimeVersion must not be empty"),
+      super();
 }
 
 /// The backend is present but unsupported or otherwise unusable.

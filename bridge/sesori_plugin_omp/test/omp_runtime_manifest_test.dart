@@ -90,4 +90,13 @@ void main() {
       "https://github.com/can1357/oh-my-pi/releases/download/v19.9.1/omp-darwin-arm64",
     );
   });
+
+  test("names the target only to a copy behind it", () {
+    RuntimeVersion? newerThan(String installed) =>
+        manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+    expect(newerThan("17.3.8")?.raw, OmpRuntimeManifest.targetVersion);
+    expect(newerThan(OmpRuntimeManifest.targetVersion), isNull);
+    expect(newerThan("99.0.0"), isNull);
+  });
 }

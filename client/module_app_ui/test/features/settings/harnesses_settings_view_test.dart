@@ -30,6 +30,7 @@ const _ready = PluginManagementMetadata(
     displayName: "Ready harness",
     state: PluginSetupState.ready,
     runtimeVersion: "1.2.3",
+    newerRuntimeVersion: null,
     actionHint: null,
   ),
   runtimeState: PluginRuntimeState.active,

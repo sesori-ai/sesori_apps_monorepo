@@ -206,7 +206,10 @@ class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _prob
           environment: environment,
         );
         return ready
-            ? PluginSetupReady.versioned(runtimeVersion: version.raw)
+            ? PluginSetupReady.versioned(
+                runtimeVersion: version.raw,
+                newerRuntimeVersion: selection.newerVersion(manifest: manifest),
+              )
             : PluginSetupUnknown.versioned(
                 actionHint: "Run `sesori-deepseek-acp check --state-dir <path>` locally and complete DeepSeek provider setup, then retry.",
                 runtimeVersion: version.raw,

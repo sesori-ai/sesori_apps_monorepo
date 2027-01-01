@@ -114,6 +114,14 @@ class const OpenCodeRuntimeManifest() extends RuntimeManifest {
   @override
   RuntimeVersion get bundledVersion => _bundledVersion;
 
+  /// OpenCode 1.x is a release line of its own: its package can stay on 1.x,
+  /// and the first 2.x start converts the database one way.
+  @override
+  RuntimeVersion? newerVersionThan({required RuntimeVersion installed}) => switch (installed) {
+    SemanticRuntimeVersion(:final version) when version.major < 2 => null,
+    SemanticRuntimeVersion() || CalendarRuntimeVersion() => super.newerVersionThan(installed: installed),
+  };
+
   /// The pinned asset for [target], or `null` when the platform is unsupported.
   @override
   RuntimeVersion? parseVersion({required String value}) => SemanticRuntimeVersion.tryParse(value: value);

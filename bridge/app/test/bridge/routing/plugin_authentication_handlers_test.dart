@@ -206,6 +206,7 @@ const _metadata = PluginManagementMetadata(
     displayName: "Codex",
     state: PluginSetupState.authenticationRequired,
     runtimeVersion: "0.42.0",
+    newerRuntimeVersion: null,
     actionHint: "Sign in.",
   ),
   runtimeState: PluginRuntimeState.blocked,

@@ -106,6 +106,17 @@ void main() {
     );
   }
 
+  test("names a newer version only for the user's own copy", () {
+    for (final source in ManagedRuntimeSource.values) {
+      final selected = ManagedRuntimeSelected(binaryPath: "runtime", source: source, version: version("1.5.0"));
+      expect(
+        selected.newerVersion(manifest: manifest),
+        source == ManagedRuntimeSource.managed ? isNull : "2.0.0",
+        reason: source.name,
+      );
+    }
+  });
+
   test("an explicit runtime is authoritative", () async {
     final validator = _Validator(
       outcomes: {

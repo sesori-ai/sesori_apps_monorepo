@@ -1418,6 +1418,7 @@ void main() {
         "opencode": PluginSetupAuthenticationRequired.versioned(
           actionHint: "Run opencode auth login.",
           runtimeVersion: "1.18.11",
+          newerRuntimeVersion: "1.19.0",
         ),
       },
     );
@@ -1431,6 +1432,7 @@ void main() {
           displayName: "Cursor",
           state: PluginSetupState.notInspected,
           runtimeVersion: null,
+          newerRuntimeVersion: null,
           actionHint: null,
         ),
         const PluginSetupMetadata(
@@ -1438,6 +1440,7 @@ void main() {
           displayName: "OpenCode",
           state: PluginSetupState.authenticationRequired,
           runtimeVersion: "1.18.11",
+          newerRuntimeVersion: "1.19.0",
           actionHint: "Run opencode auth login.",
         ),
       ],
@@ -3415,7 +3418,7 @@ void main() {
           ..installEvents = const [ProvisionFailed(message: "download died")]
           ..needsUpgrade = true;
     addTearDown(repository.dispose);
-    const priorSetup = PluginSetupReady.versioned(runtimeVersion: "1.0.0");
+    const priorSetup = PluginSetupReady.versioned(runtimeVersion: "1.0.0", newerRuntimeVersion: null);
     final service = _commandService(
       repository: repository,
       settingsRepository: null,
@@ -3546,7 +3549,7 @@ void main() {
     final installGate = Completer<void>();
     final repository =
         _CommandLifecycleRepository(
-            inspectionResult: const PluginSetupReady.versioned(runtimeVersion: "1.1.0"),
+            inspectionResult: const PluginSetupReady.versioned(runtimeVersion: "1.1.0", newerRuntimeVersion: null),
             inspectionGate: null,
             startFailureMessage: null,
           )
@@ -3562,7 +3565,7 @@ void main() {
       settingsRepository: null,
       managementCapabilities: installCapableManagementCapabilities,
       disabledPluginIds: const {},
-      setupById: const {"one": PluginSetupReady.versioned(runtimeVersion: "1.0.0")},
+      setupById: const {"one": PluginSetupReady.versioned(runtimeVersion: "1.0.0", newerRuntimeVersion: null)},
     );
     addTearDown(service.dispose);
     final progress = <PluginInstallProgressUpdate>[];

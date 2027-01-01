@@ -179,6 +179,7 @@ class FirstSetupDriver({
                   displayName: harness.name,
                   state: state,
                   runtimeVersion: null,
+                  newerRuntimeVersion: null,
                   actionHint: hint,
                 ),
                 runtimeState: PluginRuntimeState.dormant,

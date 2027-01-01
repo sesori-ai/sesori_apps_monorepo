@@ -81,6 +81,7 @@ const _plugin = PluginManagementMetadata(
     displayName: "One",
     state: PluginSetupState.ready,
     runtimeVersion: "1.2.3",
+    newerRuntimeVersion: null,
     actionHint: null,
   ),
   runtimeState: PluginRuntimeState.dormant,

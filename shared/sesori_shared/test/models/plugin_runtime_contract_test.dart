@@ -2,6 +2,25 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 void main() {
+  test("setup metadata carries a newer version, and an older bridge without the field has none", () {
+    const behind = PluginSetupMetadata(
+      id: "codex",
+      displayName: "Codex",
+      state: PluginSetupState.ready,
+      runtimeVersion: "0.177.4",
+      newerRuntimeVersion: "0.180.0",
+      actionHint: null,
+    );
+    final json = behind.toJson();
+
+    expect(json["newerRuntimeVersion"], "0.180.0");
+    expect(PluginSetupMetadata.fromJson(json), behind);
+    expect(
+      PluginSetupMetadata.fromJson({...json}..remove("newerRuntimeVersion")),
+      behind.copyWith(newerRuntimeVersion: null),
+    );
+  });
+
   test("plugin discovery round-trips ordered metadata", () {
     const response = PluginListResponse(
       bridgeId: "br_abc12345",
@@ -239,6 +258,7 @@ void main() {
         displayName: "Codex",
         state: PluginSetupState.authenticationRequired,
         runtimeVersion: "0.42.0",
+        newerRuntimeVersion: null,
         actionHint: "Run codex login on this machine.",
       ),
       PluginSetupMetadata(
@@ -246,6 +266,7 @@ void main() {
         displayName: "OpenCode",
         state: PluginSetupState.ready,
         runtimeVersion: "1.18.11",
+        newerRuntimeVersion: null,
         actionHint: null,
       ),
       PluginSetupMetadata(
@@ -253,6 +274,7 @@ void main() {
         displayName: "Pi",
         state: PluginSetupState.runtimeOutdated,
         runtimeVersion: "0.84.0",
+        newerRuntimeVersion: null,
         actionHint: "Update the global Pi installation.",
       ),
     ];

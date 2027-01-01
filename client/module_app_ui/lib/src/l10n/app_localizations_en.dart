@@ -2051,7 +2051,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationCategoryConnectionStatusDescription => 'Bridge online and offline status changes';
 
   @override
-  String get notificationCategorySystemUpdate => 'System updates';
+  String get notificationCategorySystemUpdate => 'Setup reminders';
 
   @override
   String get notificationSectionSesori => 'Sesori';
@@ -4179,6 +4179,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessesVersionLabel => 'Version';
+
+  @override
+  String harnessesNewerVersion(String version) {
+    return '$version is available.\nUpdate it the way you installed it.';
+  }
 
   @override
   String get harnessesInstallingStatus => 'Installing';

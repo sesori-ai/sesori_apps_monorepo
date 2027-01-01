@@ -73,4 +73,13 @@ void main() {
       "https://github.com/sesori-ai/sesori-deepseek-acp/releases/download/v0.3.2/sesori-deepseek-acp-v0.3.2-darwin-arm64.tar.gz",
     );
   });
+
+  test("names the target only to a copy behind it", () {
+    RuntimeVersion? newerThan(String installed) =>
+        manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+    expect(newerThan("0.1.5")?.raw, DeepSeekPluginDescriptor.targetVersion);
+    expect(newerThan(DeepSeekPluginDescriptor.targetVersion), isNull);
+    expect(newerThan("99.0.0"), isNull);
+  });
 }

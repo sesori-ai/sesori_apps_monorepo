@@ -144,6 +144,7 @@ class _FixtureService() implements PluginManagementService {
               displayName: "Fixture harness",
               state: PluginSetupState.authenticationRequired,
               runtimeVersion: null,
+              newerRuntimeVersion: null,
               actionHint: null,
             ),
             runtimeState: PluginRuntimeState.active,

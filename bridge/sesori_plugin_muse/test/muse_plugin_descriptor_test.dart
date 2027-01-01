@@ -100,7 +100,7 @@ void main() {
         ),
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.5"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.5", newerRuntimeVersion: null));
     });
 
     test("keeps setup ready when the login probe fails for another reason", () async {
@@ -113,7 +113,7 @@ void main() {
         ),
       );
 
-      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.5"));
+      expect(result, const PluginSetupReady.versioned(runtimeVersion: "1.5.5", newerRuntimeVersion: null));
     });
 
     test("reports setup unknown when the login probe cannot run", () async {

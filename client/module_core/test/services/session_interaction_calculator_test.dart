@@ -238,6 +238,7 @@ PluginManagementLoadResult managementFixture({
           displayName: "Test harness",
           state: setup,
           runtimeVersion: null,
+          newerRuntimeVersion: null,
           actionHint: actionHint,
         ),
         runtimeState: runtime,

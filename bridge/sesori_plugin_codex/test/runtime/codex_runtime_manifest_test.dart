@@ -95,5 +95,14 @@ void main() {
     test("bundled version is at least the minimum PATH version", () {
       expect(manifest.bundledVersion.compareTo(manifest.minPathVersion), greaterThanOrEqualTo(0));
     });
+
+    test("names the target only to a copy behind it", () {
+      RuntimeVersion? newerThan(String installed) =>
+          manifest.newerVersionThan(installed: SemanticRuntimeVersion.parse(value: installed));
+
+      expect(newerThan("0.177.4")?.raw, CodexRuntimeManifest.targetVersion);
+      expect(newerThan(CodexRuntimeManifest.targetVersion), isNull);
+      expect(newerThan("99.0.0"), isNull);
+    });
   });
 }

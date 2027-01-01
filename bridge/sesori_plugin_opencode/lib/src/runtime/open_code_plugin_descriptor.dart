@@ -626,7 +626,10 @@ class const OpenCodePluginDescriptor({
     final ManagedRuntimeRejection rejection;
     switch (selection) {
       case ManagedRuntimeSelected(:final version):
-        return PluginSetupReady.versioned(runtimeVersion: version.raw);
+        return PluginSetupReady.versioned(
+          runtimeVersion: version.raw,
+          newerRuntimeVersion: selection.newerVersion(manifest: manifest),
+        );
       case ManagedRuntimeNotSelected(:final primaryRejection):
         rejection = primaryRejection;
     }

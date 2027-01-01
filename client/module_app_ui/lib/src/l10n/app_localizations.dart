@@ -3451,7 +3451,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationCategorySystemUpdate.
   ///
   /// In en, this message translates to:
-  /// **'System updates'**
+  /// **'Setup reminders'**
   String get notificationCategorySystemUpdate;
 
   /// No description provided for @notificationSectionSesori.
@@ -6855,6 +6855,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version'**
   String get harnessesVersionLabel;
+
+  /// Under the version on a harness's page when the user's own copy is older than the version Sesori knows.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} is available.\nUpdate it the way you installed it.'**
+  String harnessesNewerVersion(String version);
 
   /// No description provided for @harnessesInstallingStatus.
   ///

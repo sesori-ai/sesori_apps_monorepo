@@ -38,6 +38,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
   static const String targetVersion = "2.0.25";
 
   static final SemanticVersion _minimumVersion = SemanticVersion.parse(value: minVersion);
+  static final SemanticVersion _targetVersion = SemanticVersion.parse(value: targetVersion);
 
   /// Namespaced by the bridge CLI mapper as `--grok-bin`.
   static const String binOption = "bin";
@@ -197,11 +198,14 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
 
     switch (runtime) {
       case _GrokRuntimeReady(:final version):
+        // xAI still serves 1.x on a release channel of its own.
+        final isBehind = version.major >= 2 && version.compareTo(_targetVersion) < 0;
         return await _inspectAuthentication(
           executablePath: explicitBin ?? GrokBinary.defaultBinary,
           processes: processes,
           environment: environment,
-          runtimeVersion: version,
+          runtimeVersion: version.toString(),
+          newerRuntimeVersion: isBehind ? targetVersion : null,
         );
       case _GrokRuntimeMissing():
         return PluginSetupRuntimeMissing(
@@ -238,6 +242,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) async {
     final executor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
@@ -266,6 +271,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
       return PluginSetupAuthenticationRequired.versioned(
         actionHint: "Run `grok login` on this machine, then retry setup detection.",
         runtimeVersion: runtimeVersion,
+        newerRuntimeVersion: newerRuntimeVersion,
       );
     }
     return await _inspectProtocol(
@@ -273,6 +279,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
       processes: processes,
       environment: environment,
       runtimeVersion: runtimeVersion,
+      newerRuntimeVersion: newerRuntimeVersion,
     );
   }
 
@@ -282,6 +289,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
     required HostProcessService processes,
     required Map<String, String> environment,
     required String runtimeVersion,
+    required String? newerRuntimeVersion,
   }) async {
     final repository = GrokCatalogRepository(
       api: GrokAcpApi(
@@ -303,7 +311,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
         runtimeVersion: runtimeVersion,
       );
     }
-    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+    return PluginSetupReady.versioned(runtimeVersion: runtimeVersion, newerRuntimeVersion: newerRuntimeVersion);
   }
 
   Future<_GrokRuntimeProbe> _probeRuntime({
@@ -370,7 +378,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
       );
       return _GrokRuntimeOutdated(version: parsed.toString());
     }
-    return _GrokRuntimeReady(version: parsed.toString());
+    return _GrokRuntimeReady(version: parsed);
   }
 
   SemanticVersion? _tryParseVersion({required String output}) {
@@ -413,7 +421,7 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
 
 sealed class const _GrokRuntimeProbe();
 
-final class const _GrokRuntimeReady({required final String version}) extends _GrokRuntimeProbe;
+final class const _GrokRuntimeReady({required final SemanticVersion version}) extends _GrokRuntimeProbe;
 
 final class const _GrokRuntimeMissing() extends _GrokRuntimeProbe;
 
