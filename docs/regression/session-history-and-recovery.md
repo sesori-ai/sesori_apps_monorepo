@@ -37,6 +37,12 @@ reconnect or restart.
   the same activity time, read before its fetch, so the open after it does not
   re-read the session again. Per-harness rules are in
   [Harness capabilities](../HARNESS_CAPABILITIES.md#opening-a-session).
+- A turn another client sent can stream into the bridge's own ACP process
+  without its prompt (Hermes, whose clients share one gateway). Its text marks
+  the stored transcript incomplete until the next full re-read, whatever later
+  live events store, so reopening the session shows the prompt and the whole
+  answer. Failure signals: an answer without its prompt after reopening, or an
+  empty answer after a bridge restart.
 - For an app that sends `backgroundRefresh`, any read of a session that was
   backfilled before but is now behind its harness (found by the open check or
   marked by a pull) returns the stored page at once, flagged
