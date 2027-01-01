@@ -77,7 +77,7 @@ void main() {
         expect(event.sessionID, equals("t-1"));
         expect(
           event.description,
-          equals("    rm -rf /tmp/scratch\n\nWorking directory: `/work/my_repo`\n\ndelete scratch dir"),
+          equals("    rm -rf /tmp/scratch\n\nWorking directory: `/work/my_repo`\n\nCodex's reason: delete scratch dir"),
         );
         expect(event.requestID, isNotEmpty);
       },
@@ -127,7 +127,7 @@ void main() {
       expect(
         (emitted.single as BridgeSsePermissionAsked).description,
         "    ls⟨U+00A0⟩-a\n\nWorking directory: `/work⟨U+200B⟩⟨U+000A⟩⟨U+000A⟩    rm x`\n\n"
-        r"look⟨U\+202E⟩ \*around\*",
+        r"Codex's reason: look⟨U\+202E⟩ \*around\*",
       );
     });
 
@@ -212,7 +212,7 @@ void main() {
       test("names every file, then the reason", () async {
         follow(method: "item/started", changes: changes);
         expect(await ask(reason: null), files);
-        expect(await ask(reason: "write docs"), "$files\n\nwrite docs");
+        expect(await ask(reason: "write docs"), "$files\n\nCodex's reason: write docs");
       });
 
       test("says so when Codex named no file, or only some, or the change ended", () async {
@@ -227,7 +227,7 @@ void main() {
         );
         expect(
           await ask(reason: "write docs"),
-          "$unknown\n\nFiles it named:\n\n$files\n\nwrite docs",
+          "$unknown\n\nFiles it named:\n\n$files\n\nCodex's reason: write docs",
         );
         follow(method: "item/started", changes: changes);
         follow(method: "item/completed", changes: changes);
@@ -255,7 +255,10 @@ void main() {
         final event = emitted.single as BridgeSsePermissionAsked;
         expect(event.tool, equals("patch"));
         expect(event.sessionID, equals("t-2"));
-        expect(event.description, equals("Codex didn't say which files it wants to change\n\nwrite foo\\.dart"));
+        expect(
+          event.description,
+          equals("Codex didn't say which files it wants to change\n\nCodex's reason: write foo\\.dart"),
+        );
       },
     );
 
@@ -285,7 +288,7 @@ void main() {
         expect(pending.single.sessionID, equals("t-7"));
         expect(pending.single.displaySessionId, equals("t-7"));
         expect(pending.single.tool, equals("exec"));
-        expect(pending.single.description, equals("    rm -rf build\n\nclean build dir"));
+        expect(pending.single.description, equals("    rm -rf build\n\nCodex's reason: clean build dir"));
         expect(registry.hasPendingInput(sessionId: "t-7"), isTrue);
         // Questions and permissions are disjoint: a permission is never a
         // pending question.
@@ -483,6 +486,92 @@ void main() {
     });
 
     // --- v2 permissions escalation (decision-less; grants a profile) ---
+
+    test("a request for more access names all of it", () async {
+      const lasts =
+          "This lasts until Codex finishes its answer. "
+          "Always approve keeps it until this chat has been idle for a while or Codex restarts.";
+      Future<String> ask({required Map<String, Object?> permissions, required String? reason}) async {
+        requests.add(
+          CodexServerRequest(
+            id: 109,
+            method: "item/permissions/requestApproval",
+            params: {
+              "threadId": "t-1",
+              "turnId": "turn-1",
+              "itemId": "i-1",
+              "startedAtMs": 0,
+              "cwd": "/repo",
+              "permissions": permissions,
+              "reason": reason,
+            },
+          ),
+        );
+        await pump();
+        return (emitted.last as BridgeSsePermissionAsked).description;
+      }
+
+      Map<String, Object?> entry({required String access, required String path}) => {
+        "path": {"type": "path", "path": path},
+        "access": access,
+      };
+
+      const internet = {"enabled": true};
+      expect(
+        await ask(permissions: const {"network": internet, "fileSystem": null}, reason: "fetch *it*"),
+        "Codex wants access to the internet\n\nCodex's reason: fetch \\*it\\*\n\n$lasts",
+      );
+      expect(
+        await ask(
+          permissions: {
+            "fileSystem": {
+              "write": ["/other_a_"],
+              "entries": [entry(access: "write", path: "/other_a_")],
+            },
+          },
+          reason: null,
+        ),
+        "Codex wants to write in `/other_a_`\n\n    Read and write: /other_a_\n\n$lasts",
+      );
+      // Without entries, the older fields count.
+      expect(
+        await ask(
+          permissions: const {
+            "network": internet,
+            "fileSystem": {
+              "read": ["/a", "/b\u202e"],
+              "write": ["/c"],
+            },
+          },
+          reason: null,
+        ),
+        "Codex wants access to the internet, to read 2 places and to write in `/c`\n\n"
+        "    Internet\n    Read: /a\n    Read: /b⟨U+202E⟩\n    Read and write: /c\n\n$lasts",
+      );
+      expect(
+        await ask(
+          permissions: const {
+            "fileSystem": {
+              "entries": [
+                {
+                  "path": {
+                    "type": "special",
+                    "value": {"kind": "root"},
+                  },
+                  "access": "write",
+                },
+              ],
+            },
+          },
+          reason: null,
+        ),
+        'Codex wants more access\n\n    {"path":{"type":"special","value":{"kind":"root"}},"access":"write"}\n\n$lasts',
+      );
+      expect(
+        await ask(permissions: const {"network": null, "fileSystem": null}, reason: null),
+        "Codex didn't say which access it wants",
+      );
+    });
 
     test(
       "item/permissions/requestApproval grants the requested profile on approve",
