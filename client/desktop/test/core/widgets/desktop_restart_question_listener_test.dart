@@ -47,7 +47,8 @@ void main() {
     ).thenAnswer((_) => BridgeControlStatus.offline.copyWith(updateOffer: updateOffer));
     when(() => cubit.state).thenReturn(state);
     when(() => cubit.restartQuestions).thenAnswer((_) => questions.stream);
-    when(() => cubit.restartToUpdate()).thenAnswer((_) async {});
+    when(() => cubit.restartToUpdate(stoppingCommandCount: any(named: "stoppingCommandCount")))
+        .thenAnswer((_) async {});
     when(() => cubit.restartWhenIdle()).thenReturn(true);
     when(() => cubit.cancelScheduledRestart()).thenReturn(true);
   });
@@ -176,7 +177,7 @@ void main() {
     // Restart now drives the local install; the disconnected helper can't block it.
     await tester.tap(find.byKey(const Key("desktop_restart_now")));
     await tester.pumpAndSettle();
-    verify(() => cubit.restartToUpdate()).called(1);
+    verify(() => cubit.restartToUpdate(stoppingCommandCount: 1)).called(1);
   });
 
   testWidgets("drops the stale ask when the update genuinely withdrew", (tester) async {

@@ -1194,7 +1194,10 @@ void main() {
           expect(relaunchApi.relaunches, 0);
           expect(cubit.state.activity, BridgeControlActivity.idle);
 
-          await cubit.restartToUpdate();
+          // The count is bound when the question is answered, not when it is
+          // asked, so a later ask can't change it.
+          expect(cubit.state.stoppingCommandCount, 0);
+          await cubit.restartToUpdate(stoppingCommandCount: impact?.commandCount ?? 0);
           expect(relaunchApi.relaunches, 1);
           expect(cubit.state.stoppingCommandCount, impact?.commandCount ?? 0);
         });
@@ -1206,7 +1209,7 @@ void main() {
 
         systemTray.emit(command: SystemTrayCommand.restartToUpdate);
         await pumpEventQueue();
-        await cubit.restartToUpdate();
+        await cubit.restartToUpdate(stoppingCommandCount: 3);
         expect(cubit.state.stoppingCommandCount, 3);
 
         statusTracker.markHelperDisconnected();

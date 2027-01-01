@@ -191,8 +191,8 @@ class BridgeControlCubit._create({
         logi("Ignoring a restart request while desktop controls are locked");
         return;
       }
-      // Asked elsewhere, so this app doesn't know what it stops.
-      _stoppingCommandCount = 0;
+      // Asked elsewhere, so this app doesn't know what it stops; the default
+      // count leaves commands out of the line.
       unawaited(restartToUpdate());
     });
 
@@ -537,16 +537,17 @@ class BridgeControlCubit._create({
       _rebuildMenu();
       if (_controlsLocked) return;
     }
-    _stoppingCommandCount = impact?.commandCount ?? 0;
     final unsentFileCount = _restartImpactService.unsentFileCount;
     if (!(impact?.stopsNothing ?? false) ||
         unsentFileCount > 0 ||
         _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
       await showWindow();
+      // The count travels with the question, so the answer binds it even if a
+      // later ask changes what the next restart would stop.
       if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount));
       return;
     }
-    await restartToUpdate();
+    await restartToUpdate(stoppingCommandCount: impact?.commandCount ?? 0);
   }
 
   /// Restarts once nothing would be lost; the state's update offer then says
@@ -557,8 +558,13 @@ class BridgeControlCubit._create({
   /// False when controls are locked or the bridge isn't connected to be asked.
   bool cancelScheduledRestart() => !_controlsLocked && _restartImpactService.cancelScheduledRestart();
 
-  /// Quits so the installed update starts in its place.
-  Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);
+  /// Quits so the installed update starts in its place. [stoppingCommandCount]
+  /// is the accepted restart question's command count, bound here so a later
+  /// question can't change the number the restarting row and title then show.
+  Future<void> restartToUpdate({int stoppingCommandCount = 0}) {
+    _stoppingCommandCount = stoppingCommandCount;
+    return _exit(intent: DesktopExitIntent.restartToUpdate);
+  }
 
   Future<void> _exit({required DesktopExitIntent intent}) async {
     if (_controlsLocked) {

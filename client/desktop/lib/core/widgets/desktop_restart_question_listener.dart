@@ -54,7 +54,7 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
     }
     switch (choice) {
       case RestartChoice.now:
-        await control.restartToUpdate();
+        await control.restartToUpdate(stoppingCommandCount: question.impact?.commandCount ?? 0);
       case RestartChoice.whenIdle:
         if (!control.restartWhenIdle()) _sayFailed(text: (loc) => loc.bridgeDisconnectedTitle);
       case RestartChoice.cancelScheduled:
