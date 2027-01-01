@@ -18,6 +18,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 
 - Mobile Settings places the Notifications entry first under Preferences, above Default input. Tapping it opens the
   existing notification settings page without changing notification preferences.
+- The System section's switch reads Setup reminders and controls the `system_update` category, whose stored preference
+  key is `systemUpdate`.
 - Session notifications exist only for question-asked and permission-asked events. OpenCode 1.x's own
   update event sends none, and a bridge update shows in the app and terminal, never as a push.
   No session, 1.x or Sesori's, pushes when a turn finishes, and the app has no "Session messages" setting. Pushes an

@@ -481,6 +481,50 @@ void main() {
     }
   });
 
+  testWidgets("the page's Version row names a newer version only while the bridge reports one", (tester) async {
+    phone(tester: tester);
+    final behind = _ready.copyWith(setup: _ready.setup.copyWith(newerRuntimeVersion: "1.3.0"));
+    final version = find.widgetWithText(PregoGroupedRow, "Version");
+    final note = find.descendant(
+      of: version,
+      matching: find.text("1.3.0 is available.\nUpdate it the way you installed it."),
+    );
+    publish(plugins: [_ready]);
+    await tester.pumpWidget(app(detailId: "ready"));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: version, matching: find.text("1.2.3")), findsOneWidget);
+    expect(find.textContaining("is available"), findsNothing);
+    final height = tester.getSize(find.ancestor(of: version, matching: find.byType(PregoAnimatedSize)).first).height;
+
+    // A setup check that finds the copy behind eases the row open.
+    publish(plugins: [behind]);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final row = find.ancestor(of: version, matching: find.byType(PregoAnimatedSize)).first;
+    final easing = tester.getSize(row).height;
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+    expect(find.descendant(of: version, matching: find.text("1.2.3")), findsOneWidget);
+    expect(easing, allOf(greaterThan(height), lessThan(tester.getSize(row).height)));
+  });
+
+  testWidgets("the overview never names a newer version, but says which harness needs an update", (tester) async {
+    phone(tester: tester);
+    publish(
+      plugins: [
+        _ready.copyWith(setup: _ready.setup.copyWith(newerRuntimeVersion: "1.3.0")),
+        _plugin(id: "old", runtime: PluginRuntimeState.blocked, setup: PluginSetupState.runtimeOutdated),
+      ],
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(tester.widget<PregoGroupedRow>(find.byKey(const Key("harnesses_card_ready"))).subtitle, isNull);
+    expect(find.textContaining("is available"), findsNothing);
+    final old = find.byKey(const Key("harnesses_card_old"));
+    expect(find.descendant(of: old, matching: find.text("Needs an update")), findsOneWidget);
+  });
+
   group("detail status", () {
     Finder statusRow() => find.widgetWithText(PregoGroupedRow, "Status");
     Color? dotColor(WidgetTester tester) => switch (tester
@@ -524,6 +568,8 @@ void main() {
         (harness(runtime: PluginRuntimeState.disabled), "Disabled", colors.textTertiary),
         (harness(setup: PluginSetupState.authenticationRequired), "Not signed in", colors.textTertiary),
         (harness(setup: PluginSetupState.runtimeMissing), "Not installed", colors.fgErrorPrimary),
+        (harness(setup: PluginSetupState.runtimeOutdated), "Needs an update", colors.fgWarningPrimary),
+        (harness(setup: PluginSetupState.unavailable), "Unavailable", colors.textTertiary),
       ]) {
         publish(plugins: [plugin]);
         await settle(tester);
