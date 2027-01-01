@@ -28,7 +28,9 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(child: RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount)),
+          body: SingleChildScrollView(
+            child: RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
+          ),
         ),
       ),
     );

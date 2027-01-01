@@ -64,7 +64,10 @@ class const RestartChoiceBody({
           RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
           if (!scheduled && offersWhenIdle) ...[
             const SizedBox(height: PregoSpacing.lg),
-            Text([_idleRule(loc: loc), ?_notWaitedFor(loc: loc)].join(" "), style: bodyStyle),
+            Text(
+              [_idleRule(loc: loc), ?_notWaitedFor(loc: loc)].join(" "),
+              style: bodyStyle,
+            ),
           ],
           const SizedBox(height: PregoSpacing.x2l),
           Column(
