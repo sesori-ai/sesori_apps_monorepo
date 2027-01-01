@@ -71,6 +71,7 @@ _RestartWait _$RestartWaitFromJson(Map json) => _RestartWait(
   quietPluginIds: (json['quietPluginIds'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
+  activityUnavailable: json['activityUnavailable'] as bool,
 );
 
 Map<String, dynamic> _$RestartWaitToJson(_RestartWait instance) =>
@@ -78,6 +79,7 @@ Map<String, dynamic> _$RestartWaitToJson(_RestartWait instance) =>
       'impact': instance.impact.toJson(),
       'sessionCount': instance.sessionCount,
       'quietPluginIds': instance.quietPluginIds,
+      'activityUnavailable': instance.activityUnavailable,
     };
 
 _RestartToUpdateRequest _$RestartToUpdateRequestFromJson(Map json) =>

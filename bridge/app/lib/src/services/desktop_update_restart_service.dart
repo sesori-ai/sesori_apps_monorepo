@@ -202,7 +202,12 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
         quietPluginIds.isEmpty;
     return losesNothing
         ? null
-        : RestartWait(impact: impact, sessionCount: sessionCount, quietPluginIds: quietPluginIds);
+        : RestartWait(
+            impact: impact,
+            sessionCount: sessionCount,
+            quietPluginIds: quietPluginIds,
+            activityUnavailable: activityIncomplete,
+          );
   }
 
   /// Always returns to "ready", so a restart Desktop drops or never receives

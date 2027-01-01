@@ -60,6 +60,7 @@ final _waitsForCommand = RestartWait(
   impact: _nothing.copyWith(commandCount: 1, commandNames: ["npm run dev"]),
   sessionCount: 0,
   quietPluginIds: const [],
+  activityUnavailable: false,
 );
 
 void main() {
@@ -354,7 +355,13 @@ void main() {
       RestartImpact impact = _nothing,
       int sessionCount = 0,
       List<String> quietPluginIds = const ["cursor"],
-    }) => RestartWait(impact: impact, sessionCount: sessionCount, quietPluginIds: quietPluginIds);
+      bool activityUnavailable = false,
+    }) => RestartWait(
+      impact: impact,
+      sessionCount: sessionCount,
+      quietPluginIds: quietPluginIds,
+      activityUnavailable: activityUnavailable,
+    );
 
     stubState(_scheduled(busy: false, waitingFor: null));
     await pumpRow(tester, offline: false);
@@ -376,6 +383,11 @@ void main() {
       (wait(sessionCount: 1), "Waiting for 1 session to finish"),
       (wait(), "Waiting for 15 quiet minutes in Cursor"),
       (wait(quietPluginIds: ["cursor", "grok"]), "Waiting for 15 quiet minutes in Cursor and Grok Build"),
+      // An activity read that couldn't be established has no harness to name:
+      // it reports the real blocker instead of an empty quiet-window wait.
+      (wait(quietPluginIds: [], activityUnavailable: true), "Waiting for a clear read of what's running"),
+      // A named quiet harness still wins over the unavailable-activity fallback.
+      (wait(activityUnavailable: true), "Waiting for 15 quiet minutes in Cursor"),
     ]) {
       await emit(tester, _scheduled(busy: false, waitingFor: waitingFor));
       expect(find.text(line), findsOneWidget);

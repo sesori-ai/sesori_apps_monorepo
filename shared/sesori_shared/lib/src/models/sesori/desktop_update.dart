@@ -59,6 +59,11 @@ sealed class RestartWait with _$RestartWait {
     /// The harnesses that can't tell about their commands and haven't been
     /// quiet for 15 minutes yet.
     required List<String> quietPluginIds,
+
+    /// True when a plugin's activity could not be read, so the snapshot may be
+    /// missing a running turn. The wait then depends on the read recovering,
+    /// not on any of the fields above, which can all be empty in this case.
+    required bool activityUnavailable,
   }) = _RestartWait;
 
   factory fromJson(Map<String, dynamic> json) => _$RestartWaitFromJson(json);

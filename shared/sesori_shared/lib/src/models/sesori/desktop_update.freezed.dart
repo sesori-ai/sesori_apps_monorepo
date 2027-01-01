@@ -443,7 +443,10 @@ mixin _$RestartWait {
 /// so nobody goes on with them after the restart.
  int get sessionCount;/// The harnesses that can't tell about their commands and haven't been
 /// quiet for 15 minutes yet.
- List<String> get quietPluginIds;
+ List<String> get quietPluginIds;/// True when a plugin's activity could not be read, so the snapshot may be
+/// missing a running turn. The wait then depends on the read recovering,
+/// not on any of the fields above, which can all be empty in this case.
+ bool get activityUnavailable;
 /// Create a copy of RestartWait
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -457,20 +460,20 @@ $RestartWaitCopyWith<RestartWait> get copyWith => _$RestartWaitCopyWithImpl<Rest
 @override
 bool operator ==(Object other) {
   final _this = this as RestartWait;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RestartWait&&(identical(other.impact, _this.impact) || other.impact == _this.impact)&&(identical(other.sessionCount, _this.sessionCount) || other.sessionCount == _this.sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _this.quietPluginIds));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RestartWait&&(identical(other.impact, _this.impact) || other.impact == _this.impact)&&(identical(other.sessionCount, _this.sessionCount) || other.sessionCount == _this.sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _this.quietPluginIds)&&(identical(other.activityUnavailable, _this.activityUnavailable) || other.activityUnavailable == _this.activityUnavailable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as RestartWait;
-  return Object.hash(runtimeType,_this.impact,_this.sessionCount,const DeepCollectionEquality().hash(_this.quietPluginIds));
+  return Object.hash(runtimeType,_this.impact,_this.sessionCount,const DeepCollectionEquality().hash(_this.quietPluginIds),_this.activityUnavailable);
 }
 
 @override
 String toString() {
   final _this = this as RestartWait;
-  return 'RestartWait(impact: ${_this.impact}, sessionCount: ${_this.sessionCount}, quietPluginIds: ${_this.quietPluginIds})';
+  return 'RestartWait(impact: ${_this.impact}, sessionCount: ${_this.sessionCount}, quietPluginIds: ${_this.quietPluginIds}, activityUnavailable: ${_this.activityUnavailable})';
 }
 
 
@@ -481,7 +484,7 @@ abstract mixin class $RestartWaitCopyWith<$Res>  {
   factory $RestartWaitCopyWith(RestartWait value, $Res Function(RestartWait) _then) = _$RestartWaitCopyWithImpl;
 @useResult
 $Res call({
- RestartImpact impact, int sessionCount, List<String> quietPluginIds
+ RestartImpact impact, int sessionCount, List<String> quietPluginIds, bool activityUnavailable
 });
 
 
@@ -498,12 +501,13 @@ class _$RestartWaitCopyWithImpl<$Res>
 
 /// Create a copy of RestartWait
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,Object? activityUnavailable = null,}) {
   return _then(RestartWait(
 impact: null == impact ? _self.impact : impact // ignore: cast_nullable_to_non_nullable
 as RestartImpact,sessionCount: null == sessionCount ? _self.sessionCount : sessionCount // ignore: cast_nullable_to_non_nullable
 as int,quietPluginIds: null == quietPluginIds ? _self.quietPluginIds : quietPluginIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,activityUnavailable: null == activityUnavailable ? _self.activityUnavailable : activityUnavailable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of RestartWait
@@ -524,7 +528,7 @@ $RestartImpactCopyWith<$Res> get impact {
 @JsonSerializable()
 
 class _RestartWait implements RestartWait {
-  const _RestartWait({required this.impact, required this.sessionCount, required  List<String> quietPluginIds}): _quietPluginIds = quietPluginIds;
+  const _RestartWait({required this.impact, required this.sessionCount, required  List<String> quietPluginIds, required this.activityUnavailable}): _quietPluginIds = quietPluginIds;
   factory _RestartWait.fromJson(Map<String, dynamic> json) => _$RestartWaitFromJson(json);
 
 /// What the restart would stop now. Its secrets and agent turn don't hold
@@ -544,6 +548,10 @@ class _RestartWait implements RestartWait {
   return EqualUnmodifiableListView(_quietPluginIds);
 }
 
+/// True when a plugin's activity could not be read, so the snapshot may be
+/// missing a running turn. The wait then depends on the read recovering,
+/// not on any of the fields above, which can all be empty in this case.
+@override final  bool activityUnavailable;
 
 /// Create a copy of RestartWait
 /// with the given fields replaced by the non-null parameter values.
@@ -558,18 +566,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RestartWait&&(identical(other.impact, impact) || other.impact == impact)&&(identical(other.sessionCount, sessionCount) || other.sessionCount == sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _quietPluginIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RestartWait&&(identical(other.impact, impact) || other.impact == impact)&&(identical(other.sessionCount, sessionCount) || other.sessionCount == sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _quietPluginIds)&&(identical(other.activityUnavailable, activityUnavailable) || other.activityUnavailable == activityUnavailable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,impact,sessionCount,const DeepCollectionEquality().hash(_quietPluginIds));
+    return Object.hash(runtimeType,impact,sessionCount,const DeepCollectionEquality().hash(_quietPluginIds),activityUnavailable);
 }
 
 @override
 String toString() {
-    return 'RestartWait(impact: $impact, sessionCount: $sessionCount, quietPluginIds: $quietPluginIds)';
+    return 'RestartWait(impact: $impact, sessionCount: $sessionCount, quietPluginIds: $quietPluginIds, activityUnavailable: $activityUnavailable)';
 }
 
 
@@ -580,7 +588,7 @@ abstract mixin class _$RestartWaitCopyWith<$Res> implements $RestartWaitCopyWith
   factory _$RestartWaitCopyWith(_RestartWait value, $Res Function(_RestartWait) _then) = __$RestartWaitCopyWithImpl;
 @override @useResult
 $Res call({
- RestartImpact impact, int sessionCount, List<String> quietPluginIds
+ RestartImpact impact, int sessionCount, List<String> quietPluginIds, bool activityUnavailable
 });
 
 
@@ -597,12 +605,13 @@ class __$RestartWaitCopyWithImpl<$Res>
 
 /// Create a copy of RestartWait
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,Object? activityUnavailable = null,}) {
   return _then(_RestartWait(
 impact: null == impact ? _self.impact : impact // ignore: cast_nullable_to_non_nullable
 as RestartImpact,sessionCount: null == sessionCount ? _self.sessionCount : sessionCount // ignore: cast_nullable_to_non_nullable
 as int,quietPluginIds: null == quietPluginIds ? _self._quietPluginIds : quietPluginIds // ignore: cast_nullable_to_non_nullable
-as List<String>,
+as List<String>,activityUnavailable: null == activityUnavailable ? _self.activityUnavailable : activityUnavailable // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

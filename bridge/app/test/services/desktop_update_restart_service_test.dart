@@ -53,7 +53,12 @@ final RestartHold _cursorWorks = (
   silentPluginIds: ["cursor"],
   activityIncomplete: false,
 );
-const _waitsForCursor = RestartWait(impact: _nothing, sessionCount: 0, quietPluginIds: ["cursor"]);
+const _waitsForCursor = RestartWait(
+  impact: _nothing,
+  sessionCount: 0,
+  quietPluginIds: ["cursor"],
+  activityUnavailable: false,
+);
 
 RestartHold _holds({RestartImpact impact = _nothing, int sessionCount = 0, bool activityIncomplete = false}) =>
     (impact: impact, sessionCount: sessionCount, silentPluginIds: const [], activityIncomplete: activityIncomplete);
@@ -199,6 +204,7 @@ void main() {
                 impact: holding.impact,
                 sessionCount: holding.sessionCount,
                 quietPluginIds: const [],
+                activityUnavailable: holding.activityIncomplete,
               ),
             ),
           );
@@ -261,6 +267,14 @@ void main() {
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
         async.elapse(const Duration(days: 2));
         expect(restartsSent(), 0);
+        // The wait names the unreadable activity, not an empty quiet window.
+        expect(
+          service.currentOffer,
+          const DesktopUpdateOffer.restartWhenIdle(
+            update: _update,
+            waitingFor: RestartWait(impact: _nothing, sessionCount: 0, quietPluginIds: [], activityUnavailable: true),
+          ),
+        );
 
         hold = _holds();
         async.elapse(DesktopUpdateRestartService.checkInterval);
@@ -295,7 +309,7 @@ void main() {
           service.currentOffer,
           const DesktopUpdateOffer.restartWhenIdle(
             update: _update,
-            waitingFor: RestartWait(impact: _nothing, sessionCount: 1, quietPluginIds: []),
+            waitingFor: RestartWait(impact: _nothing, sessionCount: 1, quietPluginIds: [], activityUnavailable: false),
           ),
         );
       });

@@ -41,6 +41,7 @@ const _wait = RestartWait(
   ),
   sessionCount: 0,
   quietPluginIds: [],
+  activityUnavailable: false,
 );
 const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: _wait);
 

@@ -1510,6 +1510,12 @@ abstract class AppLocalizations {
   /// **'15 quiet minutes in {harnesses}'**
   String restartWaitQuiet(String harnesses);
 
+  /// What a restart waits for, in settingsDesktopRestartWaiting: a plugin's activity couldn't be read, so the wait depends on that read recovering rather than on a timed quiet window or a named blocker.
+  ///
+  /// In en, this message translates to:
+  /// **'a clear read of what\'s running'**
+  String get restartWaitActivityUnknown;
+
   /// Subtitle of the restart-to-update row after the computer accepted a restart now, while Sesori Desktop stops its running agents; counts down live.
   ///
   /// In en, this message translates to:

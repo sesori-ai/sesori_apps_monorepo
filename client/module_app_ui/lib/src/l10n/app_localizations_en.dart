@@ -882,6 +882,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restartWaitActivityUnknown => 'a clear read of what\'s running';
+
+  @override
   String settingsDesktopRestartStopping(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

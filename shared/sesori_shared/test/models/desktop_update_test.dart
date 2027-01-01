@@ -21,6 +21,7 @@ void main() {
         ),
         sessionCount: 2,
         quietPluginIds: ["cursor"],
+        activityUnavailable: false,
       );
       const offers = [
         DesktopUpdateOffer.none(),

@@ -66,7 +66,7 @@ class const RestartImpactLines({super.key, required final RestartImpact? impact}
 
   /// The one thing to name of what [wait] waits for, such as "npm run dev".
   static String waitLabel({required AppLocalizations loc, required RestartWait wait}) {
-    final RestartWait(:impact, :sessionCount, :quietPluginIds) = wait;
+    final RestartWait(:impact, :sessionCount, :quietPluginIds, :activityUnavailable) = wait;
     if (impact.commandCount > 0) {
       return impact.commandNames.isEmpty
           ? loc.restartWaitCommands(impact.commandCount)
@@ -78,6 +78,10 @@ class const RestartImpactLines({super.key, required final RestartImpact? impact}
       return _names(loc: loc, names: impact.scheduledJobNames, count: impact.scheduledJobCount);
     }
     if (sessionCount > 0) return loc.restartWaitSessions(sessionCount);
+    // An activity read that couldn't be established has no harness to name, so
+    // it would otherwise render an empty "15 quiet minutes in ". Name the real
+    // blocker: the read recovering, not a timed quiet window.
+    if (activityUnavailable && quietPluginIds.isEmpty) return loc.restartWaitActivityUnknown;
     return loc.restartWaitQuiet(harnesses(loc: loc, pluginIds: quietPluginIds));
   }
 

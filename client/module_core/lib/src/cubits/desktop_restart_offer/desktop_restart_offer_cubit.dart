@@ -10,7 +10,7 @@ import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
-import "../../foundation/platform/bridge_version.dart";
+import "../../foundation/platform/bridge_capabilities.dart";
 import "../../logging/logging.dart";
 import "../../repositories/desktop_update_offer_repository.dart";
 import "../../repositories/models/analytics_delivery_result.dart";
@@ -240,12 +240,10 @@ class DesktopRestartOfferCubit({
           return;
         }
         if (targetChanged) _reset();
-        // An unparseable version is taken as legacy: the legacy controls work
-        // against any bridge, so it is the safe default when we can't tell.
-        _bridgeLossAware = switch (BridgeVersion.tryParse(health.version)) {
-          final version? => version >= BridgeVersion.lossAwareRestart,
-          null => false,
-        };
+        // The bridge's version maps to this capability behind the
+        // repository/foundation boundary, so the legacy controls stay the safe
+        // default when the version can't be read (see BridgeCapabilities).
+        _bridgeLossAware = BridgeCapabilities.fromHealth(health: health).lossAwareRestart;
         // A reconnect loads again: the offer may have moved meanwhile, and a
         // restart now waits for it to learn whether the update arrived.
         if (!_offersRestart || !wasConnected) {

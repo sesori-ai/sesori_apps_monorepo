@@ -19,6 +19,11 @@ void main() {
       expect(BridgeVersion.tryParse("a.b.c"), isNull);
     });
 
+    test("rejects trailing garbage or a fourth number instead of reading it as the patch", () {
+      expect(BridgeVersion.tryParse("2.0.3oops"), isNull);
+      expect(BridgeVersion.tryParse("2.0.3.4"), isNull);
+    });
+
     test("compares by the release triple", () {
       const threshold = BridgeVersion.lossAwareRestart;
       expect(const BridgeVersion(major: 2, minor: 0, patch: 2) >= threshold, isFalse);

@@ -879,6 +879,10 @@
     "description": "What a restart waits for, in settingsDesktopRestartWaiting: tools that don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.",
     "placeholders": {"harnesses": {"type": "String"}}
   },
+  "restartWaitActivityUnknown": "a clear read of what's running",
+  "@restartWaitActivityUnknown": {
+    "description": "What a restart waits for, in settingsDesktopRestartWaiting: a plugin's activity couldn't be read, so the wait depends on that read recovering rather than on a timed quiet window or a named blocker."
+  },
   "settingsDesktopRestartStopping": "{count, plural, =0{Restarting Sesori Desktop…} =1{Stopping 1 agent…} other{Stopping {count} agents…}}",
   "@settingsDesktopRestartStopping": {
     "description": "Subtitle of the restart-to-update row after the computer accepted a restart now, while Sesori Desktop stops its running agents; counts down live.",
