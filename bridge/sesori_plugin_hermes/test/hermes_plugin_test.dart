@@ -172,6 +172,33 @@ void main() {
 
       setUp(connect);
 
+      const deniedEdit = "write_file failed for a.txt: Edit approval denied by ACP client; file was not modified.";
+      Future<void> askEdit({required String id, required int number}) async {
+        await update(
+          update: {
+            "sessionUpdate": "tool_call",
+            "toolCallId": id,
+            "title": "write_file: a.txt",
+            "kind": "edit",
+            "locations": [
+              {"path": "a.txt"},
+            ],
+          },
+        );
+        await request(
+          number: number,
+          toolCall: {
+            "toolCallId": "edit-approval-$number",
+            "title": "Approve edit: /repo/a.txt",
+            "kind": "edit",
+            "rawInput": {
+              "tool": "write_file",
+              "arguments": {"path": "a.txt", "content": "new"},
+            },
+          },
+        );
+      }
+
       test("goes away when nobody answered in time", () async {
         await start(id: "a", command: "rm -rf a");
         await ask(number: 1, command: "rm -rf a");
@@ -210,39 +237,44 @@ void main() {
       });
 
       test("goes away for a file edit that was refused or not answered in time", () async {
-        await update(
-          update: {
-            "sessionUpdate": "tool_call",
-            "toolCallId": "e",
-            "title": "write_file: a.txt",
-            "kind": "edit",
-            "locations": [
-              {"path": "a.txt"},
-            ],
-          },
-        );
-        await request(
-          number: 1,
-          toolCall: {
-            "toolCallId": "edit-approval-1",
-            "title": "Approve edit: /repo/a.txt",
-            "kind": "edit",
-            "rawInput": {
-              "tool": "write_file",
-              "arguments": {"path": "a.txt", "content": "new"},
-            },
-          },
-        );
+        await askEdit(id: "e", number: 1);
         final asked = await plugin.getPendingPermissions(sessionId: "s1");
         await end(
           id: "e",
           status: "failed",
-          text: "write_file failed for a.txt: Edit approval denied by ACP client; file was not modified.",
+          text: deniedEdit,
         );
         expect(await open(), 0);
         await expectLater(
           reply(requestId: asked.single.id),
           throwsA(endedAs(PluginPermissionEnd.refusedOrUnanswered)),
+        );
+      });
+
+      test("names the user's own refusal of a file edit, and no other edit", () async {
+        final events = <BridgeSseEvent>[];
+        final subscription = plugin.events.listen(events.add);
+        addTearDown(subscription.cancel);
+        await askEdit(id: "e", number: 1);
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
+        await plugin.replyToPermission(
+          requestId: asked.single.id,
+          sessionId: "s1",
+          reply: PluginPermissionReply.reject,
+        );
+        await end(id: "e", status: "failed", text: deniedEdit);
+        Matcher fails({required String error}) =>
+            isA<PluginMessagePartTool>().having((part) => part.state.error, "error", error);
+        expect(
+          events.whereType<BridgeSseMessagePartUpdated>().last.part,
+          fails(error: "You didn't allow this step"),
+        );
+
+        await askEdit(id: "e2", number: 2);
+        await end(id: "e2", status: "failed", text: deniedEdit);
+        expect(
+          events.whereType<BridgeSseMessagePartUpdated>().last.part,
+          fails(error: "Not run: refused or not answered in time"),
         );
       });
 

@@ -447,6 +447,13 @@ void main() {
           "terminal failed: BLOCKED: Command denied.",
         ),
         (
+          "a command the user refused",
+          "failed",
+          "terminal failed: BLOCKED: Command denied by user. The user has NOT consented to this action. Do NOT retry this command.",
+          null,
+          "You didn't allow this step",
+        ),
+        (
           "a command nobody approved in time",
           "failed",
           "terminal failed: BLOCKED: Command timed out without user response. The user has NOT consented to this action. Do NOT retry this command.",

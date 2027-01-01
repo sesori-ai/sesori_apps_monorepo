@@ -77,6 +77,12 @@ class HermesEventMapper({
     r" The user has NOT consented to this action\. ",
   );
 
+  /// How Hermes fails a command the user refused (`approval/gate.py`, `1.0.8`
+  /// and `1.1.2`). The rest of the text tells the model what not to do.
+  static final RegExp _refusedCommand = RegExp(
+    r"^terminal failed: BLOCKED: Command denied by user\. The user has NOT consented to this action\. ",
+  );
+
   /// How Hermes fails a file edit whose approval was refused or not answered
   /// in time (`acp_adapter/edit_approval.py`, `1.0.8` and `1.1.2`). The check
   /// runs before the file tool, so the edit was not made.
@@ -101,18 +107,38 @@ class HermesEventMapper({
     _ => null,
   };
 
+  /// Steps the user refused in Sesori, by session and step. Hermes does not
+  /// keep who ended a file edit's approval; after a restart the bridge's stored
+  /// chat still has it.
+  final Set<(String sessionId, String toolCallId)> _refusedInSesori = {};
+
+  @override
+  void recordPermissionReply({
+    required String sessionId,
+    required String? toolCallId,
+    required PluginPermissionReply reply,
+  }) {
+    super.recordPermissionReply(sessionId: sessionId, toolCallId: toolCallId, reply: reply);
+    if (toolCallId != null && reply == PluginPermissionReply.reject) _refusedInSesori.add((sessionId, toolCallId));
+  }
+
   /// Shows what a shell command printed, without Hermes's frame. A failed
   /// command that printed nothing keeps the frame, for its exit code, and a
   /// frame this doesn't know stays as it came.
-  static Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
+  Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
     if (params["update"]
         case {
               "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
             } &&
             final Map<Object?, Object?> update) {
       final String? output;
-      if (permissionEndOf(update: update)?.notRunText case final notRunText?) {
-        output = notRunText;
+      if (permissionEndOf(update: update) case final end?) {
+        final refusedHere =
+            end == PluginPermissionEnd.refusedOrUnanswered &&
+            _refusedInSesori.any((step) => step.$1 == params["sessionId"] && step.$2 == update["toolCallId"]);
+        output = (refusedHere ? PluginPermissionEnd.refusedInSesori : end).notRunText;
+      } else if (update["status"] == "failed" && _refusedCommand.hasMatch(text)) {
+        output = PluginPermissionEnd.refusedInSesori.notRunText;
       } else {
         final match = _shellResult.firstMatch(text);
         if (match == null) return params;
@@ -247,6 +273,7 @@ class HermesEventMapper({
   @override
   void forgetSession(String sessionId) {
     _startedReplies.remove(sessionId);
+    _refusedInSesori.removeWhere((step) => step.$1 == sessionId);
     super.forgetSession(sessionId);
   }
 

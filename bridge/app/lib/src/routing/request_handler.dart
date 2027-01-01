@@ -250,6 +250,7 @@ abstract class const RequestHandlerBase({
           code: switch (error.end) {
             PluginPermissionEnd.unanswered => PermissionReplyErrorCode.unanswered,
             PluginPermissionEnd.refusedOrUnanswered => PermissionReplyErrorCode.refusedOrUnanswered,
+            PluginPermissionEnd.refusedInSesori ||
             PluginPermissionEnd.answeredElsewhere => PermissionReplyErrorCode.alreadyAnswered,
           },
         ).toJson(),

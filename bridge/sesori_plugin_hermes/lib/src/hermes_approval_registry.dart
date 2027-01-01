@@ -59,6 +59,22 @@ class HermesApprovalRegistry({
     super.handleServerRequest(request: request);
   }
 
+  /// The step the approval [requestId] is for. Hermes gives an approval an id
+  /// of its own, so the step is the one running with the same work. Two running
+  /// steps with the same work cannot be told apart.
+  @override
+  String? permissionToolCallId({required String requestId}) {
+    final acpId = pendingPermissionPayload(requestId: requestId)?.acpId;
+    for (final asked in _asked.where((a) => a.requestId == acpId && a.work != null)) {
+      final steps = [
+        for (final MapEntry(key: (sessionId, toolCallId), value: work) in _running.entries)
+          if (sessionId == asked.sessionId && work == asked.work) toolCallId,
+      ];
+      if (steps case [final step]) return step;
+    }
+    return super.permissionToolCallId(requestId: requestId);
+  }
+
   /// Follows the steps of a session, to notice an approval that ended.
   void followSessionUpdate({required Map<String, dynamic> params}) {
     if (params case {
