@@ -240,11 +240,13 @@ void main() {
     });
 
     test("the approval of a huge edit stays small and says what it leaves out", () async {
-      String longLines(String start) => [for (var i = 0; i < 300; i++) "$start $i ".padRight(1000, "x")].join("\n");
-      for (final (paths, allPathsFit) in [
-        ([for (var i = 0; i < 30; i++) "/w/file_$i.dart"], true),
-        ([for (var i = 0; i < 3000; i++) "/w/file_$i.dart"], false),
-        ([for (var i = 0; i < 30; i++) "/w/$i/${"d" * 5000}"], false),
+      String longLines(String start, {required int count}) =>
+          [for (var i = 0; i < count; i++) "$start $i ".padRight(1000, "x")].join("\n");
+      for (final (paths, linesPerFile, allPathsFit) in [
+        ([for (var i = 0; i < 30; i++) "/w/file_$i.dart"], 300, true),
+        // So many files need only a few lines each, or the test itself gets slow.
+        ([for (var i = 0; i < 3000; i++) "/w/file_$i.dart"], 3, false),
+        ([for (var i = 0; i < 30; i++) "/w/$i/${"d" * 5000}"], 300, false),
       ]) {
         emitted.clear();
         requests.add(
@@ -261,8 +263,8 @@ void main() {
                     {
                       "type": "diff",
                       "path": path,
-                      "oldText": index == 1 ? "old" * 1000000 : longLines("old"),
-                      "newText": index == 1 ? "new" * 1000000 : longLines("new"),
+                      "oldText": index == 1 ? "old" * 1000000 : longLines("old", count: linesPerFile),
+                      "newText": index == 1 ? "new" * 1000000 : longLines("new", count: linesPerFile),
                     },
                 ],
               },
