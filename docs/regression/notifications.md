@@ -144,6 +144,11 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - A question or permission of Sesori's own chat pushes the title `Sesori · <profile>`, shortened like an Inbox item's,
   or `Sesori` when the profile can't be read. Its body is as in any chat. Every other chat's pushes keep the titles
   `Question requires input` and `Permission requested`.
+- An approval To-do pushes only who asks and for what kind of thing, when it is filed and when its snooze ends
+  (after "Reminder: "): "<agent> wants to use a saved secret", "… wants to save a command's output as a secret",
+  "… wants to set up an MCP server", "… wants to change how it replies on pull requests", or "… needs your approval" for
+  a kind this bridge doesn't know. Its own title stays in the app. Failure signal: a secret's, server's or command's name
+  in the push.
 - When Sesori files a question page or To-do, at any priority, it pushes `Sesori · <profile>` and the item title
   (`Urgent: <item title>` for an urgent one) under the `sesori_inbox` category with event type `inbox_item`, no
   session and no task. It names the item (`inboxItemId`, `inboxItemKind`: `page` or `todo`) and its `profileId`. It is

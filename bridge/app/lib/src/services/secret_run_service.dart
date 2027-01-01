@@ -137,11 +137,6 @@ class SecretRunService({
   /// The most characters of a failed save's stderr its notice shows.
   static const int saveErrorLimit = 2000;
 
-  /// The approval's push text. The push passes the auth server unencrypted,
-  /// so it never names the secret; the To-do itself does.
-  static const String approvalPushTitle = "An agent wants to run a command with a secret";
-  static const String saveApprovalPushTitle = "An agent wants to save a command's output as a secret";
-
   static const SecretOutputMasker _masker = SecretOutputMasker();
   static const SecretRunTextBuilder _builder = SecretRunTextBuilder();
 
@@ -269,7 +264,7 @@ class SecretRunService({
       ),
     );
     await _waitFor(todo: todo, run: run, asker: asker);
-    await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
+    await _inbox.announceApproval(todo: todo);
     return SecretRunWaiting(runId: todo.id);
   }
 
@@ -324,7 +319,7 @@ class SecretRunService({
       ),
     );
     await _waitFor(todo: todo, run: run, asker: asker);
-    await _inbox.announceApproval(todo: todo, pushTitle: saveApprovalPushTitle);
+    await _inbox.announceApproval(todo: todo);
     Log.i("Session ${caller.sessionId} asked to save a command's output as a secret: run ${todo.id}");
     return todo.id;
   }
@@ -416,7 +411,7 @@ class SecretRunService({
     );
     final run = _DutyRun(agentId: owner.id, secretId: secret.id, decision: Completer<DutySecretDecision>());
     _waiting[todo.id] = run;
-    await _inbox.announceApproval(todo: todo, pushTitle: approvalPushTitle);
+    await _inbox.announceApproval(todo: todo);
     return (todoId: todo.id, decision: run.decision.future);
   }
 

@@ -973,7 +973,7 @@ void main() {
           timeOffer: const SesoriSecretTimeOffer(askedMinutes: null, secretExpiresAt: null),
         ),
       );
-      expect(inbox.pushTitles, [SecretRunService.approvalPushTitle]);
+      expect(inbox.announced, ["todo-1"]);
       expect(
         (await duties.get(dutyId: duty.id))?.secretApproval,
         isA<DutySecretApprovalWaiting>().having((approval) => approval.todoId, "todoId", "todo-1"),
@@ -1966,7 +1966,7 @@ class _HookedStates({required super.directoryOf, required final Future<void> Fun
 /// Records each approval filed, and settles nothing on its own.
 class _Inbox() implements InboxService {
   final List<({String title, String details, SesoriInboxApproval approval})> filed = [];
-  final List<String> pushTitles = [];
+  final List<String> announced = [];
   final List<String> withdrawn = [];
 
   /// When set, filing waits for it, as a slow database write.
@@ -2005,7 +2005,7 @@ class _Inbox() implements InboxService {
   }
 
   @override
-  Future<void> announceApproval({required Todo todo, required String pushTitle}) async => pushTitles.add(pushTitle);
+  Future<void> announceApproval({required Todo todo}) async => announced.add(todo.id);
 
   /// The approvals another answer covered, and who hears of them.
   final List<String> covered = [];

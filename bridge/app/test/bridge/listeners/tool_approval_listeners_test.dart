@@ -255,8 +255,7 @@ class _FakeInbox({required final List<String> _events}) implements InboxService 
   }
 
   @override
-  Future<void> announceApproval({required Todo todo, required String pushTitle}) async =>
-      _events.add("announced ${todo.id}");
+  Future<void> announceApproval({required Todo todo}) async => _events.add("announced ${todo.id}");
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
