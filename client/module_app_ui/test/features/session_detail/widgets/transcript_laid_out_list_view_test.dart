@@ -154,6 +154,45 @@ void main() {
   // The selection keeps a row alive when it scrolls away. The row still
   // rebuilds there, and a streamed paragraph with an inline link sorts its
   // pieces by where they are laid out, so the list lays that row out too.
+  testWidgets("a long row stays put as rows below it swap heights", (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    // Row 18 folds away as row 19 unfolds, so only a rounding error is left.
+    Future<void> pumpList({required double folded}) => tester.pumpWidget(
+      MaterialApp(
+        home: TranscriptLaidOutListView(
+          reverse: true,
+          controller: controller,
+          itemCount: 100,
+          onLaidOut: () {},
+          detached: () => true,
+          rowsLeaving: () => true,
+          onCarriedToNewestEnd: () {},
+          continuesBelow: false,
+          itemBuilder: (context, index) => SizedBox(
+            key: ValueKey(index),
+            height: switch (index) {
+              18 => 51.57 * (1 - folded),
+              19 => 51.57 * folded,
+              20 => 900,
+              _ => 50,
+            },
+          ),
+        ),
+      ),
+    );
+
+    await pumpList(folded: 0);
+    controller.jumpTo(1100);
+    await tester.pump();
+    final top = tester.getTopLeft(find.byKey(const ValueKey(20))).dy;
+    for (var folded = 0.05; folded < 1; folded += 0.05) {
+      await pumpList(folded: folded);
+      expect(tester.takeException(), isNull, reason: "$folded folded");
+      expect(tester.getTopLeft(find.byKey(const ValueKey(20))).dy, moreOrLessEquals(top));
+    }
+  });
+
   testWidgets("rows joining below an old part leave its rows still above tall bottom controls", (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);

@@ -4321,7 +4321,7 @@ abstract class AppLocalizations {
   /// Last row of the Prompts screen when the bridge's search of every prompt failed; the matches already shown stay.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t search earlier prompts'**
+  /// **'Couldn\'t search this chat'**
   String get transcriptPromptsSearchEarlierFailed;
 
   /// Button under the failed search row of the Prompts screen that asks the bridge to search every prompt again.

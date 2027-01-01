@@ -442,7 +442,7 @@ void main() {
     for (final (name, size, keyboard, textScale) in [
       ("a phone", const Size(390, 844), 336.0, 1.0),
       ("a phone at the largest text size", const Size(390, 844), 336.0, 3.12),
-      ("a small phone with large text", const Size(320, 640), 260.0, 2.0),
+      ("a small phone at the largest text size", const Size(320, 640), 260.0, 3.12),
       ("a phone on its side", const Size(844, 390), 200.0, 1.0),
       ("an unfolded foldable", const Size(673, 841), 300.0, 1.0),
       ("an iPad", const Size(1024, 1366), 420.0, 1.0),
@@ -552,6 +552,18 @@ void main() {
       expect(retry.hitTestable(), findsOneWidget);
       expect(tester.getRect(retry).bottom, lessThanOrEqualTo(640 - 260));
     });
+  });
+
+  testWidgets("a row too narrow for its time keeps the prompt's words", (tester) async {
+    final time = find.descendant(of: _row(number: 299), matching: find.textContaining(RegExp(r"^\d+:\d\d")));
+    final words = find.descendant(of: _row(number: 299), matching: find.text("Prompt number 299"));
+    tester.view.physicalSize = const Size(320, 640);
+    await pump(tester: tester, anchor: null, textScale: 1);
+    expect(time, findsOneWidget);
+    await pump(tester: tester, anchor: null, textScale: 3.12);
+    expect(tester.takeException(), isNull);
+    expect(time, findsNothing);
+    expect(tester.getSize(words).width, greaterThan(100));
   });
 
   testWidgets("fits a 320 px window with large text", (tester) async {

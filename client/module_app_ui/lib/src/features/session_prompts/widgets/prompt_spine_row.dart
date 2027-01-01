@@ -27,6 +27,10 @@ const double _kLineHeight = 20;
 const double _kExcerptSize = 12;
 const double _kExcerptLineHeight = 18;
 
+/// The narrowest line, at the normal text size, that keeps room for a prompt's
+/// words between its number and its time.
+const double _kWidthForTime = 150;
+
 /// The most of the excerpt's line the words before its match may take.
 const double _kExcerptLeadShare = 0.6;
 
@@ -64,6 +68,7 @@ class const PromptSpineRow({
     final prego = context.prego;
     final colors = prego.colors;
     final loc = context.loc;
+    final textScaler = MediaQuery.textScalerOf(context);
     final isFollowUp = entry is TranscriptPromptFollowUp;
     final invocation = entry.invocation;
     final arguments = entry.text;
@@ -120,7 +125,7 @@ class const PromptSpineRow({
                 PositionedDirectional(
                   start: dotX + 0.5 - dotSize / 2,
                   top: _kVerticalPadding,
-                  height: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
+                  height: _lineExtent(textScaler: textScaler),
                   child: Center(
                     child: Container(
                       width: dotSize,
@@ -143,57 +148,60 @@ class const PromptSpineRow({
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          if (number != null)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(end: PregoSpacing.md),
-                              child: Text(
-                                "$number",
-                                style: prego.textTheme.textSm.medium.copyWith(color: colors.textTertiary),
-                              ),
-                            ),
-                          if (invocation != null)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(end: PregoSpacing.xs),
-                              child: Icon(invocation.source.icon, size: PregoIconSize.sm, color: colors.textTertiary),
-                            ),
-                          Expanded(
-                            child: switch (invocation) {
-                              CommandInvocation(:final name) => Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: "/$name",
-                                      style: const TextStyle(fontWeight: FontWeight.w500),
-                                    ),
-                                    if (arguments != null) TextSpan(text: " $arguments"),
-                                  ],
+                      LayoutBuilder(
+                        builder: (context, constraints) => Row(
+                          children: [
+                            if (number != null)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: PregoSpacing.md),
+                                child: Text(
+                                  "$number",
+                                  style: prego.textTheme.textSm.medium.copyWith(color: colors.textTertiary),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textStyle,
                               ),
-                              null => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle),
-                            },
-                          ),
-                          if (loading)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
-                              child: SizedBox.square(
-                                dimension: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
-                                child: const PregoActivityIndicator(color: null),
+                            if (invocation != null)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: PregoSpacing.xs),
+                                child: Icon(invocation.source.icon, size: PregoIconSize.sm, color: colors.textTertiary),
                               ),
+                            Expanded(
+                              child: switch (invocation) {
+                                CommandInvocation(:final name) => Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: "/$name",
+                                        style: const TextStyle(fontWeight: FontWeight.w500),
+                                      ),
+                                      if (arguments != null) TextSpan(text: " $arguments"),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textStyle,
+                                ),
+                                null => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle),
+                              },
                             ),
-                          if (time != null)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
-                              child: Text(
-                                time,
-                                style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
+                            if (loading)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
+                                child: SizedBox.square(
+                                  dimension: _lineExtent(textScaler: textScaler),
+                                  child: const PregoActivityIndicator(color: null),
+                                ),
                               ),
-                            ),
-                        ],
+                            if (time != null &&
+                                constraints.maxWidth >= textScaler.scale(_kTextSize) / _kTextSize * _kWidthForTime)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
+                                child: Text(
+                                  time,
+                                  style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                       if (excerpt != null && grown > 0)
                         Padding(
