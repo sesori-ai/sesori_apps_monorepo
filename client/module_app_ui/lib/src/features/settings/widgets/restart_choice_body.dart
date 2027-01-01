@@ -56,15 +56,15 @@ class const RestartChoiceBody({
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (lead case final lead?) Text(lead, style: bodyStyle),
-          if (_notWaitedFor(loc: loc) case final rules when scheduled && rules.isNotEmpty) ...[
+          if (_notWaitedFor(loc: loc) case final rule? when scheduled) ...[
             const SizedBox(height: PregoSpacing.sm),
-            Text(rules.join(" "), style: bodyStyle),
+            Text(rule, style: bodyStyle),
           ],
           const SizedBox(height: PregoSpacing.lg),
           RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
           if (!scheduled && offersWhenIdle) ...[
             const SizedBox(height: PregoSpacing.lg),
-            Text([_idleRule(loc: loc), ..._notWaitedFor(loc: loc)].join(" "), style: bodyStyle),
+            Text([_idleRule(loc: loc), ?_notWaitedFor(loc: loc)].join(" "), style: bodyStyle),
           ],
           const SizedBox(height: PregoSpacing.x2l),
           Column(
@@ -123,9 +123,14 @@ class const RestartChoiceBody({
           );
   }
 
-  /// What goes although "Restart when idle" waits.
-  List<String> _notWaitedFor({required AppLocalizations loc}) => [
-    if ((impact?.secretCount ?? 0) > 0) loc.settingsDesktopRestartSheetSecretRule,
-    if (unsentFileCount > 0) loc.settingsDesktopRestartSheetFilesRule,
-  ];
+  /// What goes although "Restart when idle" waits, or null for nothing.
+  String? _notWaitedFor({required AppLocalizations loc}) => switch ((
+    secrets: (impact?.secretCount ?? 0) > 0,
+    files: unsentFileCount > 0,
+  )) {
+    (secrets: true, files: true) => loc.settingsDesktopRestartSheetSecretAndFilesRule,
+    (secrets: true, files: false) => loc.settingsDesktopRestartSheetSecretRule,
+    (secrets: false, files: true) => loc.settingsDesktopRestartSheetFilesRule,
+    (secrets: false, files: false) => null,
+  };
 }

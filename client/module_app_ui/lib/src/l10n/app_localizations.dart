@@ -1684,6 +1684,12 @@ abstract class AppLocalizations {
   /// **'It doesn\'t wait for files you haven\'t sent.'**
   String get settingsDesktopRestartSheetFilesRule;
 
+  /// Stands in for settingsDesktopRestartSheetSecretRule and settingsDesktopRestartSheetFilesRule when both apply.
+  ///
+  /// In en, this message translates to:
+  /// **'It doesn\'t wait for secrets kept only until a restart or files you haven\'t sent.'**
+  String get settingsDesktopRestartSheetSecretAndFilesRule;
+
   /// Follows settingsDesktopRestartSheetLossRule, settingsDesktopRestartSheetLossAndQuietRule or, while a restart waits, settingsDesktopRestartSheetWaiting as long as such a secret exists.
   ///
   /// In en, this message translates to:

@@ -97,10 +97,9 @@ void main() {
     verify(() => cubit.restartToUpdate()).called(1);
   });
 
-  testWidgets("names the files of unsent messages, which no restart waits for", (tester) async {
+  testWidgets("asks about the files of unsent messages alone", (tester) async {
     await pump(tester);
     const files = "2 files in a message you haven't sent are removed. The text stays.";
-    const rule = "It doesn't wait for files you haven't sent.";
 
     questions.add((impact: _impact.copyWith(commandCount: 0, commandNames: const []), unsentFileCount: 2));
     await tester.pumpAndSettle();
@@ -109,22 +108,31 @@ void main() {
     expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
     await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
     await tester.pumpAndSettle();
-
-    questions.add((impact: _impact, unsentFileCount: 2));
-    await tester.pumpAndSettle();
-    expect(find.text("Restart when idle waits until nothing would be lost. $rule"), findsOneWidget);
-    await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
-    await tester.pumpAndSettle();
-
-    updateOffer = const DesktopUpdateOffer.restartWhenIdle(
-      update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
-      waitingFor: null,
-    );
-    questions.add((impact: _impact, unsentFileCount: 2));
-    await tester.pumpAndSettle();
-    expect(find.text(files), findsOneWidget);
-    expect(find.text(rule), findsOneWidget);
   });
+
+  for (final (what, secrets, files, rule) in [
+    ("a secret", 1, 0, "It doesn't wait for secrets kept only until a restart."),
+    ("files", 0, 2, "It doesn't wait for files you haven't sent."),
+    ("a secret and files", 1, 2, "It doesn't wait for secrets kept only until a restart or files you haven't sent."),
+  ]) {
+    testWidgets("says in one sentence that no waiting restart waits for $what", (tester) async {
+      await pump(tester);
+      final question = (impact: _impact.copyWith(secretCount: secrets), unsentFileCount: files);
+      questions.add(question);
+      await tester.pumpAndSettle();
+      expect(find.text("Restart when idle waits until nothing would be lost. $rule"), findsOneWidget);
+      await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+      await tester.pumpAndSettle();
+
+      updateOffer = const DesktopUpdateOffer.restartWhenIdle(
+        update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+        waitingFor: null,
+      );
+      questions.add(question);
+      await tester.pumpAndSettle();
+      expect(find.text(rule), findsOneWidget);
+    });
+  }
 
   testWidgets("restarts when idle, and a waiting restart can be cancelled", (tester) async {
     await pump(tester);

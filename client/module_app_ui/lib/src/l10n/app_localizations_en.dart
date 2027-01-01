@@ -1064,6 +1064,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartSheetFilesRule => 'It doesn\'t wait for files you haven\'t sent.';
 
   @override
+  String get settingsDesktopRestartSheetSecretAndFilesRule =>
+      'It doesn\'t wait for secrets kept only until a restart or files you haven\'t sent.';
+
+  @override
   String get settingsDesktopRestartSheetSecretRule => 'It doesn\'t wait for secrets kept only until a restart.';
 
   @override

@@ -217,7 +217,9 @@ client's update steps shown wherever a feature needs a newer bridge.
     its open chats, those of messages still on their way included: "2 files in a message you
     haven't sent are removed. The text stays." Files alone are enough to ask, also when the
     bridge is off; **Restart when idle** isn't offered then, as it would restart at once.
-    Where it is offered or waits, the sheet says "It doesn't wait for files you haven't sent."
+    Where it is offered or waits, the sheet says "It doesn't wait for files you haven't sent.",
+    or with secrets too "It doesn't wait for secrets kept only until a restart or files you
+    haven't sent."
     Another client's sheet can't know of them. Failure signal: attached files gone after a
     restart from that computer that didn't name them.
   - The pending request lives only in the bridge's memory. A bridge restart drops it,
