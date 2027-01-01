@@ -80,6 +80,7 @@ import "listeners/interrupted_turn_listener.dart";
 import "listeners/kept_prompt_removal_listener.dart";
 import "listeners/low_disk_space_timer_listener.dart";
 import "listeners/mcp_sign_in_todo_listener.dart";
+import "listeners/missing_tools_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
 import "listeners/refused_turn_listener.dart";
@@ -390,6 +391,7 @@ import "services/legacy_task_adoption_service.dart";
 import "services/low_disk_space_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
+import "services/missing_tools_service.dart";
 import "services/outside_session_service.dart";
 import "services/page_answer_text_builder.dart";
 import "services/page_draft_service.dart";
@@ -2063,6 +2065,17 @@ class Orchestrator({
           events: sessionEventDispatcher,
         ),
       ),
+      missingToolsListener: MissingToolsListener(
+        events: sessionEventDispatcher.events,
+        stoppedSessions: sessionAbortService.abortStartedSessions,
+        service: MissingToolsService(
+          agents: _sesoriAgents,
+          sessions: sessionRepository,
+          grants: _sesoriMcpGrants,
+          notices: sessionNoticeService,
+          keptNotices: keptNoticeService,
+        ),
+      ),
       harnessAccountRemovalListener: HarnessAccountRemovalListener(
         harnessAccountService: harnessAccountService,
         agentOutageService: agentOutageService,
@@ -2292,6 +2305,7 @@ class OrchestratorSession._({
   required final AgentOutageListener _agentOutageListener,
   required final AgentOutageService _agentOutageService,
   required final RefusedTurnListener _refusedTurnListener,
+  required final MissingToolsListener _missingToolsListener,
   required final SesoriDeliveryListener _sesoriDeliveryListener,
   required final SesoriAgentService _sesoriAgentService,
   required final WorkListService _workListService,
@@ -2581,6 +2595,7 @@ class OrchestratorSession._({
     _harnessAccountRemovalListener.start();
     _agentOutageListener.start();
     _refusedTurnListener.start();
+    _missingToolsListener.start();
     _sessionBindingCommitListener.start();
     _harnessAccountsListener.start();
     _pluginEventListener.start();
@@ -2938,6 +2953,7 @@ class OrchestratorSession._({
         await _agentOutageService.dispose();
       }),
       attempt(_refusedTurnListener.dispose),
+      attempt(_missingToolsListener.dispose),
       attempt(_sesoriDeliveryListener.dispose),
       attempt(_agentQuestionGuardListener.dispose),
     ]);

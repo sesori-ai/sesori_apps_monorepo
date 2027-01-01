@@ -11,6 +11,7 @@ import "../../../extensions/build_context_x.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "../session_detail_presentation_scope.dart";
+import "sesori_failure_card.dart";
 import "text_part_widget.dart";
 
 /// A card in Sesori's chat for something that happened around it: a check-in,
@@ -288,6 +289,7 @@ Widget? sesoriNoticeRow({
         ),
       },
     ),
+    SesoriNoticeFailure() => SesoriFailureCard(text: summary),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
     SesoriNoticeContinueWork() ||

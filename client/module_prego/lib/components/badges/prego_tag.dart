@@ -14,6 +14,10 @@ class const PregoTag({
   /// Optional leading glyph, rendered at 14px in the caption's colour.
   final IconData? icon,
 
+  /// What the glyph says to a screen reader; null when it says no more than
+  /// the caption.
+  final String? iconSemanticLabel,
+
   /// The tag caption.
   required final String label,
 
@@ -52,7 +56,7 @@ class const PregoTag({
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: PregoIconSize.sm, color: foreground),
+              Icon(icon, size: PregoIconSize.sm, color: foreground, semanticLabel: iconSemanticLabel),
               const SizedBox(width: PregoSpacing.xs),
             ],
             // A label wider than the space it gets ends in an ellipsis; at

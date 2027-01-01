@@ -403,6 +403,9 @@ class FakeSessionRepository({
   bool sesoriToolsSupported({required String pluginId}) => sesoriTools;
 
   @override
+  bool connectsSesoriToolsAtStart({required String pluginId}) => false;
+
+  @override
   bool replaysHistoryDuringTurn({required String pluginId}) => true;
 
   @override

@@ -113,6 +113,9 @@ final class const PiPluginDescriptor({
   @override
   bool get injectsSesoriTools => true;
 
+  @override
+  bool get connectsSesoriToolsAtStart => true;
+
   /// Pi's echo of a sent command, expanded template or skill included, carries
   /// the command's prompt id (`PiEventDispatcher` gives it the oldest pending
   /// command), and its message ids are stable across reloads.

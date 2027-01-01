@@ -166,6 +166,9 @@ final class const ClaudePluginDescriptor({
   @override
   bool get injectsSesoriTools => true;
 
+  @override
+  bool get connectsSesoriToolsAtStart => true;
+
   /// MCP is read from a live resident session; harness-wide and project
   /// inventory answer unsupported scope.
   @override

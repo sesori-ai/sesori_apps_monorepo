@@ -55,6 +55,12 @@ abstract class const BridgePluginDescriptor() {
   /// `SesoriToolsPluginApi`.
   bool get injectsSesoriTools => false;
 
+  /// Whether this harness was seen to connect to Sesori's tools when a session
+  /// starts, before its first turn. Sesori then says so in a chat whose harness
+  /// never did. False for one that connects at the first call, or that nobody
+  /// measured: that one would raise false alarms.
+  bool get connectsSesoriToolsAtStart => false;
+
   /// Whether this backend echoes a sent command as a user turn that carries
   /// the send's prompt id, so the bridge can name the command on that turn.
   bool get namesCommandInvocations => false;

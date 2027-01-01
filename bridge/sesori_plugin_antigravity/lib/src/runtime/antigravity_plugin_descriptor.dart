@@ -86,6 +86,9 @@ class const AntigravityPluginDescriptor({
   /// Sesori's server as a streamable HTTP `mcpServers` entry, so no version gate.
   @override
   bool get injectsSesoriTools => true;
+
+  @override
+  bool get connectsSesoriToolsAtStart => true;
   @override
   List<PluginOption> get options => cliOptions;
 

@@ -325,6 +325,12 @@ class PluginRuntime({
     };
   }
 
+  /// Whether [pluginId]'s harness is known to connect to Sesori's tools when a
+  /// session starts.
+  bool connectsSesoriToolsAtStart({required String pluginId}) =>
+      injectsSesoriTools(pluginId: pluginId) &&
+      (_slots[pluginId]?.registration.descriptor.connectsSesoriToolsAtStart ?? false);
+
   bool namesCommandInvocations({required String pluginId}) =>
       _slots[pluginId]?.registration.descriptor.namesCommandInvocations ?? false;
 

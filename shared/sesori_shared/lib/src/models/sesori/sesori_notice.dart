@@ -122,6 +122,10 @@ sealed class SesoriNotice with _$SesoriNotice {
     required List<SesoriWorkItemRef> items,
   }) = SesoriNoticeAgentStalled;
 
+  /// Something failed. The first paragraph of the summary says what, in plain
+  /// text, and any others what that means.
+  const factory failure() = SesoriNoticeFailure;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

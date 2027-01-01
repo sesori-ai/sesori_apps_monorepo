@@ -1423,6 +1423,11 @@ class SessionRepository({
   /// Whether [pluginId]'s sessions get Sesori's own tools.
   bool sesoriToolsSupported({required String pluginId}) => _runtime.injectsSesoriTools(pluginId: pluginId);
 
+  /// Whether [pluginId]'s harness connects to Sesori's tools when a session
+  /// starts, rather than at the first call of one.
+  bool connectsSesoriToolsAtStart({required String pluginId}) =>
+      _runtime.connectsSesoriToolsAtStart(pluginId: pluginId);
+
   /// Where each harness keeps its session history on this computer, for
   /// Sesori's first-run scan.
   Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() => _runtime.sessionHistoryStores();

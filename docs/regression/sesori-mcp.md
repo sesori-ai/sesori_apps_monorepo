@@ -595,6 +595,19 @@ own, because there a session given one breaks the profile's own servers
   - When Sesori itself is out of usage, the user's phone gets one push, "Sesori: out of usage until 20:20", per outage,
     with no To-do. An agent's outage never goes to the phone. A push that failed to send is tried after the next failed
     turn.
+- When the harness of Sesori or an agent never connected to Sesori's tools, its chat says so, whatever the reason: "Sesori's
+  tools aren't connected in this chat. …". For an agent, Sesori is told first, in a kept notice ("Sesori's tools aren't
+  connected for Juniper."); for Sesori's own chat only that chat is. The bridge log names the harness and the session.
+  - No false alarm matters more than catching every case. The check runs a minute after a turn ended with a reply, and only
+    for a harness with `connectsSesoriToolsAtStart` (Claude Code, Codex, Pi, Copilot, Oh My Pi, DeepSeek, Muse and
+    Antigravity, whose first request was measured at most five seconds after the start). Any request with one of the
+    session's tokens since the bridge started, whatever its method, rules the line out for good; so does a newest launch
+    younger than a minute, until the next turn. A turn that failed or was stopped is not checked.
+  - The line is a session notice, so it stays in the chat and takes one short turn. Each session gets it at most once per
+    bridge start. Before it is sent the check runs again, so a late connection drops the agent's line, but Sesori may
+    have been told already.
+  - Other sessions, Cursor, Grok, Hermes and OpenCode never get the line. Neither does a session whose tools fail only
+    after its harness connected once.
 - The startup pass covers opening notices, messages, work-list changes, inbox answers, To-do questions and adopted
   duties. It runs again each time a harness becomes ready after the start: signed in, installed, updated or turned on.
   So what a harness that could not start refused goes out by itself, once, also when the harness changes state several

@@ -128,6 +128,9 @@ final class const OmpPluginDescriptor({
   bool get injectsSesoriTools => true;
 
   @override
+  bool get connectsSesoriToolsAtStart => true;
+
+  @override
   bool get namesCommandInvocations => true;
 
   @override

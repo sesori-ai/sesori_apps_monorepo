@@ -1,6 +1,7 @@
 import "dart:convert";
 import "dart:math";
 
+import "package:clock/clock.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolGroupId;
 
 import "models/sesori_mcp_grant.dart";
@@ -21,8 +22,36 @@ class SesoriMcpGrantRepository({required final Random _random}) {
   String mint({required String pluginId, required Set<SesoriToolGroupId> groups}) {
     final bytes = List<int>.generate(_tokenBytes, (_) => _random.nextInt(256));
     final token = base64Url.encode(bytes).replaceAll("=", "");
+    _mintedAt[token] = clock.now();
     _grants[token] = SesoriMcpGrantUnbound(pluginId: pluginId, groups: groups);
     return token;
+  }
+
+  final Map<String, DateTime> _mintedAt = <String, DateTime>{};
+
+  /// Tokens a request arrived with, whatever became of it. Unlike
+  /// [_connected], never reset.
+  final Set<String> _reached = <String>{};
+
+  void markReached({required String token}) {
+    if (_grants.containsKey(token)) _reached.add(token);
+  }
+
+  /// When the newest launch of the session [backendSessionId] of [pluginId]
+  /// got its token, while no request arrived with any of the session's tokens.
+  /// Null once one did, and for a session without one. Every token counts, as
+  /// a harness that has the session open may never use the token of a resume.
+  DateTime? unreachedSince({required String pluginId, required String backendSessionId}) {
+    DateTime? newest;
+    for (final MapEntry(key: token, value: grant) in _grants.entries) {
+      if (grant is! SesoriMcpGrantBound || grant.pluginId != pluginId || grant.backendSessionId != backendSessionId) {
+        continue;
+      }
+      if (_reached.contains(token)) return null;
+      // Grants are kept in the order they were minted.
+      newest = _mintedAt[token];
+    }
+    return newest;
   }
 
   /// Attributes [token] to [backendSessionId] of the plugin that minted it.
