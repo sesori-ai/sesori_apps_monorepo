@@ -614,6 +614,7 @@ void main() {
           ),
         ),
         updateState: ready,
+        otherBridgeSurvived: false,
       ),
     );
     when(bridgeControl.askToRestartToUpdate).thenAnswer((_) async {});

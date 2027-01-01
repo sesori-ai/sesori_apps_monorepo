@@ -36,6 +36,7 @@ void main() {
         offer: DesktopUpdateOfferRestartWhenIdle(
           update: DesktopUpdateVersion(version: "1.4.0", internalBuildNumber: 42),
           waitingFor: RestartWait(
+            activityUnavailable: false,
             impact: RestartImpact(
               commandCount: 2,
               commandNames: ["build", "test"],
