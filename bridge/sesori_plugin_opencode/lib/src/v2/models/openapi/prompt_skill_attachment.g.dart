@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.6.6 (bd15a6c20e7fc1af357e209f5627f184e644c40c)
+// Source: anomalyco/opencode@v2.7.0 (0bca64a044e2313bc4120aabb9b7eef995dcee1c)
 
 import 'package:meta/meta.dart';
 import 'prompt_mention.g.dart';

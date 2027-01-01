@@ -728,7 +728,7 @@ sub-agents finish.
 
 ## OpenCode v2 adapter
 
-Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.6.6.
+Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.7.0.
 V1 PATH behavior is unchanged (minimum 1.14.0). Managed v1 upgrades migrate the native database one-way.
 
 | Capability | Status |
@@ -1077,7 +1077,7 @@ an error stays the error, also after an earlier refusal in the same turn.
 | Harness | After a refused permission (live on 2026-12-31, scripted model) |
 |---|---|
 | Grok 2.0.25 | ✅ Ends the turn (`cancelled`); the line. |
-| OpenCode v2 2.6.6 | ✅ Ends the turn (`aborted`); the line. Only the tool call's fixed text "The user declined this tool call" tells it from a Stop, so a reworded one reads plain "Stopped". |
+| OpenCode v2 2.7.0 | ✅ Ends the turn (`aborted`); the line. Only the tool call's fixed text "The user declined this tool call" tells it from a Stop, so a reworded one reads plain "Stopped". |
 | OpenCode v1 1.19.6 | ✅ Ends the turn with no error on the message; the line, from the refused call's fixed text in the turn's last reply. With `continue_loop_on_deny` the agent goes on and there is no line. |
 | Antigravity 1.5.29 | ⚠️ Ends the turn (`end_turn`) with nothing after the refused step, seen on the raw protocol only; the line by the shared ACP rule. |
 | Copilot 1.0.129 | Ends the turn after its own reply text "Info: Operation cancelled by user", which shows as normal text; no line. |
