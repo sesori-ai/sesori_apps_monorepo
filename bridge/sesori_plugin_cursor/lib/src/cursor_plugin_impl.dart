@@ -144,7 +144,7 @@ class CursorPlugin._({
   String? _appliedThoughtLevelId;
 
   /// cursor-agent's `session/list` reads its one global `acp-sessions` store in a
-  /// single unpaged reply; `cwd` only filters it (read in the pinned 2026.12.15 bundle).
+  /// single unpaged reply; `cwd` only filters it (not checked live).
   @override
   AcpUnfilteredListCoverage get unfilteredListCoverage => AcpUnfilteredListCoverage.complete;
 
