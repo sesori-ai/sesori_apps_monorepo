@@ -213,7 +213,9 @@ stored or sent to the bridge.
   keeps its height.
 - The filter "All", "You", "Sesori" unfolds under the field with the first
   letter and folds away with the last. A choice searches again at once, and its
-  matches cross-fade with the ones before.
+  matches cross-fade with the ones before. On the computer the field keeps the
+  keyboard through a choice and has it again after its x; on the phone a choice
+  puts the keyboard away and the x doesn't bring it back.
 - When the first search takes longer than 300 ms, as right after an update, the
   user's own matches show meanwhile, by the prompt search every bridge has, with
   a spinner where the count comes. After 2 s, or once the bridge says it can't
