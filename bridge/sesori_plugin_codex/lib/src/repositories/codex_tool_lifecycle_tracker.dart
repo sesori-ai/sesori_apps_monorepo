@@ -165,7 +165,7 @@ class CodexToolLifecycleTracker({
       current: _rolloutToolMapper.appServerItemStatus(event: event),
     );
     if (tool.status == PluginToolStatus.error && _consumeUserRefused(threadId: event.threadId, itemId: event.itemId)) {
-      tool.rolloutOutput = PluginPermissionEnd.refusedInSesori.notRunText;
+      tool.userRefused = true;
     }
     return tool.snapshot();
   }
@@ -338,6 +338,14 @@ class CodexToolLifecycleTracker({
           _retainedCommandsByThread.remove(threadId);
         }
       }
+    }
+    // A refusal whose declined item never arrived can only still be consumed by
+    // a retained command that can still complete; drop every other one so the
+    // set does not grow over a long-lived session.
+    if (_userRefusedItemsByThread[threadId] case final refused?) {
+      final retainedItemIds = _retainedCommandsByThread[threadId]?.keys.toSet() ?? const <String>{};
+      refused.retainWhere(retainedItemIds.contains);
+      if (refused.isEmpty) _userRefusedItemsByThread.remove(threadId);
     }
     return updates;
   }
@@ -854,6 +862,11 @@ class _TrackedTool({
   bool hasRolloutResult = false;
   bool hasCommandOutcome = false;
   bool runsSingleCommandOnce = false;
+
+  /// Set once the user refused this step through its approval card. It wins
+  /// over any raw output for as long as the step is a failure, so a later
+  /// rollout result cannot merge Codex's own denial back onto the card.
+  bool userRefused = false;
   final List<PluginMessageAttachment> attachments = [];
   final Set<String> outstandingCellIds = {};
 
@@ -864,7 +877,9 @@ class _TrackedTool({
     title: title,
     shellCommand: shellCommand,
     status: status,
-    output: rolloutOutput ?? appServerOutput,
+    output: userRefused && status == PluginToolStatus.error
+        ? PluginPermissionEnd.refusedInSesori.notRunText
+        : rolloutOutput ?? appServerOutput,
     time: time,
     attachments: attachments,
     sesoriTool: sesoriTool,

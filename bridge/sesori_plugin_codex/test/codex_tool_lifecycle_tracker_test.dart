@@ -136,6 +136,41 @@ void main() {
     expect(declined?.output, "This action was rejected due to unacceptable risk.");
   });
 
+  test("a refused step keeps its label when a later rollout result merges Codex's denial", () {
+    final target = tracker()
+      ..observeRolloutLine(
+        threadId: "thread-1",
+        line: _shellCall(callId: "call-1", turnId: "turn-1"),
+      );
+    target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(method: "item/started", itemId: "exec-1", turnId: "turn-1"),
+    );
+    target.markUserRefused(threadId: "thread-1", itemId: "exec-1");
+    target.observeAppServerTool(
+      imageGeneration: null,
+      notification: _commandNotification(
+        method: "item/completed",
+        itemId: "exec-1",
+        turnId: "turn-1",
+        status: "declined",
+      ),
+    );
+
+    // The rollout result for the same call arrives after the declined item (as
+    // a code-mode outer result does); it must not merge Codex's raw denial back.
+    final line = CodexRolloutLineDto.fromJson(
+      jsonDecode(
+        '{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-1",'
+        r'"output":"exec_command failed: CreateProcess { message: \"Rejected(\\\"rejected by user\\\")\" }"}}',
+      ) as Map<String, dynamic>,
+    );
+    final afterResult = target.observeRolloutLine(threadId: "thread-1", line: line);
+
+    expect(afterResult.last.status, PluginToolStatus.error);
+    expect(afterResult.last.output, "You didn't allow this step");
+  });
+
   for (final (arguments, agentCount) in [
     ('{"targets":["agent-1","agent-2"],"timeout_ms":30000}', 2),
     ('{"timeout_ms":30000}', null),
