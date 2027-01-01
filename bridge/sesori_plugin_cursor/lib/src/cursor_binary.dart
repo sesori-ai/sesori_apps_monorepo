@@ -18,8 +18,8 @@ abstract final class CursorBinary() {
   /// Non-standard `clientCapabilities._meta` hints: `parameterizedModelPicker`
   /// unlocks cursor-agent's per-model `configOptions` picker, and `subagents`
   /// turns each sub-agent into a native child session announced through
-  /// `subagent_spawned` / `subagent_state_update`. Cursor's bundled ACP SDK
-  /// strips a top-level `subagents` capability, so only `_meta` enables it.
+  /// `subagent_spawned` / `subagent_state_update`. Only `_meta` enables it,
+  /// not a top-level `subagents` capability (not checked live).
   static const Map<String, dynamic> acpCapabilityMeta = {"parameterizedModelPicker": true, "subagents": true};
 
   /// Names the exact sign-in command: a copy Sesori installed isn't on the
