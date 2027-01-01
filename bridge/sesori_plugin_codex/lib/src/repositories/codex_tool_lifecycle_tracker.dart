@@ -556,8 +556,7 @@ class CodexToolLifecycleTracker({
     // no other call is open or could still get one.
     final only = waiting
         .where(
-          (tool) =>
-              tool.status == PluginToolStatus.running || tool.shellCommand != null || tool.runsSingleCommandOnce,
+          (tool) => tool.status == PluginToolStatus.running || tool.shellCommand != null || tool.runsSingleCommandOnce,
         )
         .singleOrNull;
     return only != null &&
