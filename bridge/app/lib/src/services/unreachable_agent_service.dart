@@ -1,7 +1,7 @@
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart"
-    show SesoriMessageDirection, SesoriNoticeAgentMessage, SesoriNoticeWorkChanged;
+    show SesoriMessageDirection, SesoriNotice, SesoriNoticeAgentMessage, SesoriNoticeWorkChanged;
 
 import "../repositories/models/harness_start_blocker.dart";
 import "../repositories/models/sesori_agent.dart";
@@ -87,14 +87,17 @@ class UnreachableAgentService({
         // for long. A paused agent takes no message, so nothing is told.
         build: () async => switch (await _agents.agentForSession(sessionId: sessionId)) {
           SesoriAgent(:final id, :final name, :final pluginId, pause: null) => SessionNotice(
-            summary: "$name's sign-in or API key was refused",
+            summary:
+                "$name's sign-in or API key was refused.\n\n"
+                "$name can't work until the sign-in for ${_plugins.displayName(pluginId: pluginId)} is fixed. After that"
+                "${continuesByItself ? " it goes on by itself." : ", Sesori has to message $name."}",
             guidance:
                 "$name's (agent_id: $id) last turn failed because its sign-in or API key for "
                 "${_plugins.displayName(pluginId: pluginId)} was refused. Tell the user. "
                 "${continuesByItself ? "Once that is fixed, $name is told to continue by itself; message it only if it "
                           "doesn't." : "Once that is fixed, message $name to continue."}",
             reference: null,
-            detail: null,
+            detail: const SesoriNotice.failure(),
           ),
           _ => null,
         },
@@ -124,11 +127,17 @@ class UnreachableAgentService({
       final orchestrator = member == null ? null : await _agents.orchestratorOf(profileId: member.profileId);
       if (member == null || orchestrator == null) return true;
       final SesoriAgent(:id, :name) = member;
-      final (who, received, next) = switch (member.role) {
-        SesoriAgentRole.orchestrator => ("Sesori", "you", "If you don't have it, act on it now."),
+      final (who, received, check, next) = switch (member.role) {
+        SesoriAgentRole.orchestrator => (
+          "Sesori",
+          "you",
+          "Sesori checks whether it has it.",
+          "If you don't have it, act on it now.",
+        ),
         SesoriAgentRole.agent => (
           name,
           "$name (agent_id: $id)",
+          "Sesori asks $name whether it has it.",
           "Ask $name whether it has it, and pass it on if not.",
         ),
       };
@@ -139,12 +148,14 @@ class UnreachableAgentService({
             sessionId: orchestrator.sessionId,
             timing: SessionNoticeTiming.derived,
             build: () async => SessionNotice(
-              summary: "$who may not have received a message",
+              summary:
+                  "$who may not have received a message.\n\n"
+                  "It isn't sent again by itself. $check",
               guidance:
                   "Nobody knows whether $received received this, and it isn't sent again: "
                   '"${notice.summary}". $next',
               reference: null,
-              detail: null,
+              detail: const SesoriNotice.failure(),
             ),
             onSent: () async {},
             onNotTaken: () async {},
@@ -312,12 +323,22 @@ class UnreachableAgentService({
     final harness = _plugins.displayName(pluginId: agent.pluginId);
     final problem = _startProblem(agent: agent, stretch: stretch);
     return SessionNotice(
-      summary: "Sesori can't reach $name",
+      summary: switch (problem) {
+        null =>
+          "$name hasn't answered yet.\n\n"
+              "$harness hasn't confirmed a message for ${tellAfter.inMinutes} minutes. It may still arrive.",
+        (:final reason, next: _WhatNext.goesOutByItself || _WhatNext.goesOutOnceFixed) =>
+          "Sesori can't reach $name.\n\n"
+              "$harness $reason. Messages to $name wait and go out once it works again.",
+        (:final reason, next: _WhatNext.needsMessage) =>
+          "Sesori can't reach $name.\n\n"
+              "$harness $reason. Messages to $name wait until Sesori messages it again.",
+      },
       guidance: switch (problem) {
         null =>
           "$harness did not confirm a notice to $name (agent_id: $id) for ${tellAfter.inMinutes} minutes. "
               "Unsent: $items. Check on $name before you send it again; the first copy may still arrive.",
-        (:final reason, next: _WhatNext.goesOutByItself) =>
+        (:final reason, next: _WhatNext.goesOutByItself || _WhatNext.goesOutOnceFixed) =>
           "${_unreachable(agent: agent, harness: harness, reason: reason, items: items)} They go out once it works "
               "again; don't resend them. Tell the user what to fix, or move the work.",
         (:final reason, next: _WhatNext.needsMessage) =>
@@ -326,7 +347,11 @@ class UnreachableAgentService({
               "it. Don't resend them.",
       },
       reference: null,
-      detail: null,
+      // Red only when Sesori or the user has to act.
+      detail: switch (problem?.next) {
+        _WhatNext.goesOutOnceFixed || _WhatNext.needsMessage => const SesoriNotice.failure(),
+        _WhatNext.goesOutByItself || null => null,
+      },
     );
   }
 
@@ -347,13 +372,13 @@ class UnreachableAgentService({
   /// nothing tells when it would work: only the next message tries it again.
   _StartProblem? _startProblem({required SesoriAgent agent, required _BlockedStretch stretch}) =>
       switch (_plugins.startBlocker(pluginId: agent.pluginId)) {
-        HarnessStartBlocker.signInRequired => (reason: "is signed out", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.signInRequired => (reason: "is signed out", next: _WhatNext.goesOutOnceFixed),
         HarnessStartBlocker.notInstalled ||
-        HarnessStartBlocker.installing => (reason: "is not installed", next: _WhatNext.goesOutByItself),
-        HarnessStartBlocker.outdated => (reason: "is outdated", next: _WhatNext.goesOutByItself),
-        HarnessStartBlocker.turnedOff => (reason: "is turned off", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.installing => (reason: "is not installed", next: _WhatNext.goesOutOnceFixed),
+        HarnessStartBlocker.outdated => (reason: "is outdated", next: _WhatNext.goesOutOnceFixed),
+        HarnessStartBlocker.turnedOff => (reason: "is turned off", next: _WhatNext.goesOutOnceFixed),
         // Its setup check failed, and it is ready again once that passes.
-        HarnessStartBlocker.unusable => (reason: "failed to start", next: _WhatNext.goesOutByItself),
+        HarnessStartBlocker.unusable => (reason: "failed to start", next: _WhatNext.goesOutOnceFixed),
         HarnessStartBlocker.failed => (reason: "failed to start", next: _WhatNext.needsMessage),
         HarnessStartBlocker.stopping || HarnessStartBlocker.checking || HarnessStartBlocker.setupUnknown || null =>
           stretch.byOldProcess ? (reason: "has an old process still running", next: _WhatNext.goesOutByItself) : null,
@@ -367,7 +392,11 @@ typedef _StartProblem = ({String reason, _WhatNext next});
 typedef _Waiting = ({String name, DateTime since});
 
 enum _WhatNext() {
+  /// Nobody has to do anything.
   goesOutByItself,
+
+  /// By itself, once the user has fixed the harness.
+  goesOutOnceFixed,
   needsMessage,
 }
 

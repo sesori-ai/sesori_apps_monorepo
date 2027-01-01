@@ -806,7 +806,7 @@ void main() {
         );
         expect(
           notices.sent.single.notice.summary,
-          "“${todo.title}” no longer fits, so nothing was added or changed.",
+          "“${todo.title}” no longer fits.\n\nNothing was added or changed, because $because.",
         );
         expect(toldSesori().single, contains("because $because. The request is closed."));
         await answer(todo: todo);

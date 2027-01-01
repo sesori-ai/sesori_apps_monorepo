@@ -1,4 +1,5 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginOperationException;
+import "package:sesori_shared/sesori_shared.dart" show SesoriNotice;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../repositories/bridge_settings_repository.dart";
@@ -50,6 +51,7 @@ class BridgeSesoriToolHostImpl({
     required String sessionId,
     required String summary,
     required String guidance,
+    required bool failed,
     required String? waitingAs,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
@@ -58,7 +60,7 @@ class BridgeSesoriToolHostImpl({
       summary: summary,
       guidance: guidance,
       reference: null,
-      detail: null,
+      detail: failed ? const SesoriNotice.failure() : null,
       waitingAs: waitingAs,
     );
     final outcome = await _notices.deliver(

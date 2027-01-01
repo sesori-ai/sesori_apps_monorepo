@@ -51,13 +51,15 @@ class const AddedMcpSetupTextBuilder({required final PageAnswerTextBuilder _text
   /// fits.
   SessionNotice outdated({required String title, required String todoId, required AddedMcpSetupOutdated outdated}) =>
       SessionNotice(
-        summary: "${_text.markdownQuoted(text: title)} no longer fits, so nothing was added or changed.",
+        summary:
+            "${_text.plainText(text: title)} no longer fits.\n\n"
+            "Nothing was added or changed, because ${outdated.reason}.",
         guidance:
             "The user allowed your request ${_text.plainText(text: title)} (id: $todoId), but nothing was added or "
             "changed, because ${outdated.reason}. The request is closed. If the service is still needed, call "
             "request_added_server again with what fits now; the user needn't be asked first.",
         reference: null,
-        detail: null,
+        detail: const SesoriNotice.failure(),
       );
 
   static List<String> _address({required String label, required McpServerSetupConnection connection}) =>

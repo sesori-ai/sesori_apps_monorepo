@@ -516,8 +516,16 @@ own, because there a session given one breaks the profile's own servers
 - Delivery is at least once: a message is marked sent only after its notice is sent, so a dropped delivery is picked
   up by the next one and by the bridge's startup pass, which delivers every unsent message. A crash between the send
   and the mark may send it once more.
+- Notices about something that failed show in red (`failure`) only when Sesori or the user has to act: a failed last
+  turn, a refused sign-in, a used-up allowance after which the agent doesn't go on by itself, an unreachable agent whose
+  harness somebody has to fix or start again, a message that may be lost, a merge or move of an agent that failed, a
+  server setup that no longer fits, a command with a secret that failed or saved nothing, and a PR watch that ended as
+  its PR can't be found. Their first line says what is wrong and a second paragraph what that means. The same words stay
+  on the plain card when it heals by itself: an agent that goes on after its reset, one whose harness only has an old
+  process running or hasn't confirmed a message yet, and GitHub being unreachable.
 - When nothing reached an agent for 10 minutes since its harness refused a notice, or took one without confirming it,
-  its orchestrator gets one plain notice, "Sesori can't reach <agent>". It names what waits by id and kind (a message
+  its orchestrator gets one plain notice, "Sesori can't reach <agent>.", or "<agent> hasn't answered yet." when the
+  harness runs but hasn't confirmed. It names what waits by id and kind (a message
   from Sesori, a work item its duty added or the change to it, a PR report or a stored notice with its number), never a message's text.
   Messages, work-list changes and duty items are read when the notice goes out, so one completed, deleted or sent
   meanwhile is not named. A PR report queued behind a failed notice is not named. When the harness can't start (signed

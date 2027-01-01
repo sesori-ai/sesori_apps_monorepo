@@ -124,7 +124,10 @@ class const PullRequestReportBuilder({
   String buildIdleReminderSummary({required PullRequestTarget target}) =>
       _summary(target: target, reason: "idle reminder");
 
-  String buildStopSummary({required PullRequestTarget target}) => _summary(target: target, reason: "monitor stopped");
+  /// The user's line for a watch that ends as its PR can't be found.
+  String buildStopSummary({required PullRequestTarget target}) =>
+      "Sesori stopped watching ${target.displayKey}.\n\n"
+      "The PR wasn't found: it was deleted, or this computer has no access to it.";
 
   /// Tells a watcher its watch ended without a terminal report, such as after
   /// [reason] `Monitor stopped: PR not found …`. The readiness lines come
@@ -152,7 +155,8 @@ class const PullRequestReportBuilder({
   ].join("\n");
 
   String buildOutageSummary({required PullRequestTarget target}) =>
-      _summary(target: target, reason: "GitHub unreachable, still watching");
+      "GitHub can't be reached for ${target.displayKey}.\n\n"
+      "Sesori keeps trying. Reports go on once it works again.";
 
   /// Tells a watcher that polls of [target] keep failing while its watch goes
   /// on, with the first line of [lastError].

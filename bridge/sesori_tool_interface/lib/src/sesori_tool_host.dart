@@ -31,6 +31,9 @@ abstract interface class SesoriToolHost() {
   /// telling Sesori that it waits when its agent can't be reached. Null for a
   /// notice that needs no name of its own.
   ///
+  /// [failed] marks a [summary] about something that failed and that somebody
+  /// has to act on: its first paragraph says what, and the user sees it in red.
+  ///
   /// [claim], when given, runs right before the send, with nothing else
   /// reaching the session in between. Returning false sends nothing
   /// ([SesoriToolNoticeOutcome.claimLost]). Writing the group's own state in
@@ -40,6 +43,7 @@ abstract interface class SesoriToolHost() {
     required String sessionId,
     required String summary,
     required String guidance,
+    required bool failed,
     required String? waitingAs,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
