@@ -133,20 +133,45 @@ void main() {
     expect(failed.message, allOf(isNot(contains("http")), isNot(contains("WXYZ"))));
   });
 
-  test("a failed command's output is logged without links, codes and long opaque values", () async {
+  test("a failed command's log keeps nothing secret: no link, no code, no opaque value", () async {
     final logged = <String>[];
     final sink = Log.sink;
     Log.sink = logged.add;
     addTearDown(() => Log.sink = sink);
-    final opaque = "made-up" * 8;
+    // A full sign-in URL (with its own code and token), a standalone code, and a
+    // long base64 token with `+` and `/`. None of the three may survive.
+    const url = "https://accounts.x.ai/oauth2/device?user_code=WXYZ-AB2C&access_token=ab3Xy9KpQ1ab3Xy9KpQ1ab3Xy9KpQ1ab";
+    const code = "MNOP-QR5S";
+    const opaque = "kJ8d+fG2/hL4mN6pQ8rS0tU2vW4xY6zA+bC8";
     await login(
-      prints: "${_codeForm}could not write /made-up/auth.json for $opaque\n",
+      prints:
+          "To sign in, open:\n\n  $url\n\n"
+          "Confirm this code: \x1b[1m$code\x1b[0m\n"
+          "session: $opaque\n"
+          "could not write /made-up/auth.json\n",
       then: "sleep 0.5; exit 7",
     ).authenticate().toList();
     final text = logged.join("\n");
+    // The useful parts are kept.
     expect(text, allOf(contains("exited with code 7"), contains("could not write /made-up/auth.json")));
-    expect(text, allOf(isNot(contains("https")), isNot(contains("accounts.x.ai"))));
-    expect(text, allOf(isNot(contains("WXYZ")), isNot(contains(opaque))));
+    // None of the planted secrets, nor a distinctive fragment of each, survive.
+    // (A `file://` path in the stack trace is not a command secret, so `://`
+    // itself is not checked.)
+    for (final secret in [
+      url,
+      code,
+      opaque,
+      "accounts.x.ai",
+      "oauth2",
+      "access_token",
+      "WXYZ-AB2C",
+      "ab3Xy9KpQ1",
+      "kJ8d",
+      "+fG2",
+      "hL4mN6",
+    ]) {
+      expect(text, isNot(contains(secret)), reason: "leaked: $secret");
+    }
   });
 
   test("an exit after the sign-in was cancelled counts as cancelled", () async {

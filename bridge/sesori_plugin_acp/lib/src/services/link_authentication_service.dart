@@ -27,7 +27,8 @@ final class LinkAuthenticationService({
   static const int _maxOutput = 64 * 1024;
   static const int _maxLogged = 2000;
   static final RegExp _link = RegExp(r"https?://[^\s<>]+");
-  static final RegExp _opaque = RegExp(r"\S*://\S*|[A-Za-z0-9_.=-]{32,}");
+  // A URL (anything around `://`) or a long token: base64, base64url, hex or JWT.
+  static final RegExp _opaque = RegExp(r"\S*://\S*|[A-Za-z0-9][A-Za-z0-9+/_=.-]{31,}");
   static final RegExp _code = RegExp(r"\b[A-Z0-9]{4}-[A-Z0-9]{4}\b");
 
   final StringBuffer _output = StringBuffer();
