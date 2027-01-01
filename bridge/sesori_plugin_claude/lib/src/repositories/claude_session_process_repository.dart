@@ -1157,7 +1157,10 @@ final class ClaudeSessionProcessRepository({
           _removeSettledReplays(process: process);
           return promptId;
         }
-      case ClaudeStreamEventMessage() || ClaudeAssistantMessage() || ClaudeControlRequestMessage():
+      case ClaudeStreamEventMessage() ||
+          ClaudeAssistantMessage() ||
+          ClaudeControlRequestMessage() ||
+          ClaudeStatusMessage(isCompacting: true):
         process.turnActive = true;
       case final ClaudeResultMessage message:
         if (process.interrupted) process.interruptSettled = true;
@@ -1287,10 +1290,10 @@ List<Map<String, Object?>> _promptContent(List<PluginPromptPart> parts) => [
 bool _startsNewTurn(ClaudeStreamMessage message) => switch (message) {
   ClaudeStreamEventMessage() || ClaudeAssistantMessage() || ClaudeControlRequestMessage() => true,
   ClaudeTaskNotificationMessage() => true,
+  ClaudeStatusMessage(:final isCompacting) => isCompacting,
   ClaudeUserMessage(:final taskNotifications) => taskNotifications.isNotEmpty,
   ClaudeInitMessage() ||
   ClaudeCompactBoundaryMessage() ||
-  ClaudeStatusMessage() ||
   ClaudeTaskStartedMessage() ||
   ClaudeApiRetryMessage() ||
   ClaudeResultMessage() ||

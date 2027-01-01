@@ -3516,9 +3516,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailCompactionAlreadyCompacted => 'already compacted';
 
   @override
-  String get sessionDetailCompactionCancelled => 'stopped';
-
-  @override
   String get sessionDetailTurnStopped => 'Stopped';
 
   @override
@@ -3544,6 +3541,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDetailContinueAlreadyContinued => 'This answer was already continued.';
+
+  @override
+  String get sessionDetailCompactionStopped => 'Compaction stopped';
 
   @override
   String get sessionDetailCompactionTurnEnded => 'the turn ended first';
