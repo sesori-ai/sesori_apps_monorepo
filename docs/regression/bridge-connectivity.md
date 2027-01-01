@@ -106,8 +106,8 @@ account and per-bridge ownership, and the connection states the app presents.
 - The bridge forwards only event kinds something consumes. OpenCode editor and
   runtime housekeeping (PTY, file-watcher, LSP, MCP, installation-updated,
   workspace and worktree notifications) and Codex MCP startup notices stop
-  inside their plugins; toast, VCS, file-edited, installation-update-available
-  (which feeds the immediate push), command-catalog and lifecycle signals still
+  inside their plugins; toast, VCS, file-edited, installation-update-available,
+  command-catalog and lifecycle signals still
   reach clients. A client ignores an unknown event type from an older bridge.
 - Deliberate shutdown is not an outage; a handshake cancelled mid-flight closes at
   once and can never later authenticate.

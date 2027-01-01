@@ -31,15 +31,6 @@ void main() {
       );
     });
 
-    test("maps installation.update-available to system_update", () {
-      const event = SesoriSseEvent.installationUpdateAvailable(version: "1.2.3");
-
-      expect(
-        contentBuilder.extractNotificationData(event: event, permissionAsker: null)?.category,
-        NotificationCategory.systemUpdate,
-      );
-    });
-
     test("returns null for unsupported events", () {
       expect(
         contentBuilder.extractNotificationData(event: const SesoriSseEvent.serverHeartbeat(), permissionAsker: null),
@@ -60,13 +51,13 @@ void main() {
       final data =
           contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
           fail("expected notification data");
-      final sessionId = data.session?.displaySessionId;
+      final sessionId = data.session.displaySessionId;
       final payload = contentBuilder.buildNotificationPayload(
         category: data.category,
         eventType: data.eventType,
         title: data.title,
         body: data.body,
-        collapseKey: "${data.category.id}-${sessionId ?? "global"}",
+        collapseKey: "${data.category.id}-$sessionId",
         sessionId: sessionId,
         projectId: null,
         bridgeId: "br_this_computer",
@@ -83,37 +74,6 @@ void main() {
       expect(payload.data?.category, equals(NotificationCategory.aiInteraction));
       expect(payload.data?.eventType, equals(NotificationEventType.questionAsked));
       expect(payload.data?.bridgeId, equals("br_this_computer"));
-    });
-
-    test("omits session data for non-session events", () {
-      const event = SesoriSseEvent.installationUpdateAvailable(version: "2.0.0");
-
-      final data =
-          contentBuilder.extractNotificationData(event: event, permissionAsker: null) ??
-          fail("expected notification data");
-      final sessionId = data.session?.displaySessionId;
-      final payload = contentBuilder.buildNotificationPayload(
-        category: data.category,
-        eventType: data.eventType,
-        title: data.title,
-        body: data.body,
-        collapseKey: "${data.category.id}-${sessionId ?? "global"}",
-        sessionId: sessionId,
-        projectId: null,
-        bridgeId: "br_this_computer",
-        taskId: null,
-        agentId: null,
-        inboxItem: null,
-        priority: null,
-      );
-
-      expect(payload.collapseKey, equals("system_update-global"));
-      expect(payload.data?.sessionId, isNull);
-      expect(payload.data?.category, equals(NotificationCategory.systemUpdate));
-      expect(
-        payload.data?.eventType,
-        equals(NotificationEventType.installationUpdateAvailable),
-      );
     });
 
     group("auth server length limits", () {
