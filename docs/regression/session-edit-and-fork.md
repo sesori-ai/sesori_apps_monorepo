@@ -59,6 +59,8 @@ came from here (see Forked sessions).
   nothing beyond it, with the selection's handles and toolbar, which can then
   extend it into the messages around it. Tapping elsewhere clears that
   selection.
+- Opening the menu on a message with a selection closes the selection's own
+  toolbar, so it never covers the menu, and keeps the selection.
 - A long-press or right-click on the pinned prompt opens that prompt's menu,
   never the menu of the message under the pin. It has Edit and resend under
   the same rules as the prompt's own menu, and Copy, which copies the whole
