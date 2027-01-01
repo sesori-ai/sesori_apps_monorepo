@@ -6,6 +6,8 @@
 /// that hold several words or pairs (a seed phrase, a cookie) go whole.
 String redactSecrets({required String text}) {
   var out = text
+      // A private key's block goes first, whatever name it has.
+      .replaceAll(RegExp(r'-----BEGIN [A-Z ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z ]*-----|$)'), '[REDACTED]')
       .replaceAll(RegExp('gh[opusr]_[A-Za-z0-9]{20,}'), '[REDACTED_TOKEN]')
       .replaceAll(RegExp('github_pat_[A-Za-z0-9_]{20,}'), '[REDACTED_TOKEN]');
 
@@ -26,7 +28,7 @@ String redactSecrets({required String text}) {
   // Values of several words or pairs: an unquoted one goes to the end of the line,
   // and on through indented lines that start no pair of their own.
   out = out.replaceAllMapped(
-    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|$_keyBlock|$_unquotedLines)', caseSensitive: false),
+    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|$_unquotedLines)', caseSensitive: false),
     (Match m) => '${m[1]}=[REDACTED]',
   );
 
@@ -63,9 +65,7 @@ const _separator = r'''\\*["']?\s*[:=][ \t]*''';
 const _enclosedValue =
     r'''"[^"\\]*(?:\\[\s\S][^"\\]*)*"|'[^'\\]*(?:\\[\s\S][^'\\]*)*[']'''
     r'''|\\"(?:[^"\\\r\n]|\\\\(?:\\.|[^\\\r\n]))*\\"'''
-    r'''|\{[^{}]*\}|\[[^\[\]]*\]'''
-    r'''|(?:[|>][+-]?[ \t]*)?\r?\n[^\r\n]+(?:\r?\n[ \t]+[^\r\n]*)*''';
-
-const _keyBlock = r'-----BEGIN[\s\S]{0,8000}?-----END[^\r\n]*';
+    r'''|(?:\{[^{}]*\}|\[[^\[\]]*\])(?=[\x20\t]*(?:[\r\n,;&"'\\}\]]|$))'''
+    r'''|(?:[|>][+-]?)?(?:[ \t]*\r?\n)+[^\r\n]+(?:\r?\n[ \t]+[^\r\n]*)*''';
 
 const _unquotedLines = r'[^\r\n]+(?:\r?\n[ \t]+[^\r\n:=]+(?![^\r\n]))*';
