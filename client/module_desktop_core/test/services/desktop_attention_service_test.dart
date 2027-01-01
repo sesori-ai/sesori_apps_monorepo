@@ -513,6 +513,79 @@ void main() {
     ).called(1);
   });
 
+  test("alerts once of a request that stays open while the window is left again and again", () async {
+    when(() => windowHost.currentState).thenReturn(WindowHostState.focused);
+    when(
+      () => sessionRepository.getSession(sessionId: "session-root"),
+    ).thenAnswer((_) async => ApiResponse<Session>.success(_session));
+    when(
+      () => localNotificationClient.show(
+        title: any(named: "title"),
+        body: any(named: "body"),
+        category: any(named: "category"),
+        sessionId: any(named: "sessionId"),
+        projectId: any(named: "projectId"),
+        sessionTitle: any(named: "sessionTitle"),
+        accountId: any(named: "accountId"),
+        bridgeId: any(named: "bridgeId"),
+        agentId: any(named: "agentId"),
+        inboxItem: any(named: "inboxItem"),
+        notificationId: any(named: "notificationId"),
+      ),
+    ).thenAnswer((_) async {});
+    await service.start();
+
+    connectionEvents.add(_permissionAsked());
+    await _flushAsync();
+    verifyNever(() => sessionRepository.getSession(sessionId: any(named: "sessionId")));
+
+    Future<void> leave() async {
+      windowStates
+        ..add(WindowHostState.focused)
+        ..add(WindowHostState.unfocused);
+      await pumpEventQueue(times: 20);
+    }
+
+    await leave();
+    await leave();
+    await leave();
+    verify(
+      () => localNotificationClient.show(
+        title: any(named: "title"),
+        body: any(named: "body"),
+        category: any(named: "category"),
+        sessionId: "session-root",
+        projectId: any(named: "projectId"),
+        sessionTitle: any(named: "sessionTitle"),
+        accountId: "user-1",
+        bridgeId: null,
+        agentId: null,
+        inboxItem: null,
+        notificationId: null,
+      ),
+    ).called(1);
+
+    // Something new still alerts.
+    windowStates.add(WindowHostState.focused);
+    connectionEvents.add(_questionAsked());
+    await leave();
+    verify(
+      () => localNotificationClient.show(
+        title: any(named: "title"),
+        body: any(named: "body"),
+        category: any(named: "category"),
+        sessionId: "session-root",
+        projectId: any(named: "projectId"),
+        sessionTitle: any(named: "sessionTitle"),
+        accountId: "user-1",
+        bridgeId: null,
+        agentId: null,
+        inboxItem: null,
+        notificationId: null,
+      ),
+    ).called(1);
+  });
+
   test("shows pending attention after the preference is re-enabled", () async {
     when(() => desktopInstanceRepository.readAttentionPreference()).thenAnswer(
       (_) async => DesktopAttentionPreference.disabled,

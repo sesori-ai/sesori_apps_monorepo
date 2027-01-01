@@ -114,7 +114,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - A notification from the session behind Sesori's own chat, on mobile and desktop, never opens that session as a page:
   it opens the chat's profile and shows the Chat tab of Sesori's home, closing any page, menu or sheet over it. When
   that chat is already in front, also under the sheet of its own question or permission, the tap changes nothing, so
-  answers already picked in the sheet stay. After a
+  answers already picked in the sheet stay. A tap that goes elsewhere, such as another profile's chat, closes that
+  sheet; its unsent picks and typed words are back when the question is opened again, until it is settled, the app
+  quits or the user signs out. After a
   cold start or a switch to another computer, a session notification waits for Sesori there to load before it opens, to
   tell its chat from other sessions; if it does not load within 10 seconds, or the app ends up on another computer
   meanwhile (mobile), the session's page opens. A newer tap always wins.
@@ -209,7 +211,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   question-asked event uses `displaySessionId` when present, resolves that session's title/project, and shows only while
   the desktop window is hidden or unfocused and the desktop-owned Settings → Notifications switch is enabled.
   Requests blocked by focus,
-  preference, or restoring authentication remain pending and are reconsidered when that gate opens. Requests are
+  preference, or restoring authentication remain pending and are reconsidered when that gate opens. A request already
+  alerted about is not alerted again because the window lost focus, also after its notification was clicked. Requests are
   tracked independently under the display session: per-session native writes are serialized, a matching reply or
   rejection cancels the session-scoped notification only after its last outstanding request settles, and a resolved
   request cannot reappear after an in-flight title lookup. Opening one restores/focuses the window and routes to that

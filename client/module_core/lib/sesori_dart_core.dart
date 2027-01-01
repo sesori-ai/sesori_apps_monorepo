@@ -264,6 +264,7 @@ export "src/foundation/models/composer/composer_attachment_delivery.dart";
 export "src/foundation/models/composer/composer_draft.dart";
 export "src/foundation/models/composer/new_session_submission_snapshot.dart";
 export "src/foundation/models/composer/prompt_send_failure.dart";
+export "src/foundation/models/composer/question_draft.dart";
 export "src/foundation/models/composer/queued_session_submission.dart";
 export "src/foundation/models/composer/restored_composer.dart";
 export "src/foundation/models/composer/restored_submission.dart";

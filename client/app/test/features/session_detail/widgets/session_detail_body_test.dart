@@ -369,6 +369,8 @@ void main() {
     registerFallbackValue(ComposerDraft.typed(text: ""));
     registerFallbackValue(ComposerInputMode.typed);
     registerFallbackValue(AnalyticsVoiceFinish.sent);
+    registerFallbackValue(_question);
+    registerFallbackValue((accountId: null, bridgeId: null, question: _question));
     registerFallbackValue(AnalyticsVoiceMode.afterRecording);
     registerFallbackValue(SessionAbortSubAgentPolicy.stop);
     registerFallbackValue(
@@ -396,6 +398,11 @@ void main() {
     cubit = MockSessionDetailCubit();
     when(() => cubit.computer).thenReturn(const OnlyComputer(bridgeId: "bridge-a"));
     voiceTranscriptionService = MockVoiceTranscriptionService();
+    when(() => cubit.questionDraftKey(question: any(named: "question"))).thenReturn((
+      accountId: null,
+      bridgeId: null,
+      question: _question,
+    ));
 
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
     when(() => cubit.state).thenReturn(state);
@@ -4473,6 +4480,35 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.byType(PregoVoiceTarget)) - const Offset(0, 120));
     await tester.pump();
   }
+
+  testWidgets("a question sheet closed by a notification keeps its picks for the next time", (tester) async {
+    final questions = StreamController<SesoriQuestionAsked>.broadcast();
+    addTearDown(questions.close);
+    final state = _loadedState(pendingQuestions: const [_question], pendingPermissions: const []);
+    when(() => cubit.state).thenReturn(state);
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+    when(() => cubit.questionStream).thenAnswer((_) => questions.stream);
+    await tester.pumpWidget(_buildApp(cubit: cubit));
+    await tester.pumpAndSettle();
+    questions.add(_question);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(QuestionModal), matching: find.text("Stable")));
+    await tester.pumpAndSettle();
+
+    Navigator.of(tester.element(find.byType(QuestionModal)), rootNavigator: true).popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    expect(find.byType(QuestionModal), findsNothing);
+
+    final kept = verify(
+      () => cubit.keepQuestionDrafts(
+        key: (accountId: null, bridgeId: null, question: _question),
+        drafts: captureAny(named: "drafts"),
+      ),
+    ).captured.single;
+    expect(kept, [
+      isA<QuestionDraft>().having((draft) => draft.selectedLabels, "picked", {"Stable"}),
+    ]);
+  });
 
   testWidgets("reconnect management refresh preserves composer focus and typing", (tester) async {
     var loaded = _loadedState(pendingQuestions: const [], pendingPermissions: const []);

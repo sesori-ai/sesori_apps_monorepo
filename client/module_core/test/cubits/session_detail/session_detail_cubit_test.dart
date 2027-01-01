@@ -21,6 +21,7 @@ import "package:sesori_dart_core/src/cubits/session_detail/session_detail_state.
 import "package:sesori_dart_core/src/foundation/models/composer/composer_attachment.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/composer_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/prompt_send_failure.dart";
+import "package:sesori_dart_core/src/foundation/models/composer/question_draft.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/queued_session_submission.dart";
 import "package:sesori_dart_core/src/foundation/models/file_reference/file_reference.dart";
 import "package:sesori_dart_core/src/foundation/models/product_analytics/product_analytics_event.dart";
@@ -63,6 +64,14 @@ import "staged_send_actions.dart";
 class MockPermissionRepository() extends Mock implements PermissionRepository;
 
 class MockPluginRepository() extends Mock implements PluginRepository;
+
+/// [testPendingQuestion] as the chat's state holds it.
+SesoriQuestionAsked _askedQuestion() => SesoriQuestionAsked(
+  id: testPendingQuestion().id,
+  sessionID: testPendingQuestion().sessionID,
+  displaySessionId: null,
+  questions: testPendingQuestion().questions,
+);
 
 void main() {
   const sessionId = "session-1";
@@ -3303,6 +3312,14 @@ void main() {
       },
       act: (cubit) async {
         await _awaitLoaded(cubit);
+        final key = cubit.questionDraftKey(question: _askedQuestion());
+        cubit.keepQuestionDrafts(
+          key: key,
+          drafts: const [
+            QuestionDraft(selectedLabels: {"Yes"}, customText: "", customSelected: false, isDeclined: false),
+          ],
+        );
+        expect(cubit.questionDrafts(key: key), hasLength(1));
         await cubit.replyToQuestion(
           requestId: "question-1",
           sessionId: sessionId,
@@ -3315,7 +3332,9 @@ void main() {
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions.length, "pendingCount", 1),
         isA<SessionDetailLoaded>().having((state) => state.pendingQuestions, "pendingQuestions", isEmpty),
       ],
-      verify: (_) {
+      verify: (cubit) {
+        final key = cubit.questionDraftKey(question: _askedQuestion());
+        expect(cubit.questionDrafts(key: key), isNull);
         verify(
           () => mockSourceRepository.replyToQuestion(
             computer: any(named: "computer"),

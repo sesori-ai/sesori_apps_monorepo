@@ -49,13 +49,14 @@ void main() {
     setUp(() => cubit = build(appReviewClient: _FakeAppReviewClient(allowsQuestionBeforeReview: true)));
     tearDown(() => cubit.close());
 
+    final home = SesoriChatHome();
     Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 60));
 
     test("asks for a due showing once it stayed in front", () async {
       await settle();
       expect(feedbackPromptService.showChecks, 0, reason: "home starts on the chat");
 
-      cubit.setInboxInFront(isInFront: true);
+      cubit.setInboxInFront(home: home, isInFront: true);
       expect(feedbackPromptService.showChecks, 0);
       await settle();
 
@@ -64,15 +65,26 @@ void main() {
 
     test("does not ask when the user only passes by", () async {
       cubit
-        ..setInboxInFront(isInFront: true)
-        ..setInboxInFront(isInFront: false);
+        ..setInboxInFront(home: home, isInFront: true)
+        ..setInboxInFront(home: home, isInFront: false);
       await settle();
 
       expect(feedbackPromptService.showChecks, 0);
     });
 
+    test("a home on its way out does not hide the one that replaced it", () async {
+      final outgoing = SesoriChatHome();
+      cubit
+        ..setInboxInFront(home: outgoing, isInFront: true)
+        ..setInboxInFront(home: home, isInFront: true)
+        ..setInboxInFront(home: outgoing, isInFront: false);
+      await settle();
+
+      expect(feedbackPromptService.showChecks, 1);
+    });
+
     test("does not ask under another page, and asks once the user is back", () async {
-      cubit.setInboxInFront(isInFront: true);
+      cubit.setInboxInFront(home: home, isInFront: true);
       routeSource.emitRoute(AppRouteDef.sessionDetail);
       await settle();
       expect(feedbackPromptService.showChecks, 0);

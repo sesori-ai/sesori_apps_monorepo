@@ -9,9 +9,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../api/storage/composer_draft_storage.dart";
 import "../api/storage/queued_message_storage.dart";
 import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
 import "../capabilities/server_connection/models/sse_event.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
+import "../foundation/models/composer/question_draft.dart";
 import "../foundation/models/composer/queued_session_submission.dart";
 import "../foundation/models/composer/restored_submission.dart";
 
@@ -42,11 +44,16 @@ class ComposerDraftRepository({
   final Map<String, List<ComposerAttachment>> _attachments = {};
   bool _sessionEnded = false;
 
+  /// Unsent picks, in memory only: they outlive the sheet and its chat, not
+  /// the app.
+  final Map<QuestionDraftKey, List<QuestionDraft>> _questionDrafts = {};
+
   this {
     // The words belong to the account that typed them: logging out drops them,
     // so the next account's chats never open with them.
     _accountEnds = _authSession.accountEnded.listen((_) {
       _attachments.clear();
+      _questionDrafts.clear();
       unawaited(_clearStored());
     });
     _authStates = _authSession.authStateStream.listen(
@@ -77,6 +84,30 @@ class ComposerDraftRepository({
       voiceSpans: [for (final span in voiceSpans) VoiceOriginSpan(start: span.start, end: span.end)],
     ),
   };
+
+  /// Names [question] as the open account and computer ask it now. Take it when
+  /// the sheet opens: either may have changed by the time it closes.
+  QuestionDraftKey questionKey({required SesoriQuestionAsked question}) => (
+    accountId: _accountId,
+    bridgeId: _connectionService.currentStatus.targetBridgeId,
+    // Where it shows says nothing about what is asked.
+    question: question.copyWith(displaySessionId: null),
+  );
+
+  String? get _accountId => switch (_authSession.currentState) {
+    AuthAuthenticated(:final user) => user.id,
+    AuthInitial() || AuthUnauthenticated() || AuthAuthenticating() || AuthFailed() => null,
+  };
+
+  /// The unsent picks kept under [key], one per question.
+  List<QuestionDraft>? readQuestion({required QuestionDraftKey key}) => _questionDrafts[key];
+
+  void keepQuestion({required QuestionDraftKey key, required List<QuestionDraft> drafts}) {
+    // Signing out already dropped that account's picks.
+    if (key.accountId == _accountId) _questionDrafts[key] = drafts;
+  }
+
+  void clearQuestion({required QuestionDraftKey key}) => _questionDrafts.remove(key);
 
   /// Returns whether [draft] reached the device.
   Future<bool> saveForSession({required String sessionId, required ComposerDraft draft}) => draft.text.trim().isEmpty

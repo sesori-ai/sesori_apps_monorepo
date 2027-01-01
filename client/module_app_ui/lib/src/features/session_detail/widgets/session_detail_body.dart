@@ -1652,6 +1652,7 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
       return true;
     }
     var answered = false;
+    final draftKey = cubit.questionDraftKey(question: question);
     _trackOpenSheet(
       sheet: OpenRequestSheet.question,
       isPending: isPending,
@@ -1659,6 +1660,12 @@ class _SessionDetailPageState() extends State<_SessionDetailPage> with SingleTic
       closed: QuestionModal.show(
         context,
         question: question,
+        initialDrafts: cubit.questionDrafts(key: draftKey),
+        // A tapped notification may close the sheet with picks in it. They wait
+        // here until the question is settled.
+        onClosed: (drafts) {
+          if (isPending()) cubit.keepQuestionDrafts(key: draftKey, drafts: drafts);
+        },
         isPendingStream: cubit.stream.map((_) => isPending()).distinct(),
         isPending: isPending,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,

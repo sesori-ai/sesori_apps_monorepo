@@ -1520,16 +1520,16 @@ void main() {
     );
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
+    verifyNever(() => feedbackPrompt.setInboxInFront(home: any(named: "home"), isInFront: true));
     await tester.tap(find.byKey(const Key("sesori-tab-inbox")).first);
     await tester.pumpAndSettle();
-    verify(() => feedbackPrompt.setInboxInFront(isInFront: true));
+    verify(() => feedbackPrompt.setInboxInFront(home: any(named: "home"), isInFront: true));
     clearInteractions(feedbackPrompt);
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
     // The sheet covers the Inbox, so the rating question must wait.
-    verify(() => feedbackPrompt.setInboxInFront(isInFront: false));
-    verifyNever(() => feedbackPrompt.setInboxInFront(isInFront: true));
+    verify(() => feedbackPrompt.setInboxInFront(home: any(named: "home"), isInFront: false));
+    verifyNever(() => feedbackPrompt.setInboxInFront(home: any(named: "home"), isInFront: true));
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
   });

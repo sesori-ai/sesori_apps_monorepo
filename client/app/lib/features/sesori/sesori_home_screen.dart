@@ -796,9 +796,9 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   }
 
   void _reportFront() {
-    _feedbackPrompt.setInboxInFront(isInFront: _homeInFront && _tab == SesoriTab.inbox);
+    _feedbackPrompt.setInboxInFront(home: _chatHome, isInFront: _homeInFront && _tab == SesoriTab.inbox);
     final chatSession = _tab == SesoriTab.chat ? widget.profile.orchestrator?.sessionId : null;
-    _notificationAsk.setChatInFront(sessionId: _homeInFront ? chatSession : null);
+    _notificationAsk.setChatInFront(home: _chatHome, sessionId: _homeInFront ? chatSession : null);
     // What lies over the home is the notification's own check: the sheet of
     // the chat's question keeps the chat in front.
     _home.setChatInFront(home: _chatHome, sessionId: chatSession);
@@ -806,8 +806,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   @override
   void dispose() {
-    _feedbackPrompt.setInboxInFront(isInFront: false);
-    _notificationAsk.setChatInFront(sessionId: null);
+    _feedbackPrompt.setInboxInFront(home: _chatHome, isInFront: false);
+    _notificationAsk.setChatInFront(home: _chatHome, sessionId: null);
     _home.removeHome(home: _chatHome);
     unawaited(_chatRequests.cancel());
     unawaited(_inboxItemRequests.cancel());

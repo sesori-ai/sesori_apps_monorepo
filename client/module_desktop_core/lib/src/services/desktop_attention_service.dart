@@ -52,6 +52,9 @@ class DesktopAttentionService({
   StreamSubscription<NotificationOpenRequest>? _notificationOpenSubscription;
   StreamSubscription<AuthState>? _authSubscription;
   final Map<String, Set<_DesktopAttentionRequest>> _pendingRequests = {};
+
+  /// Requests a delivered alert already told about.
+  final Set<_DesktopAttentionRequest> _announcedRequests = {};
   final Map<String, int> _attentionGenerations = {};
   final Map<String, Future<void>> _sessionNotificationWrites = {};
   final Set<Future<void>> _inFlightNotifications = {};
@@ -138,7 +141,7 @@ class DesktopAttentionService({
     if (!initialized) {
       // Replay requests that joined the failed startup attempt once. Further
       // failures retain the existing event-driven retry policy.
-      _resumePendingAttention();
+      _resumePendingAttention(alsoAnnounced: true);
     }
   }
 
@@ -204,7 +207,7 @@ class DesktopAttentionService({
       return;
     }
     if (!wasEnabled && preference.isEnabled) {
-      _resumePendingAttention();
+      _resumePendingAttention(alsoAnnounced: true);
     }
   }
 
@@ -212,7 +215,7 @@ class DesktopAttentionService({
     final wasFocused = _windowState == WindowHostState.focused;
     _windowState = state;
     if (wasFocused && state != WindowHostState.focused) {
-      _resumePendingAttention();
+      _resumePendingAttention(alsoAnnounced: false);
     }
   }
 
@@ -279,6 +282,7 @@ class DesktopAttentionService({
   void _resolveAttention({required String sessionId, required _DesktopAttentionRequest request}) {
     final requests = _pendingRequests[sessionId];
     requests?.remove(request);
+    _announcedRequests.remove(request);
     final generation = _advanceAttentionGeneration(sessionId: sessionId);
     if (requests == null || requests.isEmpty) {
       _pendingRequests.remove(sessionId);
@@ -407,6 +411,7 @@ class DesktopAttentionService({
     if (authState is! AuthAuthenticated) {
       return;
     }
+    final announced = {...?_pendingRequests[sessionId]};
     try {
       await _localNotificationClient.show(
         title: session.title ?? "Sesori",
@@ -425,6 +430,7 @@ class DesktopAttentionService({
         inboxItem: null,
         notificationId: null,
       );
+      _announcedRequests.addAll(announced);
     } on Object catch (error, stackTrace) {
       logw("Failed to show a desktop attention notification", error, stackTrace);
     }
@@ -461,7 +467,7 @@ class DesktopAttentionService({
       return;
     }
     _logoutSuspended = false;
-    _resumePendingAttention();
+    _resumePendingAttention(alsoAnnounced: true);
   }
 
   /// Discards state captured under the account whose logout completed, then
@@ -472,16 +478,19 @@ class DesktopAttentionService({
     }
     _pendingOpenRequest = null;
     _pendingRequests.clear();
+    _announcedRequests.clear();
     _attentionGenerations.clear();
     _logoutSuspended = false;
   }
 
-  void _resumePendingAttention() {
+  /// Alerts of what still waits. Sessions whose every request was alerted before
+  /// stay quiet unless [alsoAnnounced], for alerts that were cleared since.
+  void _resumePendingAttention({required bool alsoAnnounced}) {
     if (_disposed || _logoutSuspended || _authCleanupInProgress || _authSession.currentState is! AuthAuthenticated) {
       return;
     }
     for (final entry in _pendingRequests.entries) {
-      if (entry.value.isEmpty) {
+      if (entry.value.isEmpty || (!alsoAnnounced && _announcedRequests.containsAll(entry.value))) {
         continue;
       }
       unawaited(
@@ -534,7 +543,7 @@ class DesktopAttentionService({
     } finally {
       if (_authCleanupGeneration == generation) {
         _authCleanupInProgress = false;
-        _resumePendingAttention();
+        _resumePendingAttention(alsoAnnounced: true);
       }
     }
   }
@@ -565,11 +574,12 @@ class DesktopAttentionService({
           _pendingOpenRequest = null;
           _onNotificationOpen(request: pending);
         }
-        _resumePendingAttention();
+        _resumePendingAttention(alsoAnnounced: true);
       case AuthUnauthenticated() || AuthFailed():
         _deferInitialOpenUntilAuthenticated = false;
         _pendingOpenRequest = null;
         _pendingRequests.clear();
+        _announcedRequests.clear();
         _attentionGenerations.clear();
         _beginAuthCleanup();
       case AuthInitial() || AuthAuthenticating():

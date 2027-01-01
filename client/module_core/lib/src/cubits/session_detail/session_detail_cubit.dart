@@ -17,6 +17,7 @@ import "../../foundation/models/composer/composer_attachment.dart";
 import "../../foundation/models/composer/composer_attachment_delivery.dart";
 import "../../foundation/models/composer/composer_draft.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
+import "../../foundation/models/composer/question_draft.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
 import "../../foundation/models/composer/restored_submission.dart";
 import "../../foundation/models/composer/take_back_refusal.dart";
@@ -4993,9 +4994,23 @@ class SessionDetailCubit(
     if (current.interaction.canInteract) _questionStream.add(question);
   }
 
+  /// Names [question] for its unsent picks, taken as its sheet opens.
+  QuestionDraftKey questionDraftKey({required SesoriQuestionAsked question}) =>
+      _composerDraftRepository.questionKey(question: question);
+
+  /// What the user picked in a question's sheet before leaving it.
+  List<QuestionDraft>? questionDrafts({required QuestionDraftKey key}) =>
+      _composerDraftRepository.readQuestion(key: key);
+
+  void keepQuestionDrafts({required QuestionDraftKey key, required List<QuestionDraft> drafts}) =>
+      _composerDraftRepository.keepQuestion(key: key, drafts: drafts);
+
   void _onQuestionResolved(String requestId) {
     final current = state;
     if (current is! SessionDetailLoaded) return;
+    for (final question in current.pendingQuestions.where((q) => q.id == requestId)) {
+      _composerDraftRepository.clearQuestion(key: questionDraftKey(question: question));
+    }
 
     final pending = current.pendingQuestions.where((q) => q.id != requestId).toList();
 
