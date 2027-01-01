@@ -393,16 +393,21 @@ reaches the backend so the turn continues.
     recognizes exactly that message and shows "You didn't allow this step", live and in
     history. The model still reads "User denied permission." — only the card's display
     changes. A failure Claude words any other way keeps its own text.
+  - **Codex**: when the user rejects a command or file change, the bridge records that
+    step's own app-server item id and shows the text once Codex reports exactly that step
+    declined, never because of Codex's words. A refusal the bridge has not stored, such
+    as one given in another Codex client, keeps Codex's own reason ("rejected by user"),
+    and so does a policy or reviewer decline the user never saw, which is never blamed on
+    the user. A refusal that can't be matched to its tool call keeps Codex's output.
   The text shows on every kind of refused step, commands included, next to the command.
   It stays when the user then allows another step, when the refused step updates again
   after the agent wrote on, and after a reload, where the bridge's stored words win over
   the harness's. Hermes asks under an id of its own, so the bridge finds the running step
   with the same command or file; of two running edits of one file it can't tell which was
   refused, so they keep "Not run: refused or not answered in time".
-  **Codex** is not covered here: it routes a refused step through its own rollout/live
-  tool mapper, so it still shows today's wording; folding it in is separate work.
   Failure signal: a refused step shows the harness's raw denial instead of "You didn't
-  allow this step", or an unrelated failed step is mislabelled as refused.
+  allow this step", an unrelated failed step is mislabelled as refused, or a Codex chat
+  shows the user wording over a policy or reviewer decline.
 - ACP and Codex teardown attempts every pending backend resolution independently,
   logs responder or request-subscription failures, and still clears each stale
   client prompt. One failed resolution never skips later pending entries.

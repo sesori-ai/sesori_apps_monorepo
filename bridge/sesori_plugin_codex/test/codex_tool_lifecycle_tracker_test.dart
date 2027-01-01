@@ -214,7 +214,7 @@ void main() {
     );
 
     expect(declined?.status, PluginToolStatus.error);
-    expect(declined?.output, permissionRefusedNotRunText);
+    expect(declined?.output, "You didn't allow this step");
   });
 
   for (final (arguments, agentCount) in [
