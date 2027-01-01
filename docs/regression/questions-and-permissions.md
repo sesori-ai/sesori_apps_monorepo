@@ -544,6 +544,8 @@ for a sub-agent's page.
   with its images. Deleting a session deletes its pages and their image copies.
 - Each Submit or dismiss the bridge confirms reports `question_page_finished`
   once, as described in [analytics](analytics.md#required-behavior).
+- An approval option of a kind Sesori doesn't know, from an ACP harness or Muse, leaves one warning in the bridge's log
+  per kind and bridge start. It names the harness and the shortened kind, never the option's label or id.
 
 ## Regression Levels
 

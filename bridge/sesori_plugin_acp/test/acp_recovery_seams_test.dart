@@ -315,6 +315,50 @@ void main() {
     expect(settlements.last, "4:disposed");
   });
 
+  test("an unknown option kind is logged once, without the option's label or id", () async {
+    final fake = FakeAcpProcess();
+    final registry = _NeutralRegistry(settlements: []);
+    final plugin = _compose(
+      processFactory: (_) async => fake,
+      preference: AcpResidencyPreference.loadFirst,
+      registry: registry,
+      outputFactory: null,
+    );
+    addTearDown(() async {
+      await plugin.dispose();
+      await fake.close();
+    });
+    final connecting = plugin.ensureConnected();
+    await _handshake(fake: fake, load: true, resume: true);
+    await connecting;
+    final logged = StringBuffer();
+    final sink = Log.sink;
+    Log.sink = logged.write;
+    addTearDown(() => Log.sink = sink);
+
+    for (final id in [1, 2]) {
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "session/request_permission",
+        "params": {
+          "sessionId": "s",
+          "toolCall": {"toolCallId": "call", "title": "private command"},
+          "options": [
+            {"optionId": "private id", "name": "private label", "kind": "allow_once"},
+            {"optionId": "private id", "name": "private label", "kind": "allow /repo\n${"x" * 60}"},
+            {"optionId": "private id", "name": "private label"},
+          ],
+        },
+      });
+    }
+    await _until(condition: () => registry.requests.length == 2);
+
+    expect("unknown approval option kind".allMatches("$logged"), hasLength(1));
+    expect("$logged", endsWith("[test] unknown approval option kind: allow__repo_${"x" * 28}"));
+    expect("$logged", isNot(contains("private")));
+  });
+
   test("live and load-based replay each get fresh stdout/stderr interception", () async {
     final live = FakeAcpProcess();
     final replay = FakeAcpProcess();
