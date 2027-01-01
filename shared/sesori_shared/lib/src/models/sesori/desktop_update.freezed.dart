@@ -339,10 +339,11 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
 @JsonSerializable()
 
 class DesktopUpdateOfferRestartWhenIdle implements DesktopUpdateOffer {
-  const DesktopUpdateOfferRestartWhenIdle({required this.update,  String? $type}): $type = $type ?? 'restart_when_idle';
+  const DesktopUpdateOfferRestartWhenIdle({required this.update, required this.waitingFor,  String? $type}): $type = $type ?? 'restart_when_idle';
   factory DesktopUpdateOfferRestartWhenIdle.fromJson(Map<String, dynamic> json) => _$DesktopUpdateOfferRestartWhenIdleFromJson(json);
 
  final  DesktopUpdateVersion update;
+ final  RestartWait? waitingFor;
 
 @JsonKey(name: 'status')
 final String $type;
@@ -361,18 +362,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopUpdateOfferRestartWhenIdle&&(identical(other.update, update) || other.update == update));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopUpdateOfferRestartWhenIdle&&(identical(other.update, update) || other.update == update)&&(identical(other.waitingFor, waitingFor) || other.waitingFor == waitingFor));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,update);
+    return Object.hash(runtimeType,update,waitingFor);
 }
 
 @override
 String toString() {
-    return 'DesktopUpdateOffer.restartWhenIdle(update: $update)';
+    return 'DesktopUpdateOffer.restartWhenIdle(update: $update, waitingFor: $waitingFor)';
 }
 
 
@@ -383,11 +384,11 @@ abstract mixin class $DesktopUpdateOfferRestartWhenIdleCopyWith<$Res> implements
   factory $DesktopUpdateOfferRestartWhenIdleCopyWith(DesktopUpdateOfferRestartWhenIdle value, $Res Function(DesktopUpdateOfferRestartWhenIdle) _then) = _$DesktopUpdateOfferRestartWhenIdleCopyWithImpl;
 @useResult
 $Res call({
- DesktopUpdateVersion update
+ DesktopUpdateVersion update, RestartWait? waitingFor
 });
 
 
-$DesktopUpdateVersionCopyWith<$Res> get update;
+$DesktopUpdateVersionCopyWith<$Res> get update;$RestartWaitCopyWith<$Res>? get waitingFor;
 
 }
 /// @nodoc
@@ -400,10 +401,11 @@ class _$DesktopUpdateOfferRestartWhenIdleCopyWithImpl<$Res>
 
 /// Create a copy of DesktopUpdateOffer
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? update = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? waitingFor = freezed,}) {
   return _then(DesktopUpdateOfferRestartWhenIdle(
 update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
-as DesktopUpdateVersion,
+as DesktopUpdateVersion,waitingFor: freezed == waitingFor ? _self.waitingFor : waitingFor // ignore: cast_nullable_to_non_nullable
+as RestartWait?,
   ));
 }
 
@@ -415,6 +417,203 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
   
   return $DesktopUpdateVersionCopyWith<$Res>(_self.update, (value) {
     return _then(_self.copyWith(update: value));
+  });
+}/// Create a copy of DesktopUpdateOffer
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RestartWaitCopyWith<$Res>? get waitingFor {
+    if (_self.waitingFor == null) {
+    return null;
+  }
+
+  return $RestartWaitCopyWith<$Res>(_self.waitingFor!, (value) {
+    return _then(_self.copyWith(waitingFor: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$RestartWait {
+
+/// What the restart would stop now. Its secrets and agent turn don't hold
+/// it up.
+ RestartImpact get impact;/// The sessions in the middle of a turn that aren't Sesori's or an agent's,
+/// so nobody goes on with them after the restart.
+ int get sessionCount;/// The harnesses that can't tell about their commands and haven't been
+/// quiet for 15 minutes yet.
+ List<String> get quietPluginIds;
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RestartWaitCopyWith<RestartWait> get copyWith => _$RestartWaitCopyWithImpl<RestartWait>(this as RestartWait, _$identity);
+
+  /// Serializes this RestartWait to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RestartWait;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RestartWait&&(identical(other.impact, _this.impact) || other.impact == _this.impact)&&(identical(other.sessionCount, _this.sessionCount) || other.sessionCount == _this.sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _this.quietPluginIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RestartWait;
+  return Object.hash(runtimeType,_this.impact,_this.sessionCount,const DeepCollectionEquality().hash(_this.quietPluginIds));
+}
+
+@override
+String toString() {
+  final _this = this as RestartWait;
+  return 'RestartWait(impact: ${_this.impact}, sessionCount: ${_this.sessionCount}, quietPluginIds: ${_this.quietPluginIds})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RestartWaitCopyWith<$Res>  {
+  factory $RestartWaitCopyWith(RestartWait value, $Res Function(RestartWait) _then) = _$RestartWaitCopyWithImpl;
+@useResult
+$Res call({
+ RestartImpact impact, int sessionCount, List<String> quietPluginIds
+});
+
+
+$RestartImpactCopyWith<$Res> get impact;
+
+}
+/// @nodoc
+class _$RestartWaitCopyWithImpl<$Res>
+    implements $RestartWaitCopyWith<$Res> {
+  _$RestartWaitCopyWithImpl(this._self, this._then);
+
+  final RestartWait _self;
+  final $Res Function(RestartWait) _then;
+
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,}) {
+  return _then(RestartWait(
+impact: null == impact ? _self.impact : impact // ignore: cast_nullable_to_non_nullable
+as RestartImpact,sessionCount: null == sessionCount ? _self.sessionCount : sessionCount // ignore: cast_nullable_to_non_nullable
+as int,quietPluginIds: null == quietPluginIds ? _self.quietPluginIds : quietPluginIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RestartImpactCopyWith<$Res> get impact {
+  
+  return $RestartImpactCopyWith<$Res>(_self.impact, (value) {
+    return _then(_self.copyWith(impact: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _RestartWait implements RestartWait {
+  const _RestartWait({required this.impact, required this.sessionCount, required  List<String> quietPluginIds}): _quietPluginIds = quietPluginIds;
+  factory _RestartWait.fromJson(Map<String, dynamic> json) => _$RestartWaitFromJson(json);
+
+/// What the restart would stop now. Its secrets and agent turn don't hold
+/// it up.
+@override final  RestartImpact impact;
+/// The sessions in the middle of a turn that aren't Sesori's or an agent's,
+/// so nobody goes on with them after the restart.
+@override final  int sessionCount;
+/// The harnesses that can't tell about their commands and haven't been
+/// quiet for 15 minutes yet.
+ final  List<String> _quietPluginIds;
+/// The harnesses that can't tell about their commands and haven't been
+/// quiet for 15 minutes yet.
+@override List<String> get quietPluginIds {
+  if (_quietPluginIds is EqualUnmodifiableListView) return _quietPluginIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_quietPluginIds);
+}
+
+
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RestartWaitCopyWith<_RestartWait> get copyWith => __$RestartWaitCopyWithImpl<_RestartWait>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RestartWaitToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RestartWait&&(identical(other.impact, impact) || other.impact == impact)&&(identical(other.sessionCount, sessionCount) || other.sessionCount == sessionCount)&&const DeepCollectionEquality().equals(other.quietPluginIds, _quietPluginIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,impact,sessionCount,const DeepCollectionEquality().hash(_quietPluginIds));
+}
+
+@override
+String toString() {
+    return 'RestartWait(impact: $impact, sessionCount: $sessionCount, quietPluginIds: $quietPluginIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RestartWaitCopyWith<$Res> implements $RestartWaitCopyWith<$Res> {
+  factory _$RestartWaitCopyWith(_RestartWait value, $Res Function(_RestartWait) _then) = __$RestartWaitCopyWithImpl;
+@override @useResult
+$Res call({
+ RestartImpact impact, int sessionCount, List<String> quietPluginIds
+});
+
+
+@override $RestartImpactCopyWith<$Res> get impact;
+
+}
+/// @nodoc
+class __$RestartWaitCopyWithImpl<$Res>
+    implements _$RestartWaitCopyWith<$Res> {
+  __$RestartWaitCopyWithImpl(this._self, this._then);
+
+  final _RestartWait _self;
+  final $Res Function(_RestartWait) _then;
+
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? impact = null,Object? sessionCount = null,Object? quietPluginIds = null,}) {
+  return _then(_RestartWait(
+impact: null == impact ? _self.impact : impact // ignore: cast_nullable_to_non_nullable
+as RestartImpact,sessionCount: null == sessionCount ? _self.sessionCount : sessionCount // ignore: cast_nullable_to_non_nullable
+as int,quietPluginIds: null == quietPluginIds ? _self._quietPluginIds : quietPluginIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+/// Create a copy of RestartWait
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RestartImpactCopyWith<$Res> get impact {
+  
+  return $RestartImpactCopyWith<$Res>(_self.impact, (value) {
+    return _then(_self.copyWith(impact: value));
   });
 }
 }

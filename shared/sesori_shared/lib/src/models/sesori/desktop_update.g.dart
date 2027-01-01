@@ -47,6 +47,11 @@ DesktopUpdateOfferRestartWhenIdle _$DesktopUpdateOfferRestartWhenIdleFromJson(
   update: DesktopUpdateVersion.fromJson(
     Map<String, dynamic>.from(json['update'] as Map),
   ),
+  waitingFor: json['waitingFor'] == null
+      ? null
+      : RestartWait.fromJson(
+          Map<String, dynamic>.from(json['waitingFor'] as Map),
+        ),
   $type: json['status'] as String?,
 );
 
@@ -54,8 +59,26 @@ Map<String, dynamic> _$DesktopUpdateOfferRestartWhenIdleToJson(
   DesktopUpdateOfferRestartWhenIdle instance,
 ) => <String, dynamic>{
   'update': instance.update.toJson(),
+  'waitingFor': ?instance.waitingFor?.toJson(),
   'status': instance.$type,
 };
+
+_RestartWait _$RestartWaitFromJson(Map json) => _RestartWait(
+  impact: RestartImpact.fromJson(
+    Map<String, dynamic>.from(json['impact'] as Map),
+  ),
+  sessionCount: (json['sessionCount'] as num).toInt(),
+  quietPluginIds: (json['quietPluginIds'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+);
+
+Map<String, dynamic> _$RestartWaitToJson(_RestartWait instance) =>
+    <String, dynamic>{
+      'impact': instance.impact.toJson(),
+      'sessionCount': instance.sessionCount,
+      'quietPluginIds': instance.quietPluginIds,
+    };
 
 _RestartToUpdateRequest _$RestartToUpdateRequestFromJson(Map json) =>
     _RestartToUpdateRequest(

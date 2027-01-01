@@ -819,7 +819,61 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsDesktopRestartScheduled => 'Restarts after 15 quiet minutes';
+  String get settingsDesktopRestartScheduled => 'Restarts when idle';
+
+  @override
+  String settingsDesktopRestartWaiting(String what) {
+    return 'Waiting for $what';
+  }
+
+  @override
+  String restartWaitCommands(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands',
+      one: '1 command',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartWaitSubAgents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sub-agents',
+      one: '1 sub-agent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartWaitRequests(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count answers from you',
+      one: '1 answer from you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartWaitSessions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessions to finish',
+      one: '1 session to finish',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartWaitQuiet(String harnesses) {
+    return '15 quiet minutes in $harnesses';
+  }
 
   @override
   String settingsDesktopRestartStopping(int count) {
@@ -847,9 +901,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsDesktopRestartCancel => 'Cancel';
-
-  @override
   String get settingsDesktopRestartSheetTitle => 'Restart to update?';
 
   @override
@@ -860,6 +911,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsDesktopRestartSheetScheduled(String version) {
     return 'Sesori Desktop restarts into $version once no session has run for 15 minutes.';
+  }
+
+  @override
+  String settingsDesktopRestartSheetWaiting(String version, String what) {
+    return 'Version $version is waiting for $what.';
   }
 
   @override
@@ -977,6 +1033,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartSheetIdleRule => 'Restart when idle waits until no session has run for 15 minutes.';
 
   @override
+  String get settingsDesktopRestartSheetLossRule => 'Restart when idle waits until nothing would be lost.';
+
+  @override
+  String settingsDesktopRestartSheetLossAndQuietRule(String harnesses) {
+    return 'Restart when idle waits until nothing would be lost, and for 15 quiet minutes in $harnesses.';
+  }
+
+  @override
+  String get settingsDesktopRestartSheetSecretRule => 'It doesn\'t wait for secrets kept only until a restart.';
+
+  @override
   String get settingsDesktopRestartNow => 'Restart now';
 
   @override
@@ -989,7 +1056,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartSheetCancel => 'Cancel';
 
   @override
-  String get settingsDesktopRestartSheetClose => 'Close';
+  String get settingsDesktopRestartSheetKeepWaiting => 'Keep waiting';
 
   @override
   String get settingsDesktopRestartFailed => 'Couldn\'t reach Sesori Desktop. Try again.';

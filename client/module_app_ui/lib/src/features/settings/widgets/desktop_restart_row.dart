@@ -13,6 +13,9 @@ import "restart_impact_lines.dart";
 
 const Duration _switchDuration = Duration(milliseconds: 200);
 
+/// The largest text at which a waiting row still has room for its button.
+const double _maxButtonTextScale = 1.5;
+
 /// The Bridge settings row that restarts the connected computer's Sesori
 /// Desktop into the update it has already downloaded.
 ///
@@ -41,15 +44,21 @@ class const DesktopRestartRow({
         busy,
         busy ? null : () => unawaited(_askToRestart(context: context)),
       ),
-      DesktopRestartOfferScheduled(:final busy) => (
-        loc.settingsDesktopRestartScheduled,
-        PregoButtonsSolid(
-          key: const Key("desktop_restart_cancel"),
-          label: loc.settingsDesktopRestartCancel,
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.sm,
-          onPressed: busy || offline ? null : () => unawaited(_cancelScheduled(context: context)),
-        ),
+      DesktopRestartOfferScheduled(:final waitingFor, :final busy) => (
+        waitingFor == null
+            ? loc.settingsDesktopRestartScheduled
+            : loc.settingsDesktopRestartWaiting(RestartImpactLines.waitLabel(loc: loc, wait: waitingFor)),
+        // At large text the button would leave the line no room; the row
+        // itself opens the same sheet.
+        MediaQuery.textScalerOf(context).scale(1) > _maxButtonTextScale
+            ? const Icon(TablerRegular.chevron_right, key: ValueKey("chevron"))
+            : PregoButtonsSolid(
+                key: const Key("desktop_restart_waiting_now"),
+                label: loc.settingsDesktopRestartNow,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.sm,
+                onPressed: busy || offline ? null : () => unawaited(_askToRestart(context: context)),
+              ),
         busy,
         busy ? null : () => unawaited(_askToRestart(context: context)),
       ),
@@ -248,12 +257,6 @@ Future<void> _askToRestart({required BuildContext context}) async {
   );
 }
 
-Future<void> _cancelScheduled({required BuildContext context}) => _run(
-  context: context,
-  choice: _RestartChoice.cancelScheduled,
-  request: context.read<DesktopRestartOfferCubit>().cancelScheduled,
-);
-
 /// Sends [request] and answers with a toast when it didn't go through.
 Future<void> _run({
   required BuildContext context,
@@ -292,8 +295,13 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         false,
         busy,
       ),
-      DesktopRestartOfferScheduled(:final update, :final busy) => (
-        loc.settingsDesktopRestartSheetScheduled(_versionLabel(loc: loc, update: update)),
+      DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
+        waitingFor == null
+            ? loc.settingsDesktopRestartSheetScheduled(_versionLabel(loc: loc, update: update))
+            : loc.settingsDesktopRestartSheetWaiting(
+                _versionLabel(loc: loc, update: update),
+                RestartImpactLines.waitLabel(loc: loc, wait: waitingFor),
+              ),
         true,
         busy,
       ),
@@ -326,7 +334,7 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
             RestartImpactLines(impact: impact),
             if (!scheduled) ...[
               const SizedBox(height: PregoSpacing.lg),
-              Text(loc.settingsDesktopRestartSheetIdleRule, style: bodyStyle),
+              Text(_idleRule(loc: loc), style: bodyStyle),
             ],
             const SizedBox(height: PregoSpacing.x2l),
             Column(
@@ -361,7 +369,7 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
                   ),
                 PregoButtonsSolid(
                   key: const Key("desktop_restart_dismiss"),
-                  label: scheduled ? loc.settingsDesktopRestartSheetClose : loc.settingsDesktopRestartSheetCancel,
+                  label: scheduled ? loc.settingsDesktopRestartSheetKeepWaiting : loc.settingsDesktopRestartSheetCancel,
                   hierarchy: PregoButtonsSolidHierarchy.tertiary,
                   size: PregoButtonsSolidSize.xl,
                   fullWidth: true,
@@ -373,5 +381,17 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         ),
       ),
     );
+  }
+
+  /// What "Restart when idle" waits for.
+  String _idleRule({required AppLocalizations loc}) {
+    final impact = this.impact;
+    if (impact == null) return loc.settingsDesktopRestartSheetIdleRule;
+    final rule = impact.unseenPluginIds.isEmpty
+        ? loc.settingsDesktopRestartSheetLossRule
+        : loc.settingsDesktopRestartSheetLossAndQuietRule(
+            RestartImpactLines.harnesses(loc: loc, pluginIds: impact.unseenPluginIds),
+          );
+    return impact.secretCount == 0 ? rule : "$rule ${loc.settingsDesktopRestartSheetSecretRule}";
   }
 }

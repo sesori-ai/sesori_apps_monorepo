@@ -1,6 +1,9 @@
+import "dart:async";
+
 import "package:fake_async/fake_async.dart";
 import "package:sesori_bridge/src/foundation/control_channel_client.dart";
 import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
+import "package:sesori_bridge/src/services/restart_impact_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -23,16 +26,44 @@ const _impact = RestartImpact(
   agentTurnRunning: false,
 );
 
+const _nothing = RestartImpact(
+  commandCount: 0,
+  commandNames: [],
+  subAgentCount: 0,
+  subAgentsResumable: true,
+  requestCount: 0,
+  secretCount: 0,
+  scheduledJobCount: 0,
+  scheduledJobNames: [],
+  unseenPluginIds: [],
+  agentTurnRunning: false,
+);
+
+/// A harness that can't tell about its commands is open and idle.
+const RestartHold _cursorOpen = (impact: _nothing, sessionCount: 0, silentPluginIds: ["cursor"]);
+final RestartHold _cursorWorks = (
+  impact: _nothing.copyWith(unseenPluginIds: ["cursor"]),
+  sessionCount: 0,
+  silentPluginIds: ["cursor"],
+);
+const _waitsForCursor = RestartWait(impact: _nothing, sessionCount: 0, quietPluginIds: ["cursor"]);
+
+RestartHold _holds({RestartImpact impact = _nothing, int sessionCount = 0}) =>
+    (impact: impact, sessionCount: sessionCount, silentPluginIds: const []);
+
 void main() {
   group("DesktopUpdateRestartService", () {
     late FakeControlChannelClient client;
     late DesktopUpdateRestartService service;
     late List<DesktopUpdateOffer> changes;
     late List<Object> announced;
+    late RestartHold hold;
 
     setUp(() {
       client = FakeControlChannelClient();
       service = DesktopUpdateRestartService(client: client);
+      hold = _cursorOpen;
+      service.provideRestartHold(hold: () async => hold);
       changes = [];
       service.changes.listen(changes.add);
       announced = [];
@@ -56,10 +87,11 @@ void main() {
     });
 
     test("tells Desktop what a restart stops, and that it can't before the bridge is composed", () async {
+      service = DesktopUpdateRestartService(client: client);
       await service.handleRestartImpactRequest(id: "early");
-      service.provideRestartImpact(impact: () async => _impact);
+      service.provideRestartHold(hold: () async => _holds(impact: _impact));
       await service.handleRestartImpactRequest(id: "ready");
-      service.provideRestartImpact(impact: () => Future.error(StateError("no list")));
+      service.provideRestartHold(hold: () => Future.error(StateError("no list")));
       await service.handleRestartImpactRequest(id: "failed");
 
       expect(client.sentMessages, const [
@@ -81,10 +113,10 @@ void main() {
       expect(client.sentFrames, isEmpty);
     });
 
-    test("now sends restart_to_update and keeps the offer ready", () {
+    test("now sends restart_to_update and keeps the offer ready", () async {
       service.handleUpdateAvailability(ready: _update);
 
-      final offer = service.requestRestart(timing: DesktopRestartTiming.now);
+      final offer = await service.requestRestart(timing: DesktopRestartTiming.now);
 
       expect(restartsSent(), 1);
       expect(offer, const DesktopUpdateOffer.ready(update: _update));
@@ -94,13 +126,17 @@ void main() {
       fakeAsync((async) {
         service.handleUpdateAvailability(ready: _update);
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.flushMicrotasks();
         client.throwOnSend = true;
 
         expect(
           () => service.requestRestart(timing: DesktopRestartTiming.now),
           throwsA(isA<ControlChannelNotConnectedException>()),
         );
-        expect(service.currentOffer, const DesktopUpdateOffer.restartWhenIdle(update: _update));
+        expect(
+          service.currentOffer,
+          const DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: _waitsForCursor),
+        );
 
         client.throwOnSend = false;
         async.elapse(_idleWindow);
@@ -108,57 +144,111 @@ void main() {
       });
     });
 
-    test("when idle with nothing running restarts after the idle window from the request", () {
+    test("when idle with nothing to lose restarts at once, also into an agent's turn and a secret", () {
       fakeAsync((async) {
+        hold = _holds(impact: _nothing.copyWith(agentTurnRunning: true, secretCount: 1));
         service.handleUpdateAvailability(ready: _update);
-        service.handleProjectsSummary(summary: _summary(running: 0, idle: 0));
-        async.elapse(const Duration(hours: 1));
 
-        final offer = service.requestRestart(timing: DesktopRestartTiming.whenIdle);
-        expect(offer, const DesktopUpdateOffer.restartWhenIdle(update: _update));
+        DesktopUpdateOffer? answer;
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle).then((offer) => answer = offer);
+        async.flushMicrotasks();
 
-        async.elapse(_idleWindow - const Duration(seconds: 1));
-        expect(restartsSent(), 0);
-        async.elapse(const Duration(seconds: 1));
         expect(restartsSent(), 1);
-        expect(service.currentOffer, const DesktopUpdateOffer.ready(update: _update));
+        expect(answer, const DesktopUpdateOffer.ready(update: _update));
+        expect(service.currentOffer, answer);
         // Clients learn the restart was sent before the offer reads ready again.
         expect(announced.skip(announced.length - 2), [_update, const DesktopUpdateOffer.ready(update: _update)]);
       });
     });
 
-    test("running activity resets the idle clock and the last session finishing starts it fresh", () {
+    test("waits for whatever a restart would lose and says so", () {
+      fakeAsync((async) {
+        for (final holding in [
+          _holds(impact: _impact),
+          _holds(impact: _nothing.copyWith(subAgentCount: 1)),
+          _holds(impact: _nothing.copyWith(requestCount: 1)),
+          _holds(impact: _nothing.copyWith(scheduledJobCount: 1)),
+          _holds(sessionCount: 1),
+        ]) {
+          final before = restartsSent();
+          hold = holding;
+          service.handleUpdateAvailability(ready: _update);
+          service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+          async.elapse(const Duration(days: 2));
+
+          expect(restartsSent(), before, reason: "$holding");
+          expect(
+            service.currentOffer,
+            DesktopUpdateOffer.restartWhenIdle(
+              update: _update,
+              waitingFor: RestartWait(
+                impact: holding.impact,
+                sessionCount: holding.sessionCount,
+                quietPluginIds: const [],
+              ),
+            ),
+          );
+
+          hold = _holds();
+          async.elapse(DesktopUpdateRestartService.checkInterval);
+          expect(restartsSent(), before + 1, reason: "$holding");
+        }
+      });
+    });
+
+    test("a harness that can't tell about its commands must be quiet for the idle window", () {
       fakeAsync((async) {
         service.handleUpdateAvailability(ready: _update);
-        service.handleProjectsSummary(summary: _summary(running: 1, idle: 0));
+        async.elapse(const Duration(hours: 1));
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
-        async.elapse(_idleWindow * 2);
-        expect(restartsSent(), 0);
+        async.elapse(const Duration(minutes: 10));
 
-        service.handleProjectsSummary(summary: _summary(running: 0, idle: 0));
-        async.elapse(const Duration(minutes: 10));
-        service.handleProjectsSummary(summary: _summary(running: 1, idle: 0));
-        async.elapse(const Duration(minutes: 10));
-        service.handleProjectsSummary(summary: _summary(running: 0, idle: 0));
-        async.elapse(const Duration(minutes: 10));
-        // A summary that changes nothing keeps the running clock.
-        service.handleProjectsSummary(summary: _summary(running: 0, idle: 0));
-        async.elapse(_idleWindow - const Duration(minutes: 10) - const Duration(seconds: 1));
-        expect(restartsSent(), 0);
+        // A turn shorter than the check interval starts the window again.
+        hold = _cursorWorks;
+        service.handleActivityChanged();
+        async.elapse(const Duration(seconds: 5));
+        hold = _cursorOpen;
+        service.handleActivityChanged();
 
-        async.elapse(const Duration(seconds: 1));
+        async.elapse(_idleWindow - const Duration(seconds: 1));
+        expect(restartsSent(), 0);
+        expect(
+          service.currentOffer,
+          const DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: _waitsForCursor),
+        );
+        async.elapse(DesktopUpdateRestartService.checkInterval);
         expect(restartsSent(), 1);
       });
     });
 
-    test("an idle session that is not running does not hold the clock", () {
+    test("a check that fails or hangs keeps the request waiting", () {
       fakeAsync((async) {
+        service.provideRestartHold(hold: () => Future.error(StateError("no list")));
         service.handleUpdateAvailability(ready: _update);
-        service.handleProjectsSummary(summary: _summary(running: 0, idle: 2));
         service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.elapse(const Duration(minutes: 1));
+        service.provideRestartHold(hold: () => Completer<RestartHold>().future);
+        async.elapse(const Duration(minutes: 1));
+        expect(restartsSent(), 0);
 
-        async.elapse(_idleWindow);
+        service.provideRestartHold(hold: () async => _holds());
+        async.elapse(DesktopUpdateRestartService.checkInterval * 2);
         expect(restartsSent(), 1);
+      });
+    });
+
+    test("a check that answers after the request was canceled restarts nothing", () {
+      fakeAsync((async) {
+        final answer = Completer<RestartHold>();
+        service.provideRestartHold(hold: () => answer.future);
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        service.cancelPendingRestart();
+        answer.complete(_holds());
+        async.flushMicrotasks();
+
+        expect(restartsSent(), 0);
+        expect(service.currentOffer, const DesktopUpdateOffer.ready(update: _update));
       });
     });
 
@@ -189,7 +279,10 @@ void main() {
         async.elapse(const Duration(minutes: 10));
 
         service.handleUpdateAvailability(ready: _newerUpdate);
-        expect(service.currentOffer, const DesktopUpdateOffer.restartWhenIdle(update: _newerUpdate));
+        expect(
+          service.currentOffer,
+          const DesktopUpdateOffer.restartWhenIdle(update: _newerUpdate, waitingFor: _waitsForCursor),
+        );
 
         async.elapse(const Duration(minutes: 5));
         expect(restartsSent(), 1);
@@ -240,29 +333,3 @@ void main() {
     });
   });
 }
-
-SesoriProjectsSummary _summary({required int running, required int idle}) => SesoriProjectsSummary(
-  projects: [
-    ProjectActivitySummary(
-      id: "project",
-      activeSessions: [
-        for (var index = 0; index < running; index++)
-          ActiveSession(
-            id: "running-$index",
-            mainAgentRunning: true,
-            lastUserActivityAt: null,
-            updatedAt: null,
-            sending: null,
-          ),
-        for (var index = 0; index < idle; index++)
-          ActiveSession(
-            id: "idle-$index",
-            awaitingInput: true,
-            lastUserActivityAt: null,
-            updatedAt: null,
-            sending: null,
-          ),
-      ],
-    ),
-  ],
-);

@@ -64,6 +64,27 @@ class const RestartImpactLines({super.key, required final RestartImpact? impact}
     ];
   }
 
+  /// The one thing to name of what [wait] waits for, such as "npm run dev".
+  static String waitLabel({required AppLocalizations loc, required RestartWait wait}) {
+    final RestartWait(:impact, :sessionCount, :quietPluginIds) = wait;
+    if (impact.commandCount > 0) {
+      return impact.commandNames.isEmpty
+          ? loc.restartWaitCommands(impact.commandCount)
+          : _names(loc: loc, names: impact.commandNames, count: impact.commandCount);
+    }
+    if (impact.subAgentCount > 0) return loc.restartWaitSubAgents(impact.subAgentCount);
+    if (impact.requestCount > 0) return loc.restartWaitRequests(impact.requestCount);
+    if (impact.scheduledJobCount > 0) {
+      return _names(loc: loc, names: impact.scheduledJobNames, count: impact.scheduledJobCount);
+    }
+    if (sessionCount > 0) return loc.restartWaitSessions(sessionCount);
+    return loc.restartWaitQuiet(harnesses(loc: loc, pluginIds: quietPluginIds));
+  }
+
+  /// The names of [pluginIds], such as "Cursor and Grok".
+  static String harnesses({required AppLocalizations loc, required List<String> pluginIds}) =>
+      _names(loc: loc, names: pluginIds.map(PregoBrandLogo.displayNameFor).toList(), count: pluginIds.length);
+
   /// [names], then how many of [count] they leave out.
   static String _names({required AppLocalizations loc, required List<String> names, required int count}) {
     final more = count - names.length;

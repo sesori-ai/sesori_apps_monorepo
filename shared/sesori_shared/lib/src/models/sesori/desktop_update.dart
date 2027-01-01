@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "restart_impact.dart";
+
 part "desktop_update.freezed.dart";
 part "desktop_update.g.dart";
 
@@ -30,12 +32,36 @@ sealed class DesktopUpdateOffer with _$DesktopUpdateOffer {
   /// [update] is ready and Desktop can restart into it.
   const factory ready({required DesktopUpdateVersion update}) = DesktopUpdateOfferReady;
 
-  /// A client asked to restart into [update] once no session has run for the
-  /// bridge's idle window.
+  /// A client asked to restart into [update] once the restart loses nothing.
+  /// [waitingFor] is null until the bridge has looked, and from bridges that
+  /// wait until no session has run for 15 minutes.
   @FreezedUnionValue("restart_when_idle")
-  const factory restartWhenIdle({required DesktopUpdateVersion update}) = DesktopUpdateOfferRestartWhenIdle;
+  const factory restartWhenIdle({
+    required DesktopUpdateVersion update,
+    required RestartWait? waitingFor,
+  }) = DesktopUpdateOfferRestartWhenIdle;
 
   factory fromJson(Map<String, dynamic> json) => _$DesktopUpdateOfferFromJson(json);
+}
+
+/// What holds up a restart that waits until it loses nothing.
+@Freezed(fromJson: true, toJson: true)
+sealed class RestartWait with _$RestartWait {
+  const factory({
+    /// What the restart would stop now. Its secrets and agent turn don't hold
+    /// it up.
+    required RestartImpact impact,
+
+    /// The sessions in the middle of a turn that aren't Sesori's or an agent's,
+    /// so nobody goes on with them after the restart.
+    required int sessionCount,
+
+    /// The harnesses that can't tell about their commands and haven't been
+    /// quiet for 15 minutes yet.
+    required List<String> quietPluginIds,
+  }) = _RestartWait;
+
+  factory fromJson(Map<String, dynamic> json) => _$RestartWaitFromJson(json);
 }
 
 /// When a [RestartToUpdateRequest] restarts Desktop.
@@ -43,7 +69,7 @@ enum DesktopRestartTiming() {
   @JsonValue("now")
   now,
 
-  /// Once no session has run for the bridge's idle window.
+  /// Once the restart loses nothing.
   @JsonValue("when_idle")
   whenIdle,
 }

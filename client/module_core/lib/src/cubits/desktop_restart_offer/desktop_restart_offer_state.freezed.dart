@@ -162,10 +162,11 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
 
 
 class DesktopRestartOfferScheduled implements DesktopRestartOfferState {
-  const DesktopRestartOfferScheduled({required this.update, required this.runningSessionCount, required this.busy});
+  const DesktopRestartOfferScheduled({required this.update, required this.waitingFor, required this.runningSessionCount, required this.busy});
   
 
  final  DesktopUpdateVersion update;
+ final  RestartWait? waitingFor;
  final  int runningSessionCount;
  final  bool busy;
 
@@ -179,18 +180,18 @@ $DesktopRestartOfferScheduledCopyWith<DesktopRestartOfferScheduled> get copyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferScheduled&&(identical(other.update, update) || other.update == update)&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount)&&(identical(other.busy, busy) || other.busy == busy));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferScheduled&&(identical(other.update, update) || other.update == update)&&(identical(other.waitingFor, waitingFor) || other.waitingFor == waitingFor)&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount)&&(identical(other.busy, busy) || other.busy == busy));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,update,runningSessionCount,busy);
+    return Object.hash(runtimeType,update,waitingFor,runningSessionCount,busy);
 }
 
 @override
 String toString() {
-    return 'DesktopRestartOfferState.scheduled(update: $update, runningSessionCount: $runningSessionCount, busy: $busy)';
+    return 'DesktopRestartOfferState.scheduled(update: $update, waitingFor: $waitingFor, runningSessionCount: $runningSessionCount, busy: $busy)';
 }
 
 
@@ -201,11 +202,11 @@ abstract mixin class $DesktopRestartOfferScheduledCopyWith<$Res> implements $Des
   factory $DesktopRestartOfferScheduledCopyWith(DesktopRestartOfferScheduled value, $Res Function(DesktopRestartOfferScheduled) _then) = _$DesktopRestartOfferScheduledCopyWithImpl;
 @useResult
 $Res call({
- DesktopUpdateVersion update, int runningSessionCount, bool busy
+ DesktopUpdateVersion update, RestartWait? waitingFor, int runningSessionCount, bool busy
 });
 
 
-$DesktopUpdateVersionCopyWith<$Res> get update;
+$DesktopUpdateVersionCopyWith<$Res> get update;$RestartWaitCopyWith<$Res>? get waitingFor;
 
 }
 /// @nodoc
@@ -218,10 +219,11 @@ class _$DesktopRestartOfferScheduledCopyWithImpl<$Res>
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? runningSessionCount = null,Object? busy = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? waitingFor = freezed,Object? runningSessionCount = null,Object? busy = null,}) {
   return _then(DesktopRestartOfferScheduled(
 update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
-as DesktopUpdateVersion,runningSessionCount: null == runningSessionCount ? _self.runningSessionCount : runningSessionCount // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateVersion,waitingFor: freezed == waitingFor ? _self.waitingFor : waitingFor // ignore: cast_nullable_to_non_nullable
+as RestartWait?,runningSessionCount: null == runningSessionCount ? _self.runningSessionCount : runningSessionCount // ignore: cast_nullable_to_non_nullable
 as int,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -235,6 +237,18 @@ $DesktopUpdateVersionCopyWith<$Res> get update {
   
   return $DesktopUpdateVersionCopyWith<$Res>(_self.update, (value) {
     return _then(_self.copyWith(update: value));
+  });
+}/// Create a copy of DesktopRestartOfferState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$RestartWaitCopyWith<$Res>? get waitingFor {
+    if (_self.waitingFor == null) {
+    return null;
+  }
+
+  return $RestartWaitCopyWith<$Res>(_self.waitingFor!, (value) {
+    return _then(_self.copyWith(waitingFor: value));
   });
 }
 }

@@ -1,11 +1,13 @@
 import "dart:async";
 import "dart:convert";
 
+import "package:clock/clock.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_client.dart";
+import "restart_impact_service.dart";
 
 /// Thrown by [DesktopUpdateRestartService.requestRestart] when Desktop has not
 /// reported a verified update it could restart into.
@@ -18,24 +20,31 @@ class const DesktopUpdateNotReadyException() implements Exception {
 /// ready update, and a client's pending "restart when idle" request.
 ///
 /// Desktop reports its ready update over the control channel
-/// ([handleUpdateAvailability]); the Orchestrator feeds every projects summary
-/// ([handleProjectsSummary]) and maps [changes] to `desktopUpdate.changed`.
+/// ([handleUpdateAvailability]); the Orchestrator tells when sessions start or
+/// stop working ([handleActivityChanged]) and maps [changes] to
+/// `desktopUpdate.changed`.
 ///
 /// A pending request lives only in memory: a bridge restart drops it, and the
 /// offer reads plain "ready" again.
 class DesktopUpdateRestartService({required final ControlChannelClient _client}) {
-  /// How long no session may run before a "when idle" request restarts Desktop.
+  /// How long a harness that can't tell about its commands must not work before
+  /// a "when idle" request restarts Desktop.
   static const Duration idleWindow = Duration(minutes: 15);
 
-  static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
+  /// How often a waiting request looks again: a command that ends changes no
+  /// session.
+  static const Duration checkInterval = Duration(seconds: 15);
 
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
-  Timer? _idleTimer;
-  int _runningSessionCount = 0;
+  Timer? _checkTimer;
+  bool _checking = false;
+
+  /// Since when each harness that can't tell about its commands is quiet.
+  final Map<String, DateTime> _quietSince = {};
 
   /// Works out what a restart stops; null until the bridge is composed.
-  Future<RestartImpact> Function()? _restartImpact;
+  Future<RestartHold> Function()? _restartHold;
 
   DesktopUpdateOffer get currentOffer => _offer.value;
 
@@ -52,39 +61,33 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   /// waiting with the new version.
   void handleUpdateAvailability({required DesktopUpdateVersion? ready}) {
     if (ready == null) {
-      _cancelIdleTimer();
+      _stopWaiting();
       _emit(const DesktopUpdateOffer.none());
       return;
     }
     _emit(switch (_offer.value) {
-      DesktopUpdateOfferRestartWhenIdle() => DesktopUpdateOffer.restartWhenIdle(update: ready),
+      DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => DesktopUpdateOffer.restartWhenIdle(
+        update: ready,
+        waitingFor: waitingFor,
+      ),
       DesktopUpdateOfferNone() || DesktopUpdateOfferReady() => DesktopUpdateOffer.ready(update: ready),
     });
   }
 
-  /// While a request waits, a session with work, a background command
-  /// included, stops the idle clock and the last one finishing starts a fresh
-  /// [idleWindow].
-  void handleProjectsSummary({required SesoriProjectsSummary summary}) {
-    _runningSessionCount = summary.projects
-        .expand((project) => project.activeSessions)
-        .where((session) => _runningCalculator.hasWork(session: session))
-        .length;
-    if (_offer.value is! DesktopUpdateOfferRestartWhenIdle) return;
-    if (_runningSessionCount > 0) {
-      _cancelIdleTimer();
-    } else {
-      _startIdleTimer();
-    }
+  /// Looks at once when sessions start or stop working while a request waits.
+  void handleActivityChanged() {
+    if (_checkTimer != null) unawaited(_check());
   }
 
-  /// Restarts Desktop into its ready update now, or once no session has run
-  /// for [idleWindow], and returns the resulting offer.
+  /// Restarts Desktop into its ready update now, or once the restart loses
+  /// nothing, and returns the resulting offer.
   ///
   /// Throws [DesktopUpdateNotReadyException] when no update is ready. A "now"
   /// request that can't reach Desktop throws [ControlChannelNotConnectedException]
   /// and leaves the offer, and any pending request, unchanged.
-  DesktopUpdateOffer requestRestart({required DesktopRestartTiming timing}) {
+  /// A "when idle" request looks once before it answers, so the answer already
+  /// says what it waits for.
+  Future<DesktopUpdateOffer> requestRestart({required DesktopRestartTiming timing}) async {
     final DesktopUpdateVersion update = switch (_offer.value) {
       DesktopUpdateOfferNone() => throw const DesktopUpdateNotReadyException(),
       DesktopUpdateOfferReady(:final update) || DesktopUpdateOfferRestartWhenIdle(:final update) => update,
@@ -92,18 +95,21 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     switch (timing) {
       case DesktopRestartTiming.now:
         _sendRestart();
-        _cancelIdleTimer();
+        _stopWaiting();
         _emit(DesktopUpdateOffer.ready(update: update));
       case DesktopRestartTiming.whenIdle:
-        _emit(DesktopUpdateOffer.restartWhenIdle(update: update));
-        if (_runningSessionCount == 0) _startIdleTimer();
+        if (_checkTimer == null) {
+          _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: null));
+          _checkTimer = Timer.periodic(checkInterval, (_) => unawaited(_check()));
+          await _check();
+        }
     }
     return _offer.value;
   }
 
   /// Cancels a pending "when idle" request and returns the resulting offer.
   DesktopUpdateOffer cancelPendingRestart() {
-    _cancelIdleTimer();
+    _stopWaiting();
     if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
       _emit(DesktopUpdateOffer.ready(update: update));
     }
@@ -111,45 +117,84 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   }
 
   Future<void> dispose() async {
-    _cancelIdleTimer();
+    _stopWaiting();
     await _idleRestarts.close();
     await _offer.close();
   }
 
-  /// Keeps a running clock: only a running session resets it.
-  void _startIdleTimer() {
-    _idleTimer ??= Timer(idleWindow, _onIdle);
+  void _stopWaiting() {
+    _checkTimer?.cancel();
+    _checkTimer = null;
+    _quietSince.clear();
   }
 
-  void _cancelIdleTimer() {
-    _idleTimer?.cancel();
-    _idleTimer = null;
+  /// Restarts once nothing holds the restart up, otherwise says what does. A
+  /// check that fails keeps the request waiting.
+  Future<void> _check() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final hold = await _restartHold?.call().timeout(checkInterval);
+      // Canceled or restarted meanwhile.
+      if (hold == null || _checkTimer == null) return;
+      final wait = _waitFor(hold: hold);
+      if (wait == null) {
+        _onIdle();
+      } else if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
+        _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait));
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("[desktop-update] could not work out what a waiting restart would stop", error, stackTrace);
+    } finally {
+      _checking = false;
+    }
+  }
+
+  /// What still holds the restart up; null when nothing does.
+  RestartWait? _waitFor({required RestartHold hold}) {
+    final (:impact, :sessionCount, :silentPluginIds) = hold;
+    final now = clock.now();
+    final workingPluginIds = impact.unseenPluginIds;
+    _quietSince.removeWhere(
+      (pluginId, _) => !silentPluginIds.contains(pluginId) || workingPluginIds.contains(pluginId),
+    );
+    final quietPluginIds = [
+      for (final pluginId in silentPluginIds)
+        if (workingPluginIds.contains(pluginId) ||
+            now.difference(_quietSince.putIfAbsent(pluginId, () => now)) < idleWindow)
+          pluginId,
+    ];
+    // A secret kept until a restart would hold it up for good, so it doesn't.
+    final losesNothing = impact.copyWith(secretCount: 0).stopsNothing && sessionCount == 0 && quietPluginIds.isEmpty;
+    return losesNothing
+        ? null
+        : RestartWait(impact: impact, sessionCount: sessionCount, quietPluginIds: quietPluginIds);
   }
 
   /// Always returns to "ready", so a restart Desktop drops or never receives
   /// can't leave a stuck pending request.
   void _onIdle() {
-    _idleTimer = null;
+    _stopWaiting();
     final offer = _offer.value;
     if (offer is! DesktopUpdateOfferRestartWhenIdle) return;
     try {
       _sendRestart();
       _idleRestarts.add(offer.update);
     } on Object catch (error, stackTrace) {
-      Log.w("[desktop-update] failed to ask Desktop to restart after the idle window", error, stackTrace);
+      Log.w("[desktop-update] failed to ask Desktop to restart once nothing held the restart up", error, stackTrace);
     }
     _emit(DesktopUpdateOffer.ready(update: offer.update));
   }
 
-  /// The Orchestrator hands over [impact] once its services exist, which is
+  /// The Orchestrator hands over [hold] once its services exist, which is
   /// after Desktop can ask.
-  void provideRestartImpact({required Future<RestartImpact> Function() impact}) => _restartImpact = impact;
+  void provideRestartHold({required Future<RestartHold> Function() hold}) => _restartHold = hold;
 
   /// Answers Desktop, which asks before it restarts into its update.
   Future<void> handleRestartImpactRequest({required String id}) async {
     RestartImpact? impact;
     try {
-      impact = await _restartImpact?.call();
+      impact = (await _restartHold?.call())?.impact;
     } on Object catch (error, stackTrace) {
       Log.w("Could not work out what a restart stops", error, stackTrace);
     }

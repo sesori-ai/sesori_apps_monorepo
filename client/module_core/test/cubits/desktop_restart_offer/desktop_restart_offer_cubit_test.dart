@@ -26,7 +26,23 @@ class _Locality({required final String? localId}) implements ActiveBridgeLocalit
 
 const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: null);
 const _ready = DesktopUpdateOffer.ready(update: _update);
-const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update);
+const _wait = RestartWait(
+  impact: RestartImpact(
+    commandCount: 1,
+    commandNames: ["npm run dev"],
+    subAgentCount: 0,
+    subAgentsResumable: true,
+    requestCount: 0,
+    secretCount: 0,
+    scheduledJobCount: 0,
+    scheduledJobNames: [],
+    unseenPluginIds: [],
+    agentTurnRunning: false,
+  ),
+  sessionCount: 0,
+  quietPluginIds: [],
+);
+const _whenIdle = DesktopUpdateOffer.restartWhenIdle(update: _update, waitingFor: _wait);
 
 ServerConnectionConfig _config({required String bridgeId}) =>
     ServerConnectionConfig(relayUrl: "fixture", authToken: "fixture", bridgeId: bridgeId);
@@ -113,7 +129,12 @@ void main() {
     busy: false,
     notRestarted: true,
   );
-  const scheduledState = DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: false);
+  const scheduledState = DesktopRestartOfferState.scheduled(
+    update: _update,
+    waitingFor: _wait,
+    runningSessionCount: 0,
+    busy: false,
+  );
 
   group("who gets the offer", () {
     test("the offer is busy while the bridge says what a restart stops", () async {
@@ -860,7 +881,12 @@ void main() {
       final pending = cubit.cancelScheduled();
       expect(
         cubit.state,
-        const DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: true),
+        const DesktopRestartOfferState.scheduled(
+          update: _update,
+          waitingFor: _wait,
+          runningSessionCount: 0,
+          busy: true,
+        ),
       );
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);

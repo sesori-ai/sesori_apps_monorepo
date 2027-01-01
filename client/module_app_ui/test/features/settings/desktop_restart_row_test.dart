@@ -47,8 +47,19 @@ DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
 
 const _stopping = DesktopRestartStage.stopping(runningSessionCount: 0);
 
-DesktopRestartOfferState _scheduled({required bool busy}) =>
-    DesktopRestartOfferState.scheduled(update: _update, runningSessionCount: 0, busy: busy);
+DesktopRestartOfferState _scheduled({required bool busy, required RestartWait? waitingFor}) =>
+    DesktopRestartOfferState.scheduled(
+      update: _update,
+      waitingFor: waitingFor,
+      runningSessionCount: 0,
+      busy: busy,
+    );
+
+final _waitsForCommand = RestartWait(
+  impact: _nothing.copyWith(commandCount: 1, commandNames: ["npm run dev"]),
+  sessionCount: 0,
+  quietPluginIds: const [],
+);
 
 void main() {
   setUpAll(() {
@@ -182,7 +193,7 @@ void main() {
     await pumpRow(tester, offline: false);
     expectTitle("Restart to update", not: "Restarting to update");
     final start = height();
-    await emit(tester, _scheduled(busy: false));
+    await emit(tester, _scheduled(busy: false, waitingFor: _waitsForCommand));
     expectTitle("Restart to update", not: "Restarting to update");
 
     for (final state in [
@@ -260,7 +271,7 @@ void main() {
   });
 
   testWidgets("a scheduled restart opens its sheet even when nothing is lost", (tester) async {
-    stubState(_scheduled(busy: false));
+    stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => _nothing);
     await pumpRow(tester, offline: false);
 
@@ -337,38 +348,121 @@ void main() {
     expect(navigator.canPop(), isTrue);
   });
 
-  testWidgets("a scheduled restart cancels from the row or the sheet", (tester) async {
-    stubState(_scheduled(busy: false));
+  testWidgets("a waiting restart names what it waits for", (tester) async {
+    RestartWait wait({
+      RestartImpact impact = _nothing,
+      int sessionCount = 0,
+      List<String> quietPluginIds = const ["cursor"],
+    }) => RestartWait(impact: impact, sessionCount: sessionCount, quietPluginIds: quietPluginIds);
+
+    stubState(_scheduled(busy: false, waitingFor: null));
+    await pumpRow(tester, offline: false);
+    expect(find.text("Restarts when idle"), findsOneWidget);
+
+    for (final (waitingFor, line) in [
+      (_waitsForCommand, "Waiting for npm run dev"),
+      (
+        wait(impact: _nothing.copyWith(commandCount: 5, commandNames: ["flutter test", "npm run dev"])),
+        "Waiting for flutter test, npm run dev and 3 more",
+      ),
+      (wait(impact: _nothing.copyWith(commandCount: 2, subAgentCount: 1)), "Waiting for 2 commands"),
+      (wait(impact: _nothing.copyWith(subAgentCount: 1, requestCount: 1)), "Waiting for 1 sub-agent"),
+      (wait(impact: _nothing.copyWith(requestCount: 2)), "Waiting for 2 answers from you"),
+      (
+        wait(impact: _nothing.copyWith(scheduledJobCount: 1, scheduledJobNames: ["Nightly backup"])),
+        "Waiting for Nightly backup",
+      ),
+      (wait(sessionCount: 1), "Waiting for 1 session to finish"),
+      (wait(), "Waiting for 15 quiet minutes in Cursor"),
+      (wait(quietPluginIds: ["cursor", "grok"]), "Waiting for 15 quiet minutes in Cursor and Grok Build"),
+    ]) {
+      await emit(tester, _scheduled(busy: false, waitingFor: waitingFor));
+      expect(find.text(line), findsOneWidget);
+    }
+  });
+
+  testWidgets("a waiting restart shows what stops before it restarts now, and can be canceled", (tester) async {
+    stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     when(cubit.cancelScheduled).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);
+    when(
+      () => cubit.restartImpact(computer: any(named: "computer")),
+    ).thenAnswer((_) async => _waitsForCommand.impact);
     await pumpRow(tester, offline: false);
 
-    expect(find.text("Restarts after 15 quiet minutes"), findsOneWidget);
-    await tester.tap(find.byKey(const Key("desktop_restart_cancel")));
+    await tester.tap(find.byKey(const Key("desktop_restart_waiting_now")));
     await tester.pumpAndSettle();
-    verify(cubit.cancelScheduled).called(1);
+    expect(find.text("Version 1.11.0 (build 42) is waiting for npm run dev."), findsOneWidget);
+    expect(find.textContaining("Restarting stops 1 command: npm run dev."), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_now")), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
+    expect(find.text("Keep waiting"), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key("desktop_restart_dismiss")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+    await tester.pumpAndSettle();
+    verifyNever(cubit.cancelScheduled);
 
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
-    expect(find.text("Close"), findsOneWidget);
     await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
     await tester.pumpAndSettle();
     verify(cubit.cancelScheduled).called(1);
   });
 
-  testWidgets("busy disables the actions until the request answers", (tester) async {
-    stubState(_scheduled(busy: true));
+  testWidgets("the sheet says what Restart when idle waits for", (tester) async {
+    stubState(_ready(running: 0, busy: false));
+    await pumpRow(tester, offline: false);
+    final command = _waitsForCommand.impact;
+    for (final (impact, rule) in [
+      (null, "Restart when idle waits until no session has run for 15 minutes."),
+      (command, "Restart when idle waits until nothing would be lost."),
+      (
+        command.copyWith(unseenPluginIds: ["cursor", "grok"]),
+        "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor and Grok Build.",
+      ),
+      (
+        command.copyWith(secretCount: 1),
+        "Restart when idle waits until nothing would be lost. It doesn't wait for secrets kept only until a restart.",
+      ),
+    ]) {
+      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
+      await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+      await tester.pumpAndSettle();
+      expect(find.text(rule), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key("desktop_restart_dismiss")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets("at the largest text on a small phone a waiting row keeps its line whole", (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 1200)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     await pumpRow(tester, offline: false);
 
-    expect(button(tester, "desktop_restart_cancel").onPressed, isNull);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key("desktop_restart_waiting_now")), findsNothing);
+  });
+
+  testWidgets("busy disables the actions until the request answers", (tester) async {
+    stubState(_scheduled(busy: true, waitingFor: _waitsForCommand));
+    await pumpRow(tester, offline: false);
+
+    expect(button(tester, "desktop_restart_waiting_now").onPressed, isNull);
     expect(row(tester).busy, isTrue);
     expect(row(tester).onTap, isNull);
 
     // The sheet can be open when a request starts.
-    await emit(tester, _scheduled(busy: false));
+    await emit(tester, _scheduled(busy: false, waitingFor: _waitsForCommand));
     await tester.tap(find.byKey(const Key("desktop_restart_setting")));
     await tester.pumpAndSettle();
-    await emit(tester, _scheduled(busy: true));
+    await emit(tester, _scheduled(busy: true, waitingFor: _waitsForCommand));
     expect(button(tester, "desktop_restart_now").onPressed, isNull);
     expect(button(tester, "desktop_restart_cancel_scheduled").onPressed, isNull);
     expect(button(tester, "desktop_restart_dismiss").onPressed, isNotNull);
@@ -389,11 +483,11 @@ void main() {
   });
 
   testWidgets("offline, the row waits like the rows beside it", (tester) async {
-    stubState(_scheduled(busy: false));
+    stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     await pumpRow(tester, offline: true);
 
     expect(row(tester).onTap, isNull);
-    expect(button(tester, "desktop_restart_cancel").onPressed, isNull);
+    expect(button(tester, "desktop_restart_waiting_now").onPressed, isNull);
   });
 
   testWidgets("the Settings gear carries a dot while an update waits", (tester) async {
@@ -403,7 +497,7 @@ void main() {
     expect(dotScale(tester), 1);
     expect(find.bySemanticsLabel("Settings, a Sesori Desktop update is ready"), findsOneWidget);
 
-    await emit(tester, _scheduled(busy: false));
+    await emit(tester, _scheduled(busy: false, waitingFor: _waitsForCommand));
     expect(dotScale(tester), 1);
 
     await emit(tester, const DesktopRestartOfferState.hidden());

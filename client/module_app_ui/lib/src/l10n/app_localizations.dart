@@ -1456,11 +1456,47 @@ abstract class AppLocalizations {
   /// **'Sesori Desktop {version} is ready'**
   String settingsDesktopRestartReady(String version);
 
-  /// Subtitle of the restart-to-update row while a restart waits until no session has run for 15 minutes.
+  /// Subtitle of the restart-to-update row while a restart waits and the computer doesn't say what for.
   ///
   /// In en, this message translates to:
-  /// **'Restarts after 15 quiet minutes'**
+  /// **'Restarts when idle'**
   String get settingsDesktopRestartScheduled;
+
+  /// Subtitle of the restart-to-update row while a restart waits until it loses nothing. what is one or two command or job names, restartImpactNamesAndMore or one of the restartWait texts.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {what}'**
+  String settingsDesktopRestartWaiting(String what);
+
+  /// What a restart waits for, in settingsDesktopRestartWaiting: shell commands running in the background, when none can be named.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 command} other{{count} commands}}'**
+  String restartWaitCommands(int count);
+
+  /// What a restart waits for, in settingsDesktopRestartWaiting: sub-agents at work.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sub-agent} other{{count} sub-agents}}'**
+  String restartWaitSubAgents(int count);
+
+  /// What a restart waits for, in settingsDesktopRestartWaiting: approvals and questions the user hasn't answered.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 answer from you} other{{count} answers from you}}'**
+  String restartWaitRequests(int count);
+
+  /// What a restart waits for, in settingsDesktopRestartWaiting: sessions in the middle of a turn that aren't Sesori's agents.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 session to finish} other{{count} sessions to finish}}'**
+  String restartWaitSessions(int count);
+
+  /// What a restart waits for, in settingsDesktopRestartWaiting: tools that don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'15 quiet minutes in {harnesses}'**
+  String restartWaitQuiet(String harnesses);
 
   /// Subtitle of the restart-to-update row after the computer accepted a restart now, while Sesori Desktop stops its running agents; counts down live.
   ///
@@ -1486,12 +1522,6 @@ abstract class AppLocalizations {
   /// **'Updated to {version}'**
   String settingsDesktopRestartUpdated(String version);
 
-  /// Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get settingsDesktopRestartCancel;
-
   /// Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update.
   ///
   /// In en, this message translates to:
@@ -1509,6 +1539,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sesori Desktop restarts into {version} once no session has run for 15 minutes.'**
   String settingsDesktopRestartSheetScheduled(String version);
+
+  /// First sentence of the restart sheet while a restart waits until it loses nothing. what is built like in settingsDesktopRestartWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is waiting for {what}.'**
+  String settingsDesktopRestartSheetWaiting(String version, String what);
 
   /// Restart sheet line for a computer whose Sesori can't say what a restart stops.
   ///
@@ -1600,11 +1636,29 @@ abstract class AppLocalizations {
   /// **'{first} or {last}'**
   String restartImpactNamesOr(String first, String last);
 
-  /// Explains the Restart when idle button in the restart sheet.
+  /// Explains the Restart when idle button in the restart sheet, for a computer whose Sesori can't say what a restart stops.
   ///
   /// In en, this message translates to:
   /// **'Restart when idle waits until no session has run for 15 minutes.'**
   String get settingsDesktopRestartSheetIdleRule;
+
+  /// Explains the Restart when idle button in the restart sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart when idle waits until nothing would be lost.'**
+  String get settingsDesktopRestartSheetLossRule;
+
+  /// Like settingsDesktopRestartSheetLossRule, when tools at work don't tell Sesori about their commands. harnesses is one tool or restartImpactNamesAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart when idle waits until nothing would be lost, and for 15 quiet minutes in {harnesses}.'**
+  String settingsDesktopRestartSheetLossAndQuietRule(String harnesses);
+
+  /// Follows settingsDesktopRestartSheetLossRule or settingsDesktopRestartSheetLossAndQuietRule while such a secret exists.
+  ///
+  /// In en, this message translates to:
+  /// **'It doesn\'t wait for secrets kept only until a restart.'**
+  String get settingsDesktopRestartSheetSecretRule;
 
   /// Restart sheet button that restarts the connected computer's Sesori Desktop at once.
   ///
@@ -1612,7 +1666,7 @@ abstract class AppLocalizations {
   /// **'Restart now'**
   String get settingsDesktopRestartNow;
 
-  /// Restart sheet button that restarts Sesori Desktop once no session has run for 15 minutes.
+  /// Restart sheet button that restarts Sesori Desktop once it loses nothing.
   ///
   /// In en, this message translates to:
   /// **'Restart when idle'**
@@ -1633,8 +1687,8 @@ abstract class AppLocalizations {
   /// Closes the restart sheet while a restart waits, keeping it scheduled.
   ///
   /// In en, this message translates to:
-  /// **'Close'**
-  String get settingsDesktopRestartSheetClose;
+  /// **'Keep waiting'**
+  String get settingsDesktopRestartSheetKeepWaiting;
 
   /// Error toast when a restart request didn't reach the connected computer's Sesori Desktop.
   ///

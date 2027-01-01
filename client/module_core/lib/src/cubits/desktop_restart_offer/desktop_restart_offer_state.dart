@@ -22,9 +22,11 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
     required bool notRestarted,
   }) = DesktopRestartOfferReady;
 
-  /// A restart into [update] waits for the computer to be idle.
+  /// A restart into [update] waits until it loses nothing. [waitingFor] is null
+  /// while the computer hasn't said what for.
   const factory scheduled({
     required DesktopUpdateVersion update,
+    required RestartWait? waitingFor,
     required int runningSessionCount,
     required bool busy,
   }) = DesktopRestartOfferScheduled;

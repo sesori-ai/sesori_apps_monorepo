@@ -6,15 +6,35 @@ void main() {
 
   group("DesktopUpdateOffer", () {
     test("every status round-trips through JSON", () {
+      const wait = RestartWait(
+        impact: RestartImpact(
+          commandCount: 1,
+          commandNames: ["npm run dev"],
+          subAgentCount: 0,
+          subAgentsResumable: true,
+          requestCount: 0,
+          secretCount: 0,
+          scheduledJobCount: 0,
+          scheduledJobNames: [],
+          unseenPluginIds: [],
+          agentTurnRunning: false,
+        ),
+        sessionCount: 2,
+        quietPluginIds: ["cursor"],
+      );
       const offers = [
         DesktopUpdateOffer.none(),
         DesktopUpdateOffer.ready(update: update),
-        DesktopUpdateOffer.restartWhenIdle(update: update),
+        DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: null),
+        DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait),
       ];
       for (final offer in offers) {
         expect(DesktopUpdateOffer.fromJson(offer.toJson()), offer);
       }
-      expect(const DesktopUpdateOffer.restartWhenIdle(update: update).toJson()["status"], "restart_when_idle");
+      expect(
+        const DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: null).toJson()["status"],
+        "restart_when_idle",
+      );
     });
 
     test("a status this client doesn't know reads as none", () {

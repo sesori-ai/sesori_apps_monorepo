@@ -176,7 +176,7 @@ void main() {
     expect(response.status, 200);
     expect(
       (await changed.timeout(const Duration(seconds: 2))).offer,
-      const DesktopUpdateOffer.restartWhenIdle(update: update),
+      const DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: null),
     );
   });
 
