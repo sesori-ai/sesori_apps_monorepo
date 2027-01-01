@@ -493,6 +493,55 @@ void main() {
   });
 
   group("CursorPluginDescriptor.start", () {
+    test("asks Cursor's status before it starts Cursor, and only a clear no stops the start", () async {
+      _ProbeProcess status(String text) =>
+          _ProbeProcess(pid: 1, stdoutBytes: utf8.encode("$text\n"), exitCode: Future<int>.value(0));
+      const acp = ["acp"];
+      const ask = ["status"];
+      final started = StateError("Cursor was started");
+      final processes = _ProbeProcessService(
+        spawnOutcomes: [status("Not logged in"), status("Something new"), started, started],
+      );
+      final factories = <AcpProcessFactory>[];
+      final descriptor = CursorPluginDescriptor(
+        buildPlugin:
+            ({
+              required String binaryPath,
+              required String launchDirectory,
+              required String? apiEndpoint,
+              required AcpProcessFactory processFactory,
+              required CursorSessionCleanupService sessionCleanupService,
+              required CursorWorkspaceTrustService workspaceTrust,
+              required SesoriMcpAccess? sesoriMcp,
+            }) {
+              factories.add(processFactory);
+              throw StateError("stop after the handoff");
+            },
+      );
+      await expectLater(descriptor.start(_StartPluginHost(processes: processes)), throwsStateError);
+      Future<void> connect() =>
+          factories.single(CursorBinary.launchSpec(binary: "cursor-agent", cwd: "/tmp", apiEndpoint: null));
+
+      await expectLater(
+        connect(),
+        throwsA(
+          isA<PluginAuthenticationRequiredException>().having(
+            (error) => error.actionHint,
+            "actionHint",
+            contains("login"),
+          ),
+        ),
+      );
+      expect(processes.spawnedArguments, [ask]);
+
+      await expectLater(connect(), throwsA(same(started)));
+      expect(processes.spawnedArguments, [ask, ask, acp]);
+
+      // The next start soon after doesn't ask again.
+      await expectLater(connect(), throwsA(same(started)));
+      expect(processes.spawnedArguments, [ask, ask, acp, acp]);
+    });
+
     test("hands Sesori's MCP server to the plugin", () async {
       SesoriMcpAccess? handed;
       final descriptor = CursorPluginDescriptor(
