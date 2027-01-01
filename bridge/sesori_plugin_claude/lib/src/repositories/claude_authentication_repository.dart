@@ -88,7 +88,13 @@ final class ClaudeAuthenticationRepository({
               }
               return;
             }
-            _partialToken = _parser.parseOAuthToken(line: line);
+            try {
+              _partialToken = _parser.parseOAuthToken(line: line);
+            } on ClaudeAuthenticationException catch (error, stackTrace) {
+              // `auth login` never waits for a token.
+              _oauthToken.future.ignore();
+              _oauthToken.completeError(error, stackTrace);
+            }
             return;
           }
           switch (_parser.parseLine(line: line)) {
