@@ -12,9 +12,9 @@ enum PluginSesoriPromptReach() {
   /// It never reached the agent because the harness failed: its process did
   /// not start or resume, or exited first. The bridge sends its own again once
   /// a turn ends without an error or a later notice joins it, so a harness
-  /// that stays broken is not retried in a loop. A user's stays listed as not
-  /// sent until they send it again; while the bridge stops, the next one sends
-  /// it.
+  /// that stays broken is not retried in a loop; what waits for Sesori itself
+  /// it also sends again by the clock. A user's stays listed as not sent until
+  /// they send it again; while the bridge stops, the next one sends it.
   failed,
 
   /// The harness failed or stopped while it was being given the prompt, so

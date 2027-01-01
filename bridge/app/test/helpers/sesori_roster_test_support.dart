@@ -64,6 +64,10 @@ final class RetiredSessionAgents() implements SesoriAgentRepository {
   final Set<String> openingSessionIds = {};
 
   @override
+  SesoriAgentRole? roleOfSession({required String sessionId}) =>
+      pivotSessionIds.contains(sessionId) ? SesoriAgentRole.orchestrator : SesoriAgentRole.agent;
+
+  @override
   Future<bool> awaitsOpeningNotice({required String sessionId}) async => openingSessionIds.contains(sessionId);
 
   @override

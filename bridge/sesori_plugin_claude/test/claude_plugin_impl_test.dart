@@ -735,7 +735,7 @@ void main() {
           .single;
       expect(failed.sessionID, session.id);
       expect(failed.kind, PluginErrorKind.failure);
-      expect(failed.errorMessage, ClaudeEventDispatcher.turnFailedMessage);
+      expect(failed.errorMessage, "Claude Code didn't start on this computer. The bridge log there has the details.");
       expect(events.whereType<BridgeSseSessionError>().single.sessionID, session.id);
     });
 

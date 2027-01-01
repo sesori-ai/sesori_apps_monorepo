@@ -1215,6 +1215,160 @@ void main() {
     });
   });
 
+  // Sesori has nobody above it to notice that its harness doesn't start.
+  group("while Sesori's own harness fails", () {
+    late List<int> triedAt;
+    late List<String> recorded;
+
+    setUp(() {
+      triedAt = [];
+      recorded = [];
+      agents.pivotSessionIds.add("s1");
+    });
+
+    void send({required String summary}) => unawaited(
+      service.deliver(
+        sessionId: "s1",
+        timing: SessionNoticeTiming.derived,
+        build: () => SessionNotice(summary: summary, guidance: "", reference: null, detail: null),
+        onSent: () async => recorded.add(summary),
+      ),
+    );
+
+    void elapseMinutes({required FakeAsync async, required int minutes}) {
+      for (var minute = 0; minute < minutes; minute++) {
+        final before = prompts.attempts;
+        async.elapse(const Duration(minutes: 1));
+        if (prompts.attempts > before) triedAt.add(async.elapsed.inMinutes);
+      }
+    }
+
+    void failsEvery({required bool atTheSend, required int times}) {
+      for (var attempt = 0; attempt < times; attempt++) {
+        if (atTheSend) {
+          prompts.failures.add(StateError("exit 1"));
+        } else {
+          prompts.reaches.add(Future.value(PluginSesoriPromptReach.failed));
+        }
+      }
+    }
+
+    for (final (name, atTheSend) in [("refuses the notice", true), ("fails before Sesori read it", false)]) {
+      test("one that $name is tried after 1, 3 and 8 minutes, then every 30, and gets it once", () {
+        fakeAsync((async) {
+          buildInFakeZone();
+          failsEvery(atTheSend: atTheSend, times: 6);
+          send(summary: "first");
+          async.flushMicrotasks();
+          expect(prompts.attempts, 1);
+
+          elapseMinutes(async: async, minutes: 98);
+          expect(triedAt, [1, 3, 8, 38, 68, 98]);
+          expect(recorded, ["first"]);
+
+          elapseMinutes(async: async, minutes: 120);
+          expect(prompts.attempts, 7);
+          operations.dispose();
+        });
+      });
+    }
+
+    test("a later notice waits behind the first without a start of its own", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        failsEvery(atTheSend: true, times: 2);
+        send(summary: "first");
+        async.flushMicrotasks();
+        send(summary: "second");
+        async.flushMicrotasks();
+        expect(prompts.attempts, 1);
+
+        elapseMinutes(async: async, minutes: 2);
+        expect(prompts.attempts, 2);
+        elapseMinutes(async: async, minutes: 1);
+        expect(recorded, ["first", "second"]);
+        expect(prompts.sent, hasLength(2));
+        operations.dispose();
+      });
+    });
+
+    test("a harness that turns ready, or a turn of the user's that ends well, has it sent at once", () {
+      for (final signal in <void Function()>[
+        () => service.retryFailed(),
+        () => events
+          ..reply(sessionId: "s1")
+          ..idle(sessionId: "s1"),
+      ]) {
+        fakeAsync((async) {
+          buildInFakeZone();
+          recorded.clear();
+          failsEvery(atTheSend: true, times: 1);
+          send(summary: "first");
+          async.flushMicrotasks();
+          expect(recorded, isEmpty);
+
+          signal();
+          async.flushMicrotasks();
+          expect(recorded, ["first"]);
+          operations.dispose();
+        });
+      }
+    });
+
+    test("a notice the harness may have is never tried by the clock", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        prompts.reaches.add(Future.value(PluginSesoriPromptReach.uncertain));
+        send(summary: "first");
+        async.elapse(const Duration(hours: 3));
+        expect(prompts.attempts, 1);
+
+        sessions.mayHave = true;
+        prompts.failures.add(StateError("no answer"));
+        service.retryFailed();
+        async.elapse(const Duration(hours: 3));
+        expect(prompts.attempts, 2);
+        operations.dispose();
+      });
+    });
+
+    test("one that waits ends within a minute once Sesori moved to another session", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        failsEvery(atTheSend: true, times: 4);
+        send(summary: "first");
+        async.elapse(const Duration(minutes: 9));
+        expect(prompts.attempts, 4);
+
+        agents.pivotSessionIds.remove("s1");
+        async.elapse(const Duration(minutes: 1));
+        // Nothing of it is left here, or it would go out twice.
+        agents.pivotSessionIds.add("s1");
+        async.elapse(const Duration(hours: 3));
+        expect(prompts.attempts, 4);
+        operations.dispose();
+      });
+    });
+
+    test("one that isn't set up starts nothing: the notice is dropped, as an agent's is", () async {
+      plugins.blocker = HarnessStartBlocker.signInRequired;
+      prompts.failures.add(StateError("signed out"));
+      expect(await _derived(service: service, sessionId: "s1"), SessionNoticeOutcome.dropped);
+    });
+
+    test("an agent's harness is not tried by the clock", () {
+      fakeAsync((async) {
+        buildInFakeZone();
+        agents.pivotSessionIds.clear();
+        failsEvery(atTheSend: false, times: 1);
+        send(summary: "first");
+        async.elapse(const Duration(hours: 3));
+        expect(prompts.attempts, 1);
+        operations.dispose();
+      });
+    });
+  });
+
   group("noticeReaches", () {
     late List<String> reaches;
 
@@ -2441,7 +2595,8 @@ final class _Plugins() implements PluginLifecycleService {
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) => handling;
 
   @override
-  HarnessStartBlocker? startBlocker({required String pluginId}) => null;
+  HarnessStartBlocker? startBlocker({required String pluginId}) => blocker;
+  HarnessStartBlocker? blocker;
 
   @override
   String displayName({required String pluginId}) => "Claude Code";

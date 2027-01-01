@@ -37,6 +37,13 @@ final class const ClaudeUnknownOptionException({required final String option, re
   String toString() => "ClaudeUnknownOptionException($option)";
 }
 
+/// The CLI of a session did not start: it could not be spawned, exited, or
+/// never answered the first request.
+final class const ClaudeStartFailedException({required final Object innerError}) implements Exception {
+  @override
+  String toString() => "ClaudeStartFailedException($innerError)";
+}
+
 /// Native status decoding failed; presentation excludes the native payload.
 sealed class const ClaudeMcpStatusDecodeException() implements Exception {
   @override
