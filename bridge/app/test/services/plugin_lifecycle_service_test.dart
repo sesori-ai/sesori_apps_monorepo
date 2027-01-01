@@ -252,6 +252,52 @@ void main() {
     expect(repository.startCalls, 1);
   });
 
+  for (final (setupAfter, expected) in [
+    (const PluginSetupReady(), const PluginAuthenticationProgress.completed()),
+    (
+      const PluginSetupAuthenticationRequired(actionHint: "Sign in."),
+      const PluginAuthenticationProgress.failed(
+        message: "Authentication finished, but the harness still requires setup.",
+      ),
+    ),
+  ]) {
+    test("a link sign-in ends with what the setup check says: ${setupAfter.runtimeType}", () async {
+      final repository = _CommandLifecycleRepository(
+        inspectionResult: setupAfter,
+        inspectionGate: null,
+        startFailureMessage: null,
+      );
+      final service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: const {PluginControlCapability.linkAuthentication},
+        disabledPluginIds: const {},
+        setupById: const {"one": PluginSetupAuthenticationRequired(actionHint: "Sign in.")},
+      );
+      addTearDown(service.dispose);
+      final terminal = service.authenticationProgress.first;
+      final challenge = service.authenticate(
+        acceptsBrowserReturn: true,
+        pluginId: "one",
+        target: const PluginSignInTarget.computer(),
+      );
+      repository.authenticationEvents.add(
+        PluginAuthenticationLinkChallenge(
+          authorizationUri: Uri.parse("https://auth.example/made-up"),
+          matchingCode: "WXYZ-AB2C",
+        ),
+      );
+      expect((await challenge).toJson(), {
+        "type": "link",
+        "authorizationUrl": "https://auth.example/made-up",
+        "matchingCode": "WXYZ-AB2C",
+      });
+      repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
+      await repository.authenticationEvents.close();
+      expect((await terminal).progress, expected);
+    });
+  }
+
   test("authentication continuation maps active-generation outcomes and terminal cleanup", () async {
     final repository =
         _CommandLifecycleRepository(

@@ -51,6 +51,65 @@ void main() {
       );
     });
 
+    for (final (version, output, host, code) in [
+      ("2", "Open this URL in a browser to sign in:\n\n  https://cursor.com/made-up\n", "cursor.com", null),
+      (
+        "1",
+        "open this URL in your browser:\n\n  https://accounts.x.ai/made-up?user_code=WXYZ-AB2C\n\n"
+            "Confirm this code in your browser:\n\n  WXYZ-AB2C\n",
+        "accounts.x.ai",
+        "WXYZ-AB2C",
+      ),
+    ]) {
+      test("signs in to Grok Build $version through the link its login prints", () async {
+        const descriptor = GrokPluginDescriptor();
+        expect(
+          descriptor.managementCapabilities(config: config),
+          allOf(
+            contains(PluginControlCapability.linkAuthentication),
+            isNot(contains(PluginControlCapability.authentication)),
+          ),
+        );
+        final processes = _ProbeProcessService(
+          spawnError: null,
+          processSequence: [
+            _ProbeProcess.completed(
+              pid: 1,
+              stdoutBytes: utf8.encode(output),
+              stderrBytes: const [],
+              resultCode: 0,
+              exitsAfter: const Duration(milliseconds: 1500),
+            ),
+          ],
+          servesHeadlessAcp: false,
+        );
+
+        final events = await descriptor
+            .authenticate(
+              target: const PluginAuthenticationTarget.computer(),
+              acceptsBrowserReturn: false,
+              config: config,
+              processes: processes,
+              environment: const {},
+              stateDirectory: stateDirectory,
+              store: const _UnusedStore(),
+              aborted: StartAbortSignal.never,
+            )
+            .events
+            .toList();
+
+        expect(events, [
+          isA<PluginAuthenticationLinkChallenge>()
+              .having((event) => event.authorizationUri.host, "host", host)
+              .having((event) => event.matchingCode, "code", code),
+          isA<PluginAuthenticationCompleted>(),
+        ]);
+        expect(processes.spawnedArguments, [
+          const ["login", "--device-auth"],
+        ]);
+      });
+    }
+
     test("accepts the supported PATH floor and reports its sanitized version", () async {
       final processes = _ProbeProcessService(
         spawnError: null,
@@ -506,6 +565,11 @@ Future<void> _settleUntil(bool Function() condition) async {
   }
 }
 
+class const _UnusedStore() implements HostJsonStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _StartPluginHost({
   @override required final HostProcessService processes,
   @override required final PluginConfig config,
@@ -627,13 +691,16 @@ class _ProbeProcess.completed({
   required final List<int> stdoutBytes,
   required final List<int> stderrBytes,
   required final int resultCode,
+  final Duration exitsAfter = Duration.zero,
 }) implements SpawnedProcess {
   final List<int> _stdoutBytes = stdoutBytes;
   final List<int> _stderrBytes = stderrBytes;
   final int _completedExitCode = resultCode;
 
   @override
-  Future<int> get exitCode => Future.value(_completedExitCode);
+  late final Future<int> exitCode = exitsAfter == Duration.zero
+      ? Future.value(_completedExitCode)
+      : Future.delayed(exitsAfter, () => _completedExitCode);
 
   @override
   Stream<List<int>> get stdout => Stream.value(_stdoutBytes);

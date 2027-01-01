@@ -86,7 +86,7 @@ class const CursorPluginDescriptor({
   /// Test seam for existing-runtime resolution. Production builds a default in
   /// [ensureRuntime] from the host's process service.
   final ManagedRuntimeProvisionService? _provisionService,
-}) extends BridgePluginDescriptor {
+}) extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor {
   /// Minimum Cursor CLI build the bridge supports, owned by
   /// [CursorRuntimeManifest.minPathVersion]. Earlier builds (e.g.
   /// `2026.05.28`) advertise the `acp` model picker and `session/load` but
@@ -177,8 +177,83 @@ class const CursorPluginDescriptor({
     return {
       ...super.managementCapabilities(config: config),
       if (_supportsManagedInstall(config: config)) PluginControlCapability.install,
+      PluginControlCapability.linkAuthentication,
     };
   }
+
+  /// Runs `cursor-agent login`, which prints the page to sign in on. The user
+  /// opens it where they are, so Cursor must not open it on this computer.
+  @override
+  PluginAuthenticationOperation authenticate({
+    required PluginAuthenticationTarget target,
+    required bool acceptsBrowserReturn,
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required HostJsonStore store,
+    required StartAbortSignal aborted,
+  }) => PluginAuthenticationOperation.link(
+    events: _authenticate(
+      config: config,
+      processes: processes,
+      environment: environment,
+      stateDirectory: stateDirectory,
+      aborted: aborted,
+    ),
+  );
+
+  Stream<PluginAuthenticationLinkEvent> _authenticate({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required StartAbortSignal aborted,
+  }) async* {
+    final selection = await _selectRuntime(
+      config: config,
+      processes: processes,
+      environment: environment,
+      stateDirectory: stateDirectory,
+      aborted: aborted,
+    );
+    if (selection is! ManagedRuntimeSelected) {
+      yield const PluginAuthenticationFailed(message: "No usable Cursor CLI was found to sign in with.");
+      return;
+    }
+    yield* LinkAuthenticationService(
+      processes: processes,
+      logTag: CursorPlugin.pluginId,
+      executable: selection.binaryPath,
+      arguments: const ["login"],
+      environment: {...environment, "NO_OPEN_BROWSER": "1"},
+      runInShell: io.Platform.isWindows,
+      hosts: const {"cursor.com"},
+      aborted: aborted,
+    ).authenticate();
+  }
+
+  Future<ManagedRuntimeSelection> _selectRuntime({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required StartAbortSignal aborted,
+  }) =>
+      ManagedRuntimeSelectionService(
+        manifest: const CursorRuntimeManifest(),
+        versionValidator: _versionValidatorFor(
+          processes: processes,
+          maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+        ),
+        inventory: const ManagedRuntimeInventory(manifest: CursorRuntimeManifest()),
+      ).select(
+        explicitExecutablePath: _explicitBin(config),
+        fallbackExecutableCandidates: const [],
+        environment: environment,
+        stateDirectory: stateDirectory,
+        abortSignal: aborted,
+      );
 
   /// Whether the pinned managed Cursor CLI can be installed on request: no
   /// explicit binary override and a published package for this platform.
@@ -322,21 +397,13 @@ class const CursorPluginDescriptor({
     required String stateDirectory,
   }) async {
     final explicitBin = _explicitBin(config);
-    final selection =
-        await ManagedRuntimeSelectionService(
-          manifest: const CursorRuntimeManifest(),
-          versionValidator: _versionValidatorFor(
-            processes: processes,
-            maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
-          ),
-          inventory: const ManagedRuntimeInventory(manifest: CursorRuntimeManifest()),
-        ).select(
-          explicitExecutablePath: explicitBin,
-          fallbackExecutableCandidates: const [],
-          environment: environment,
-          stateDirectory: stateDirectory,
-          abortSignal: StartAbortSignal.never,
-        );
+    final selection = await _selectRuntime(
+      config: config,
+      processes: processes,
+      environment: environment,
+      stateDirectory: stateDirectory,
+      aborted: StartAbortSignal.never,
+    );
 
     /// What to tell the user when nothing usable was found and Sesori can
     /// install the runtime itself.

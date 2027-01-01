@@ -26,7 +26,7 @@ const int _setupProbeOutputLimit = 64 * 1024;
 /// Sesori never installs Grok. Setup runs bounded `--version`, `grok models`
 /// and ACP initialize probes, so a release that speaks another protocol than
 /// this plugin never shows as ready.
-class const GrokPluginDescriptor() extends BridgePluginDescriptor {
+class const GrokPluginDescriptor() extends BridgePluginDescriptor implements InteractivePluginAuthenticationDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 20);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
@@ -147,6 +147,37 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
 
   @override
   bool get setupChecksLogin => true;
+
+  @override
+  Set<PluginControlCapability> managementCapabilities({required PluginConfig config}) => {
+    ...super.managementCapabilities(config: config),
+    PluginControlCapability.linkAuthentication,
+  };
+
+  /// Runs `grok login --device-auth`. Grok Build 2 prints a page on cursor.com,
+  /// 1.x one on accounts.x.ai with a code the page shows too.
+  @override
+  PluginAuthenticationOperation authenticate({
+    required PluginAuthenticationTarget target,
+    required bool acceptsBrowserReturn,
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required HostJsonStore store,
+    required StartAbortSignal aborted,
+  }) => PluginAuthenticationOperation.link(
+    events: LinkAuthenticationService(
+      processes: processes,
+      logTag: id,
+      executable: _explicitBin(config: config) ?? GrokBinary.defaultBinary,
+      arguments: const ["login", "--device-auth"],
+      environment: environment,
+      runInShell: io.Platform.isWindows,
+      hosts: const {"cursor.com", "accounts.x.ai"},
+      aborted: aborted,
+    ).authenticate(),
+  );
 
   @override
   Future<PluginSetupStatus> inspectSetup({
