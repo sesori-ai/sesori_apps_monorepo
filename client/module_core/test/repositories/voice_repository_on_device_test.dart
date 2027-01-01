@@ -343,11 +343,12 @@ void main() {
       connection.sendAudio(frame: third);
 
       expect(session.sent, [first, second, third]);
-      expect(uses, [AdvancedModelUse.used, AdvancedModelUse.failed]);
+      expect(uses, [AdvancedModelUse.used], reason: "The words on screen are still the model's.");
       say(engine: session, confirmed: "", provisional: "One");
       say(engine: session, confirmed: "One two three four", provisional: "");
       await pumpEventQueue();
       expect(shown(), ["One two three", "One two three four"]);
+      expect(uses.last, AdvancedModelUse.failed);
 
       connection.finish();
       expect(session.finishCalls, 1);
@@ -457,6 +458,7 @@ void main() {
 
       expect(shown().last, "One two three");
       expect(confirmed(), isEmpty);
+      expect(uses, [AdvancedModelUse.used]);
       expect(events.last, isA<VoiceRealtimeFailed>());
     });
 

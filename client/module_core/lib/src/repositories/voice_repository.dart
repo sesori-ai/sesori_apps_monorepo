@@ -90,7 +90,7 @@ class VoiceRepository({
   /// Opens a dictation on the device's own engine. It is ready as soon as this
   /// returns. With [useAdvancedModel] the recognizer still takes over whenever the
   /// model can't start or stops, and [onAdvancedModelUse] hears each time which of the
-  /// two has the dictation. Throws a [VoiceTranscriptionError] holding the original as
+  /// two wrote the words on screen. Throws a [VoiceTranscriptionError] holding the original as
   /// its `innerError`.
   Future<VoiceRealtimeConnection> openOnDevice({
     required bool useAdvancedModel,
@@ -116,10 +116,8 @@ class VoiceRepository({
       onAdvancedModelUse?.call(use: AdvancedModelUse.used);
       return _AdvancedModelVoiceConnection(
         model: model,
-        openRecognizer: () {
-          onAdvancedModelUse?.call(use: AdvancedModelUse.failed);
-          return openRecognizer();
-        },
+        openRecognizer: openRecognizer,
+        onRecognizerWords: () => onAdvancedModelUse?.call(use: AdvancedModelUse.failed),
       );
     } on VoiceTranscriptionError catch (error, stackTrace) {
       final cause = _causeOf(error: error);
@@ -330,6 +328,9 @@ final class _OnDeviceVoiceConnection({
 final class _AdvancedModelVoiceConnection({
   required VoiceRealtimeConnection model,
   required final Future<VoiceRealtimeConnection> Function() _openRecognizer,
+
+  /// The recognizer's words took the place of the model's.
+  required final void Function() _onRecognizerWords,
 }) implements VoiceRealtimeConnection {
   final StreamController<VoiceRealtimeEvent> _events = StreamController<VoiceRealtimeEvent>();
   final List<Uint8List> _recording = [];
@@ -395,7 +396,10 @@ final class _AdvancedModelVoiceConnection({
   /// A replay starts over, so the words on screen stay until it has caught up.
   void _show() {
     final text = _words.text;
-    if (_replaying && text.length < _shown.length) return;
+    if (_replaying) {
+      if (text.length < _shown.length) return;
+      _onRecognizerWords();
+    }
     _shown = text;
     _events.add(VoiceRealtimeWords(confirmedDelta: "", provisional: text));
   }

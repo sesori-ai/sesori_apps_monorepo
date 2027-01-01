@@ -1266,7 +1266,12 @@ class _PromptInputState() extends State<PromptInput> {
       (VoiceDictationOutcome.limitReached, VoiceDictationMode.afterRecording || VoiceDictationMode.onDeviceHidden) ||
       (VoiceDictationOutcome.finished, _) => null,
     };
-    final engineNotice = switch (_voiceCubit.advancedModelUse) {
+    // The model can still answer after a dictation fell back to the server.
+    final engine = switch (mode) {
+      VoiceDictationMode.onDeviceLive || VoiceDictationMode.onDeviceHidden => _voiceCubit.advancedModelUse,
+      VoiceDictationMode.live || VoiceDictationMode.afterRecording => null,
+    };
+    final engineNotice = switch (engine) {
       null => null,
       AdvancedModelUse.used => loc.voiceEngineAdvancedModel,
       AdvancedModelUse.notDownloaded => loc.voiceEngineNotDownloaded,

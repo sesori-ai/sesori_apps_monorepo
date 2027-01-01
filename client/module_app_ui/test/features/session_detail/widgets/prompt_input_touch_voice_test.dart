@@ -824,23 +824,28 @@ void main() {
           when(() => voiceCubit.advancedModelUse).thenReturn(AdvancedModelUse.used);
           await _pumpComposer(tester: tester, voiceCubit: voiceCubit, mode: mode);
 
-          Future<void> dictate({required VoiceDictationOutcome outcome}) async {
+          Future<void> dictate({
+            required VoiceDictationOutcome outcome,
+            required VoiceDictationMode dictationMode,
+          }) async {
             final gesture = await hold(tester: tester, mode: mode);
             await gesture.up();
             await tester.pump();
-            await complete(
-              tester: tester,
-              transcript: "words",
-              outcome: outcome,
-              mode: VoiceDictationMode.onDeviceLive,
-            );
+            await complete(tester: tester, transcript: "words", outcome: outcome, mode: dictationMode);
           }
 
-          await dictate(outcome: VoiceDictationOutcome.finished);
+          // The model can still answer after the dictation fell back to the server.
+          await dictate(
+            outcome: VoiceDictationOutcome.interrupted,
+            dictationMode: VoiceDictationMode.afterRecording,
+          );
+          expect(find.text(cutOffNotice), findsOneWidget);
+
+          await dictate(outcome: VoiceDictationOutcome.finished, dictationMode: VoiceDictationMode.onDeviceHidden);
           expect(find.text("Google's new model"), findsOneWidget);
 
           when(() => voiceCubit.advancedModelUse).thenReturn(AdvancedModelUse.failed);
-          await dictate(outcome: VoiceDictationOutcome.interrupted);
+          await dictate(outcome: VoiceDictationOutcome.interrupted, dictationMode: VoiceDictationMode.onDeviceLive);
           expect(find.text("$cutOffNotice\nToday's recognizer: the model failed"), findsOneWidget);
         });
 
