@@ -1476,6 +1476,8 @@ class ChatHistoryRepository({
       watermark: watermark,
       backendActivityAt: backendActivityAt,
       syncedAt: syncedAt,
+      // The full transcript: nothing is missing any more.
+      keepIncomplete: false,
     );
     _messagesWritten.add((
       sessionId: sessionId,
@@ -1527,6 +1529,8 @@ class ChatHistoryRepository({
       sessionId: sessionId,
       watermark: watermark,
       backendActivityAt: backendActivityAt,
+      // A live write doesn't bring back what was missed before it.
+      keepIncomplete: true,
     );
   }
 

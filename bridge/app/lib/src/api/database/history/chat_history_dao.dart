@@ -569,6 +569,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     required int watermark,
     required int backendActivityAt,
     required int syncedAt,
+    required bool keepIncomplete,
   }) {
     return transaction(() async {
       // Parts captured live whose message never followed, so no row the caller
@@ -605,6 +606,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         watermark: watermark,
         backendActivityAt: backendActivityAt,
         syncedAt: Value(syncedAt),
+        keepIncomplete: keepIncomplete,
       );
     });
   }
@@ -627,22 +629,24 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
         );
   }
 
-  /// Creates the row if absent, then advances its timestamps. A transcript
-  /// marked by [markIncomplete] stays so.
+  /// Creates the row if absent, then advances its timestamps.
   Future<void> advanceSyncState({
     required String sessionId,
     required int watermark,
     required int backendActivityAt,
+    required bool keepIncomplete,
   }) {
     return _writeSyncState(
       sessionId: sessionId,
       watermark: watermark,
       backendActivityAt: backendActivityAt,
       syncedAt: const Value.absent(),
+      keepIncomplete: keepIncomplete,
     );
   }
 
-  /// Upserts the row, keeping whichever timestamps are later.
+  /// Upserts the row, keeping whichever timestamps are later, and with
+  /// [keepIncomplete] also the mark of [markIncomplete].
   ///
   /// `MAX` runs inside the statement so a concurrent writer cannot land
   /// between a read and a write and lose its marks.
@@ -651,6 +655,7 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
     required int watermark,
     required int backendActivityAt,
     required Value<int?> syncedAt,
+    required bool keepIncomplete,
   }) async {
     await into(historySyncStateTable).insert(
       HistorySyncStateTableCompanion.insert(
@@ -661,10 +666,8 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
       ),
       onConflict: DoUpdate(
         (old) => HistorySyncStateTableCompanion.custom(
-          // Only a full import, which sets `syncedAt`, catches up on what was missed.
-          watermark: syncedAt.present
-              ? _greatest(left: old.watermark, right: Constant(watermark))
-              : CaseWhenExpression(
+          watermark: keepIncomplete
+              ? CaseWhenExpression(
                   cases: [
                     CaseWhen(
                       old.watermark.equals(_incompleteWatermark),
@@ -672,7 +675,8 @@ class ChatHistoryDao(super.attachedDatabase) extends DatabaseAccessor<ChatHistor
                     ),
                   ],
                   orElse: _greatest(left: old.watermark, right: Constant(watermark)),
-                ),
+                )
+              : _greatest(left: old.watermark, right: Constant(watermark)),
           backendActivityAt: _greatest(left: old.backendActivityAt, right: Constant(backendActivityAt)),
           syncedAt: syncedAt.present ? Constant(syncedAt.value) : null,
         ),
