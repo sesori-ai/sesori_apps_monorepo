@@ -887,21 +887,54 @@ class AuthManager(
     await _clearLocalAuthState(generation: generation);
   }
 
-  Future<void> _clearLocalAuthState({required int generation}) {
-    return _mutationLock.run(
+  @override
+  Future<void> clearDeletedAccount({required String userId}) async {
+    if (_authState.value case AuthAuthenticated(:final user) when user.id != userId) return;
+    final int generation = _beginLocalLogout();
+    // All under the lock, so another account's sign-in is stored after it.
+    await _mutationLock.run(
       action: () async {
-        // The last sign-in provider deliberately survives logout.
-        await Future.wait([
-          _tokenStorage.clearTokens(),
-          _oAuthStorage.clearPkceVerifier(),
-          _oAuthStorage.clearAuthProvider(),
-          _oAuthStorage.clearOAuthSession(),
-        ]);
-        if (_isCurrentGeneration(generation: generation)) {
-          _authState.add(const AuthState.unauthenticated());
+        // Before signing out: the sign-in screen marks the last provider.
+        await _keyDirectory.forgetEnrolledKey();
+        try {
+          await _lastSignInStorage.clear();
+        } on Object catch (error, stackTrace) {
+          developer.log(
+            "Failed to clear the deleted account's sign-in provider",
+            error: error,
+            stackTrace: stackTrace,
+            name: "sesori_auth",
+          );
+        }
+        try {
+          await _clearLocalAuthStateInMutation(generation: generation);
+        } on Object catch (error, stackTrace) {
+          developer.log(
+            "Failed to clear the deleted account's session",
+            error: error,
+            stackTrace: stackTrace,
+            name: "sesori_auth",
+          );
+          if (_isCurrentGeneration(generation: generation)) _authState.add(const AuthState.unauthenticated());
         }
       },
     );
+  }
+
+  Future<void> _clearLocalAuthState({required int generation}) =>
+      _mutationLock.run(action: () => _clearLocalAuthStateInMutation(generation: generation));
+
+  Future<void> _clearLocalAuthStateInMutation({required int generation}) async {
+    // The last sign-in provider deliberately survives logout.
+    await Future.wait([
+      _tokenStorage.clearTokens(),
+      _oAuthStorage.clearPkceVerifier(),
+      _oAuthStorage.clearAuthProvider(),
+      _oAuthStorage.clearOAuthSession(),
+    ]);
+    if (_isCurrentGeneration(generation: generation)) {
+      _authState.add(const AuthState.unauthenticated());
+    }
   }
 
   Future<String?>? _activeRefresh;

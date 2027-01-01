@@ -14,6 +14,7 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:http/http.dart' as _i519;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:sesori_auth/sesori_auth.dart' as _i442;
+import 'package:sesori_dart_core/src/api/account_deletion_api.dart' as _i350;
 import 'package:sesori_dart_core/src/api/added_mcp_servers_api.dart' as _i210;
 import 'package:sesori_dart_core/src/api/agents_api.dart' as _i611;
 import 'package:sesori_dart_core/src/api/analytics_api.dart' as _i727;
@@ -168,6 +169,8 @@ import 'package:sesori_dart_core/src/platform/system_settings_opener.dart'
     as _i498;
 import 'package:sesori_dart_core/src/platform/url_launcher.dart' as _i305;
 import 'package:sesori_dart_core/src/platform/voice_capture.dart' as _i359;
+import 'package:sesori_dart_core/src/repositories/account_deletion_repository.dart'
+    as _i602;
 import 'package:sesori_dart_core/src/repositories/added_mcp_servers_repository.dart'
     as _i171;
 import 'package:sesori_dart_core/src/repositories/agents_repository.dart'
@@ -285,6 +288,8 @@ import 'package:sesori_dart_core/src/routing/notification_open_dispatcher.dart'
     as _i516;
 import 'package:sesori_dart_core/src/routing/signed_out_dispatcher.dart'
     as _i590;
+import 'package:sesori_dart_core/src/services/account_deletion_service.dart'
+    as _i763;
 import 'package:sesori_dart_core/src/services/added_mcp_sign_in_service.dart'
     as _i772;
 import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
@@ -437,6 +442,11 @@ extension GetItInjectableX on _i174.GetIt {
         cacheDirectoryProvider: gh<_i821.ApplicationCacheDirectoryProvider>(),
       ),
     );
+    gh.lazySingleton<_i350.AccountDeletionApi>(
+      () => _i350.AccountDeletionApi(
+        client: gh<_i442.AuthenticatedHttpApiClient>(),
+      ),
+    );
     gh.lazySingleton<_i385.BridgeApi>(
       () => _i385.BridgeApi(client: gh<_i442.AuthenticatedHttpApiClient>()),
     );
@@ -522,6 +532,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i736.OnDeviceSpeechApi>(
       () => _i736.OnDeviceSpeechApi(source: gh<_i598.OnDeviceSpeechSource>()),
+    );
+    gh.lazySingleton<_i602.AccountDeletionRepository>(
+      () => _i602.AccountDeletionRepository(
+        api: gh<_i350.AccountDeletionApi>(),
+        deviceDescriptorProvider: gh<_i442.OAuthDeviceDescriptorProvider>(),
+      ),
     );
     gh.lazySingleton<_i513.HostFileRepository>(
       () => _i513.HostFileRepository(client: gh<_i685.HostFileClient>()),
@@ -927,6 +943,18 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i809.WeeklyAllowanceApi>(
       () => _i809.WeeklyAllowanceApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
+    gh.lazySingleton<_i763.AccountDeletionService>(
+      () => _i763.AccountDeletionService(
+        repository: gh<_i602.AccountDeletionRepository>(),
+        analyticsPreferenceRepository:
+            gh<_i804.ProductAnalyticsPreferenceRepository>(),
+        deviceSigner: gh<_i862.RelayDeviceSigner>(),
+        authSession: gh<_i442.AuthSession>(),
+        authTokenProvider: gh<_i442.AuthTokenProvider>(),
+        urlLauncher: gh<_i305.UrlLauncher>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i143.ViewDeclarationRepository>(
       () => _i143.ViewDeclarationRepository(api: gh<_i37.ViewDeclarationApi>()),

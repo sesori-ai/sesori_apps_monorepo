@@ -5,6 +5,7 @@ import "dart:io";
 import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:mocktail/mocktail.dart";
+import "package:sesori_auth/src/account_ended.dart";
 import "package:sesori_auth/src/auth_config.dart";
 import "package:sesori_auth/src/auth_manager.dart";
 import "package:sesori_auth/src/key_directory_service.dart";
@@ -443,6 +444,109 @@ void main() {
       expect(await authManager.getFreshAccessToken(), isNull);
       verifyNever(mockTokenStorage.clearTokens);
       expect(authManager.currentState, isA<AuthInitial>());
+    });
+
+    group("clearDeletedAccount", () {
+      late _MemorySecrets storage;
+      late AuthManager manager;
+
+      setUp(() async {
+        storage = _MemorySecrets();
+        final tokenStorage = TokenStorageService(storage: storage);
+        await tokenStorage.saveTokens(accessToken: "access-token", refreshToken: "refresh-token");
+        await tokenStorage.saveUser(user);
+        final lastSignIn = LastSignInStorage(storage: storage);
+        await lastSignIn.save(provider: AuthProvider.github);
+        when(mockKeyDirectory.forgetEnrolledKey).thenAnswer((_) async {});
+        manager = AuthManager(
+          mockHttpClient,
+          tokenStorage,
+          OAuthStorageService(storage: storage),
+          FakeOAuthDeviceDescriptorProvider(),
+          lastSignInStorage: lastSignIn,
+          keyDirectory: mockKeyDirectory,
+        );
+      });
+
+      test("leaves nothing of the account, and asks the server for nothing", () async {
+        await manager.clearDeletedAccount(userId: user.id);
+
+        expect(storage._values, isEmpty);
+        expect(manager.currentState, const AuthState.unauthenticated());
+        verify(mockKeyDirectory.forgetEnrolledKey).called(1);
+        verifyZeroInteractions(mockHttpClient);
+      });
+
+      test("removes the id kept when the deletion ended the session first, and what was left unsent", () async {
+        when(
+          () => mockHttpClient.post(
+            Uri.parse("$authBaseUrl/auth/refresh"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer((_) async => http.Response("{}", 401));
+        var accountEnds = 0;
+        final subscription = manager.accountEnded.listen((_) => accountEnds++);
+        await manager.getFreshAccessToken(forceRefresh: true);
+        expect(storage._values.keys, contains(AuthSecretKey.endedSessionAccountId));
+        await pumpEventQueue();
+        expect(accountEnds, 0);
+
+        await manager.clearDeletedAccount(userId: user.id);
+        await pumpEventQueue();
+        await subscription.cancel();
+
+        expect(storage._values, isEmpty);
+        expect(accountEnds, 1);
+      });
+
+      test("keeps another account that signed in meanwhile", () async {
+        expect(await manager.restoreLocalSession(), isFalse);
+        await TokenStorageService(storage: storage).saveTokens(
+          accessToken: _jwtExpiringIn(const Duration(hours: 1)),
+          refreshToken: _jwtExpiringIn(const Duration(days: 1)),
+        );
+        expect(await manager.restoreLocalSession(), isTrue);
+
+        await manager.clearDeletedAccount(userId: "deleted-user");
+
+        expect(manager.currentState, const AuthState.authenticated(user: user));
+        expect(storage._values.keys, contains(AuthSecretKey.refreshToken));
+      });
+
+      test("keeps another account that signs in while it runs", () async {
+        final keyForgotten = Completer<void>();
+        when(mockKeyDirectory.forgetEnrolledKey).thenAnswer((_) => keyForgotten.future);
+        final other = user.copyWith(id: "another-user");
+        when(
+          () => mockHttpClient.post(
+            Uri.parse("$authBaseUrl/auth/email"),
+            headers: any(named: "headers"),
+            body: any(named: "body"),
+          ),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode({
+              "accessToken": "other-access-token",
+              "refreshToken": "other-refresh-token",
+              "user": other.toJson(),
+              "accountStatus": "existing",
+            }),
+            200,
+          ),
+        );
+
+        final cleared = manager.clearDeletedAccount(userId: user.id);
+        final login = manager.loginWithEmail(email: "mara@example.com", password: "password");
+        await pumpEventQueue();
+        keyForgotten.complete();
+        await cleared;
+        await login;
+
+        expect(manager.currentState, isA<AuthAuthenticated>().having((it) => it.user, "user", other));
+        expect(await storage.read(key: AuthSecretKey.refreshToken), "other-refresh-token");
+        expect(await manager.lastSignedInProvider(), AuthProvider.email);
+      });
     });
 
     test("a rejected refresh cannot be restored by a new manager", () async {

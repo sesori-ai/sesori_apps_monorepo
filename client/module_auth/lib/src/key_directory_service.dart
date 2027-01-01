@@ -102,7 +102,7 @@ class KeyDirectoryService({
     } catch (error, stackTrace) {
       _log(message: "Failed to delete the device key enrollment at logout", error: error, stackTrace: stackTrace);
     } finally {
-      await _forgetEnrolledKey();
+      await forgetEnrolledKey();
     }
   }
 
@@ -114,7 +114,9 @@ class KeyDirectoryService({
     _enrolled = null;
   }
 
-  Future<void> _forgetEnrolledKey() async {
+  /// Forgets the stored key without telling the server. Never throws.
+  Future<void> forgetEnrolledKey() async {
+    _enrolled = null;
     try {
       await _storage.delete(key: AuthSecretKey.enrolledDeviceKey);
     } catch (error, stackTrace) {

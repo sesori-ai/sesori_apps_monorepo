@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthMeResponse {
 
- AuthUser get user;
+ AuthUser get user; bool get accountDeletion;
 /// Create a copy of AuthMeResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,20 +28,20 @@ $AuthMeResponseCopyWith<AuthMeResponse> get copyWith => _$AuthMeResponseCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as AuthMeResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthMeResponse&&(identical(other.user, _this.user) || other.user == _this.user));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthMeResponse&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.accountDeletion, _this.accountDeletion) || other.accountDeletion == _this.accountDeletion));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AuthMeResponse;
-  return Object.hash(runtimeType,_this.user);
+  return Object.hash(runtimeType,_this.user,_this.accountDeletion);
 }
 
 @override
 String toString() {
   final _this = this as AuthMeResponse;
-  return 'AuthMeResponse(user: ${_this.user})';
+  return 'AuthMeResponse(user: ${_this.user}, accountDeletion: ${_this.accountDeletion})';
 }
 
 
@@ -52,7 +52,7 @@ abstract mixin class $AuthMeResponseCopyWith<$Res>  {
   factory $AuthMeResponseCopyWith(AuthMeResponse value, $Res Function(AuthMeResponse) _then) = _$AuthMeResponseCopyWithImpl;
 @useResult
 $Res call({
- AuthUser user
+ AuthUser user, bool accountDeletion
 });
 
 
@@ -69,10 +69,11 @@ class _$AuthMeResponseCopyWithImpl<$Res>
 
 /// Create a copy of AuthMeResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? user = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? user = null,Object? accountDeletion = null,}) {
   return _then(AuthMeResponse(
 user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as AuthUser,
+as AuthUser,accountDeletion: null == accountDeletion ? _self.accountDeletion : accountDeletion // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of AuthMeResponse
@@ -93,10 +94,11 @@ $AuthUserCopyWith<$Res> get user {
 @JsonSerializable(createToJson: false)
 
 class _AuthMeResponse implements AuthMeResponse {
-  const _AuthMeResponse({required this.user});
+  const _AuthMeResponse({required this.user, this.accountDeletion = false});
   factory _AuthMeResponse.fromJson(Map<String, dynamic> json) => _$AuthMeResponseFromJson(json);
 
 @override final  AuthUser user;
+@override@JsonKey() final  bool accountDeletion;
 
 /// Create a copy of AuthMeResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -108,18 +110,18 @@ _$AuthMeResponseCopyWith<_AuthMeResponse> get copyWith => __$AuthMeResponseCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthMeResponse&&(identical(other.user, user) || other.user == user));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthMeResponse&&(identical(other.user, user) || other.user == user)&&(identical(other.accountDeletion, accountDeletion) || other.accountDeletion == accountDeletion));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,user);
+    return Object.hash(runtimeType,user,accountDeletion);
 }
 
 @override
 String toString() {
-    return 'AuthMeResponse(user: $user)';
+    return 'AuthMeResponse(user: $user, accountDeletion: $accountDeletion)';
 }
 
 
@@ -130,7 +132,7 @@ abstract mixin class _$AuthMeResponseCopyWith<$Res> implements $AuthMeResponseCo
   factory _$AuthMeResponseCopyWith(_AuthMeResponse value, $Res Function(_AuthMeResponse) _then) = __$AuthMeResponseCopyWithImpl;
 @override @useResult
 $Res call({
- AuthUser user
+ AuthUser user, bool accountDeletion
 });
 
 
@@ -147,10 +149,11 @@ class __$AuthMeResponseCopyWithImpl<$Res>
 
 /// Create a copy of AuthMeResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? user = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? user = null,Object? accountDeletion = null,}) {
   return _then(_AuthMeResponse(
 user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as AuthUser,
+as AuthUser,accountDeletion: null == accountDeletion ? _self.accountDeletion : accountDeletion // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

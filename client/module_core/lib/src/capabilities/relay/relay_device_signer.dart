@@ -19,6 +19,9 @@ abstract interface class RelayDeviceSigner() {
     required SimplePublicKey phoneEphemeralKey,
     required bool forceEnrollment,
   });
+
+  /// Deletes the device key, so the next account signs with a new one.
+  Future<void> forgetDeviceKey();
 }
 
 /// Owns the device key: its seed is created on first use and kept in secure
@@ -49,6 +52,12 @@ class DeviceKeyRelaySigner({
       phoneEphemeralKey: phoneEphemeralKey,
     );
     return (deviceKey: deviceKey, signature: signature);
+  }
+
+  @override
+  Future<void> forgetDeviceKey() async {
+    await _storage.delete(key: CoreSecretKey.deviceKeySeed);
+    _keyPair = null;
   }
 
   /// Loaded once per process; a failed load is retried on the next call.

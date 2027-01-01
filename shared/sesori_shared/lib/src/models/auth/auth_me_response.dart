@@ -10,6 +10,10 @@ part "auth_me_response.g.dart";
 sealed class AuthMeResponse with _$AuthMeResponse {
   const factory({
     required AuthUser user,
+
+    // COMPATIBILITY 2026-12-31 (v2.0.3): auth servers without account deletion omit this field, and absence means
+    // the account can't be deleted from the app. Make it required once every deployed auth server sends it.
+    @Default(false) bool accountDeletion,
   }) = _AuthMeResponse;
 
   factory fromJson(Map<String, dynamic> json) => _$AuthMeResponseFromJson(json);

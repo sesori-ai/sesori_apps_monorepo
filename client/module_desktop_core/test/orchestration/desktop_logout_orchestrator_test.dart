@@ -104,6 +104,55 @@ void main() {
     expect(statusTracker.status.bridgeId, isNull);
   });
 
+  for (final stops in [true, false]) {
+    test("a deleted account's bridge stops and is forgotten without asking the server (stops: $stops)", () async {
+      statusTracker.handleRegistered(bridgeId: "bridge-1", accountId: _userA.id);
+      await pumpEventQueue();
+      when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+      when(() => controlCommandService.unregisterAndExit()).thenAnswer((_) {});
+      if (stops) {
+        when(() => processService.requestStopForLogout()).thenReturn(_unregisterStopRequest());
+      } else {
+        when(() => processService.requestStopForLogout()).thenThrow(StateError("helper remained alive"));
+      }
+
+      final finished = orchestrator.finishAccountDeletion(userId: _userA.id);
+      expect(logoutTracker.status, DesktopLogoutStatus.inProgress);
+      await finished;
+
+      verify(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off)).called(1);
+      verify(() => processService.requestStopForLogout()).called(1);
+      expect(bridgeIdStorage.bridgeId, isNull);
+      verifyNever(() => bridgeRepository.deleteBridge(bridgeId: any(named: "bridgeId")));
+      verifyNever(() => authSession.logoutCurrentDevice());
+      expect(logoutTracker.status, DesktopLogoutStatus.idle);
+    });
+  }
+
+  test("a deleted account leaves the bridge record of another account alone", () async {
+    statusTracker.handleRegistered(bridgeId: "bridge-b", accountId: _userB.id);
+    await pumpEventQueue();
+    when(() => authSession.currentState).thenReturn(const AuthState.unauthenticated());
+    when(() => controlCommandService.unregisterAndExit()).thenAnswer((_) {});
+    when(() => processService.requestStopForLogout()).thenReturn(_unregisterStopRequest());
+
+    await orchestrator.finishAccountDeletion(userId: _userA.id);
+
+    expect(bridgeIdStorage.bridgeId, "bridge-b");
+  });
+
+  test("a deleted account leaves the bridge of the account that signed in meanwhile running", () async {
+    statusTracker.handleRegistered(bridgeId: "bridge-a", accountId: _userA.id);
+    await pumpEventQueue();
+    when(() => authSession.currentState).thenReturn(const AuthState.authenticated(user: _userB));
+
+    await orchestrator.finishAccountDeletion(userId: _userA.id);
+
+    expect(bridgeIdStorage.bridgeId, isNull);
+    verifyNever(() => instanceService.writeBridgeDesiredState(state: BridgeProcessDesiredState.off));
+    verifyNever(() => processService.requestStopForLogout());
+  });
+
   test("falls back to ordinary shutdown when unregister delivery fails", () async {
     final List<String> operations = <String>[];
     statusTracker.handleRegistered(bridgeId: "bridge-delivery-failed", accountId: _userA.id);
