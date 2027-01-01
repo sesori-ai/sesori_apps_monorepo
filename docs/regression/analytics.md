@@ -242,7 +242,8 @@ account against a real property.
 ## Failure Signals
 
 - `harness_turn_usage` fires twice for one turn, counts tokens from before the bridge saw the turn start, counts cached
-  input twice, or leaves a source, internal or unofficial install, or an account whose preference isn't enabled.
+  input twice, or leaves a source, internal or unofficial install, or an account whose preference isn't enabled. A turn
+  that ended while the preference was off adds its tokens to a later event.
 - After a failed preference request, account-linked events stay off until the next start although the app came back or
   reconnected, the app asks on a timer, or something seen before the answer is sent.
 - `desktop_restart_requested` is reported before the bridge accepts the restart, for a cancel, or from the desktop app.

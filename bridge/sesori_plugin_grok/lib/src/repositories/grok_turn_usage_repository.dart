@@ -17,5 +17,7 @@ class const GrokTurnUsageRepository({
         total: await _api.sessionUsage(client: client, sessionId: sessionId),
       );
 
+  void recordUnreadTurn({required String sessionId}) => _tracker.recordUnreadTurn(sessionId: sessionId);
+
   void reset() => _tracker.reset();
 }

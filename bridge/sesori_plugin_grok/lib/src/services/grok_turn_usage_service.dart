@@ -25,8 +25,8 @@ class GrokTurnUsageService({required final GrokTurnUsageRepository _repository})
     try {
       return await _repository.countSession(client: client, sessionId: sessionId);
     } on Object catch (error, stackTrace) {
-      // The session's next turn picks these tokens up.
-      Log.w("[grok] could not read the session's token usage", error, stackTrace);
+      Log.w("[grok] could not read the session's token usage; not counting this turn", error, stackTrace);
+      _repository.recordUnreadTurn(sessionId: sessionId);
       return null;
     }
   }

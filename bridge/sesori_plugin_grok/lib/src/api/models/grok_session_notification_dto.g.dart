@@ -55,11 +55,6 @@ const _$GrokSubagentStatusEnumMap = {
 
 GrokTurnCompleted _$GrokTurnCompletedFromJson(Map json) => GrokTurnCompleted(
   promptId: json['prompt_id'] as String?,
-  usage: json['usage'] == null
-      ? null
-      : GrokTurnUsageDto.fromJson(
-          Map<String, dynamic>.from(json['usage'] as Map),
-        ),
   $type: json['sessionUpdate'] as String?,
 );
 
@@ -80,9 +75,6 @@ GrokAutoCompactFailed _$GrokAutoCompactFailedFromJson(Map json) => GrokAutoCompa
 GrokSubagentUpdateUnknown _$GrokSubagentUpdateUnknownFromJson(Map json) =>
     GrokSubagentUpdateUnknown($type: json['sessionUpdate'] as String?);
 
-_GrokTurnUsageDto _$GrokTurnUsageDtoFromJson(Map json) =>
-    _GrokTurnUsageDto(totalTokens: (json['totalTokens'] as num?)?.toInt());
-
 _GrokQueueChangedDto _$GrokQueueChangedDtoFromJson(Map json) => _GrokQueueChangedDto(
   sessionId: json['sessionId'] as String,
   runningPromptId: json['runningPromptId'] as String?,
@@ -92,7 +84,7 @@ _GrokQueueChangedDto _$GrokQueueChangedDtoFromJson(Map json) => _GrokQueueChange
 _GrokEventMetaDto _$GrokEventMetaDtoFromJson(Map json) => _GrokEventMetaDto(
   eventId: json['eventId'] as String?,
   agentTimestampMs: (json['agentTimestampMs'] as num?)?.toInt(),
-  isReplay: json['isReplay'] as bool?,
+  isReplay: json['isReplay'],
 );
 
 _GrokUserChunkMetaDto _$GrokUserChunkMetaDtoFromJson(Map json) => _GrokUserChunkMetaDto(

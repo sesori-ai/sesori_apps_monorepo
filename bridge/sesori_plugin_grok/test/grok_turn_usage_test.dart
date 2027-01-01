@@ -173,15 +173,26 @@ void main() {
     expect(counted, [(input: 217014, cacheRead: 817, cacheWrite: 297, output: 417)]);
   });
 
-  test("a turn without usage is not counted", () async {
-    for (final name in [
-      "stopped before any model call ended",
-      "failed before any model call ended",
-      "compaction",
+  test("a turn that used nothing is not counted", () async {
+    for (final (before, name) in [
+      ("turn Grok starts when the background sub-agent ends", "stopped before any model call ended"),
+      ("stopped after a tool call", "failed before any model call ended"),
+      ("failed after a tool call", "compaction"),
     ]) {
-      await expectNoRead(frame: _turn(name: name).frame);
+      await play(name: before);
+      counted.clear();
+      await play(name: name);
+      expect(counted, isEmpty, reason: name);
     }
-    expect(counted, isEmpty);
+  });
+
+  test("a sub-agent that ended before a turn without usage counts with that turn", () async {
+    await play(name: "background sub-agent still running");
+    counted.clear();
+    // The recorded total after the sub-agent and the turn it woke ended.
+    fake.emit(_turn(name: "stopped before any model call ended").frame);
+    await answerRead(sessionUsage: _turn(name: "stopped before any model call ended").sessionUsage);
+    expect(counted, [(input: 180014 - 780, cacheRead: 780, cacheWrite: null, output: 380)]);
   });
 
   test("a turn repeated from history is not counted", () async {
@@ -228,6 +239,44 @@ void main() {
     expect(counted, isEmpty);
   });
 
+  for (final (name, usage, meta) in <(String, Object, Map<String, Object>)>[
+    ("a damaged count", {"totalTokens": "many"}, {}),
+    ("a damaged usage", "many", {}),
+    ("a damaged replay mark", {"totalTokens": 5}, {"isReplay": "no"}),
+  ]) {
+    test("$name still ends the turn, counted from the session's total", () async {
+      void update(Map<String, Object?> update) => fake.emit({
+        "jsonrpc": "2.0",
+        "method": GrokSessionProtocol.notificationMethod,
+        "params": {"sessionId": _root, "update": update, "_meta": meta},
+      });
+      update({
+        "sessionUpdate": "subagent_spawned",
+        "subagent_id": _child,
+        "child_session_id": _child,
+        "description": "Synthetic child",
+      });
+      update({
+        "sessionUpdate": "subagent_finished",
+        "subagent_id": _child,
+        "child_session_id": _child,
+        "status": "completed",
+        "will_wake": true,
+      });
+      await settle();
+      expect(plugin.childSessionTracker.hasRootHold(sessionId: _root), isTrue);
+      update({
+        "sessionUpdate": "turn_completed",
+        "prompt_id": "subagent-completed-$_child",
+        "usage": usage,
+      });
+      await settle();
+      expect(plugin.childSessionTracker.hasRootHold(sessionId: _root), isFalse);
+      await answerRead(sessionUsage: _turn(name: "plain").sessionUsage);
+      expect(counted, [(input: 77629, cacheRead: 378, cacheWrite: null, output: 178)]);
+    });
+  }
+
   test("a new Grok process starts the count at 0", () async {
     await play(name: "after a restart");
     counted.clear();
@@ -257,19 +306,34 @@ void main() {
     expect(counted, [(input: 239021 - 1139, cacheRead: 1139, cacheWrite: null, output: 539)]);
   });
 
-  test("a failed read leaves its tokens to the next turn", () async {
-    fake.emit(_turn(name: "plain").frame);
-    await settle();
-    fake.emit({
-      "jsonrpc": "2.0",
-      "id": reads()[answeredReads++]["id"],
-      "error": {"code": -32002, "message": "Resource not found"},
+  for (final (name, answer) in <(String, Map<String, Object>)>[
+    (
+      "a failed read",
+      {
+        "error": {"code": -32002, "message": "Resource not found"},
+      },
+    ),
+    (
+      "an unreadable total",
+      {
+        "result": {
+          "usage": {"inputTokens": "many"},
+        },
+      },
+    ),
+  ]) {
+    test("$name never leaves its tokens to a later turn", () async {
+      fake.emit(_turn(name: "plain").frame);
+      await settle();
+      fake.emit({"jsonrpc": "2.0", "id": reads()[answeredReads++]["id"], ...answer});
+      await settle();
+      // This total still holds the lost turn, so it is only where counting starts again.
+      await play(name: "tools");
+      expect(counted, isEmpty);
+      await play(name: "foreground sub-agent");
+      expect(counted, [(input: 250869, cacheRead: 1152, cacheWrite: null, output: 552)]);
     });
-    await settle();
-    expect(counted, isEmpty);
-    await play(name: "tools");
-    expect(counted, [(input: 239021 - 1139, cacheRead: 1139, cacheWrite: null, output: 539)]);
-  });
+  }
 
   test("cache counts larger than the input are not counted", () {
     final usage = GrokTurnUsageTracker().count(

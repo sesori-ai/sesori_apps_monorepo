@@ -15,6 +15,9 @@ final class GrokTurnUsageTracker() {
   );
 
   final Map<String, GrokSessionUsageDto> _countedBySession = {};
+
+  /// Sessions with a turn whose total could not be read.
+  final Set<String> _unreadSessionIds = {};
   final List<String> _endedTurnSessionIds = [];
 
   void recordEndedTurn({required String sessionId}) => _endedTurnSessionIds.add(sessionId);
@@ -26,9 +29,18 @@ final class GrokTurnUsageTracker() {
     return sessionIds;
   }
 
+  /// Gives up a turn whose total could not be read. The next total still holds
+  /// its tokens, and sending them then could send a turn that ended while the
+  /// account had analytics off.
+  void recordUnreadTurn({required String sessionId}) => _unreadSessionIds.add(sessionId);
+
   /// What [total] adds to the tokens already counted for [sessionId], or null
-  /// when that is nothing.
+  /// when that is nothing or includes an unread turn.
   PluginTurnUsage? count({required String sessionId, required GrokSessionUsageDto total}) {
+    if (_unreadSessionIds.remove(sessionId)) {
+      _countedBySession[sessionId] = total;
+      return null;
+    }
     var counted = _countedBySession[sessionId] ?? _zero;
     // A lower total started again at 0, so none of it is counted yet.
     if (total.inputTokens < counted.inputTokens || total.outputTokens < counted.outputTokens) counted = _zero;
@@ -54,6 +66,7 @@ final class GrokTurnUsageTracker() {
   /// A new Grok process starts every total at 0.
   void reset() {
     _countedBySession.clear();
+    _unreadSessionIds.clear();
     _endedTurnSessionIds.clear();
   }
 }

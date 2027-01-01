@@ -151,11 +151,10 @@ class GrokEventMapper({
         output: output,
         error: error,
       ),
-      GrokTurnCompleted(:final promptId, :final usage) => _turnCompleted(
+      GrokTurnCompleted(:final promptId) => _turnCompleted(
         sessionId: dto.sessionId,
         promptId: promptId,
-        usage: usage,
-        isReplay: dto.meta?.isReplay ?? false,
+        isReplay: dto.meta?.isReplay == true,
       ),
       GrokAutoCompactStarted() => _compactionRow(
         sessionId: dto.sessionId,
@@ -284,14 +283,16 @@ class GrokEventMapper({
   ];
 
   /// A sub-agent's own turns are part of its root's total, so only a root's
-  /// turns are counted.
+  /// turns are counted. A turn that reports no usage of its own is counted too:
+  /// a background sub-agent may have ended before it, and those tokens must not
+  /// wait for a later turn, which the account's analytics choice may treat
+  /// differently.
   List<BridgeSseEvent> _turnCompleted({
     required String sessionId,
     required String? promptId,
-    required GrokTurnUsageDto? usage,
     required bool isReplay,
   }) {
-    if (!isReplay && usage?.totalTokens != null && !childSessions.isChild(sessionId: sessionId)) {
+    if (!isReplay && !childSessions.isChild(sessionId: sessionId)) {
       turnUsageTracker.recordEndedTurn(sessionId: sessionId);
     }
     return _releaseAutonomousRootTurn(rootSessionId: sessionId, promptId: promptId);
