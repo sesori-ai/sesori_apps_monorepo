@@ -1297,6 +1297,9 @@ defaults and queued client sends coherent.
   refresh that removes the selected message, or, while following, scrolling the
   selection out of view. An open message menu hides Jump to latest, which is
   back as the menu closes on text still selected, also once the reply is over.
+  Where a tall draft at a large text size leaves no room for it between the
+  header and the composer, Jump to latest is gone rather than half covered, and
+  is back as soon as it fits, for example once the keyboard closes.
   The reply ending keeps the selection, and so does Cmd/Ctrl+C. On desktop,
   Copy selected text in the menu keeps it too.
   Permission requests, questions and the Stop button sit outside the list and

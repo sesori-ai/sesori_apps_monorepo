@@ -1591,17 +1591,27 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           widget.editingMessageId != null ||
               widget.window == null && _follow.followsOnceReleased && (_menuOpen || !_snapshotIsBehind())
           ? null
-          : (ctx) => Builder(
-              builder: (context) {
-                return JumpToEdgePill(
-                  tapTargetKey: _kJumpToLatestKey,
-                  label: loc.sessionDetailJumpToLatest,
-                  onTap: _returnToLatest,
-                  // Lift the pill clear of the floating composer overlaid
-                  // below.
-                  bottomInset: TranscriptBottomInset.of(context),
-                );
-              },
+          : (_) => Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Clear of the floating composer overlaid below.
+                  final bottomInset = TranscriptBottomInset.of(context);
+                  // A tall draft at a large text size can fill the page up to the
+                  // header, which would cover the pill.
+                  final room = constraints.maxHeight - widget.topInset - bottomInset;
+                  if (room < JumpToEdgePill.extentOf(context)) return const SizedBox.shrink();
+                  return Stack(
+                    children: [
+                      JumpToEdgePill(
+                        tapTargetKey: _kJumpToLatestKey,
+                        label: loc.sessionDetailJumpToLatest,
+                        onTap: _returnToLatest,
+                        bottomInset: bottomInset,
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
       // Horizontal "peek" gesture: slide the transcript left to reveal each
       // message's timestamp on the right. This participates in the gesture
