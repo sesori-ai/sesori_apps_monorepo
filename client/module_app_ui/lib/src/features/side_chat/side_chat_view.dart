@@ -83,6 +83,15 @@ class _SideChatViewState() extends State<SideChatView> {
   bool _merging = false;
 
   @override
+  void initState() {
+    super.initState();
+    final cubit = context.read<SideChatCubit>();
+    _questionController
+      ..text = cubit.unsentQuestion
+      ..addListener(() => cubit.keepUnsentQuestion(text: _questionController.text));
+  }
+
+  @override
   void dispose() {
     _questionController.dispose();
     super.dispose();

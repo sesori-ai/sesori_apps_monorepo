@@ -333,6 +333,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   production callers: `SessionScope` provides the cubit and the alerts, and
   `SessionDetailCubit` still reads the service's launch handoff and follow-ups
   for its session page. They go with the 1.x session pages.
+  `handOverComposer` on `SessionLaunchService` and `SessionLaunchRepository`
+  has no production caller any more, only tests.
 - The project inventory (`ProjectInventoryService`, `ProjectListService`,
   `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list and get calls,
   `ProjectListState`): step 26 removed every project screen, step 29 the

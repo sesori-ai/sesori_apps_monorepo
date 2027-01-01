@@ -30,12 +30,14 @@ final _newerChat = SideChat(
 void main() {
   late _MockSideChatRepository repository;
   late MockProductAnalyticsService productAnalyticsService;
+  late ComposerDraftRepository drafts;
 
   setUpAll(registerAllFallbackValues);
 
   setUp(() {
     repository = _MockSideChatRepository();
     productAnalyticsService = stubbedProductAnalyticsService();
+    drafts = inMemoryComposerDraftRepository();
     when(
       () => repository.listSideChats(
         computer: any(named: "computer"),
@@ -53,6 +55,7 @@ void main() {
     final cubit = SideChatCubit(
       computer: const OnlyComputer(bridgeId: "bridge-a"),
       repository: repository,
+      drafts: drafts,
       productAnalyticsService: productAnalyticsService,
       sessionId: "session-1",
       pluginId: pluginId,
@@ -324,6 +327,26 @@ void main() {
       expect((cubit.state as SideChatReady).ask, const SideQuestionAsk.failed(question: "from btw"));
     });
 
+    for (final (typedSince, kept) in [("", "why?"), ("newer", "newer")]) {
+      test(
+        "a question that fails after closing waits for the next field${typedSince.isEmpty ? "" : ", unless one does"}",
+        () async {
+          final cubit = createCubit();
+          await ready(cubit);
+          final answer = Completer<ApiResponse<AskSideQuestionResponse>>();
+          answerAsk(() => answer.future);
+
+          final asked = cubit.ask(text: "why?");
+          cubit.keepUnsentQuestion(text: typedSince);
+          await cubit.close();
+          answer.complete(ApiResponse.error(ApiError.generic()));
+          await asked;
+
+          expect(createCubit().unsentQuestion, kept);
+        },
+      );
+    }
+
     test("closing while waiting still reports the result and emits nothing", () async {
       final cubit = createCubit();
       await ready(cubit);
@@ -342,6 +365,7 @@ void main() {
       );
       await asked;
 
+      expect(cubit.unsentQuestion, isEmpty);
       expect(reportedEvents(), [
         const ProductAnalyticsEvent.sideQuestionAsked(
           harness: AnalyticsHarness.claudeCode,

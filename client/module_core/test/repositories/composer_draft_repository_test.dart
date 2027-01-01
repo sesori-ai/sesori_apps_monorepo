@@ -312,6 +312,7 @@ void main() {
       sessionId: "session",
       draft: ComposerDraft.typed(text: "gone"),
     );
+    await repository.saveSideQuestion(sessionId: "session", text: "gone too");
     await repository.saveForSession(
       sessionId: "other",
       draft: ComposerDraft.typed(text: "kept"),
@@ -328,6 +329,36 @@ void main() {
     final relaunched = await launch(persister: persister);
     expect(relaunched.readForSession(sessionId: "session").text, isEmpty);
     expect(relaunched.readForSession(sessionId: "other").text, "kept");
+    expect(repository.readSideQuestion(sessionId: "session"), isEmpty);
+  });
+
+  test("a side question is kept per session, beside the composer's draft, across a relaunch", () async {
+    final repository = await launch(persister: persister);
+    await repository.saveForSession(
+      sessionId: "session",
+      draft: ComposerDraft.typed(text: "message"),
+    );
+    await repository.saveSideQuestion(sessionId: "session", text: "question");
+    await repository.clearForSession(sessionId: "session");
+
+    final relaunched = await launch(persister: persister);
+    expect(relaunched.readSideQuestion(sessionId: "session"), "question");
+    expect(relaunched.readSideQuestion(sessionId: "other"), isEmpty);
+    expect(relaunched.readForSession(sessionId: "session").text, isEmpty);
+
+    await relaunched.saveSideQuestion(sessionId: "session", text: " ");
+    expect(persister.strings, isEmpty);
+  });
+
+  test("a side question goes with sign-out, and none is stored after it", () async {
+    final repository = await launch(persister: persister);
+    await repository.saveSideQuestion(sessionId: "session", text: "question");
+
+    authSession.emit(const AuthState.unauthenticated());
+    await pumpEventQueue();
+    await repository.saveSideQuestion(sessionId: "session", text: "late");
+
+    expect(persister.strings, isEmpty);
   });
 
   test("neither an unreadable value nor a failed write puts the words into a log", () async {

@@ -54,6 +54,9 @@ desktop do not resolve it. No coding plugin participates.
   Writes run one at a time and store the latest state, so an older save never
   lands after the clear that followed it. A failed read or write is logged by
   type and SQLite's code only, never with the words.
+- A side chat's typed question is in the same preference, under the same rules,
+  by session and apart from that session's composer text. A question that fails
+  after its side chat closed waits there too, unless another was typed since.
 - What is unsent in the Inbox is in the same preference, under the same rules, by
   page or To-do id: a question page's picks, texts and notes, its "Anything else?",
   Refine and Reject texts, a To-do's note, and when it last changed. Pages an

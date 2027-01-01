@@ -141,6 +141,9 @@ declaration into a `SideQuestionAvailability`: `available`,
 - While waiting it shows "Thinking…", then the whole answer at once. A refusal
   or failure replaces that row in place with its reason and Retry, and the
   question stays in the field.
+- A question typed and not sent is in the field again after the side chat or the
+  app was closed, in that session only. Failure signals: the field opens empty,
+  shows another session's text, or shows a question that was answered.
 - A new exchange slides in at the bottom; the list follows only a reader
   already at the bottom.
 - A thread that fits neither scrolls nor bounces, also while the earlier chats

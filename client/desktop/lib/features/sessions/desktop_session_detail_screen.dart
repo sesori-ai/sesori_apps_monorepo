@@ -117,6 +117,7 @@ class const DesktopSessionDetailScreen({
                   }) => SideChatCubit(
                     computer: computer,
                     repository: getIt<SideChatRepository>(),
+                    drafts: getIt<ComposerDraftRepository>(),
                     productAnalyticsService: getIt<ProductAnalyticsService>(),
                     sessionId: sessionId,
                     pluginId: pluginId,
