@@ -1,4 +1,5 @@
 import "package:acp_plugin/acp_plugin.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 /// Reads Copilot's shell calls, whose shapes were seen live on `1.0.129`.
 class CopilotEventMapper({
@@ -7,6 +8,36 @@ class CopilotEventMapper({
   required super.configurationTracker,
   required super.childSessions,
 }) extends AcpEventMapper {
+  /// The notices Copilot may send in the current turn, by session.
+  final Map<String, Set<String>> _turnNotices = {};
+
+  @override
+  void beginTurn({required String sessionId, required String? messageId}) {
+    _turnNotices.remove(sessionId);
+    super.beginTurn(sessionId: sessionId, messageId: messageId);
+  }
+
+  /// Drops the notices Copilot sends as chat text beside a step's own row: the
+  /// path of a file it creates, and that a refused call ended the turn. Its
+  /// history does not keep them. They come whole and, unlike the model's text,
+  /// without a `messageId`.
+  @override
+  List<BridgeSseEvent> map(AcpNotification notification) {
+    if (notification.params case {"sessionId": final String sessionId, "update": final Map<dynamic, dynamic> update}) {
+      final notices = _turnNotices.putIfAbsent(sessionId, () => {});
+      switch (update) {
+        case {"sessionUpdate": "tool_call", "kind": "edit", "rawInput": {"path": final String path}}:
+          notices.add("Info: $path");
+        case {"sessionUpdate": "tool_call_update", "status": "failed", "rawOutput": {"code": "rejected"}}:
+          notices.add("Info: Operation cancelled by user");
+        case {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": final String text}}
+            when !update.containsKey("messageId") && notices.contains(text):
+          return const [];
+      }
+    }
+    return super.map(notification);
+  }
+
   /// Copilot's shell tool is its `execute` call with a `command`.
   @override
   String? shellCommandForToolUpdate({required Map<String, dynamic> update}) => switch (update) {
