@@ -19,6 +19,11 @@ enum PluginControlCapability() {
   /// Run the descriptor's optional interactive authentication flow.
   authentication,
 
+  /// Run the descriptor's authentication flow as a link the user opens:
+  /// `PluginAuthenticationOperation.link`. Declared instead of
+  /// [authentication], as older apps can't show a link.
+  linkAuthentication,
+
   /// Sign in and run sessions on added harness accounts beside the computer's
   /// own login. The descriptor implements `PluginAccountsDescriptor`.
   accounts,

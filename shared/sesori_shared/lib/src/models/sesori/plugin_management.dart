@@ -55,6 +55,12 @@ enum PluginManagementCapability() {
   install,
   authentication,
 
+  /// The harness signs in on a page the user opens, and nothing comes back
+  /// through the app. Sent instead of [authentication].
+  // COMPATIBILITY 2027-01-01 (v2.0.4): older apps read it as [unknown] and keep
+  // showing the setup's action hint; bridges before it never send it.
+  linkAuthentication,
+
   /// The harness can run sessions on added accounts beside the computer's
   /// own login. Older apps read it as [unknown] and show no account UI.
   accounts,
@@ -65,6 +71,12 @@ enum PluginManagementCapability() {
   // honestly means no sign-in again; older apps read it as [unknown].
   signInAgain,
   unknown,
+}
+
+extension PluginManagementCapabilities on Iterable<PluginManagementCapability> {
+  /// Whether the app can sign the computer's own login in, in whichever way.
+  bool get signsInComputer =>
+      contains(PluginManagementCapability.authentication) || contains(PluginManagementCapability.linkAuthentication);
 }
 
 /// Whether a harness offers added accounts, as its plugin declares.
@@ -372,6 +384,18 @@ sealed class PluginAuthenticationChallengeResponse with _$PluginAuthenticationCh
   const factory pastedCode({
     required String authorizationUrl,
   }) = PluginAuthenticationPastedCodeChallengeResponse;
+
+  /// The user opens [authorizationUrl] and approves there; the harness notices by
+  /// itself. [matchingCode] is a code the page should show too, if there is one.
+  /// With [showsHost] the app says which site the page is on.
+  // COMPATIBILITY 2027-01-01 (v2.0.4): only for apps that know
+  // [PluginManagementCapability.linkAuthentication]; older ones never start it.
+  @FreezedUnionValue("link")
+  const factory link({
+    required String authorizationUrl,
+    required String? matchingCode,
+    required bool showsHost,
+  }) = PluginAuthenticationLinkChallengeResponse;
 
   const factory unknown() = PluginAuthenticationUnknownChallengeResponse;
 

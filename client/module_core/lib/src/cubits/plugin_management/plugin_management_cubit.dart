@@ -122,6 +122,8 @@ class PluginManagementCubit({
                 )
               : PluginAuthenticationPresentationState.challenge(pluginId: pluginId, challenge: presentation),
         );
+        // There is nothing to read or copy first.
+        if (challenge is PluginAuthenticationLinkChallenge) await launchAuthenticationBrowser();
       case PluginAuthenticationStartFailed(:final failure):
         _setAuthenticationFailure(
           pluginId: pluginId,
@@ -150,7 +152,8 @@ class PluginManagementCubit({
       case PluginAuthenticationBrowserChallenge():
         await _service.retryBrowserAuthentication(pluginId: challenge.pluginId);
       case PluginAuthenticationDeviceCodeChallenge(verificationUri: final uri) ||
-          PluginAuthenticationPastedCodeChallenge(authorizationUri: final uri):
+          PluginAuthenticationPastedCodeChallenge(authorizationUri: final uri) ||
+          PluginAuthenticationLinkChallenge(authorizationUri: final uri):
         final generation = _authenticationGeneration;
         bool launched;
         try {
@@ -163,7 +166,7 @@ class PluginManagementCubit({
           );
           launched = false;
         }
-        if (isClosed || launched || generation != _authenticationGeneration) return;
+        if (isClosed || generation != _authenticationGeneration) return;
         final latest = state;
         if (latest is! PluginManagementReady) return;
         final latestChallenge = _authenticationChallengeData(latest.authentication);
@@ -173,6 +176,18 @@ class PluginManagementCubit({
         if (latest.authentication is! PluginAuthenticationPresentationChallenge &&
             latest.authentication is! PluginAuthenticationPresentationCodeRetry &&
             latest.authentication is! PluginAuthenticationPresentationBrowserLaunchFailedState) {
+          return;
+        }
+        if (launched) {
+          // The page is open now, so an earlier failure to open it is over.
+          if (latest.authentication is PluginAuthenticationPresentationBrowserLaunchFailedState) {
+            _setAuthentication(
+              PluginAuthenticationPresentationState.challenge(
+                pluginId: challenge.pluginId,
+                challenge: _presentationForChallenge(challenge.challenge),
+              ),
+            );
+          }
           return;
         }
         _setAuthentication(
@@ -740,6 +755,7 @@ class PluginManagementCubit({
       ),
       PluginAuthenticationDeviceCodeChallenge() ||
       PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() => PluginAuthenticationPresentationState.challenge(
         pluginId: entry.key,
         challenge: _presentationForChallenge(entry.value),
@@ -804,6 +820,7 @@ class PluginManagementCubit({
       final PluginAuthenticationBrowserChallenge challenge => challenge,
       PluginAuthenticationDeviceCodeChallenge() ||
       PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() ||
       null => null,
     };
@@ -941,6 +958,9 @@ PluginAuthenticationChallengePresentation _presentationForChallenge(PluginAuthen
         challenge: challenge,
       ),
       final PluginAuthenticationPastedCodeChallenge challenge => PluginAuthenticationChallengePresentation.pastedCode(
+        challenge: challenge,
+      ),
+      final PluginAuthenticationLinkChallenge challenge => PluginAuthenticationChallengePresentation.link(
         challenge: challenge,
       ),
       final PluginAuthenticationUnsupportedChallenge challenge =>

@@ -1038,6 +1038,58 @@ void main() {
     });
   }
 
+  for (final (id, address, code, site) in [
+    ("cursor", "https://cursor.com/made-up", null, null),
+    ("grok", "https://cursor.com/made-up", null, "The page is on cursor.com."),
+    ("grok", "https://accounts.x.ai/made-up", "WXYZ-AB2C", "The page is on accounts.x.ai."),
+  ]) {
+    testWidgets("a link sign-in of $id at $address opens the page and waits; code=$code", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [
+          _ready.copyWith(
+            setup: _ready.setup.copyWith(id: id, state: PluginSetupState.authenticationRequired),
+            managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.linkAuthentication},
+          ),
+        ],
+      );
+      final challenge = PluginAuthenticationLinkChallenge(
+        authorizationUri: Uri.parse(address),
+        matchingCode: code,
+        showsHost: site != null,
+      );
+      authenticationChallenges.add({id: challenge});
+      when(
+        () => service.startAuthentication(
+          pluginId: id,
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      when(() => launcher.launch(any())).thenAnswer((_) async => true);
+      await tester.pumpWidget(app(detailId: id));
+      await tester.pumpAndSettle();
+      final open = find.byKey(Key("harness_authentication_$id"));
+      await Scrollable.ensureVisible(tester.element(open), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      // The spinner never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      verify(() => launcher.launch(challenge.authorizationUri)).called(1);
+      expect(find.text("Sign in on the page, then come back here."), findsOneWidget);
+      expect(find.textContaining("The page is on"), site == null ? findsNothing : findsOneWidget);
+      if (site != null) expect(find.text(site), findsOneWidget);
+      expect(find.text("The page should show this code"), code == null ? findsNothing : findsOneWidget);
+      if (code != null) expect(find.text(code), findsOneWidget);
+      expect(find.text("Use a code instead"), findsNothing);
+
+      await tester.tap(find.text("Open the sign-in page again"));
+      verify(() => launcher.launch(challenge.authorizationUri)).called(1);
+    });
+  }
+
   for (final uncertainCancel in [false, true]) {
     testWidgets("an open sign-in reopens even during a global timeout update; uncertainCancel=$uncertainCancel", (
       tester,

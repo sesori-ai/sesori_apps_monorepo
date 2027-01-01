@@ -1465,16 +1465,16 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 | OpenCode | Not implemented | Local `opencode auth login` or provider configuration. |
 | Codex | Implemented: ChatGPT sign-in through the browser, with a device code as the way out; "Sign in again" while ready | Local Codex login/configuration remains an alternative. |
 | Copilot | Not implemented | `copilot login` on the bridge machine. |
-| Cursor | Not implemented | Local Cursor CLI login, or `CURSOR_API_KEY`. |
+| Cursor | Implemented: a sign-in page opened from mobile and desktop; the approval is not checked live | `cursor-agent login` on the bridge machine, or `CURSOR_API_KEY`. |
 | Hermes | Not implemented | Configure the provider/model through `hermes setup` or `hermes model`. |
 | Pi | Not implemented | Run `pi` locally and use `/login`, or configure supported provider credentials. |
 | OMP | Not implemented | Run `omp` locally and log into/configure a provider. |
 | DeepSeek | Not implemented | Local provider setup; adapter `check` verifies readiness. |
-| Grok | Not implemented | `grok login` on the bridge machine. |
+| Grok | Implemented: a sign-in page opened from mobile and desktop; the approval is not checked live | `grok login` on the bridge machine. |
 | Muse | Not implemented | `muse login` on the bridge machine. |
 | Antigravity | Implemented: personal Google sign-in with a pasted code on mobile and desktop | None needed; the login runs on the bridge. |
 
-Claude, Codex, and Antigravity implement `InteractivePluginAuthenticationDescriptor.authenticate`.
+Claude, Codex, Antigravity, Cursor and Grok implement `InteractivePluginAuthenticationDescriptor.authenticate`.
 Claude drives `claude auth login --claudeai` on the bridge: the user opens the sign-in page from the app and pastes the
 code it shows, for claude.ai subscription accounts only. The login sets `BROWSER=true` to keep the host browser closed,
 which is verified on macOS but not on Windows, where the host may still open a sign-in tab. See
@@ -1487,8 +1487,14 @@ bridge then opens that page. Antigravity uses the same pasted-code UI as Claude:
 `antigravity acp --login --gemini-dir <profile>`, sends the `accounts.google.com` URL it prints as the challenge, and
 writes the code the user pastes to the CLI's stdin; exit 0 completes the login. See
 [Antigravity personal authentication](regression/antigravity-personal-authentication.md). It permits personal Google
-OAuth only and uses the same isolated profile for login and live sessions. Ambient Google login is not imported. Neither row is a general API-key
+OAuth only and uses the same isolated profile for login and live sessions. Ambient Google login is not imported. No row is a general API-key
 entry form or a claim of support for every provider authentication method.
+
+Cursor and Grok sign in on a page alone: the bridge runs `NO_OPEN_BROWSER=1 cursor-agent login` or
+`grok login --device-auth`, sends the link it prints, and the tool notices the approval itself. What they print was seen on
+Cursor `2026.12.15`, Grok `2.0.25` and Grok `1.0.122`: Grok 2 links to cursor.com, Grok 1.x to accounts.x.ai with a code
+that the page shows too, and Cursor to cursor.com. Grok 1.x also tries to open its page on the bridge machine. See
+[Plugin setup and lifecycle](regression/plugin-setup-and-lifecycle.md).
 
 ### Added accounts
 

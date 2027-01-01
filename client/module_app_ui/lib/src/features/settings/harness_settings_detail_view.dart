@@ -144,7 +144,7 @@ class const _HarnessControlCard({
     final showInstall = _canInstall(plugin: plugin);
     final showRestart = showOperational && supportsLifecycle;
     final showTimeout = showOperational && supportsIdleTimeout;
-    final supportsAuthentication = capabilities.contains(PluginManagementCapability.authentication);
+    final supportsAuthentication = capabilities.signsInComputer;
     // A bridge that leaves accounts undeclared, or declares a newer kind, shows none.
     final accountsSupport = plugin.accountsSupport == HarnessAccountsSupport.unknown ? null : plugin.accountsSupport;
     // A harness without added accounts still signs its computer login in here.
@@ -541,19 +541,17 @@ class const _HarnessAccounts({
                   )
                 : null,
             trailing: switch (computerLogin) {
-              _ComputerLogin.signedOut
-                  when plugin.managementCapabilities.contains(PluginManagementCapability.authentication) =>
-                PregoButtonsSolid(
-                  key: Key("harness_authentication_$pluginId"),
-                  // Signing in joins the sign-in the bridge already runs,
-                  // such as one another device started.
-                  label: plugin.authenticationState == PluginAuthenticationState.inProgress
-                      ? loc.harnessAccountsFinishSignIn
-                      : loc.harnessAuthenticationLogIn,
-                  hierarchy: PregoButtonsSolidHierarchy.secondary,
-                  size: PregoButtonsSolidSize.sm,
-                  onPressed: signInComputer,
-                ),
+              _ComputerLogin.signedOut when plugin.managementCapabilities.signsInComputer => PregoButtonsSolid(
+                key: Key("harness_authentication_$pluginId"),
+                // Signing in joins the sign-in the bridge already runs,
+                // such as one another device started.
+                label: plugin.authenticationState == PluginAuthenticationState.inProgress
+                    ? loc.harnessAccountsFinishSignIn
+                    : loc.harnessAuthenticationLogIn,
+                hierarchy: PregoButtonsSolidHierarchy.secondary,
+                size: PregoButtonsSolidSize.sm,
+                onPressed: signInComputer,
+              ),
               _ComputerLogin.signedIn
                   when plugin.managementCapabilities.contains(PluginManagementCapability.signInAgain) =>
                 _AccountActionsMenu(

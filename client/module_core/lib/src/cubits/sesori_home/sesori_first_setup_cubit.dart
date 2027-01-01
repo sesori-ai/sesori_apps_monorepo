@@ -313,8 +313,7 @@ class SesoriFirstSetupCubit({
       // The bridge installs no second copy next to an old one, so the user
       // updates that one.
       PluginSetupState.runtimeOutdated when installsByHand => const SesoriFirstSetupStep.installByHand(update: true),
-      PluginSetupState.authenticationRequired when capabilities.contains(PluginManagementCapability.authentication) =>
-        const SesoriFirstSetupStep.signIn(),
+      PluginSetupState.authenticationRequired when capabilities.signsInComputer => const SesoriFirstSetupStep.signIn(),
       PluginSetupState.runtimeMissing ||
       PluginSetupState.authenticationRequired ||
       PluginSetupState.runtimeOutdated ||

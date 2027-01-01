@@ -1056,6 +1056,10 @@ PluginAuthenticationChallengeResponse _$PluginAuthenticationChallengeResponseFro
           return PluginAuthenticationPastedCodeChallengeResponse.fromJson(
             json
           );
+                case 'link':
+          return PluginAuthenticationLinkChallengeResponse.fromJson(
+            json
+          );
         
           default:
             return PluginAuthenticationUnknownChallengeResponse.fromJson(
@@ -1159,6 +1163,36 @@ final String $type;
 @override
 Map<String, dynamic> toJson() {
   return _$PluginAuthenticationPastedCodeChallengeResponseToJson(this, );
+}
+
+
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PluginAuthenticationLinkChallengeResponse implements PluginAuthenticationChallengeResponse {
+  const PluginAuthenticationLinkChallengeResponse({required this.authorizationUrl, required this.matchingCode, required this.showsHost,  String? $type}): $type = $type ?? 'link';
+  factory PluginAuthenticationLinkChallengeResponse.fromJson(Map<String, dynamic> json) => _$PluginAuthenticationLinkChallengeResponseFromJson(json);
+
+ final  String authorizationUrl;
+ final  String? matchingCode;
+ final  bool showsHost;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PluginAuthenticationLinkChallengeResponseToJson(this, );
 }
 
 

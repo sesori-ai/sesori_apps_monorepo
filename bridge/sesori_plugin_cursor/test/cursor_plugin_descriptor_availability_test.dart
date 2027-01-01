@@ -492,6 +492,59 @@ void main() {
     });
   });
 
+  group("CursorPluginDescriptor.authenticate", () {
+    test("offers the link and runs Cursor's login without a browser on the computer", () async {
+      const descriptor = CursorPluginDescriptor();
+      const config = PluginConfig(values: {"bin": "cursor-agent", "api-endpoint": null});
+      expect(
+        descriptor.managementCapabilities(config: config),
+        allOf(
+          contains(PluginControlCapability.linkAuthentication),
+          isNot(contains(PluginControlCapability.authentication)),
+        ),
+      );
+      final stateDirectory = await Directory.systemTemp.createTemp("cursor-login");
+      addTearDown(() => stateDirectory.delete(recursive: true));
+      final processes = _ProbeProcessService(
+        processSequence: [
+          _ProbeProcess(pid: 1, stdoutBytes: utf8.encode("2026.09.23\n"), exitCode: Future<int>.value(0)),
+          _ProbeProcess(
+            pid: 2,
+            stdoutBytes: utf8.encode("Open a browser and navigate to this link: https://cursor.com/made-up?mode=login"),
+            exitCode: Future<int>.delayed(const Duration(milliseconds: 1500), () => 0),
+          ),
+        ],
+      );
+
+      final events = await descriptor
+          .authenticate(
+            target: const PluginAuthenticationTarget.computer(),
+            acceptsBrowserReturn: false,
+            config: config,
+            processes: processes,
+            environment: const {},
+            stateDirectory: stateDirectory.path,
+            store: const _UnusedStore(),
+            aborted: StartAbortSignal.never,
+          )
+          .events
+          .toList();
+
+      expect(events, [
+        isA<PluginAuthenticationLinkChallenge>()
+            .having((event) => event.authorizationUri.toString(), "link", "https://cursor.com/made-up?mode=login")
+            .having((event) => event.matchingCode, "code", isNull)
+            .having((event) => event.showsHost, "showsHost", isFalse),
+        isA<PluginAuthenticationCompleted>(),
+      ]);
+      expect(processes.spawnedArguments, [
+        const ["--version"],
+        const ["login"],
+      ]);
+      expect(processes.spawnedEnvironments.last, {"NO_OPEN_BROWSER": "1"});
+    });
+  });
+
   group("CursorPluginDescriptor.start", () {
     test("a hung status check holds up the start of Cursor for 5 seconds only", () async {
       final started = StateError("Cursor was started");
@@ -723,6 +776,11 @@ void main() {
   });
 }
 
+class const _UnusedStore() implements HostJsonStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _StartPluginHost({@override required final HostProcessService processes, final String bin = "cursor-agent"})
     implements PluginHost {
   @override
@@ -767,6 +825,7 @@ class _ProbeProcessService({
   int _nextProcess = 0;
   final List<String> spawnedExecutables = <String>[];
   final List<List<String>> spawnedArguments = <List<String>>[];
+  final List<Map<String, String>?> spawnedEnvironments = [];
   final List<int> forceSignals = <int>[];
 
   @override
@@ -781,6 +840,7 @@ class _ProbeProcessService({
   }) async {
     spawnedExecutables.add(executable);
     spawnedArguments.add(List<String>.from(arguments));
+    spawnedEnvironments.add(environment);
     final outcomes = _spawnOutcomes;
     if (outcomes != null) {
       final outcome = outcomes[_nextOutcome++];
