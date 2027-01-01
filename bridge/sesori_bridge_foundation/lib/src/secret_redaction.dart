@@ -6,6 +6,8 @@
 /// that hold several words or pairs (a seed phrase, a cookie) go whole.
 String redactSecrets({required String text}) {
   var out = text
+      // A private key's block goes first, whatever name it has.
+      .replaceAll(RegExp(r'-----BEGIN [A-Z ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z ]*-----|$)'), '[REDACTED]')
       .replaceAll(RegExp('gh[opusr]_[A-Za-z0-9]{20,}'), '[REDACTED_TOKEN]')
       .replaceAll(RegExp('github_pat_[A-Za-z0-9_]{20,}'), '[REDACTED_TOKEN]');
 
@@ -13,7 +15,7 @@ String redactSecrets({required String text}) {
   // multi-parameter scheme (e.g. Digest with several comma-separated params)
   // can't leak its remaining parameters.
   out = out.replaceAllMapped(
-    RegExp(r'(authorization)\s*[:=]\s*[^\r\n]+', caseSensitive: false),
+    RegExp(r'''(authorization)\\*["']?\s*[:=]\s*[^\r\n]+''', caseSensitive: false),
     (Match m) => '${m[1]}: [REDACTED]',
   );
 
@@ -23,19 +25,17 @@ String redactSecrets({required String text}) {
     (Match m) => 'Bearer [REDACTED]',
   );
 
-  // Values of several words or pairs: up to the closing quote, or to the end of the line.
+  // Values of several words or pairs: an unquoted one goes to the end of the line,
+  // and on through indented lines that start no pair of their own.
   out = out.replaceAllMapped(
-    RegExp(
-      r'''((?:passphrase|mnemonic|(?:seed|recovery|secret|backup)[_ -]?(?:phrase|words)|cookie|private[_ -]?key)[\w-]*|(?<![\w-])seed|ssh[_ -]?keys?)["']?\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\r\n]+)''',
-      caseSensitive: false,
-    ),
+    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|$_unquotedLines)', caseSensitive: false),
     (Match m) => '${m[1]}=[REDACTED]',
   );
 
   // Secret key/value pairs in `=`, `:`, or JSON ("key": "value") form.
   out = out.replaceAllMapped(
     RegExp(
-      r'''((?:(?:api|access|secret|signing|encryption)[_ -]?key|secret(?!ar)|password|passwd|passcode|credential|jwt)[\w-]*|token)["']?\s*[:=]\s*["']?[^\s"',&}\]]+''',
+      '$_singleValueName$_separator(?:$_enclosedValue|[{\\[][^\\r\\n]*|["\']?[^\\s"\',&}\\]]+)',
       caseSensitive: false,
     ),
     (Match m) => '${m[1]}=[REDACTED]',
@@ -43,3 +43,29 @@ String redactSecrets({required String text}) {
 
   return out;
 }
+
+/// The rest of a name after the matched word, limited to keep long text fast.
+const _nameEnd = r'[\w-]{0,40}';
+
+const _wholeValueName =
+    r'((?:passphrase|password|passwd|passcode|mnemonic|cookie(?!s:\s\d+\sstored)|private[_\s-]{0,3}key|'
+    r'(?:seed|recovery|secret|backup)[_\s-]{0,3}(?:phrase|words))'
+    '$_nameEnd|'
+    r'(?<![\w-])(?:wallet[_-]?|master[_-]?)?seed|ssh[_\s-]{0,3}keys?)';
+
+const _singleValueName =
+    r'((?:(?:api|access|secret|signing|encryption)[_\s-]{0,3}key|secret(?!ar)|credential|jwt)'
+    '$_nameEnd|token)';
+
+/// Ends a name, whose closing quote is escaped when JSON is inside a string.
+const _separator = r'''\\*["']?\s*[:=][ \t]*''';
+
+/// A value with its own end: quoted, quoted inside a string, a flat object or
+/// list, or the lines below the name.
+const _enclosedValue =
+    r'''"[^"\\]*(?:\\[\s\S][^"\\]*)*"|'[^'\\]*(?:\\[\s\S][^'\\]*)*[']'''
+    r'''|\\"(?:[^"\\\r\n]|\\\\(?:\\.|[^\\\r\n]))*\\"'''
+    r'''|(?:\{[^{}]*\}|\[[^\[\]]*\])(?=[\x20\t]*(?:[\r\n,;&"'\\}\]]|$))'''
+    r'''|(?:[|>][+-]?)?(?:[ \t]*\r?\n)+[^\r\n]+(?:\r?\n[ \t]+[^\r\n]*)*''';
+
+const _unquotedLines = r'[^\r\n]+(?:\r?\n[ \t]+[^\r\n:=]+(?![^\r\n]))*';
