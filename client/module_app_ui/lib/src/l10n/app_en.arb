@@ -996,7 +996,7 @@
   },
   "settingsDesktopRestartSheetSecretRule": "It doesn't wait for secrets kept only until a restart.",
   "@settingsDesktopRestartSheetSecretRule": {
-    "description": "Follows settingsDesktopRestartSheetLossRule or settingsDesktopRestartSheetLossAndQuietRule while such a secret exists."
+    "description": "Follows settingsDesktopRestartSheetLossRule, settingsDesktopRestartSheetLossAndQuietRule or, while a restart waits, settingsDesktopRestartSheetWaiting as long as such a secret exists."
   },
   "settingsDesktopRestartNow": "Restart now",
   "@settingsDesktopRestartNow": {

@@ -330,6 +330,10 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (lead != null) Text(lead, style: bodyStyle),
+            if (scheduled && (impact?.secretCount ?? 0) > 0) ...[
+              const SizedBox(height: PregoSpacing.sm),
+              Text(loc.settingsDesktopRestartSheetSecretRule, style: bodyStyle),
+            ],
             const SizedBox(height: PregoSpacing.lg),
             RestartImpactLines(impact: impact),
             if (!scheduled) ...[

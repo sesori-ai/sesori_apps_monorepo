@@ -436,6 +436,23 @@ void main() {
     }
   });
 
+  testWidgets("a waiting restart's sheet says it doesn't wait for secrets while there is one", (tester) async {
+    stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
+    await pumpRow(tester, offline: false);
+    for (final (secretCount, shown) in [(0, findsNothing), (1, findsOneWidget)]) {
+      when(
+        () => cubit.restartImpact(computer: any(named: "computer")),
+      ).thenAnswer((_) async => _waitsForCommand.impact.copyWith(secretCount: secretCount));
+      await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+      await tester.pumpAndSettle();
+      expect(find.text("It doesn't wait for secrets kept only until a restart."), shown);
+      await tester.ensureVisible(find.byKey(const Key("desktop_restart_dismiss")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets("at the largest text on a small phone a waiting row keeps its line whole", (tester) async {
     tester.view
       ..physicalSize = const Size(320, 1200)

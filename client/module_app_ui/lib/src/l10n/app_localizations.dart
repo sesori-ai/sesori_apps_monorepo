@@ -1654,7 +1654,7 @@ abstract class AppLocalizations {
   /// **'Restart when idle waits until nothing would be lost, and for 15 quiet minutes in {harnesses}.'**
   String settingsDesktopRestartSheetLossAndQuietRule(String harnesses);
 
-  /// Follows settingsDesktopRestartSheetLossRule or settingsDesktopRestartSheetLossAndQuietRule while such a secret exists.
+  /// Follows settingsDesktopRestartSheetLossRule, settingsDesktopRestartSheetLossAndQuietRule or, while a restart waits, settingsDesktopRestartSheetWaiting as long as such a secret exists.
   ///
   /// In en, this message translates to:
   /// **'It doesn\'t wait for secrets kept only until a restart.'**

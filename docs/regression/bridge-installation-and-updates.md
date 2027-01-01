@@ -209,6 +209,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     first of commands, sub-agents, requests, scheduled jobs, chats and quiet tools. A bridge that
     doesn't say gets "Restarts when idle". **Restart now** on the row, or a tap on it, opens the
     sheet with what stops, **Restart now**, **Cancel scheduled restart** and **Keep waiting**.
+    While a secret is kept only until a restart, that sheet and the one that offers **Restart when
+    idle** say "It doesn't wait for secrets kept only until a restart."
     Above 1.5 times the text size the row shows a chevron instead of the button. Every client of
     that bridge sees the same pending state through `desktopUpdate.changed`.
   - The pending request lives only in the bridge's memory. A bridge restart drops it,
