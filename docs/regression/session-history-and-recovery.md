@@ -500,6 +500,15 @@ reconnect or restart.
   compacted the session and replays what came after, so the turns stored
   before it stay. Failure signal: a chat loses its first messages after a
   compaction and a bridge restart.
+- For the harnesses whose replay names its messages otherwise than the live
+  stream (Antigravity, Copilot, Cursor, Grok, Hermes, Muse and Oh My Pi), a user
+  message the store holds never goes because a re-read lacks it, wherever it
+  stood, and it keeps its replies. Antigravity, Copilot, Cursor, Grok and Hermes
+  replay without message ids, so their messages are numbered by place and a
+  compaction moves the numbers; stored rows are matched by the user's texts
+  first. A message deleted or rolled back in such a harness's own app therefore
+  stays in Sesori. Failure signals: a message the user sent disappears or shows
+  another message's text after a compaction, or a message sent once shows twice.
 - Live streamed messages and parts become queryable immediately after they
   finalize, with the same visibility filtering and tool-output bound a backend
   fetch returns. Reasoning finalizes when the stream advances to assistant or

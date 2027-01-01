@@ -86,6 +86,7 @@ void main() {
         syncedAt: syncedAt,
         interruptedAfterMessageId: null,
         isTurnOver: lastImportedAt != null,
+        replayRenamesMessages: false,
       );
       await Future<void>.delayed(const Duration(milliseconds: 2));
       return syncedAt;

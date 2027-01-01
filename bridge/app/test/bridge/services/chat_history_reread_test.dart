@@ -14,6 +14,7 @@ void main() {
     required List<MessageWithParts> transcript,
     required int? lastImportedAt,
     required int syncedAt,
+    bool replayRenamesMessages = false,
   }) => history.repository.replaceSessionMessages(
     sessionId: _sessionId,
     storageScope: testAttachmentStorageScope(sessionId: _sessionId),
@@ -24,6 +25,7 @@ void main() {
     syncedAt: syncedAt,
     interruptedAfterMessageId: null,
     isTurnOver: true,
+    replayRenamesMessages: replayRenamesMessages,
   );
 
   Future<List<String>> storedIds() async => [
@@ -203,6 +205,141 @@ void main() {
     expect(await storedIds(), ["u1", "a1", "u2", "a2", "u3"]);
   });
 
+  group("a harness that numbers its replayed messages", () {
+    /// The replay of [texts], numbered by place; a prompt starts with a capital.
+    List<MessageWithParts> numbered({required List<String> texts}) => [
+      for (final (index, text) in texts.indexed)
+        if (text == text.toLowerCase()) _reply(id: "h$index", text: text) else _prompt(id: "h$index", text: text),
+    ];
+
+    Future<List<String>> shown() async {
+      final page = await history.repository.getSessionMessages(
+        sessionId: _sessionId,
+        storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+      );
+      for (final message in page.messages) {
+        expect(message.parts.map((part) => part.messageID), everyElement(message.info.id));
+      }
+      return [for (final message in page.messages) message.parts.map(_textOf).join()];
+    }
+
+    Future<List<String>> after({required List<List<String>> replays}) async {
+      int? lastImportedAt;
+      for (final (index, texts) in replays.indexed) {
+        final syncedAt = 100 * (index + 1);
+        await import(
+          transcript: numbered(texts: texts),
+          lastImportedAt: lastImportedAt,
+          syncedAt: syncedAt,
+          replayRenamesMessages: true,
+        );
+        lastImportedAt = syncedAt;
+      }
+      return await shown();
+    }
+
+    const whole = ["A", "ra", "B", "rb", "C", "rc"];
+
+    test("keeps the turns before a compaction, on every later re-read", () async {
+      const compacted = ["C", "rc", "D"];
+      expect(await after(replays: [whole, compacted, compacted, compacted]), ["A", "ra", "B", "rb", "C", "rc", "D"]);
+    });
+
+    test("keeps the turns a summary took the place of", () async {
+      const compacted = ["A", "summary", "C", "rc"];
+      expect(await after(replays: [whole, compacted, compacted]), ["A", "B", "rb", "summary", "C", "rc"]);
+    });
+
+    test("keeps every turn when the replay holds only later ones", () async {
+      expect(
+        await after(
+          replays: [
+            whole,
+            ["D", "rd"],
+            ["D", "rd"],
+          ],
+        ),
+        [...whole, "D", "rd"],
+      );
+    });
+
+    test("keeps both of two equal messages", () async {
+      const compacted = ["Yes", "r2"];
+      expect(
+        await after(
+          replays: [
+            ["Yes", "r1", "B", "rb", "Yes", "r2"],
+            compacted,
+            compacted,
+          ],
+        ),
+        ["Yes", "r1", "B", "rb", "Yes", "r2"],
+      );
+    });
+
+    test("shows an unchanged or longer session once", () async {
+      expect(
+        await after(
+          replays: [
+            whole,
+            whole,
+            [...whole, "D", "rd"],
+          ],
+        ),
+        [...whole, "D", "rd"],
+      );
+    });
+
+    test("a message captured in the millisecond of an import doesn't stay beside its replayed copy", () async {
+      for (final live in [_prompt(id: "p1-user", text: "A"), _reply(id: "p1-halt", text: "stopped")]) {
+        await history.repository.upsertMessage(sessionId: _sessionId, message: live.info, updatedAt: 100);
+        await history.repository.upsertPart(
+          sessionId: _sessionId,
+          storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+          part: live.parts.single,
+          updatedAt: 100,
+        );
+      }
+      int? lastImportedAt;
+      for (final syncedAt in [100, 200]) {
+        await import(
+          transcript: numbered(texts: ["A", "ra"]),
+          lastImportedAt: lastImportedAt,
+          syncedAt: syncedAt,
+          replayRenamesMessages: true,
+        );
+        lastImportedAt = (await history.repository.getSyncState(sessionId: _sessionId))?.syncedAt;
+      }
+      expect(await shown(), ["A", "ra"]);
+    });
+
+    test("a live message kept by one re-read stays once", () async {
+      await import(
+        transcript: numbered(texts: whole),
+        lastImportedAt: null,
+        syncedAt: 100,
+        replayRenamesMessages: true,
+      );
+      final live = _prompt(id: "p1-user", text: "D");
+      await history.repository.upsertMessage(sessionId: _sessionId, message: live.info, updatedAt: 150);
+      await history.repository.upsertPart(
+        sessionId: _sessionId,
+        storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+        part: live.parts.single,
+        updatedAt: 150,
+      );
+      for (final (last, synced) in [(100, 200), (200, 300), (300, 400)]) {
+        await import(
+          transcript: numbered(texts: ["C", "rc"]),
+          lastImportedAt: last,
+          syncedAt: synced,
+          replayRenamesMessages: true,
+        );
+      }
+      expect(await shown(), [...whole, "D"]);
+    });
+  });
+
   test("an opening prompt the replay holds under another id gives way to it", () async {
     await import(
       transcript: [
@@ -260,6 +397,7 @@ void main() {
       syncedAt: 200,
       interruptedAfterMessageId: "b",
       isTurnOver: true,
+      replayRenamesMessages: false,
     );
 
     expect(replaced, isEmpty);

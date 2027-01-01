@@ -33,6 +33,7 @@ void main() {
           syncedAt: 1,
           interruptedAfterMessageId: null,
           isTurnOver: true,
+          replayRenamesMessages: false,
         );
         if (archived) await _export(repository: history.repository);
         index = await history.service.getPromptIndex(sessionId: _sessionId);
