@@ -485,7 +485,10 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   keeps the process this way while the session's status reads idle.
 - A signed-out Cursor shows `Run <full path>/cursor-agent login in a terminal on the
   computer running Sesori`, in setup and when a chat can't start because Cursor refuses its
-  login or can't open a browser to sign in (a server). A copy Sesori installed isn't on the PATH, so the command must run as shown; a path
+  login or can't open a browser to sign in (a server). Before Sesori starts Cursor it asks `cursor-agent status`; if
+  that prints "Not logged in", no sign-in page opens on the computer and the message fails at once. No clear answer within
+  5 seconds starts Cursor as before. Unless the answer was a clear "signed out", so also after no answer, Sesori asks
+  again after 10 minutes at the earliest. A copy Sesori installed isn't on the PATH, so the command must run as shown; a path
   with spaces is quoted (after `&` on Windows, for PowerShell). Cursor checks its login over
   the network: without a connection it stays signed in for Sesori, and the next message tries
   again.

@@ -28,6 +28,12 @@ import "cursor_runtime_manifest.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
 
+/// How long a start waits for `cursor-agent status` before it goes on without.
+const Duration _connectStatusTimeout = Duration(seconds: 5);
+
+/// Opening an old chat also starts Cursor, so not every start asks again.
+const Duration _signInCheckInterval = Duration(minutes: 10);
+
 /// Builds the [CursorPlugin] (the live [BridgePluginApi]) for a resolved
 /// binary. The production default constructs the real plugin wired to the
 /// host-backed process factory; tests inject a fake to avoid spawning the
@@ -393,9 +399,34 @@ class const CursorPluginDescriptor({
     final runtimeVersion = selected.version.raw;
     Log.d("[cursor] available: '$executablePath --version' -> $runtimeVersion");
 
-    if (environment["CURSOR_API_KEY"]?.trim().isNotEmpty ?? false) {
-      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
-    }
+    return switch (await _isSignedIn(
+      executablePath: executablePath,
+      processes: processes,
+      environment: environment,
+      timeout: _versionProbeTimeout,
+    )) {
+      true => PluginSetupReady.versioned(runtimeVersion: runtimeVersion),
+      false => PluginSetupAuthenticationRequired.versioned(
+        actionHint: CursorBinary.loginActionHint(binaryPath: executablePath),
+        runtimeVersion: runtimeVersion,
+      ),
+      null => PluginSetupUnknown.versioned(
+        actionHint:
+            "Cursor authentication could not be determined. Run the Cursor CLI status command locally and retry.",
+        runtimeVersion: runtimeVersion,
+      ),
+    };
+  }
+
+  /// What `cursor-agent status` prints about the login, or null when it gives
+  /// no clear answer.
+  Future<bool?> _isSignedIn({
+    required String executablePath,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required Duration timeout,
+  }) async {
+    if (environment["CURSOR_API_KEY"]?.trim().isNotEmpty ?? false) return true;
     final executor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
       processes: processes,
@@ -409,32 +440,56 @@ class const CursorPluginDescriptor({
         arguments: const ["status"],
         workingDirectory: null,
         environment: environment,
-        timeout: _versionProbeTimeout,
+        timeout: timeout,
       );
-    } on Object {
-      return PluginSetupUnknown.versioned(
-        actionHint:
-            "Cursor authentication could not be determined. Run the Cursor CLI status command locally and retry.",
-        runtimeVersion: runtimeVersion,
-      );
+    } on Object catch (error) {
+      Log.w("[cursor] status gave no answer (${error.runtimeType})");
+      return null;
     }
     final statusOutput = _normalizedStatusOutput(statusResult);
     if (statusOutput.contains("not authenticated") ||
         statusOutput.contains("unauthenticated") ||
         statusOutput.contains("not logged in") ||
         statusOutput.contains("logged out")) {
-      return PluginSetupAuthenticationRequired.versioned(
-        actionHint: CursorBinary.loginActionHint(binaryPath: executablePath),
-        runtimeVersion: runtimeVersion,
-      );
+      return false;
     }
     if (statusResult.exitCode == 0 && (statusOutput.contains("authenticated") || statusOutput.contains("logged in"))) {
-      return PluginSetupReady.versioned(runtimeVersion: runtimeVersion);
+      return true;
     }
-    return PluginSetupUnknown.versioned(
-      actionHint: "Cursor authentication could not be determined. Run the Cursor CLI status command locally and retry.",
-      runtimeVersion: runtimeVersion,
-    );
+    return null;
+  }
+
+  /// Signed out, connecting opens Cursor's sign-in page on the computer and
+  /// waits for it. So [processFactory] asks `cursor-agent status` first. Only a
+  /// clear "signed out" stops the start.
+  AcpProcessFactory _refusingSignedOut({
+    required AcpProcessFactory processFactory,
+    required String binaryPath,
+    required PluginHost host,
+  }) {
+    final running = Stopwatch()..start();
+    var nextCheck = Duration.zero;
+    return (spec) async {
+      if (running.elapsed >= nextCheck) {
+        final signedIn = await _isSignedIn(
+          executablePath: binaryPath,
+          processes: host.processes,
+          environment: host.environment,
+          timeout: _connectStatusTimeout,
+          // Ending a hung status takes longer; the start doesn't wait for that.
+        ).timeout(_connectStatusTimeout, onTimeout: () => null);
+        if (signedIn == false) {
+          throw PluginAuthenticationRequiredException(
+            operation: AcpMethods.authenticate,
+            actionHint: CursorBinary.loginActionHint(binaryPath: binaryPath),
+            recovery: PluginAuthenticationRecovery.login,
+            message: "cursor-agent status says nobody is signed in",
+          );
+        }
+        nextCheck = running.elapsed + _signInCheckInterval;
+      }
+      return await processFactory(spec);
+    };
   }
 
   String _normalizedStatusOutput(CommandResult result) {
@@ -489,7 +544,7 @@ class const CursorPluginDescriptor({
       binaryPath: binaryPath,
       launchDirectory: launchDirectory,
       apiEndpoint: apiEndpoint,
-      processFactory: processFactory,
+      processFactory: _refusingSignedOut(processFactory: processFactory, binaryPath: binaryPath, host: host),
       sessionCleanupService: sessionCleanupService,
       workspaceTrust: CursorWorkspaceTrustService(
         repository: CursorWorkspaceTrustRepository(
