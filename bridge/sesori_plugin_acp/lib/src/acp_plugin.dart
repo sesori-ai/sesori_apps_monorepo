@@ -659,8 +659,23 @@ abstract class AcpPlugin({
       _promptWriteNotifications.putIfAbsent(sid, () => []).add(notification);
       return;
     }
-    eventMapper.map(notification).forEach(_eventBuffer.add);
+    final events = eventMapper.map(notification);
+    events.forEach(_eventBuffer.add);
+    // A turn another client sent, such as Hermes's own app on the gateway it
+    // shares with Sesori, streams here without its prompt and without an end.
+    for (final event in events) {
+      if (event is BridgeSseMessagePartDelta && !_runsTurn(sessionId: event.sessionID)) {
+        _eventBuffer.add(BridgeSseSessionHistoryIncomplete(sessionID: event.sessionID));
+      }
+    }
   }
+
+  /// Whether Sesori's own prompt, a turn the harness started itself, or a
+  /// sub-agent runs in [sessionId].
+  bool _runsTurn({required String sessionId}) =>
+      _inFlightTurnSessions.contains(sessionId) ||
+      childSessionTracker.hasRootHold(sessionId: sessionId) ||
+      childSessionTracker.isChild(sessionId: sessionId);
 
   void handleAgentServerRequest({required AcpServerRequest request}) {
     final registry = _approvalRegistry;

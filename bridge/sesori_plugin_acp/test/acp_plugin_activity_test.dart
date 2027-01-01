@@ -116,6 +116,49 @@ void main() {
       expect(emitted.whereType<BridgeSseProjectUpdated>(), hasLength(2));
     });
 
+    test("an answer to a prompt Sesori did not send marks the history incomplete", () async {
+      final sessionId = await connectAndCreateSession();
+      Future<void> answer(String text) async {
+        fake.emit({
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": sessionId,
+            "update": {
+              "sessionUpdate": "agent_message_chunk",
+              "content": {"type": "text", "text": text},
+            },
+          },
+        });
+        await pump();
+      }
+
+      await plugin.sendPrompt(
+        accountId: null,
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prompt-1",
+        sessionId: sessionId,
+        parts: const [PluginPromptPart.text(text: "hi")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+      await waitForFrame("session/prompt");
+      await answer("own");
+      await respond("session/prompt", {"stopReason": "end_turn"});
+      expect(emitted.whereType<BridgeSseMessagePartDelta>(), hasLength(1));
+      expect(emitted.whereType<BridgeSseSessionHistoryIncomplete>(), isEmpty);
+
+      // Every piece marks it: the chat may be read again while the turn runs.
+      await answer("other ");
+      await answer("client");
+      expect(
+        emitted.whereType<BridgeSseSessionHistoryIncomplete>().map((event) => event.sessionID),
+        [sessionId, sessionId],
+      );
+    });
+
     test("a session awaiting a permission is surfaced with awaitingInput", () async {
       final sessionId = await connectAndCreateSession();
       expect(plugin.getActiveSessionsSummary(), isEmpty);

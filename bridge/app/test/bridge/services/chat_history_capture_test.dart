@@ -258,6 +258,68 @@ void main() {
       expect((await _syncState(history: history, sessionId: "ses_a")).syncedAt, isNull);
     });
 
+    test("a turn another client sent is read again with its prompt and its whole answer", () async {
+      final transcript = [
+        _messageWithText(id: "q10", text: "question 10", createdAt: 100, promptId: null),
+        _assistantMessageWithText(id: "a10", text: "answer 10", reasoning: null, createdAt: 110),
+      ];
+      final history = createTestChatHistory(
+        sessionRepository: _FakeSessionRepository(transcript: transcript, replaysDuringTurn: false),
+      );
+      await history.service.backfillSession(sessionId: "ses_a");
+      transcript.addAll([
+        _messageWithText(id: "q11", text: "question 11", createdAt: 200, promptId: null),
+        _assistantMessageWithText(id: "a11", text: "answer 11", reasoning: null, createdAt: 210),
+      ]);
+
+      // Live, only the answer arrives, and its text stays in the deltas.
+      await _captureMessageWithParts(
+        history: history,
+        message: _assistantMessageWithText(id: "live", text: "", reasoning: null, createdAt: 205),
+      );
+      final source = StreamController<NormalizedSourcedBridgeEvent>();
+      final listener = ChatHistoryListener(
+        source: source.stream,
+        chatHistoryService: history.service,
+      )..start();
+      source.add((
+        pluginId: "hermes",
+        generation: 1,
+        event: const NormalizedOtherEvent(event: BridgeSseSessionHistoryIncomplete(sessionID: "ses_a")),
+        allowDuringStop: false,
+        terminalHandoffConsumed: null,
+      ));
+      await source.close();
+      await listener.dispose();
+      // A later live event, such as one of Sesori's own next turn, hides nothing.
+      await history.service.captureMessage(sessionId: "ses_a", message: transcript[1].info);
+
+      final served = await history.service.getSessionMessages(sessionId: "ses_a");
+      expect(
+        [
+          for (final message in served.messages)
+            message.parts.map((part) => part is MessagePartText ? part.text : "$part").join(),
+        ],
+        const ["question 10", "answer 10", "question 11", "answer 11"],
+      );
+    });
+
+    test("a transcript that could not be marked incomplete is read in full at the next open", () async {
+      final history = createTestChatHistory(
+        sessionRepository: _FakeSessionRepository(transcript: [_messageWithParts(id: "m1")]),
+      );
+      await history.service.backfillSession(sessionId: "ses_a");
+      expect((await _syncState(history: history, sessionId: "ses_a")).syncedAt, isNotNull);
+      await history.database.customStatement(
+        "CREATE TRIGGER fail_mark BEFORE UPDATE OF watermark ON history_sync_state "
+        "BEGIN SELECT RAISE(ABORT, 'disk'); END",
+      );
+
+      await history.service.markIncomplete(sessionId: "ses_a");
+
+      expect((await _syncState(history: history, sessionId: "ses_a")).syncedAt, isNull);
+    });
+
     test("the listener no longer stores finalized parts", () async {
       final history = createTestChatHistory();
       final source = StreamController<NormalizedSourcedBridgeEvent>();

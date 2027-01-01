@@ -49,6 +49,7 @@ class SessionOptionsChangedRefreshListener({
           BridgeSseSessionError() ||
           BridgeSseSessionSignInFailed() ||
           BridgeSseSessionCompacted() ||
+          BridgeSseSessionHistoryIncomplete() ||
           BridgeSsePromptSettled() ||
           BridgeSseSessionStatus() ||
           BridgeSseSessionIdle() ||

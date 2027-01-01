@@ -48,6 +48,8 @@ class ChatHistoryListener({
       NormalizedOtherEvent(event: BridgeSseServerConnected()) => _chatHistoryService.invalidatePluginHistory(
         pluginId: pluginId,
       ),
+      NormalizedOtherEvent(event: BridgeSseSessionHistoryIncomplete(:final sessionID)) =>
+        _chatHistoryService.markIncomplete(sessionId: sessionID),
       NormalizedMessageEvent(:final message) => _chatHistoryService.captureMessage(
         sessionId: message.sessionID,
         message: message,
