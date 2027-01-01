@@ -174,6 +174,7 @@ const _waitsForCommand = RestartWait(
   ),
   sessionCount: 0,
   quietPluginIds: [],
+  activityUnavailable: false,
 );
 
 void main() {

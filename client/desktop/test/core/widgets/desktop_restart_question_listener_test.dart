@@ -113,7 +113,7 @@ void main() {
 
     updateOffer = const DesktopUpdateOffer.restartWhenIdle(
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
-      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: []),
+      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
     questions.add(_impact.copyWith(secretCount: 1));
     await tester.pumpAndSettle();
@@ -190,7 +190,7 @@ void main() {
 
     updateOffer = const DesktopUpdateOffer.restartWhenIdle(
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
-      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: []),
+      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
     questions.add(_impact);
     await tester.pumpAndSettle();
