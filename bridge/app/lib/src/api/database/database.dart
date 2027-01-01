@@ -696,6 +696,8 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from69To70: (m, schema) async {
         await m.createTable(schema.addedMcpSignIns);
       },
+      // Becomes 71 to 72 when this is rebased onto #3982, which also takes 71
+      // and merges first.
       from70To71: (m, schema) async {
         await m.createTable(schema.oneOffTasks);
       },
