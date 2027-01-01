@@ -1419,7 +1419,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessAuthenticationBrowserInstructions =>
-      'Only continue if you started this login. Verify the provider\'s website address before signing in. Sesori will return automatically when authorization finishes.';
+      'Only continue if you started this login. Verify the provider\'s website address before signing in.';
 
   @override
   String get harnessAuthenticationPreparing => 'Preparing sign-in…';
@@ -1518,6 +1518,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessAuthenticationBrowserFailed => 'The secure website could not be opened. Try again.';
+
+  @override
+  String get harnessAuthenticationPageClosed => 'The sign-in page closed before you finished.';
+
+  @override
+  String get harnessAuthenticationOpenPageAgain => 'Open the sign-in page again';
+
+  @override
+  String get harnessAuthenticationUseCode => 'Use a code instead';
+
+  @override
+  String get harnessAuthenticationGettingCode => 'Getting a code…';
 
   @override
   String get harnessAuthenticationRequestFailed => 'Check your connection and try again.';

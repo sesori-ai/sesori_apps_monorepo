@@ -12,6 +12,7 @@ Map<String, dynamic> _$CodexDeviceLoginStartParamsDtoToJson(
 
 const _$CodexAccountLoginTypeEnumMap = {
   CodexAccountLoginType.chatgptDeviceCode: 'chatgptDeviceCode',
+  CodexAccountLoginType.chatgpt: 'chatgpt',
 };
 
 _CodexDeviceLoginStartResponseDto _$CodexDeviceLoginStartResponseDtoFromJson(
@@ -23,11 +24,27 @@ _CodexDeviceLoginStartResponseDto _$CodexDeviceLoginStartResponseDtoFromJson(
   userCode: json['userCode'] as String,
 );
 
+Map<String, dynamic> _$CodexBrowserLoginStartParamsDtoToJson(
+  _CodexBrowserLoginStartParamsDto instance,
+) => <String, dynamic>{
+  'type': _$CodexAccountLoginTypeEnumMap[instance.type]!,
+  'useHostedLoginSuccessPage': instance.useHostedLoginSuccessPage,
+};
+
+_CodexBrowserLoginStartResponseDto _$CodexBrowserLoginStartResponseDtoFromJson(
+  Map json,
+) => _CodexBrowserLoginStartResponseDto(
+  type: $enumDecode(_$CodexAccountLoginTypeEnumMap, json['type']),
+  loginId: json['loginId'] as String,
+  authUrl: json['authUrl'] as String,
+);
+
 Map<String, dynamic> _$CodexAccountLoginCancelParamsDtoToJson(
   _CodexAccountLoginCancelParamsDto instance,
 ) => <String, dynamic>{'loginId': instance.loginId};
 
-_CodexAccountLoginCancelResponseDto _$CodexAccountLoginCancelResponseDtoFromJson(Map json) =>
+_CodexAccountLoginCancelResponseDto
+_$CodexAccountLoginCancelResponseDtoFromJson(Map json) =>
     _CodexAccountLoginCancelResponseDto(
       status: $enumDecode(
         _$CodexAccountLoginCancelStatusEnumMap,
@@ -42,19 +59,22 @@ const _$CodexAccountLoginCancelStatusEnumMap = {
   CodexAccountLoginCancelStatus.unknown: 'unknown',
 };
 
-_CodexAccountLoginCompletedNotificationDto _$CodexAccountLoginCompletedNotificationDtoFromJson(Map json) =>
+_CodexAccountLoginCompletedNotificationDto
+_$CodexAccountLoginCompletedNotificationDtoFromJson(Map json) =>
     _CodexAccountLoginCompletedNotificationDto(
       loginId: json['loginId'] as String?,
       success: json['success'] as bool,
       error: json['error'] as String?,
     );
 
-_CodexAccountReadResponseDto _$CodexAccountReadResponseDtoFromJson(Map json) => _CodexAccountReadResponseDto(
-  account: json['account'] == null
-      ? null
-      : CodexAccountDto.fromJson(
-          Map<String, dynamic>.from(json['account'] as Map),
-        ),
-);
+_CodexAccountReadResponseDto _$CodexAccountReadResponseDtoFromJson(Map json) =>
+    _CodexAccountReadResponseDto(
+      account: json['account'] == null
+          ? null
+          : CodexAccountDto.fromJson(
+              Map<String, dynamic>.from(json['account'] as Map),
+            ),
+    );
 
-_CodexAccountDto _$CodexAccountDtoFromJson(Map json) => _CodexAccountDto(email: json['email'] as String?);
+_CodexAccountDto _$CodexAccountDtoFromJson(Map json) =>
+    _CodexAccountDto(email: json['email'] as String?);

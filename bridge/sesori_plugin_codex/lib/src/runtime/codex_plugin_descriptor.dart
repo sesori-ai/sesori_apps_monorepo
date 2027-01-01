@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart" show Harness;
 
 import "../api/codex_account_home_api.dart";
 import "../api/codex_app_server_api.dart";
+import "../api/codex_callback_api.dart";
 import "../api/codex_rollout_api.dart";
 import "../api/codex_tool_outcome_storage.dart";
 import "../api/parsers/codex_command_execution_parser.dart";
@@ -628,26 +629,38 @@ class const CodexPluginDescriptor({
     required String stateDirectory,
     required HostJsonStore store,
     required StartAbortSignal aborted,
-  }) => PluginAuthenticationOperation.deviceCode(
-    events: _authenticate(
-      target: target,
-      config: config,
-      processes: processes,
-      environment: environment,
-      stateDirectory: stateDirectory,
-      aborted: aborted,
-    ),
-  );
+  }) {
+    CodexAuthenticationService? active;
+    return PluginAuthenticationOperation.browser(
+      events: _authenticate(
+        target: target,
+        inBrowser: acceptsBrowserReturn,
+        config: config,
+        processes: processes,
+        environment: environment,
+        stateDirectory: stateDirectory,
+        aborted: aborted,
+        onStart: (service) => active = service,
+      ),
+      submitRedirect: ({required redirectUri}) async {
+        final service = active;
+        if (service == null) throw StateError("No Codex login is running");
+        await service.submitRedirect(redirectUri: redirectUri);
+      },
+    );
+  }
 
   /// An account signs in with `CODEX_HOME` set to its own home, so Codex writes
   /// that login there and never touches the computer's.
-  Stream<PluginAuthenticationDeviceCodeEvent> _authenticate({
+  Stream<PluginAuthenticationBrowserEvent> _authenticate({
     required PluginAuthenticationTarget target,
+    required bool inBrowser,
     required PluginConfig config,
     required HostProcessService processes,
     required Map<String, String> environment,
     required String stateDirectory,
     required StartAbortSignal aborted,
+    required void Function(CodexAuthenticationService service) onStart,
   }) async* {
     final Map<String, String> loginEnvironment;
     switch (target) {
@@ -696,16 +709,21 @@ class const CodexPluginDescriptor({
       shutdownTimeout: codexGracefulShutdownWait,
     );
     final api = CodexAppServerApi(client: client);
-    yield* CodexAuthenticationService(
+    final service = CodexAuthenticationService(
       client: client,
       repository: CodexAuthenticationRepository(
         appServerApi: api,
+        // Codex trades the code for the login before it answers.
+        callbackApi: CodexCallbackApi.direct(budget: const Duration(seconds: 30)),
         requestTimeout: codexVersionProbeTimeout,
       ),
       aborted: aborted,
+      inBrowser: inBrowser,
       requestTimeout: codexVersionProbeTimeout,
       suggestLabel: target is PluginAuthenticationAccountTarget,
-    ).authenticate();
+    );
+    onStart(service);
+    yield* service.authenticate();
   }
 
   String _normalizedStatusOutput({required CommandResult result}) {

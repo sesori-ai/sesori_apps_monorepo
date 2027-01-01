@@ -938,6 +938,106 @@ void main() {
     expect(find.text("Finish the current sign-in first, then try again."), findsOneWidget);
   });
 
+  testWidgets("a closed sign-in page fits 320 pt at 2x text", (tester) async {
+    tester.view.physicalSize = const Size(320, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    publish(
+      plugins: [
+        _ready.copyWith(
+          setup: _ready.setup.copyWith(state: PluginSetupState.authenticationRequired),
+          managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.authentication},
+        ),
+      ],
+    );
+    browserStates.add({"ready": const PluginAuthenticationBrowserPageClosed()});
+    final challenge = PluginAuthenticationBrowserChallenge(
+      authorizationUri: Uri.parse("https://fixture.example/authorize"),
+      expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
+    );
+    authenticationChallenges.add({"ready": challenge});
+    when(
+      () => service.startAuthentication(
+        pluginId: "ready",
+        target: const PluginAuthenticationTarget.computer(),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+    await tester.pumpWidget(app(detailId: "ready", scale: 2));
+    await tester.pumpAndSettle();
+    final open = find.byKey(const Key("harness_authentication_ready"));
+    await Scrollable.ensureVisible(tester.element(open), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    for (final text in [
+      "The sign-in page closed before you finished.",
+      "Open the sign-in page again",
+      "Use a code instead",
+    ]) {
+      await Scrollable.ensureVisible(tester.element(find.text(text)), alignment: 0.5);
+      await tester.pumpAndSettle();
+      final area = tester.getRect(find.text(text));
+      expect(area.left >= 0 && area.right <= 320, isTrue, reason: "$text $area");
+      expect(tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines, isFalse, reason: text);
+    }
+  });
+
+  for (final (name, browserState, status) in [
+    (
+      "waiting for the page",
+      const PluginAuthenticationBrowserWaiting(),
+      "Complete sign-in in the provider page. Sesori will return automatically.",
+    ),
+    (
+      "with a closed page",
+      const PluginAuthenticationBrowserPageClosed(),
+      "The sign-in page closed before you finished.",
+    ),
+  ]) {
+    testWidgets("a browser sign-in $name opens the page again or goes on with a code", (tester) async {
+      phone(tester: tester);
+      publish(
+        plugins: [
+          _ready.copyWith(
+            setup: _ready.setup.copyWith(state: PluginSetupState.authenticationRequired),
+            managementCapabilities: {..._ready.managementCapabilities, PluginManagementCapability.authentication},
+          ),
+        ],
+      );
+      browserStates.add({"ready": browserState});
+      final challenge = PluginAuthenticationBrowserChallenge(
+        authorizationUri: Uri.parse("https://fixture.example/authorize"),
+        expectedCallbackUri: Uri.parse("http://127.0.0.1:43120/callback"),
+      );
+      authenticationChallenges.add({"ready": challenge});
+      when(
+        () => service.startAuthentication(
+          pluginId: "ready",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer((_) async => PluginAuthenticationStartResult.challenge(challenge: challenge));
+      when(() => service.retryBrowserAuthentication(pluginId: "ready")).thenAnswer((_) async {});
+      when(() => service.useAuthenticationCode(pluginId: "ready")).thenAnswer((_) async {});
+      await tester.pumpWidget(app(detailId: "ready"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_authentication_ready")));
+      // The spinner never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(status), findsOneWidget);
+      await tester.tap(find.text("Open the sign-in page again"));
+      verify(() => service.retryBrowserAuthentication(pluginId: "ready")).called(1);
+      await tester.tap(find.text("Use a code instead"));
+      verify(() => service.useAuthenticationCode(pluginId: "ready")).called(1);
+      verifyNever(() => service.cancelAuthentication(pluginId: "ready"));
+    });
+  }
+
   for (final uncertainCancel in [false, true]) {
     testWidgets("an open sign-in reopens even during a global timeout update; uncertainCancel=$uncertainCancel", (
       tester,

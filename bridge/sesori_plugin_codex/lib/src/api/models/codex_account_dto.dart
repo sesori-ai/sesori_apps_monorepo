@@ -6,6 +6,8 @@ part "codex_account_dto.g.dart";
 enum CodexAccountLoginType() {
   @JsonValue("chatgptDeviceCode")
   chatgptDeviceCode,
+  @JsonValue("chatgpt")
+  chatgpt,
 }
 
 enum CodexAccountLoginCancelStatus() {
@@ -35,6 +37,29 @@ sealed class CodexDeviceLoginStartResponseDto with _$CodexDeviceLoginStartRespon
   factory fromJson(
     Map<String, dynamic> json,
   ) => _$CodexDeviceLoginStartResponseDtoFromJson(json);
+}
+
+/// Codex 0.140.0 and older don't know [useHostedLoginSuccessPage] and always
+/// end on their own local page.
+@Freezed(fromJson: false, toJson: true)
+sealed class CodexBrowserLoginStartParamsDto with _$CodexBrowserLoginStartParamsDto {
+  const factory({
+    required CodexAccountLoginType type,
+    required bool useHostedLoginSuccessPage,
+  }) = _CodexBrowserLoginStartParamsDto;
+}
+
+@Freezed(fromJson: true, toJson: false)
+sealed class CodexBrowserLoginStartResponseDto with _$CodexBrowserLoginStartResponseDto {
+  const factory({
+    required CodexAccountLoginType type,
+    required String loginId,
+    required String authUrl,
+  }) = _CodexBrowserLoginStartResponseDto;
+
+  factory fromJson(
+    Map<String, dynamic> json,
+  ) => _$CodexBrowserLoginStartResponseDtoFromJson(json);
 }
 
 @Freezed(fromJson: false, toJson: true)

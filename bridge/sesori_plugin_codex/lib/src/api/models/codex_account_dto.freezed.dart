@@ -298,6 +298,291 @@ as String,
 }
 
 /// @nodoc
+mixin _$CodexBrowserLoginStartParamsDto {
+
+ CodexAccountLoginType get type; bool get useHostedLoginSuccessPage;
+/// Create a copy of CodexBrowserLoginStartParamsDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexBrowserLoginStartParamsDtoCopyWith<CodexBrowserLoginStartParamsDto> get copyWith => _$CodexBrowserLoginStartParamsDtoCopyWithImpl<CodexBrowserLoginStartParamsDto>(this as CodexBrowserLoginStartParamsDto, _$identity);
+
+  /// Serializes this CodexBrowserLoginStartParamsDto to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CodexBrowserLoginStartParamsDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexBrowserLoginStartParamsDto&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.useHostedLoginSuccessPage, _this.useHostedLoginSuccessPage) || other.useHostedLoginSuccessPage == _this.useHostedLoginSuccessPage));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CodexBrowserLoginStartParamsDto;
+  return Object.hash(runtimeType,_this.type,_this.useHostedLoginSuccessPage);
+}
+
+@override
+String toString() {
+  final _this = this as CodexBrowserLoginStartParamsDto;
+  return 'CodexBrowserLoginStartParamsDto(type: ${_this.type}, useHostedLoginSuccessPage: ${_this.useHostedLoginSuccessPage})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexBrowserLoginStartParamsDtoCopyWith<$Res>  {
+  factory $CodexBrowserLoginStartParamsDtoCopyWith(CodexBrowserLoginStartParamsDto value, $Res Function(CodexBrowserLoginStartParamsDto) _then) = _$CodexBrowserLoginStartParamsDtoCopyWithImpl;
+@useResult
+$Res call({
+ CodexAccountLoginType type, bool useHostedLoginSuccessPage
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexBrowserLoginStartParamsDtoCopyWithImpl<$Res>
+    implements $CodexBrowserLoginStartParamsDtoCopyWith<$Res> {
+  _$CodexBrowserLoginStartParamsDtoCopyWithImpl(this._self, this._then);
+
+  final CodexBrowserLoginStartParamsDto _self;
+  final $Res Function(CodexBrowserLoginStartParamsDto) _then;
+
+/// Create a copy of CodexBrowserLoginStartParamsDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? type = null,Object? useHostedLoginSuccessPage = null,}) {
+  return _then(CodexBrowserLoginStartParamsDto(
+type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as CodexAccountLoginType,useHostedLoginSuccessPage: null == useHostedLoginSuccessPage ? _self.useHostedLoginSuccessPage : useHostedLoginSuccessPage // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createFactory: false)
+
+class _CodexBrowserLoginStartParamsDto implements CodexBrowserLoginStartParamsDto {
+  const _CodexBrowserLoginStartParamsDto({required this.type, required this.useHostedLoginSuccessPage});
+  
+
+@override final  CodexAccountLoginType type;
+@override final  bool useHostedLoginSuccessPage;
+
+/// Create a copy of CodexBrowserLoginStartParamsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CodexBrowserLoginStartParamsDtoCopyWith<_CodexBrowserLoginStartParamsDto> get copyWith => __$CodexBrowserLoginStartParamsDtoCopyWithImpl<_CodexBrowserLoginStartParamsDto>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$CodexBrowserLoginStartParamsDtoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexBrowserLoginStartParamsDto&&(identical(other.type, type) || other.type == type)&&(identical(other.useHostedLoginSuccessPage, useHostedLoginSuccessPage) || other.useHostedLoginSuccessPage == useHostedLoginSuccessPage));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,type,useHostedLoginSuccessPage);
+}
+
+@override
+String toString() {
+    return 'CodexBrowserLoginStartParamsDto(type: $type, useHostedLoginSuccessPage: $useHostedLoginSuccessPage)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CodexBrowserLoginStartParamsDtoCopyWith<$Res> implements $CodexBrowserLoginStartParamsDtoCopyWith<$Res> {
+  factory _$CodexBrowserLoginStartParamsDtoCopyWith(_CodexBrowserLoginStartParamsDto value, $Res Function(_CodexBrowserLoginStartParamsDto) _then) = __$CodexBrowserLoginStartParamsDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ CodexAccountLoginType type, bool useHostedLoginSuccessPage
+});
+
+
+
+
+}
+/// @nodoc
+class __$CodexBrowserLoginStartParamsDtoCopyWithImpl<$Res>
+    implements _$CodexBrowserLoginStartParamsDtoCopyWith<$Res> {
+  __$CodexBrowserLoginStartParamsDtoCopyWithImpl(this._self, this._then);
+
+  final _CodexBrowserLoginStartParamsDto _self;
+  final $Res Function(_CodexBrowserLoginStartParamsDto) _then;
+
+/// Create a copy of CodexBrowserLoginStartParamsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? type = null,Object? useHostedLoginSuccessPage = null,}) {
+  return _then(_CodexBrowserLoginStartParamsDto(
+type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as CodexAccountLoginType,useHostedLoginSuccessPage: null == useHostedLoginSuccessPage ? _self.useHostedLoginSuccessPage : useHostedLoginSuccessPage // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$CodexBrowserLoginStartResponseDto {
+
+ CodexAccountLoginType get type; String get loginId; String get authUrl;
+/// Create a copy of CodexBrowserLoginStartResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CodexBrowserLoginStartResponseDtoCopyWith<CodexBrowserLoginStartResponseDto> get copyWith => _$CodexBrowserLoginStartResponseDtoCopyWithImpl<CodexBrowserLoginStartResponseDto>(this as CodexBrowserLoginStartResponseDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CodexBrowserLoginStartResponseDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexBrowserLoginStartResponseDto&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.loginId, _this.loginId) || other.loginId == _this.loginId)&&(identical(other.authUrl, _this.authUrl) || other.authUrl == _this.authUrl));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CodexBrowserLoginStartResponseDto;
+  return Object.hash(runtimeType,_this.type,_this.loginId,_this.authUrl);
+}
+
+@override
+String toString() {
+  final _this = this as CodexBrowserLoginStartResponseDto;
+  return 'CodexBrowserLoginStartResponseDto(type: ${_this.type}, loginId: ${_this.loginId}, authUrl: ${_this.authUrl})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CodexBrowserLoginStartResponseDtoCopyWith<$Res>  {
+  factory $CodexBrowserLoginStartResponseDtoCopyWith(CodexBrowserLoginStartResponseDto value, $Res Function(CodexBrowserLoginStartResponseDto) _then) = _$CodexBrowserLoginStartResponseDtoCopyWithImpl;
+@useResult
+$Res call({
+ CodexAccountLoginType type, String loginId, String authUrl
+});
+
+
+
+
+}
+/// @nodoc
+class _$CodexBrowserLoginStartResponseDtoCopyWithImpl<$Res>
+    implements $CodexBrowserLoginStartResponseDtoCopyWith<$Res> {
+  _$CodexBrowserLoginStartResponseDtoCopyWithImpl(this._self, this._then);
+
+  final CodexBrowserLoginStartResponseDto _self;
+  final $Res Function(CodexBrowserLoginStartResponseDto) _then;
+
+/// Create a copy of CodexBrowserLoginStartResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? type = null,Object? loginId = null,Object? authUrl = null,}) {
+  return _then(CodexBrowserLoginStartResponseDto(
+type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as CodexAccountLoginType,loginId: null == loginId ? _self.loginId : loginId // ignore: cast_nullable_to_non_nullable
+as String,authUrl: null == authUrl ? _self.authUrl : authUrl // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _CodexBrowserLoginStartResponseDto implements CodexBrowserLoginStartResponseDto {
+  const _CodexBrowserLoginStartResponseDto({required this.type, required this.loginId, required this.authUrl});
+  factory _CodexBrowserLoginStartResponseDto.fromJson(Map<String, dynamic> json) => _$CodexBrowserLoginStartResponseDtoFromJson(json);
+
+@override final  CodexAccountLoginType type;
+@override final  String loginId;
+@override final  String authUrl;
+
+/// Create a copy of CodexBrowserLoginStartResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CodexBrowserLoginStartResponseDtoCopyWith<_CodexBrowserLoginStartResponseDto> get copyWith => __$CodexBrowserLoginStartResponseDtoCopyWithImpl<_CodexBrowserLoginStartResponseDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexBrowserLoginStartResponseDto&&(identical(other.type, type) || other.type == type)&&(identical(other.loginId, loginId) || other.loginId == loginId)&&(identical(other.authUrl, authUrl) || other.authUrl == authUrl));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,type,loginId,authUrl);
+}
+
+@override
+String toString() {
+    return 'CodexBrowserLoginStartResponseDto(type: $type, loginId: $loginId, authUrl: $authUrl)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CodexBrowserLoginStartResponseDtoCopyWith<$Res> implements $CodexBrowserLoginStartResponseDtoCopyWith<$Res> {
+  factory _$CodexBrowserLoginStartResponseDtoCopyWith(_CodexBrowserLoginStartResponseDto value, $Res Function(_CodexBrowserLoginStartResponseDto) _then) = __$CodexBrowserLoginStartResponseDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ CodexAccountLoginType type, String loginId, String authUrl
+});
+
+
+
+
+}
+/// @nodoc
+class __$CodexBrowserLoginStartResponseDtoCopyWithImpl<$Res>
+    implements _$CodexBrowserLoginStartResponseDtoCopyWith<$Res> {
+  __$CodexBrowserLoginStartResponseDtoCopyWithImpl(this._self, this._then);
+
+  final _CodexBrowserLoginStartResponseDto _self;
+  final $Res Function(_CodexBrowserLoginStartResponseDto) _then;
+
+/// Create a copy of CodexBrowserLoginStartResponseDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? type = null,Object? loginId = null,Object? authUrl = null,}) {
+  return _then(_CodexBrowserLoginStartResponseDto(
+type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as CodexAccountLoginType,loginId: null == loginId ? _self.loginId : loginId // ignore: cast_nullable_to_non_nullable
+as String,authUrl: null == authUrl ? _self.authUrl : authUrl // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$CodexAccountLoginCancelParamsDto {
 
  String get loginId;

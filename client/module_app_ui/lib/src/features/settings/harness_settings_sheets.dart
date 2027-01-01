@@ -464,6 +464,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
         return const Center(child: PregoActivityIndicator(color: null));
       case PluginAuthenticationPresentationChallenge() ||
           PluginAuthenticationPresentationBrowserOpening() ||
+          PluginAuthenticationPresentationBrowserSwitchingToCode() ||
           PluginAuthenticationPresentationBrowserWaiting() ||
           PluginAuthenticationPresentationBrowserFinalizing() ||
           PluginAuthenticationPresentationBrowserLaunchFailedState() ||
@@ -481,6 +482,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
     final challenge = switch (presentation) {
       PluginAuthenticationPresentationChallenge(:final challenge) => challenge.challenge,
       PluginAuthenticationPresentationBrowserOpening(:final challenge) ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode(:final challenge) ||
       PluginAuthenticationPresentationBrowserWaiting(:final challenge) ||
       PluginAuthenticationPresentationBrowserFinalizing(:final challenge) => challenge,
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final challenge) ||
@@ -505,7 +507,9 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final reason) => switch (reason) {
         PluginAuthenticationBrowserRetryReason.busy => loc.harnessAuthenticationBrowserBusy,
         PluginAuthenticationBrowserRetryReason.launchFailed => loc.harnessAuthenticationBrowserFailed,
+        PluginAuthenticationBrowserRetryReason.pageClosed => loc.harnessAuthenticationPageClosed,
       },
+      PluginAuthenticationPresentationBrowserSwitchingToCode() => loc.harnessAuthenticationGettingCode,
       PluginAuthenticationPresentationCancellingUncertain() => loc.harnessAuthenticationCancellingUncertain,
       PluginAuthenticationPresentationCancelling() => loc.harnessAuthenticationCancelling,
       PluginAuthenticationPresentationChallenge() => loc.harnessAuthenticationWaiting,
@@ -527,8 +531,14 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
     final deviceCode = userCode != null;
     final updateRequired = challenge is PluginAuthenticationUnsupportedChallenge;
     final retry = presentation is PluginAuthenticationPresentationBrowserLaunchFailedState;
+    // The page can be opened again: it was closed, or got lost in the browser.
+    final pageClosed =
+        presentation is PluginAuthenticationPresentationBrowserLaunchFailedState &&
+        presentation.reason == PluginAuthenticationBrowserRetryReason.pageClosed;
+    final waitingForPage = presentation is PluginAuthenticationPresentationBrowserWaiting;
     final ongoingBrowser =
         presentation is PluginAuthenticationPresentationBrowserOpening ||
+        presentation is PluginAuthenticationPresentationBrowserSwitchingToCode ||
         presentation is PluginAuthenticationPresentationBrowserWaiting ||
         presentation is PluginAuthenticationPresentationBrowserFinalizing;
     return Padding(
@@ -593,16 +603,22 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
               status,
               textAlign: TextAlign.center,
               style: context.prego.textTheme.textSm.regular.copyWith(
-                color: retry ? context.prego.colors.textErrorPrimary : context.prego.colors.textSecondary,
+                color: retry && !pageClosed
+                    ? context.prego.colors.textErrorPrimary
+                    : context.prego.colors.textSecondary,
               ),
             ),
-          if (deviceCode || retry) ...[
+          if (deviceCode || retry || waitingForPage) ...[
             const SizedBox(height: PregoSpacing.x2l),
             PregoButtonsSolid(
               key: const Key("harness_authentication_open_browser"),
-              label: retry ? loc.harnessAuthenticationRetry : loc.harnessAuthenticationCopyCodeAndOpen,
+              label: switch ((pageClosed || waitingForPage, retry)) {
+                (true, _) => loc.harnessAuthenticationOpenPageAgain,
+                (_, true) => loc.harnessAuthenticationRetry,
+                _ => loc.harnessAuthenticationCopyCodeAndOpen,
+              },
               labelWraps: true,
-              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              hierarchy: waitingForPage ? PregoButtonsSolidHierarchy.secondary : PregoButtonsSolidHierarchy.primaryAlt,
               size: PregoButtonsSolidSize.lg,
               fullWidth: true,
               onPressed:
@@ -612,6 +628,18 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
                   : userCode != null
                   ? () => unawaited(_copyCodeAndOpenBrowser(code: userCode))
                   : context.read<PluginManagementCubit>().launchAuthenticationBrowser,
+            ),
+          ],
+          if (challenge is PluginAuthenticationBrowserChallenge && (retry || waitingForPage)) ...[
+            const SizedBox(height: PregoSpacing.md),
+            PregoButtonsSolid(
+              key: const Key("harness_authentication_use_code"),
+              label: loc.harnessAuthenticationUseCode,
+              labelWraps: true,
+              hierarchy: PregoButtonsSolidHierarchy.link,
+              size: PregoButtonsSolidSize.lg,
+              fullWidth: true,
+              onPressed: context.read<PluginManagementCubit>().useAuthenticationCode,
             ),
           ],
           const SizedBox(height: PregoSpacing.md),
@@ -662,6 +690,7 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationPresentationIdle() ||
       PluginAuthenticationPresentationStarting() ||
       PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode() ||
       PluginAuthenticationPresentationBrowserWaiting() ||
       PluginAuthenticationPresentationBrowserFinalizing() ||
       PluginAuthenticationPresentationSucceeded() ||

@@ -103,6 +103,7 @@ String? _authenticationPluginId({required PluginAuthenticationPresentationState 
       PluginAuthenticationPresentationStarting(:final pluginId) ||
       PluginAuthenticationPresentationChallenge(:final pluginId) ||
       PluginAuthenticationPresentationBrowserOpening(:final pluginId) ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode(:final pluginId) ||
       PluginAuthenticationPresentationBrowserWaiting(:final pluginId) ||
       PluginAuthenticationPresentationBrowserFinalizing(:final pluginId) ||
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final pluginId) ||

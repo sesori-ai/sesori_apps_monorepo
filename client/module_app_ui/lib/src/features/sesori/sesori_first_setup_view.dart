@@ -370,6 +370,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       PluginAuthenticationPresentationStarting() ||
       PluginAuthenticationPresentationChallenge() ||
       PluginAuthenticationPresentationBrowserOpening() ||
+      PluginAuthenticationPresentationBrowserSwitchingToCode() ||
       PluginAuthenticationPresentationBrowserWaiting() ||
       PluginAuthenticationPresentationBrowserLaunchFailedState() ||
       PluginAuthenticationPresentationBrowserFinalizing() ||
@@ -416,6 +417,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
         _codeSignIn = null;
       case PluginAuthenticationPresentationChallenge() ||
           PluginAuthenticationPresentationBrowserOpening() ||
+          PluginAuthenticationPresentationBrowserSwitchingToCode() ||
           PluginAuthenticationPresentationBrowserWaiting() ||
           PluginAuthenticationPresentationBrowserLaunchFailedState() ||
           PluginAuthenticationPresentationBrowserFinalizing() ||
@@ -446,6 +448,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       case PluginAuthenticationPresentationIdle() ||
           PluginAuthenticationPresentationChallenge() ||
           PluginAuthenticationPresentationBrowserOpening() ||
+          PluginAuthenticationPresentationBrowserSwitchingToCode() ||
           PluginAuthenticationPresentationBrowserWaiting() ||
           PluginAuthenticationPresentationBrowserLaunchFailedState() ||
           PluginAuthenticationPresentationBrowserFinalizing() ||
@@ -729,7 +732,14 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       required String? problem,
       bool ended = false,
       bool cancelling = false,
-    }) => _openSignIn(challenge: challenge, problem: problem, ended: ended, cancelling: cancelling);
+      bool pageClosed = false,
+    }) => _openSignIn(
+      challenge: challenge,
+      problem: problem,
+      ended: ended,
+      cancelling: cancelling,
+      pageClosed: pageClosed,
+    );
     return switch (authentication) {
       PluginAuthenticationPresentationIdle() => signIn(note: loc.sesoriFirstSetupSignInNote(_maker)),
       PluginAuthenticationPresentationCancelled() => signIn(note: loc.sesoriFirstSetupSignInCancelled),
@@ -756,6 +766,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       PluginAuthenticationPresentationBrowserFinalizing() ||
       PluginAuthenticationPresentationCodeSubmitting() ||
       PluginAuthenticationPresentationCodeSubmitted() => busy(status: loc.harnessAuthenticationFinalizing),
+      PluginAuthenticationPresentationBrowserSwitchingToCode() => busy(status: loc.harnessAuthenticationGettingCode),
       PluginAuthenticationPresentationCancelling() => busy(status: loc.harnessAuthenticationCancelling),
       PluginAuthenticationPresentationCancellingUncertain(:final challenge) => open(
         challenge: challenge,
@@ -770,9 +781,11 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       PluginAuthenticationPresentationBrowserWaiting(:final challenge) => open(challenge: challenge, problem: null),
       PluginAuthenticationPresentationBrowserLaunchFailedState(:final challenge, :final reason) => open(
         challenge: challenge,
+        pageClosed: reason == PluginAuthenticationBrowserRetryReason.pageClosed,
         problem: switch (reason) {
           PluginAuthenticationBrowserRetryReason.launchFailed => loc.harnessAuthenticationBrowserFailed,
           PluginAuthenticationBrowserRetryReason.busy => loc.harnessAuthenticationBrowserBusy,
+          PluginAuthenticationBrowserRetryReason.pageClosed => loc.harnessAuthenticationPageClosed,
         },
       ),
       PluginAuthenticationPresentationCodeRetry(:final challenge, :final reason) => open(
@@ -787,12 +800,14 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
 
   /// The sign-in is open on the maker's page. [problem] says what went wrong
   /// with it. Once it [ended], opening the page starts a new one. While
-  /// [cancelling], it takes nothing but another cancel.
+  /// [cancelling], it takes nothing but another cancel. With [pageClosed]
+  /// nothing went wrong: the user closed the page and can go on.
   _SetupPageContent _openSignIn({
     required PluginAuthenticationChallenge challenge,
     required String? problem,
     required bool ended,
     required bool cancelling,
+    required bool pageClosed,
   }) {
     final loc = context.loc;
     final prego = context.prego;
@@ -815,7 +830,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       if (problem != null) ...[
         const SizedBox(height: PregoSpacing.md),
         // Under the code field, which starts at the left.
-        _Note(text: problem, failed: true, align: TextAlign.start),
+        _Note(text: problem, failed: !pageClosed, align: TextAlign.start),
       ],
     ];
     final (:title, :line, :actions) = switch (challenge) {
@@ -892,14 +907,20 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
         title: loc.sesoriFirstSetupSigningInTitle(_maker),
         line: loc.sesoriFirstSetupCarryOn,
         actions: <Widget>[
-          // The page opened itself; it only opens again after it could not.
-          if (problem != null)
-            _MainButton(
-              key: const Key("sesori-first-setup-open-page"),
-              label: loc.sesoriFirstSetupOpenPageAgain,
-              onTap: openPage,
-            ),
+          _MainButton(
+            key: const Key("sesori-first-setup-open-page"),
+            label: loc.sesoriFirstSetupOpenPageAgain,
+            onTap: openPage,
+          ),
           ...problemNote,
+          if (!cancelling) ...[
+            const SizedBox(height: PregoSpacing.md),
+            _QuietButton(
+              key: const Key("sesori-first-setup-use-code"),
+              label: loc.harnessAuthenticationUseCode,
+              onTap: management.useAuthenticationCode,
+            ),
+          ],
         ],
       ),
       PluginAuthenticationUnsupportedChallenge() => (
@@ -915,7 +936,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       line: line,
       body: [
         _card(
-          status: ended
+          status: ended || pageClosed
               ? _StatusLine(dot: prego.colors.fgWarningPrimary, text: loc.sesoriFirstRunInstalledNeedsSignIn)
               : _BusyLine(text: loc.sesoriFirstSetupWaitingForSignIn),
           actions: actions,
