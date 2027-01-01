@@ -69,7 +69,20 @@ class VoiceTranscriptionService({
   Future<void> _checkOnDevice({required VoiceTranscriptionSession session}) async {
     if (!_voiceModeRepository.onDeviceEnabled) return;
     session._canRunOnDevice = await _repository.prepareOnDevice() && await session._captureSession.supportsPcmStream();
+    if (session._canRunOnDevice) unawaited(_prepareAdvancedModel());
   }
+
+  Future<void> _prepareAdvancedModel() async {
+    if (await _voiceModeRepository.isAdvancedModelEnabled()) await _repository.prepareAdvancedModel();
+  }
+
+  /// Reads the advanced model's switch once, so a dictation keeps its engine whatever
+  /// the switch does next. The microphone is already recording meanwhile.
+  Future<VoiceRealtimeConnection> _openOnDevice() async => await _repository.openOnDevice(
+    useAdvancedModel: await _voiceModeRepository.isAdvancedModelEnabled(),
+    sampleRate: voiceCapturePcmSampleRate,
+    preferredWords: {"Sesori", "VESPR", ..._agentsService.knownNames}.toList(),
+  );
 
   /// The two switches are independent: the device's engine runs whenever it can,
   /// and the live switch decides whether the words show while the user speaks.
@@ -195,10 +208,7 @@ class VoiceTranscriptionService({
             session: session,
             generation: generation,
             mode: mode,
-            connecting: _repository.openOnDevice(
-              sampleRate: voiceCapturePcmSampleRate,
-              preferredWords: {"Sesori", "VESPR", ..._agentsService.knownNames}.toList(),
-            ),
+            connecting: _openOnDevice(),
           );
       }
     } on VoiceCapturePermissionDenied catch (error) {

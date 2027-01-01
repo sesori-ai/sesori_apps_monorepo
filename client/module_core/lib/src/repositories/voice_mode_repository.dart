@@ -2,6 +2,7 @@ import "package:injectable/injectable.dart";
 
 import "../api/voice_mode_config_api.dart";
 import "../foundation/models/voice/voice_mode.dart";
+import "../logging/logging.dart";
 
 @lazySingleton
 class VoiceModeRepository({required final VoiceModeConfigApi _configApi}) {
@@ -22,5 +23,17 @@ class VoiceModeRepository({required final VoiceModeConfigApi _configApi}) {
     final liveEnabled = await _configApi.fetchLiveEnabled();
     _mode = liveEnabled ? const VoiceModeLive() : const VoiceModeAfterRecording();
     _onDeviceEnabled = await _configApi.fetchOnDeviceEnabled();
+  }
+
+  /// Whether the next dictation may use the advanced speech model. Asked every time,
+  /// so turning it off reaches an open app. Never throws: any doubt means no. A stale
+  /// answer is fetched again, which can take seconds.
+  Future<bool> isAdvancedModelEnabled() async {
+    try {
+      return await _configApi.fetchAdvancedModelEnabled();
+    } catch (error, stackTrace) {
+      logw("Could not read the advanced speech model switch; leaving it off", error, stackTrace);
+      return false;
+    }
   }
 }

@@ -24,7 +24,17 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
   }
 
   @override
+  Future<void> prepareAdvancedModel() async {
+    try {
+      await _channel.invokeMethod<void>("prepareAdvancedModel");
+    } on MissingPluginException {
+      // Only Android 13 and later has the model.
+    }
+  }
+
+  @override
   Future<OnDeviceSpeechSession> open({
+    required OnDeviceSpeechEngine engine,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   }) async {
@@ -40,7 +50,11 @@ class ChannelOnDeviceSpeechSource() implements OnDeviceSpeechSource {
     _active = session;
     _channel.setMethodCallHandler(_onNativeCall);
     try {
-      await _channel.invokeMethod<void>("start", {
+      final method = switch (engine) {
+        OnDeviceSpeechEngine.recognizer => "start",
+        OnDeviceSpeechEngine.advancedModel => "startAdvancedModel",
+      };
+      await _channel.invokeMethod<void>(method, {
         "sessionId": session.id,
         "sampleRate": sampleRate.hertz,
         "preferredWords": preferredWords,

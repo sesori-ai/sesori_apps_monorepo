@@ -85,6 +85,7 @@ void main() {
   VoiceMode mode = const VoiceModeLive();
   bool onDeviceEnabled = false;
   bool onDeviceReady = false;
+  bool advancedModelEnabled = false;
 
   setUpAll(() {
     registerFallbackValue(_artifact);
@@ -127,6 +128,7 @@ void main() {
     mode = const VoiceModeLive();
     onDeviceEnabled = false;
     onDeviceReady = false;
+    advancedModelEnabled = false;
     frames = StreamController<Uint8List>();
     repository = _MockVoiceRepository();
     voiceModeRepository = _MockVoiceModeRepository();
@@ -149,6 +151,8 @@ void main() {
     when(() => voiceModeRepository.mode).thenAnswer((_) => mode);
     when(() => voiceModeRepository.onDeviceEnabled).thenAnswer((_) => onDeviceEnabled);
     when(repository.prepareOnDevice).thenAnswer((_) async => onDeviceReady);
+    when(voiceModeRepository.isAdvancedModelEnabled).thenAnswer((_) async => advancedModelEnabled);
+    when(repository.prepareAdvancedModel).thenAnswer((_) async {});
     when(() => capture.amplitudeStream).thenAnswer((_) => const Stream<double>.empty());
     when(capture.supportsPcmStream).thenAnswer((_) async => true);
     when(capture.startPcmStream).thenAnswer((_) async => frames.stream);
@@ -200,6 +204,7 @@ void main() {
       onDeviceReady = true;
       when(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -215,6 +220,7 @@ void main() {
 
       verify(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: ["Sesori", "VESPR", "Codex", "Scout"],
         ),
@@ -256,6 +262,54 @@ void main() {
       verifyNever(capture.start);
     });
 
+    test("the advanced model is neither prepared nor used while its switch is off", () async {
+      session = await createSession();
+      await service.start(session: session);
+      await pumpEventQueue();
+
+      verifyNever(repository.prepareAdvancedModel);
+      verify(
+        () => repository.openOnDevice(
+          useAdvancedModel: false,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).called(1);
+      await service.cancel(session: session);
+    });
+
+    test("switching the advanced model off midway leaves that dictation alone and stops the next", () async {
+      advancedModelEnabled = true;
+      session = await createSession();
+      verify(repository.prepareAdvancedModel).called(1);
+      await service.start(session: session);
+      await pumpEventQueue();
+      advancedModelEnabled = false;
+
+      final result = await service.stopAndTranscribe(session: session);
+      expect(result.transcript, "device words");
+      verify(
+        () => repository.openOnDevice(
+          useAdvancedModel: true,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).called(1);
+
+      connection = _FakeOnDeviceConnection();
+      frames = StreamController<Uint8List>();
+      await service.start(session: session);
+      await pumpEventQueue();
+      verify(
+        () => repository.openOnDevice(
+          useAdvancedModel: false,
+          sampleRate: any(named: "sampleRate"),
+          preferredWords: any(named: "preferredWords"),
+        ),
+      ).called(1);
+      await service.cancel(session: session);
+    });
+
     test("the on-device switch keeps the dictation on the server and never asks the device", () async {
       onDeviceEnabled = false;
       mode = const VoiceModeAfterRecording();
@@ -266,6 +320,7 @@ void main() {
       verifyNever(repository.prepareOnDevice);
       verifyNever(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -281,6 +336,7 @@ void main() {
       verify(capture.start).called(1);
       verifyNever(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -299,6 +355,7 @@ void main() {
       verify(capture.start).called(1);
       verifyNever(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -309,6 +366,7 @@ void main() {
 
       verify(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),
@@ -318,6 +376,7 @@ void main() {
     test("an engine that won't start falls back to recording for the server", () async {
       when(
         () => repository.openOnDevice(
+          useAdvancedModel: any(named: "useAdvancedModel"),
           sampleRate: any(named: "sampleRate"),
           preferredWords: any(named: "preferredWords"),
         ),

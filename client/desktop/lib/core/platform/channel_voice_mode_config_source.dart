@@ -18,4 +18,7 @@ class ChannelVoiceModeConfigSource({
   /// Desktop has no on-device engine yet.
   @override
   Future<bool> fetchOnDeviceEnabled() async => false;
+
+  @override
+  Future<bool> fetchAdvancedModelEnabled() async => false;
 }

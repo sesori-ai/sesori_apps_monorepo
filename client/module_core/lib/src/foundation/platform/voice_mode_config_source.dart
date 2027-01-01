@@ -5,4 +5,8 @@ abstract interface class VoiceModeConfigSource() {
   /// Whether transcribing on the device is allowed. False sends every dictation to
   /// the server.
   Future<bool> fetchOnDeviceEnabled();
+
+  /// Whether a dictation may run on Android's downloadable speech model. True only
+  /// while the console has recently said so, so turning it off reaches everybody.
+  Future<bool> fetchAdvancedModelEnabled();
 }

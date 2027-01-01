@@ -8,7 +8,11 @@ class UnsupportedOnDeviceSpeechSource() implements OnDeviceSpeechSource {
   Future<bool> prepare() async => false;
 
   @override
+  Future<void> prepareAdvancedModel() async {}
+
+  @override
   Future<OnDeviceSpeechSession> open({
+    required OnDeviceSpeechEngine engine,
     required VoiceRealtimeSampleRate sampleRate,
     required List<String> preferredWords,
   }) => throw UnsupportedError("Desktop has no on-device speech engine");

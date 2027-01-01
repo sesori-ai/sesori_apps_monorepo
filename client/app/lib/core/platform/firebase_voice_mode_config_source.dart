@@ -15,4 +15,8 @@ class FirebaseVoiceModeConfigSource({
 
   @override
   Future<bool> fetchOnDeviceEnabled() => _remoteConfigClient.getBool(config: BoolRemoteConfig.voiceOnDeviceEnabled);
+
+  @override
+  Future<bool> fetchAdvancedModelEnabled() =>
+      _remoteConfigClient.isConfirmedOn(config: BoolRemoteConfig.voiceAdvancedModelEnabled);
 }

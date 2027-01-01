@@ -5,6 +5,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 enum BoolRemoteConfig({required final String key, required final bool defaultValue}) {
   voiceLiveEnabled(key: "voice_live_enabled", defaultValue: false),
   voiceOnDeviceEnabled(key: "voice_on_device_enabled", defaultValue: true),
+  voiceAdvancedModelEnabled(key: "voice_advanced_model_enabled", defaultValue: false),
   founderCallEnabled(key: "founder_call_enabled", defaultValue: true),
   founderCallAfterComputer(key: "founder_call_after_computer", defaultValue: true),
   feedbackPromptEnabled(key: "feedback_prompt_enabled", defaultValue: true),
