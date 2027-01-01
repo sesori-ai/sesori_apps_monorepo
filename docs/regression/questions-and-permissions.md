@@ -214,8 +214,11 @@ reaches the backend so the turn continues.
 - An ACP approval shows the harness's own title. Below it, one line each, stand
   the files and folders the request names and the title doesn't, such as the
   path below Copilot's "Create file". A command gets no such line; one that the
-  title doesn't hold in full is shown instead of the title. Failure signal: a
-  file approval that names no file although the request does, or a cut command.
+  title doesn't hold in full is shown instead of the title. A tool of an added
+  MCP server shows what it is called with, one line per argument, the values of
+  secret-named ones hidden; for Copilot the server's name comes first. Failure
+  signal: a file approval that names no file although the request does, a cut
+  command, or a server's tool without its arguments.
 - GitHub Copilot uses standard ACP permission requests correlated to their tool
   call. The client always presents Once and Reject for a pending permission and
   presents Always only when the request offers `allow_always`. The registry maps

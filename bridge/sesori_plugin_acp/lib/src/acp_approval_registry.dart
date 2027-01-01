@@ -1,4 +1,5 @@
 import "package:meta/meta.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "acp_pending_registry.dart";
@@ -320,20 +321,34 @@ class AcpApprovalRegistry({
   @protected
   String permissionSubject({required String title, required String? kind}) => title;
 
+  /// What a tool of kind `other`, such as one of an added MCP server, is called
+  /// with, from its tool call's raw [input].
+  @protected
+  Map<String, Object?> permissionArguments({required Map<String, Object?> input}) => input;
+
   /// A command the title doesn't hold in full stands in its place: Oh My Pi
   /// cuts a long or multi-line one.
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
     final toolCall = _asMap(params["toolCall"]) ?? const {};
     final title = _str(toolCall["title"]);
     final subject = title == null ? "" : permissionSubject(title: title, kind: _str(toolCall["kind"]));
-    final command = toolCall["kind"] == "execute" ? _str(_asMap(toolCall["rawInput"])?["command"]) : null;
+    final input = _asMap(toolCall["rawInput"]) ?? const <String, Object?>{};
+    final command = toolCall["kind"] == "execute" ? _str(input["command"]) : null;
     if (command != null && !subject.contains(command)) {
       return (tool: "execute", description: markdownCodeBlock(text: command));
     }
     final text = _withPaths(toolCall: toolCall, title: subject);
     return (
       tool: _str(toolCall["kind"]) ?? "tool",
-      description: text.isEmpty ? "The agent didn't say what it wants to do." : markdownCodeBlock(text: text),
+      description: text.isEmpty
+          ? "The agent didn't say what it wants to do."
+          : markdownCodeBlock(
+              text: approvalToolCallLines(
+                server: null,
+                tool: text,
+                arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
+              ).join("\n"),
+            ),
     );
   }
 

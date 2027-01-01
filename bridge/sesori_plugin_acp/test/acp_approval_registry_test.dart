@@ -161,6 +161,22 @@ void main() {
         ),
         (
           {
+            "title": "delete_note",
+            "kind": "other",
+            "rawInput": {"note": "a\nid: b", "count": 2, "api_token": "made-up"},
+          },
+          ["delete_note", "note: a", "  id: b", "count: 2", "api_token: [REDACTED]"],
+        ),
+        (
+          {
+            "title": "Edit",
+            "kind": "edit",
+            "rawInput": {"mode": "x"},
+          },
+          ["Edit"],
+        ),
+        (
+          {
             "title": "Think",
             "locations": "none",
             "content": [

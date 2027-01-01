@@ -402,7 +402,29 @@ void main() {
           description: "    Create file\n    /work/__notes__.txt",
         ),
         (toolCall: {"title": "npm test", "kind": "execute"}, description: "    npm test"),
+        (
+          toolCall: {
+            "title": "delete_note",
+            "kind": "other",
+            "rawInput": {"id": "n_1", "api_token": "made-up"},
+          },
+          description: "    notes: delete_note\n    id: n_1\n    api_token: [REDACTED]",
+        ),
       ];
+      fake.emit({
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "session-1",
+          "update": {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "call-3",
+            "title": "notes-delete_note",
+            "kind": "delete",
+            "status": "pending",
+          },
+        },
+      });
       for (final (id, (:toolCall, description: _)) in asks.indexed) {
         fake.emit({
           "jsonrpc": "2.0",

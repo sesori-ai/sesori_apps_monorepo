@@ -91,6 +91,26 @@ void main() {
       });
     });
 
+    test("an MCP tool's approval shows what it is called with", () async {
+      requestPermission(
+        id: 1,
+        sessionId: "without",
+        grokTool: "use_tool",
+        rawInput: {
+          "variant": "UseTool",
+          "tool_name": "notes__delete_note",
+          "tool_input": {"id": 7, "variant": "draft"},
+          "tool_input_file": "/w/input.json",
+        },
+      );
+      await pump();
+
+      expect(
+        emitted.whereType<BridgeSsePermissionAsked>().single.description,
+        "    title\n    id: 7\n    variant: draft\n    tool_input_file: /w/input.json",
+      );
+    });
+
     test("other tools and sessions without Sesori's server still ask", () async {
       requestPermission(
         id: 1,
