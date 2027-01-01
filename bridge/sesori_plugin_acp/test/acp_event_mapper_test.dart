@@ -816,6 +816,50 @@ void main() {
       expect(part.state.error, "boom");
     });
 
+    test("concurrent refusals each keep the refusal wording, not just the last", () {
+      mapper.beginTurn(sessionId: "s1", messageId: null);
+      mapper.map(
+        update({"sessionUpdate": "tool_call", "toolCallId": "tc-a", "kind": "execute", "status": "pending"}),
+      );
+      mapper.map(
+        update({"sessionUpdate": "tool_call", "toolCallId": "tc-b", "kind": "execute", "status": "pending"}),
+      );
+      // Both requests are answered before either step's closing update arrives;
+      // the earlier refusal must not lose its attribution to the later one.
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-a", reply: PluginPermissionReply.reject);
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-b", reply: PluginPermissionReply.reject);
+      final aEvents = mapper.map(
+        update({
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc-a",
+          "status": "failed",
+          "content": [
+            {
+              "type": "content",
+              "content": {"type": "text", "text": "User denied permission."},
+            },
+          ],
+        }),
+      );
+      final aPart = aEvents.whereType<BridgeSseMessagePartUpdated>().single.part;
+      expect(aPart.state.error, permissionRefusedNotRunText);
+      final bEvents = mapper.map(
+        update({
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc-b",
+          "status": "failed",
+          "content": [
+            {
+              "type": "content",
+              "content": {"type": "text", "text": "User denied permission."},
+            },
+          ],
+        }),
+      );
+      final bPart = bEvents.whereType<BridgeSseMessagePartUpdated>().single.part;
+      expect(bPart.state.error, permissionRefusedNotRunText);
+    });
+
     test("a partial tool_call_update preserves the tool's prior name/title/output", () {
       // Seed the tool card.
       mapper.map(

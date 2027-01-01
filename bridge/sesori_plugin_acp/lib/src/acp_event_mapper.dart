@@ -224,7 +224,7 @@ class AcpEventMapper({
     _textPartAccumulators.remove(sessionId);
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
-    _permissionRefusedLast.remove(sessionId);
+    _permissionRefused.remove(sessionId);
     // Exact per-session removal — session ids are opaque agent strings that may
     // themselves contain ':', so a prefix match on a composite key could wipe a
     // different session's tools.
@@ -323,9 +323,11 @@ class AcpEventMapper({
   final Set<String> _openIdlessAssistant = {};
 
   /// Sessions whose current turn last saw the user refuse a permission, with no
-  /// text, thinking or other new step since, with the refused step's id when
-  /// the request named it.
-  final Map<String, String?> _permissionRefusedLast = {};
+  /// text, thinking or other new step since. The value is the set of refused
+  /// step ids so far this turn (possibly empty when a request named no step),
+  /// so concurrent refusals each keep their own attribution rather than only the
+  /// most recent one. A present key means a refusal is still the last thing.
+  final Map<String, Set<String>> _permissionRefused = {};
 
   /// Advance the turn counter for [sessionId]. Call before `session/prompt`
   /// so the next batch of streamed chunks groups under a fresh message id.
@@ -345,7 +347,7 @@ class AcpEventMapper({
     _textPartAccumulators.remove(sessionId);
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
-    _permissionRefusedLast.remove(sessionId);
+    _permissionRefused.remove(sessionId);
     // Tool state is retained across a turn (so a reordered late `tool_call_update`
     // still merges onto its terminal state instead of blanking the card), and
     // cleared here at the turn boundary to keep it bounded.
@@ -383,24 +385,27 @@ class AcpEventMapper({
   }) {
     switch (reply) {
       case PluginPermissionReply.reject:
-        _permissionRefusedLast[sessionId] = toolCallId;
+        final refused = _permissionRefused[sessionId] ??= {};
+        if (toolCallId != null) refused.add(toolCallId);
       case PluginPermissionReply.once || PluginPermissionReply.always:
-        _permissionRefusedLast.remove(sessionId);
+        _permissionRefused.remove(sessionId);
     }
   }
 
-  /// A step other than the refused one means the agent went on. The refused
-  /// step can itself first appear with its closing update.
+  /// A step other than a refused one means the agent went on. A refused step
+  /// can itself first appear with its closing update, so only a step outside
+  /// the turn's refused set clears the refusal.
   void _recordNewStep({required String sessionId, required String toolCallId}) {
-    if (_permissionRefusedLast[sessionId] != toolCallId) _permissionRefusedLast.remove(sessionId);
+    final refused = _permissionRefused[sessionId];
+    if (refused != null && !refused.contains(toolCallId)) _permissionRefused.remove(sessionId);
   }
 
   /// Ends the current turn of [sessionId] with one row saying the user did not
   /// allow a step, when that refusal was the last thing that happened in it.
   /// Empty when the agent went on after it.
   List<BridgeSseEvent> mapPermissionRefusal({required String sessionId}) {
-    if (!_permissionRefusedLast.containsKey(sessionId)) return const [];
-    _permissionRefusedLast.remove(sessionId);
+    if (!_permissionRefused.containsKey(sessionId)) return const [];
+    _permissionRefused.remove(sessionId);
     return _haltNoticeEvents(
       sessionId: sessionId,
       notice: const AcpHaltNotice(errorName: "acp_permission_refused", kind: PluginErrorKind.permissionRefused),
@@ -630,13 +635,13 @@ class AcpEventMapper({
     final messageTime = messageTimeForNotification(notification: notification);
     switch (update["sessionUpdate"]) {
       case "agent_message_chunk":
-        _permissionRefusedLast.remove(sessionId);
+        _permissionRefused.remove(sessionId);
         return _afterReasoning(
           sessionId: sessionId,
           events: _assistantContentChunk(sessionId: sessionId, update: update, time: messageTime),
         );
       case "agent_thought_chunk":
-        _permissionRefusedLast.remove(sessionId);
+        _permissionRefused.remove(sessionId);
         return _textChunk(
           sessionId: sessionId,
           update: update,
@@ -1450,7 +1455,7 @@ class AcpEventMapper({
   /// harness's wording. A refusal whose request named no step is not matched,
   /// so that step keeps the harness's text.
   bool _userRefusedStep({required String sessionId, required String toolCallId}) =>
-      _permissionRefusedLast[sessionId] == toolCallId;
+      _permissionRefused[sessionId]?.contains(toolCallId) ?? false;
 
   PluginMessage _messageFor({
     required _ChunkRole role,
