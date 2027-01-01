@@ -286,6 +286,7 @@ import 'package:sesori_dart_core/src/services/added_mcp_sign_in_service.dart'
     as _i772;
 import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
     as _i169;
+import 'package:sesori_dart_core/src/services/agent_stop_service.dart' as _i326;
 import 'package:sesori_dart_core/src/services/analytics_crawl_gate_service.dart'
     as _i317;
 import 'package:sesori_dart_core/src/services/attribution_service.dart'
@@ -1215,6 +1216,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i747.SecretsRepository>(
       () => _i747.SecretsRepository(api: gh<_i248.SecretsApi>()),
+    );
+    gh.lazySingleton<_i326.AgentStopService>(
+      () => _i326.AgentStopService(
+        abortService: gh<_i387.SessionAbortService>(),
+        sessionRepository: gh<_i7.SessionRepository>(),
+        composerDraftRepository: gh<_i198.ComposerDraftRepository>(),
+      ),
     );
     gh.lazySingleton<_i895.QueuedPromptTakeBackService>(
       () => _i895.QueuedPromptTakeBackService(

@@ -58,6 +58,11 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   running turn; a paused agent takes no messages from Sesori and starts no turn until resumed, and Sesori cannot
   resume an agent the user paused. A failed tap says so; an older bridge answers "Update your bridge to pause and
   resume agents." A retired agent has none of these.
+- Stop on an agent's page returns what the user sent and the agent had not read to the message field of the agent's
+  chat, above what was typed there, oldest first. Nothing is sent by itself. An open chat on this device gets it at
+  once, with its images and files; a closed one shows the words when it opens. A message whose files the app no longer
+  has keeps its row there when the app still holds that row. A refused stop moves nothing. Failure signal: a message
+  sent to a working agent is gone after Stop.
 - **Open chat**, beside the AI chip, opens the agent's own session (its chat), retired and paused agents included. It is
   the page's only way into that session.
 

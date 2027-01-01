@@ -15,6 +15,10 @@ import "../foundation/models/composer/composer_draft.dart";
 import "../foundation/models/composer/queued_session_submission.dart";
 import "../foundation/models/composer/restored_submission.dart";
 
+/// What waited in the bridge's queue of [sessionId] when it was stopped, and
+/// whether that stop surely took it off the queue.
+typedef StoppedPrompts = ({String sessionId, List<QueuedSessionPrompt> prompts, bool bridgeDropped});
+
 /// The words of each session its computer does not have yet: the composer's
 /// draft, and the messages it has not accepted or has lost. A session id is unique across
 /// accounts, profiles and computers, so it alone names them.
@@ -28,6 +32,8 @@ class ComposerDraftRepository({
   late final StreamSubscription<void> _accountEnds;
   late final StreamSubscription<AuthState> _authStates;
   late final StreamSubscription<SseEvent> _events;
+  final StreamController<String> _stops = StreamController.broadcast(sync: true);
+  final StreamController<StoppedPrompts> _returned = StreamController.broadcast(sync: true);
 
   /// The files of the composers a session's end closed, in memory only.
   final Map<String, List<ComposerAttachment>> _attachments = {};
@@ -350,9 +356,26 @@ class ComposerDraftRepository({
     ),
   };
 
+  /// The sessions being stopped outside their chat, each before its stop is sent.
+  Stream<String> get stopsElsewhere => _stops.stream;
+
+  /// What a stop outside the chat put into the stored draft, for an open chat,
+  /// whose composer no longer reads that draft.
+  Stream<StoppedPrompts> get returnedElsewhere => _returned.stream;
+
+  void announceStop({required String sessionId}) => _stops.add(sessionId);
+
+  void announceReturned({
+    required String sessionId,
+    required List<QueuedSessionPrompt> prompts,
+    required bool bridgeDropped,
+  }) => _returned.add((sessionId: sessionId, prompts: prompts, bridgeDropped: bridgeDropped));
+
   @disposeMethod
   Future<void> dispose() async {
     await _accountEnds.cancel();
+    await _stops.close();
+    await _returned.close();
     await _authStates.cancel();
     await _events.cancel();
   }

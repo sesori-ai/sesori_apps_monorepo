@@ -10,6 +10,7 @@ import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../capabilities/server_connection/request_computer.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
+import "../../services/agent_stop_service.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -18,7 +19,6 @@ import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_ai_write_service.dart";
 import "../../services/sesori_profile_service.dart";
-import "../../services/session_abort_service.dart";
 import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
 
@@ -34,7 +34,7 @@ class AgentDetailCubit({
   required final SesoriAgentsService _agentsService,
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
-  required final SessionAbortService _abortService,
+  required final AgentStopService _stopService,
 
   /// Holds what the agent runs on, which the page shows; its own loads never
   /// read or set that.
@@ -236,17 +236,14 @@ class AgentDetailCubit({
   }
 
   /// Stops the agent's running turn and its sub-agents, as Stop in a chat
-  /// does, and says whether that took. A paused agent stays paused; one that
+  /// does, and says whether that took. What the user sent and the agent has
+  /// not read goes back into its chat's composer. A paused agent stays paused; one that
   /// runs may start again when Sesori messages it.
   Future<bool> stop() async {
     final current = state;
     if (current is! AgentDetailLoaded) return false;
     try {
-      await _abortService.abortSession(
-        computer: _computer,
-        sessionId: current.agent.sessionId,
-        subAgents: SessionAbortSubAgentPolicy.stop,
-      );
+      await _stopService.stop(computer: _computer, sessionId: current.agent.sessionId);
       return true;
     } on Object catch (error, stackTrace) {
       logw("Could not stop Sesori's agent $_agentId", error, stackTrace);

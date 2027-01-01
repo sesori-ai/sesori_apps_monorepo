@@ -303,6 +303,9 @@ class SessionDetailCubit(
   /// no later launch event shows or parks it again.
   final Set<String> _returnedPromptIds = {};
 
+  /// What was queued when the agent's page began to stop this session.
+  List<ReturnedPrompt> _queuedAtStopElsewhere = const [];
+
   /// Delivered user messages already accounted for. A message becomes
   /// renderable through its envelope and then each of its parts, so without
   /// this every update would settle another prompt.
@@ -442,6 +445,8 @@ class SessionDetailCubit(
       ..add(_lifecycleSource.lifecycleStateStream.listen(_onLifecycleChanged))
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
+      ..add(_composerDraftRepository.stopsElsewhere.listen(_onStopElsewhere))
+      ..add(_composerDraftRepository.returnedElsewhere.listen(_onReturnedElsewhere))
       ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
       ..add(_agentsService.accountSwitchAgentOf(sessionId: _sessionId).listen(_onAccountSwitchAgent))
       ..add(_agentsService.sesoriChatMatch(sessionId: _sessionId).listen(_onSesoriChatMatch));
@@ -5346,6 +5351,33 @@ class SessionDetailCubit(
       _abortRequestInFlight = false;
       if (_isConnected) unawaited(_drainQueuedMessages());
     }
+  }
+
+  void _onStopElsewhere(String sessionId) {
+    if (sessionId == _sessionId) _queuedAtStopElsewhere = _unsentQueuedPrompts();
+  }
+
+  /// The agent's page stopped this session, which ends here as a stop from
+  /// this chat does. What waited may be off the list already, so it comes with
+  /// [stopped], and its images from what this chat held before.
+  void _onReturnedElsewhere(StoppedPrompts stopped) {
+    if (stopped.sessionId != _sessionId) return;
+    _returnQueuedToComposer(
+      queuedAtStop: [
+        ..._queuedAtStopElsewhere,
+        for (final prompt in stopped.prompts)
+          (
+            promptId: prompt.id,
+            draft: _draftCalculator.bridgePromptDraft(prompt: prompt),
+            attachments: const <ComposerAttachment>[],
+          ),
+      ],
+      bridgeListedAtStop: {for (final prompt in stopped.prompts) prompt.id},
+      bridgeDropped: stopped.bridgeDropped,
+    );
+    _queuedAtStopElsewhere = const [];
+    // The stored draft got them without what this composer holds.
+    unawaited(_storeDraft());
   }
 
   /// Ends every local send after a stop, and puts back into the composer each

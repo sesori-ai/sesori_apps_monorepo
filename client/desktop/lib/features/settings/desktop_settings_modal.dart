@@ -617,7 +617,7 @@ class const _DesktopGeneralSettingsTab({
             agentsService: getIt<SesoriAgentsService>(),
             sseEventTracker: getIt<SseEventTracker>(),
             connectionService: getIt<ConnectionService>(),
-            abortService: getIt<SessionAbortService>(),
+            stopService: getIt<AgentStopService>(),
             aiWriteService: getIt<SesoriAiWriteService>(),
           ),
           name: agent.name,

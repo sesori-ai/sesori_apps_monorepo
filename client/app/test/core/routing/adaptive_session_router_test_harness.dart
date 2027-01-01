@@ -198,6 +198,13 @@ class AdaptiveSessionRouterTestHarness() {
     getIt.registerSingleton<RegisteredBridgesService>(registeredBridgesService);
     getIt.registerSingleton<SessionRepository>(sessionRepository);
     getIt.registerSingleton<SessionAbortService>(SessionAbortService(repository: sessionRepository));
+    getIt.registerLazySingleton<AgentStopService>(
+      () => AgentStopService(
+        abortService: getIt<SessionAbortService>(),
+        sessionRepository: sessionRepository,
+        composerDraftRepository: getIt<ComposerDraftRepository>(),
+      ),
+    );
     getIt.registerLazySingleton<QueuedPromptTakeBackService>(
       () => QueuedPromptTakeBackService(
         sessionRepository: sessionRepository,

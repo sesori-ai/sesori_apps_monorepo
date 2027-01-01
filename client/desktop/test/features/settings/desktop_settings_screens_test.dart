@@ -945,7 +945,13 @@ void main() {
     routeDispatcher = _MockRouteDispatcher();
     getIt
       ..registerSingleton<SessionRepository>(sessionRepository)
-      ..registerSingleton<SessionAbortService>(SessionAbortService(repository: sessionRepository))
+      ..registerSingleton<AgentStopService>(
+        AgentStopService(
+          abortService: SessionAbortService(repository: sessionRepository),
+          sessionRepository: sessionRepository,
+          composerDraftRepository: inMemoryComposerDraftRepository(),
+        ),
+      )
       ..registerSingleton<RouteDispatcher>(routeDispatcher);
     when(() => routeDispatcher.homePath).thenReturn("/sesori");
     when(
