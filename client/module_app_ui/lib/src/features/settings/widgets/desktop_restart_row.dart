@@ -202,6 +202,9 @@ class const DesktopRestartRow({
     return [
       for (final line in [
         ?stoppingLine,
+        // The later stages don't know what was stopped, so every stage makes
+        // room for the line that names both.
+        _stoppingLine(loc: loc, runningSessionCount: 2, commandCount: 2),
         loc.settingsDesktopRestartStopping(0),
         loc.settingsDesktopRestartInstalling(version),
         loc.settingsDesktopRestartReconnecting,

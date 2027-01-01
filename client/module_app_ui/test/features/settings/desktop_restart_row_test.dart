@@ -738,7 +738,7 @@ void main() {
           const DesktopRestartOfferState.restarting(
             slow: false,
             update: fixture,
-            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 0),
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 2),
           ),
         );
         await tester.pumpWidget(
@@ -781,7 +781,7 @@ void main() {
           const DesktopRestartOfferState.restarting(
             slow: true,
             update: fixture,
-            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 0),
+            stage: DesktopRestartStage.stopping(runningSessionCount: 2, commandCount: 2),
           ),
           const DesktopRestartOfferState.restarting(
             slow: false,
