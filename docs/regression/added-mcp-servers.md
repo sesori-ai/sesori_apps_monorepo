@@ -53,8 +53,8 @@ are separate: see [MCP management](mcp-management.md).
   change; Sesori is told which of these it was.
 - Sesori gets one notice with the outcome and the note. After a decline it says not to send the same request again, to
   file one with another sign-in only when the note asks for that, and to ask in the chat when something is unclear. When
-  the last try before found that the address leads elsewhere, it says so and how to ask again instead; that is forgotten
-  at a bridge restart. Agents that got the server get their own notice.
+  the last try before the decline found that the address leads elsewhere, it says so and how to ask again instead; that is
+  forgotten at a bridge restart. Agents that got the server get their own notice.
 - An app that doesn't know the request shows its title and details and "Update the Sesori app to answer this."
 - `GET /sesori` says `supportsAddedMcpServers: true` and `supportsAddedMcpSetupSignInChoice: true`; each is missing on
   bridges older than it.

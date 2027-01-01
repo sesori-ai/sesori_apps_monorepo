@@ -122,29 +122,32 @@ class const AddedMcpServerKeyToggle({
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,
     // The label alone is too low to tap well.
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: AnimatedSwitcher(
-            duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
-            layoutBuilder: (current, previous) => Stack(
-              alignment: AlignmentDirectional.centerStart,
-              children: [...previous, ?current],
-            ),
-            child: PregoButtonsSolid(
-              key: Key(isWithKey ? "mcp-server-no-key" : "mcp-server-use-key"),
-              label: isWithKey ? context.loc.settingsMcpServersNoKey : context.loc.settingsMcpServersUseKey,
-              hierarchy: PregoButtonsSolidHierarchy.link,
-              size: PregoButtonsSolidSize.sm,
-              contentAtStart: true,
-              labelWraps: true,
-              onPressed: onTap,
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedSwitcher(
+              duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [...previous, ?current],
+              ),
+              child: PregoButtonsSolid(
+                key: Key(isWithKey ? "mcp-server-no-key" : "mcp-server-use-key"),
+                label: isWithKey ? context.loc.settingsMcpServersNoKey : context.loc.settingsMcpServersUseKey,
+                hierarchy: PregoButtonsSolidHierarchy.link,
+                size: PregoButtonsSolidSize.sm,
+                contentAtStart: true,
+                labelWraps: true,
+                onPressed: onTap,
+              ),
             ),
           ),
         ),

@@ -119,6 +119,7 @@ void main() {
   });
 
   testWidgets("a multi-line key paste keeps its line breaks, masked line by line", (tester) async {
+    final semantics = tester.ensureSemantics();
     await pump(tester, form: PageSecretForm.key);
     const pasted = "-----BEGIN TEST KEY-----\nZmFrZQ==\n-----END TEST KEY-----\n";
 
@@ -129,6 +130,13 @@ void main() {
       drawn(tester, "question-page-secret-key-q"),
       "${"•" * 24}\n${"•" * 8}\n${"•" * 22}\n",
     );
+    // A screen reader gets the dots too.
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.byType(EditableText)).value,
+      "${"•" * 24}\n${"•" * 8}\n${"•" * 22}\n",
+    );
+    semantics.dispose();
   });
 
   testWidgets("a login sends its username and password together, the password masked", (tester) async {
