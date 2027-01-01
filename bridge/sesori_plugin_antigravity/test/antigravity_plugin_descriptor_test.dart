@@ -680,6 +680,7 @@ void main() {
   // The login flow itself, including cancellation, is covered by antigravity_authentication_composer_test.dart.
   test("authentication is a pasted-code login that launches nothing until it is listened to", () {
     final operation = descriptor().authenticate(
+      acceptsBrowserReturn: false,
       target: const PluginAuthenticationTarget.computer(),
       config: config(bin: binary),
       processes: processes,
@@ -697,6 +698,7 @@ void main() {
   test("an already aborted login ends as aborted without launching anything", () async {
     final abort = StartAbortController()..abort();
     final operation = descriptor().authenticate(
+      acceptsBrowserReturn: false,
       target: const PluginAuthenticationTarget.computer(),
       config: config(bin: binary),
       processes: processes,

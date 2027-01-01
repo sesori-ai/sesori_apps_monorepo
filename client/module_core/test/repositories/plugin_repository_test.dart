@@ -25,6 +25,7 @@ void main() {
     registerFallbackValue(const PluginAuthenticationRedirectRequest(redirectUrl: "http://127.0.0.1"));
     registerFallbackValue(const PluginAuthenticationCodeRequest(code: "fallback"));
     registerFallbackValue(const AddHarnessAccountRequest(label: null));
+    registerFallbackValue(const StartPluginAuthenticationRequest());
   });
 
   setUp(() {
@@ -432,6 +433,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(challenge));
       when(
         () => api.signInAccountAgain(
+          request: any(named: "request"),
           pluginId: "codex",
           accountId: "work",
           computer: any(named: "computer"),
@@ -463,10 +465,13 @@ void main() {
             computer: any(named: "computer"),
           ),
         ).captured.single,
-        isA<AddHarnessAccountRequest>().having((request) => request.label, "label", "Side"),
+        isA<AddHarnessAccountRequest>()
+            .having((request) => request.label, "label", "Side")
+            .having((request) => request.acceptsBrowserReturn, "acceptsBrowserReturn", isTrue),
       );
       verify(
         () => api.signInAccountAgain(
+          request: any(named: "request"),
           pluginId: "codex",
           accountId: "work",
           computer: any(named: "computer"),
@@ -474,6 +479,7 @@ void main() {
       ).called(1);
       verifyNever(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -530,6 +536,7 @@ void main() {
     test("maps challenge, unsupported conflict, and response loss", () async {
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -555,6 +562,7 @@ void main() {
       );
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -578,6 +586,7 @@ void main() {
 
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -603,6 +612,7 @@ void main() {
     test("maps pasted-code challenges and code submissions", () async {
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -630,6 +640,7 @@ void main() {
 
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),
@@ -812,6 +823,7 @@ void main() {
 
       when(
         () => api.startAuthentication(
+          request: any(named: "request"),
           pluginId: any(named: "pluginId"),
           computer: any(named: "computer"),
         ),

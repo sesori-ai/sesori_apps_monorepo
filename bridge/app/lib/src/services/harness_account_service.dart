@@ -80,7 +80,11 @@ class HarnessAccountService({
   /// Starts signing a new account into [pluginId]. The account is added only
   /// once its sign-in completes, named [label], else the name the harness
   /// suggests, else "Account N".
-  Future<PluginAuthenticationChallengeResponse> addAccount({required String pluginId, required String? label}) {
+  Future<PluginAuthenticationChallengeResponse> addAccount({
+    required String pluginId,
+    required String? label,
+    required bool acceptsBrowserReturn,
+  }) {
     final accountId = "account-${base64Url.encode(List.generate(_idBytes, (_) => _random.nextInt(256)))}";
     return _pluginLifecycleService.authenticate(
       pluginId: pluginId,
@@ -94,6 +98,7 @@ class HarnessAccountService({
           await _repository.add(accountId: accountId, pluginId: pluginId, label: name);
         },
       ),
+      acceptsBrowserReturn: acceptsBrowserReturn,
     );
   }
 
@@ -102,6 +107,7 @@ class HarnessAccountService({
   Future<PluginAuthenticationChallengeResponse> signInAgain({
     required String pluginId,
     required String accountId,
+    required bool acceptsBrowserReturn,
   }) async {
     await requireAccount(pluginId: pluginId, accountId: accountId);
     return await _pluginLifecycleService.authenticate(
@@ -112,6 +118,7 @@ class HarnessAccountService({
         accountId: accountId,
         onSignedIn: ({required suggestedLabel}) => requireAccount(pluginId: pluginId, accountId: accountId),
       ),
+      acceptsBrowserReturn: acceptsBrowserReturn,
     );
   }
 

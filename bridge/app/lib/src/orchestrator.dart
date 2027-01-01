@@ -1766,6 +1766,7 @@ class Orchestrator({
         PostPluginAuthenticationHandler(lifecycleService: _pluginLifecycleService),
         PostPluginAuthenticationRedirectHandler(lifecycleService: _pluginLifecycleService),
         PostPluginAuthenticationCodeHandler(lifecycleService: _pluginLifecycleService),
+        PostPluginAuthenticationUseCodeHandler(lifecycleService: _pluginLifecycleService),
         DeletePluginAuthenticationHandler(lifecycleService: _pluginLifecycleService),
         PostHarnessAccountHandler(harnessAccountService: harnessAccountService),
         PostHarnessAccountAuthenticationHandler(harnessAccountService: harnessAccountService),

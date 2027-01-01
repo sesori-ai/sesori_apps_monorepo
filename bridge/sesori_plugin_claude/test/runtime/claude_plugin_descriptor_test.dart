@@ -543,6 +543,7 @@ void main() {
       final processes = _ProcessService([login]);
 
       final operation = const ClaudePluginDescriptor().authenticate(
+        acceptsBrowserReturn: false,
         target: const PluginAuthenticationTarget.computer(),
         config: const PluginConfig(values: {ClaudePluginDescriptor.binOption: "/custom/claude"}),
         processes: processes,

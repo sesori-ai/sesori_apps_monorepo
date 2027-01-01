@@ -291,9 +291,31 @@ sealed class AddHarnessAccountRequest with _$AddHarnessAccountRequest {
 
   /// [label] names the account; without it the bridge uses the name the
   /// harness suggests, else "Account N".
-  const factory({required String? label}) = _AddHarnessAccountRequest;
+  const factory({
+    required String? label,
+
+    /// As [StartPluginAuthenticationRequest.acceptsBrowserReturn].
+    // COMPATIBILITY 2026-12-31 (v2.0.3): apps before the browser sign-in omit it, which
+    // reads as false: they get a code. Remove @Default once every supported app sends it.
+    @Default(false) bool acceptsBrowserReturn,
+  }) = _AddHarnessAccountRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$AddHarnessAccountRequestFromJson(json);
+}
+
+/// Body of `POST /plugin/:id/authentication` and
+/// `POST /plugin/:id/accounts/:accountId/authentication`, which start a sign-in.
+@Freezed(fromJson: true, toJson: true, copyWith: false, equal: false, toStringOverride: false)
+sealed class StartPluginAuthenticationRequest with _$StartPluginAuthenticationRequest {
+  const factory({
+    /// Whether the app can open the harness's sign-in page and pass its return
+    /// on, so a harness that offers both may skip the code.
+    // COMPATIBILITY 2026-12-31 (v2.0.3): apps before the browser sign-in send an empty
+    // body, which reads as false: they get a code. Remove @Default once every supported app sends it.
+    @Default(false) bool acceptsBrowserReturn,
+  }) = _StartPluginAuthenticationRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$StartPluginAuthenticationRequestFromJson(json);
 }
 
 /// Body of `PATCH /plugin/:id/accounts/:accountId`, which renames an added

@@ -19,9 +19,19 @@ class PostPluginAuthenticationHandler({required final PluginLifecycleService _li
     try {
       final pluginId = targetParams.pathParams["id"];
       if (pluginId == null) return buildErrorResponse(request: request, status: 400, message: "plugin id is required");
+      final StartPluginAuthenticationRequest startRequest;
+      try {
+        startRequest = StartPluginAuthenticationRequest.fromJson(jsonDecodeMap(request.body ?? "{}"));
+      } on Object {
+        return buildErrorResponse(request: request, status: 400, message: "invalid plugin authentication body");
+      }
       return buildOkJsonResponse(
         request: request,
-        body: await _lifecycleService.authenticate(pluginId: pluginId, target: const PluginSignInTarget.computer()),
+        body: await _lifecycleService.authenticate(
+          pluginId: pluginId,
+          target: const PluginSignInTarget.computer(),
+          acceptsBrowserReturn: startRequest.acceptsBrowserReturn,
+        ),
       );
     } on PluginManagementPluginNotFoundException {
       return buildErrorResponse(request: request, status: 404, message: "plugin not found");
@@ -36,6 +46,47 @@ class PostPluginAuthenticationHandler({required final PluginLifecycleService _li
     } on Object catch (error, stackTrace) {
       Log.w("POST ${request.path}: plugin authentication failed", error, stackTrace);
       return buildErrorResponse(request: request, status: 500, message: "plugin authentication failed");
+    }
+  }
+}
+
+/// Handles `POST /plugin/:id/authentication/use-code`: replaces the running
+/// browser sign-in with the harness's way with a code, for the same login.
+// COMPATIBILITY 2026-12-31 (v2.0.3): new route; bridges before it answer 404, and never offer
+// a browser sign-in beside a code. Nothing to remove later.
+class PostPluginAuthenticationUseCodeHandler({required final PluginLifecycleService _lifecycleService})
+    extends RequestHandlerBase {
+  this : super(method: HttpMethod.post, path: "/plugin/:id/authentication/use-code");
+
+  @override
+  Future<RelayResponse> handleInternal({
+    required RelayRequest request,
+    required RequestTargetParams targetParams,
+  }) async {
+    try {
+      final pluginId = targetParams.pathParams["id"];
+      if (pluginId == null) return buildErrorResponse(request: request, status: 400, message: "plugin id is required");
+      return buildOkJsonResponse(
+        request: request,
+        body: await _lifecycleService.useAuthenticationCode(pluginId: pluginId),
+      );
+    } on PluginManagementPluginNotFoundException {
+      return buildErrorResponse(request: request, status: 404, message: "plugin not found");
+    } on PluginAuthenticationConflictException catch (error) {
+      return buildJsonErrorResponse(request: request, status: 409, body: error.conflict.toJson());
+    } on PluginAuthenticationChallengeUnavailableException {
+      return buildErrorResponse(
+        request: request,
+        status: 500,
+        message: "plugin authentication did not provide a challenge",
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("POST ${request.path}: switching plugin authentication to a code failed", error, stackTrace);
+      return buildErrorResponse(
+        request: request,
+        status: 500,
+        message: "switching plugin authentication to a code failed",
+      );
     }
   }
 }
@@ -77,7 +128,8 @@ class PostPluginAuthenticationRedirectHandler({required final PluginLifecycleSer
     } on PluginAuthenticationContinuationConflictException catch (error) {
       return buildJsonErrorResponse(request: request, status: 409, body: error.conflict.toJson());
     } on Object catch (error, stackTrace) {
-      Log.w("POST ${request.path}: plugin authentication redirect failed", error, stackTrace);
+      // An HTTP error's text can hold the return address, so only its type is logged.
+      Log.w("POST ${request.path}: plugin authentication redirect failed (${error.runtimeType})", null, stackTrace);
       return buildErrorResponse(request: request, status: 500, message: "plugin authentication redirect failed");
     }
   }

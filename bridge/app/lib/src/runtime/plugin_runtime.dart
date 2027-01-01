@@ -683,6 +683,7 @@ class PluginRuntime({
   PluginRuntimeAuthenticationOperation authenticate({
     required String pluginId,
     required PluginAuthenticationTarget target,
+    required bool acceptsBrowserReturn,
   }) {
     final slot = _requireSlot(pluginId);
     if (_shuttingDown) throw const PluginStartAbortedException();
@@ -699,6 +700,7 @@ class PluginRuntime({
     final abortController = StartAbortController();
     final descriptorOperation = authenticationDescriptor.authenticate(
       target: target,
+      acceptsBrowserReturn: acceptsBrowserReturn,
       config: slot.registration.config,
       processes: _setupProcesses,
       environment: _environment,

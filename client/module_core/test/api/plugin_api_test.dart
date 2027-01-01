@@ -209,6 +209,7 @@ void main() {
 
     final started = await api.startAuthentication(
       pluginId: "codex/dev",
+      request: const StartPluginAuthenticationRequest(acceptsBrowserReturn: true),
       computer: const OnlyComputer(bridgeId: "bridge"),
     );
     final redirected = await api.submitAuthenticationRedirect(
@@ -242,7 +243,23 @@ void main() {
       ),
     ).captured;
     expect(start[0], "/plugin/codex%2Fdev/authentication");
-    expect(start[1], const SuccessEmptyResponse().toJson());
+    expect(start[1], {"acceptsBrowserReturn": true});
+    await api.useAuthenticationCode(
+      pluginId: "codex/dev",
+      computer: const OnlyComputer(bridgeId: "bridge"),
+    );
+    expect(
+      verify(
+        () => client.post<PluginAuthenticationChallengeResponse>(
+          captureAny(),
+          body: any(named: "body"),
+          fromJson: any(named: "fromJson"),
+          timeout: const Duration(minutes: 2, seconds: 30),
+          computer: any(named: "computer"),
+        ),
+      ).captured.single,
+      "/plugin/codex%2Fdev/authentication/use-code",
+    );
     final continuations = verify(
       () => client.post<SuccessEmptyResponse>(
         captureAny(),

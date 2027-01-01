@@ -331,6 +331,7 @@ void main() {
     addTearDown(plain.dispose);
 
     final operation = runtime.authenticate(
+      acceptsBrowserReturn: false,
       pluginId: "one",
       target: const PluginAuthenticationTarget.account(accountId: "a1"),
     );
@@ -415,7 +416,11 @@ void main() {
     );
     addTearDown(runtime.dispose);
     final events = <PluginAuthenticationEvent>[];
-    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final operation = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     final done = operation.events.listen(events.add).asFuture<void>();
     await Future<void>.delayed(Duration.zero);
 
@@ -480,9 +485,17 @@ void main() {
     );
     addTearDown(runtime.dispose);
 
-    final first = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final first = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     expect(
-      () => runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+      () => runtime.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      ),
       throwsStateError,
     );
     final firstDone = first.events.drain<void>();
@@ -518,7 +531,11 @@ void main() {
     await streams.first.close();
     await firstDone;
 
-    final second = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final second = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     final secondDone = second.events.drain<void>();
     final secondRedirect = Uri.parse("http://127.0.0.1/callback?code=second");
     final stale = await runtime.submitAuthenticationRedirect(
@@ -569,7 +586,11 @@ void main() {
     await secondDone;
 
     settleOnSubmit = true;
-    final third = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final third = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     final thirdDone = third.events.drain<void>();
     expect(
       await runtime.submitAuthenticationRedirect(
@@ -601,7 +622,11 @@ void main() {
       descriptor: descriptor,
     );
     addTearDown(runtime.dispose);
-    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final operation = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     final done = operation.events.drain<void>();
     Future<PluginRuntimeAuthenticationContinuationResult> submitCode() =>
         runtime.submitAuthenticationCode(pluginId: "one", generation: operation.generation, code: "opaque#state");
@@ -645,7 +670,11 @@ void main() {
     );
     addTearDown(runtime.dispose);
 
-    final operation = runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer());
+    final operation = runtime.authenticate(
+      acceptsBrowserReturn: false,
+      pluginId: "one",
+      target: const PluginAuthenticationTarget.computer(),
+    );
     await operation.events.drain<void>();
 
     expect(existedAtStart, [true]);
@@ -656,7 +685,11 @@ void main() {
     addTearDown(runtime.dispose);
 
     expect(
-      () => runtime.authenticate(pluginId: "one", target: const PluginAuthenticationTarget.computer()),
+      () => runtime.authenticate(
+        acceptsBrowserReturn: false,
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      ),
       throwsA(isA<StateError>()),
     );
   });
@@ -3624,6 +3657,7 @@ class const _AuthenticationDescriptor({
 }) extends _FakeDescriptor implements InteractivePluginAuthenticationDescriptor {
   @override
   PluginAuthenticationOperation authenticate({
+    required bool acceptsBrowserReturn,
     required PluginAuthenticationTarget target,
     required PluginConfig config,
     required HostProcessService processes,
@@ -3655,6 +3689,7 @@ class const _AccountsDescriptor({
 
   @override
   PluginAuthenticationOperation authenticate({
+    required bool acceptsBrowserReturn,
     required PluginAuthenticationTarget target,
     required PluginConfig config,
     required HostProcessService processes,

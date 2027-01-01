@@ -898,7 +898,8 @@ as int,
 /// @nodoc
 mixin _$AddHarnessAccountRequest {
 
- String? get label;
+ String? get label;/// As [StartPluginAuthenticationRequest.acceptsBrowserReturn].
+ bool get acceptsBrowserReturn;
 
   /// Serializes this AddHarnessAccountRequest to a JSON map.
   Map<String, dynamic> toJson();
@@ -918,15 +919,65 @@ mixin _$AddHarnessAccountRequest {
 @JsonSerializable()
 
 class _AddHarnessAccountRequest implements AddHarnessAccountRequest {
-  const _AddHarnessAccountRequest({required this.label});
+  const _AddHarnessAccountRequest({required this.label, this.acceptsBrowserReturn = false});
   factory _AddHarnessAccountRequest.fromJson(Map<String, dynamic> json) => _$AddHarnessAccountRequestFromJson(json);
 
 @override final  String? label;
+/// As [StartPluginAuthenticationRequest.acceptsBrowserReturn].
+@override@JsonKey() final  bool acceptsBrowserReturn;
 
 
 @override
 Map<String, dynamic> toJson() {
   return _$AddHarnessAccountRequestToJson(this, );
+}
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$StartPluginAuthenticationRequest {
+
+/// Whether the app can open the harness's sign-in page and pass its return
+/// on, so a harness that offers both may skip the code.
+ bool get acceptsBrowserReturn;
+
+  /// Serializes this StartPluginAuthenticationRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+
+
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _StartPluginAuthenticationRequest implements StartPluginAuthenticationRequest {
+  const _StartPluginAuthenticationRequest({this.acceptsBrowserReturn = false});
+  factory _StartPluginAuthenticationRequest.fromJson(Map<String, dynamic> json) => _$StartPluginAuthenticationRequestFromJson(json);
+
+/// Whether the app can open the harness's sign-in page and pass its return
+/// on, so a harness that offers both may skip the code.
+@override@JsonKey() final  bool acceptsBrowserReturn;
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$StartPluginAuthenticationRequestToJson(this, );
 }
 
 

@@ -556,6 +556,7 @@ class PluginLifecycleService({
   Future<PluginAuthenticationChallengeResponse> authenticate({
     required String pluginId,
     required PluginSignInTarget target,
+    required bool acceptsBrowserReturn,
   }) {
     _requireAcceptingRequests();
     if (!_knownPluginIds.contains(pluginId)) {
@@ -614,12 +615,66 @@ class PluginLifecycleService({
       );
     }
 
-    final operation = _lifecycleRepository.authenticate(pluginId: pluginId, target: target.pluginTarget);
-    final authentication = _ActivePluginAuthentication(operation: operation, target: target);
+    return _beginAuthentication(
+      pluginId: pluginId,
+      target: target,
+      acceptsBrowserReturn: acceptsBrowserReturn,
+    ).challenge.future;
+  }
+
+  _ActivePluginAuthentication _beginAuthentication({
+    required String pluginId,
+    required PluginSignInTarget target,
+    required bool acceptsBrowserReturn,
+  }) {
+    final operation = _lifecycleRepository.authenticate(
+      pluginId: pluginId,
+      target: target.pluginTarget,
+      acceptsBrowserReturn: acceptsBrowserReturn,
+    );
+    final authentication = _ActivePluginAuthentication(
+      operation: operation,
+      target: target,
+      acceptsBrowserReturn: acceptsBrowserReturn,
+    );
     _activePluginAuthentications[pluginId] = authentication;
     _publishManagementIfChanged();
     unawaited(_executeAuthentication(pluginId: pluginId, authentication: authentication));
-    return authentication.challenge.future;
+    return authentication;
+  }
+
+  /// Replaces [pluginId]'s running browser sign-in with the harness's way with
+  /// a code, for the same login. Only the new attempt reports an outcome. A
+  /// sign-in that already uses a code returns its challenge.
+  Future<PluginAuthenticationChallengeResponse> useAuthenticationCode({required String pluginId}) async {
+    _requireAcceptingRequests();
+    if (!_knownPluginIds.contains(pluginId)) {
+      throw PluginManagementPluginNotFoundException(pluginId: pluginId);
+    }
+    _requireBridgeId();
+    final active = _activePluginAuthentications[pluginId];
+    if (active != null && !active.acceptsBrowserReturn) return await active.challenge.future;
+    if (active != null) {
+      active.replaced = true;
+      active.operation.abort();
+      await active.settled.future;
+    }
+    // It may have finished, or been cancelled, meanwhile.
+    if (active == null || !active.replaced || !identical(_activePluginAuthentications[pluginId], active)) {
+      throw PluginAuthenticationConflictException(
+        conflict: PluginAuthenticationConflict(
+          pluginId: pluginId,
+          reasons: const [PluginAuthenticationConflictReason.noActive],
+          current: _managementRowForPluginId(pluginId),
+        ),
+      );
+    }
+    _activePluginAuthentications.remove(pluginId);
+    return await _beginAuthentication(
+      pluginId: pluginId,
+      target: active.target,
+      acceptsBrowserReturn: false,
+    ).challenge.future;
   }
 
   /// A harness that requires the computer's login, or a ready one that can
@@ -736,6 +791,7 @@ class PluginLifecycleService({
       );
     }
     final active = _activePluginAuthentications[pluginId];
+    active?.replaced = false;
     active?.operation.abort();
     if (active != null) await active.settled.future;
     return const SuccessEmptyResponse();
@@ -812,6 +868,13 @@ class PluginLifecycleService({
       }
       progress = terminal ?? const PluginAuthenticationProgress.failed(message: "Authentication ended unexpectedly.");
     } on PluginStartAbortedException {
+      if (authentication.replaced) {
+        if (!authentication.challenge.isCompleted) {
+          authentication.challenge.completeError(const PluginAuthenticationChallengeUnavailableException());
+        }
+        authentication.settled.complete();
+        return;
+      }
       progress = const PluginAuthenticationProgress.cancelled();
     } on Object catch (error, stackTrace) {
       Log.w('Plugin "$pluginId" authentication failed', error, stackTrace);
@@ -2153,7 +2216,10 @@ final class _ActiveRuntimeProvisionCommand({
 class _ActivePluginAuthentication({
   required final PluginRuntimeAuthenticationOperation operation,
   required final PluginSignInTarget target,
+  required final bool acceptsBrowserReturn,
 }) {
+  /// Set while a sign-in with a code takes this attempt's place, so it reports no outcome of its own.
+  bool replaced = false;
   final Completer<PluginAuthenticationChallengeResponse> challenge = Completer<PluginAuthenticationChallengeResponse>();
   final Completer<void> settled = Completer<void>();
 }

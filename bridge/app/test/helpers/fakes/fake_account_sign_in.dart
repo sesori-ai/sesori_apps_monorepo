@@ -17,6 +17,7 @@ class FakeSignInLifecycleService({required final List<String> events}) implement
 
   @override
   Future<PluginAuthenticationChallengeResponse> authenticate({
+    required bool acceptsBrowserReturn,
     required String pluginId,
     required PluginSignInTarget target,
   }) async {

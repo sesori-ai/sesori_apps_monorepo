@@ -242,11 +242,27 @@ Map<String, dynamic> _$HarnessAccountSessionCountResponseToJson(
 ) => <String, dynamic>{'count': instance.count};
 
 _AddHarnessAccountRequest _$AddHarnessAccountRequestFromJson(Map json) =>
-    _AddHarnessAccountRequest(label: json['label'] as String?);
+    _AddHarnessAccountRequest(
+      label: json['label'] as String?,
+      acceptsBrowserReturn: json['acceptsBrowserReturn'] as bool? ?? false,
+    );
 
 Map<String, dynamic> _$AddHarnessAccountRequestToJson(
   _AddHarnessAccountRequest instance,
-) => <String, dynamic>{'label': ?instance.label};
+) => <String, dynamic>{
+  'label': ?instance.label,
+  'acceptsBrowserReturn': instance.acceptsBrowserReturn,
+};
+
+_StartPluginAuthenticationRequest _$StartPluginAuthenticationRequestFromJson(
+  Map json,
+) => _StartPluginAuthenticationRequest(
+  acceptsBrowserReturn: json['acceptsBrowserReturn'] as bool? ?? false,
+);
+
+Map<String, dynamic> _$StartPluginAuthenticationRequestToJson(
+  _StartPluginAuthenticationRequest instance,
+) => <String, dynamic>{'acceptsBrowserReturn': instance.acceptsBrowserReturn};
 
 _RenameHarnessAccountRequest _$RenameHarnessAccountRequestFromJson(Map json) =>
     _RenameHarnessAccountRequest(label: json['label'] as String);

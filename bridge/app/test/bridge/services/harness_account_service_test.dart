@@ -199,7 +199,7 @@ void main() {
 
   group("adding an account", () {
     Future<PluginAccountSignInTarget> startAdd({required String? label}) async {
-      await service.addAccount(pluginId: "codex", label: label);
+      await service.addAccount(acceptsBrowserReturn: false, pluginId: "codex", label: label);
       final started = signIns.started.single;
       expect(started.pluginId, "codex");
       return _accountTarget(started.target);
@@ -254,8 +254,8 @@ void main() {
     });
 
     test("gives each new account its own id", () async {
-      await service.addAccount(pluginId: "codex", label: null);
-      await service.addAccount(pluginId: "codex", label: null);
+      await service.addAccount(acceptsBrowserReturn: false, pluginId: "codex", label: null);
+      await service.addAccount(acceptsBrowserReturn: false, pluginId: "codex", label: null);
 
       final ids = signIns.started.map((s) => _accountTarget(s.target).accountId).toSet();
       expect(ids, hasLength(2));
@@ -265,7 +265,7 @@ void main() {
 
   group("signing an account in again", () {
     test("keeps the account's id and row", () async {
-      await service.signInAgain(pluginId: "codex", accountId: "work");
+      await service.signInAgain(acceptsBrowserReturn: false, pluginId: "codex", accountId: "work");
 
       final target = _accountTarget(signIns.started.single.target);
       expect(target.accountId, "work");
@@ -274,7 +274,7 @@ void main() {
     });
 
     test("fails, so the plugin forgets the login, when the account was removed meanwhile", () async {
-      await service.signInAgain(pluginId: "codex", accountId: "work");
+      await service.signInAgain(acceptsBrowserReturn: false, pluginId: "codex", accountId: "work");
       final target = _accountTarget(signIns.started.single.target);
       await dao.deleteAccount(id: "work");
 
@@ -286,7 +286,7 @@ void main() {
 
     test("rejects an account of another harness without starting a sign-in", () async {
       await expectLater(
-        service.signInAgain(pluginId: "codex", accountId: "team"),
+        service.signInAgain(acceptsBrowserReturn: false, pluginId: "codex", accountId: "team"),
         throwsA(isA<HarnessAccountNotFoundException>()),
       );
       expect(signIns.started, isEmpty);

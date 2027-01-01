@@ -471,6 +471,7 @@ void main() {
 
       final events = await descriptor
           .authenticate(
+            acceptsBrowserReturn: false,
             target: const PluginAuthenticationTarget.account(accountId: "a1"),
             config: const PluginConfig(values: {"port": null, "bin": "/custom/codex"}),
             processes: processes,
@@ -513,6 +514,7 @@ void main() {
       );
 
       final operation = descriptor.authenticate(
+        acceptsBrowserReturn: false,
         target: const PluginAuthenticationTarget.computer(),
         config: const PluginConfig(
           values: {"port": null, "bin": "/custom/codex"},
