@@ -361,6 +361,7 @@ class AgentToolGroup({
           "$name's duties are yours now; give each to another agent with update_duty, or delete it:",
           for (final duty in retirement.duties) "- ${duty.name} (id: ${duty.id})",
         ].join("\n"),
+      ?retirement.inboxItemsLine,
       if (retirement.openWork.isNotEmpty)
         [
           "These open items stay on $name's list as history; add what still matters to another agent's list:",

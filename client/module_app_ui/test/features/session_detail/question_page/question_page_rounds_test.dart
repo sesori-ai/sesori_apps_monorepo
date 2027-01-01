@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -525,7 +526,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text("Sesori updated this page"), findsOneWidget);
+    expect(find.text("This page was updated"), findsOneWidget);
     expect(find.text("Split the tent question."), findsOneWidget);
     expect(find.byKey(const Key("question-page-updated-lamps")).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key("question-page-updated-sign")).hitTestable(), findsNothing);
@@ -539,6 +540,25 @@ void main() {
     await tester.tap(find.byKey(const Key("question-page-sent-toggle")));
     await tester.pumpAndSettle();
     expect(find.text("Rent a tent?").hitTestable(), findsNothing);
+  });
+
+  testWidgets("the heading over what changed shows whole at the largest text", (tester) async {
+    await pumpScreen(
+      tester,
+      state: editing(
+        draft: PageDraft.empty,
+        round: _round(whatChanged: "Split the tent question.", updated: const {}),
+      ),
+      textScale: 3.12,
+    );
+    final heading = find.text("This page was updated");
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: heading, matching: find.byType(RichText)),
+    );
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(tester.getRect(heading).left, greaterThanOrEqualTo(0));
+    expect(tester.getRect(heading).right, lessThanOrEqualTo(375));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("a live change moves nothing in view and keeps what is being typed", (tester) async {
@@ -608,7 +628,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(title), before);
-    expect(find.text("Sesori updated this page").hitTestable(), findsOneWidget);
+    expect(find.text("This page was updated").hitTestable(), findsOneWidget);
   });
 
   testWidgets("a page with Sesori shows what went and takes nothing", (tester) async {

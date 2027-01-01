@@ -3225,7 +3225,21 @@ void main() {
       }
       notices.delivered.clear();
 
-      await succeeded(tool: tool, sessionId: "orchestrator-a", arguments: {"agent_id": seo.id, ...extra(docs.id)});
+      final reply = await succeeded(
+        tool: tool,
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, ...extra(docs.id)},
+      );
+      if (tool == "retire_agent") {
+        expect(
+          reply,
+          "Retired SEO.\n\n"
+          "SEO owned no duties.\n\n"
+          "These Inbox items are on your list now: The user answered “Launch” (id: ${answered.id}).\n\n"
+          "These open items stay on SEO's list as history; add what still matters to another agent's list:\n"
+          "- Publish (id: ${publish.item.id}), blocked: After the answer",
+        );
+      }
       await pumpEventQueue();
 
       final orchestrator = await agents.orchestratorOf(profileId: profileA) ?? fail("No Sesori");
@@ -3241,10 +3255,38 @@ void main() {
         notices.delivered.where((sent) => sent.sessionId == "orchestrator-a").map((sent) => sent.notice.summary),
         contains(contains("took over “The user answered “Launch”” from SEO")),
       );
+      if (tool == "merge_agent") {
+        expect(
+          notices.delivered.singleWhere((sent) => sent.notice.summary == "Merged SEO into Docs.").notice.guidance,
+          contains("These Inbox items are on your list now: The user answered “Launch” (id: ${answered.id})."),
+        );
+      }
       await work.completeItems(caller: sesori, agentId: null, itemIds: [answered.id], note: "Launched");
       expect((await work.openItemsOf(member: docs)).map((item) => item.state), everyElement(isA<WorkItemOpen>()));
     });
   }
+
+  test("retire_agent names the first three Inbox items and counts the rest", () async {
+    final seo = await createAgent(name: "SEO");
+    for (var index = 1; index <= 5; index++) {
+      await work.addInboxItem(
+        inboxItemId: "page-$index",
+        profileId: profileA,
+        forAgentId: seo.id,
+        name: "Answer $index",
+      );
+    }
+    final named = [
+      for (final item in (await work.openItemsOf(member: seo)).take(3)) "${item.name} (id: ${item.id})",
+    ];
+
+    expect(
+      await succeeded(tool: "retire_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "Retired SEO.\n\n"
+      "SEO owned no duties.\n\n"
+      "These Inbox items are on your list now: ${named.join(", ")} and 2 more.",
+    );
+  });
 
   test("retire_agent takes an agent off the roster, hands its duties back and keeps its history", () async {
     final seo = await createAgent(name: "SEO");

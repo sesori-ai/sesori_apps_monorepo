@@ -267,7 +267,7 @@ On a page with `replyMode` `parts` the bottom bar has Refine and one main button
   <m> answers" send nothing either when a change arrives just before the tap. This holds on every question page.
 - Once sent the page closes and its row moves to With Sesori. While a send runs every button is busy, so it can't be sent
   twice. A failed send keeps the page, its answers and typed secrets, and says so.
-- A returned page shows Sesori's `result` in a "Sesori updated this page" box, then "<n> answers sent" with Show and Hide
+- A returned page shows Sesori's `result` in a "This page was updated" box, then "<n> answers sent" with Show and Hide
   for the answers of earlier rounds, read-only. A sent secret reads "Secret provided".
 - Questions Sesori changed or added since this device last showed the page are tagged Updated. A pick on a changed question
   is dropped, its text and note are kept. After an app restart that holds for a page with something unsent on it; any
@@ -312,7 +312,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   Inbox tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link to a file's
   absolute path opens the file, as in `file-previews.md`; a link the app won't open answers with "This link can't be
   opened"), and the last refine request ("Refine · note" or "You asked
-  Sesori to refine this") with Sesori's reply, or "Sesori updated the To-do." when it answered without one.
+  Sesori to refine this") with Sesori's reply, or "This To-do was updated." when it was changed without one.
 - An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
   note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
   field and not sent. While a send is in flight, its button spins and the others and the field are disabled.

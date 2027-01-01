@@ -185,9 +185,22 @@ final class const SesoriAgentRetirement({
   /// The agent the duties went to, or null for the orchestrator.
   required final SesoriAgent? dutiesOwner,
 
+  /// The items about the user's answers in the Inbox, now on the
+  /// orchestrator's list.
+  required final List<WorkItem> inboxItems,
+
   /// The open items that stay on the retired agent's list.
   required final List<WorkItem> openWork,
-});
+}) {
+  /// Names the first [inboxItems] for the orchestrator, which reads the rest
+  /// on its list, or null without any.
+  String? get inboxItemsLine {
+    if (inboxItems.isEmpty) return null;
+    final names = [for (final item in inboxItems.take(3)) "${item.name} (id: ${item.id})"].join(", ");
+    final more = inboxItems.length > 3 ? " and ${inboxItems.length - 3} more" : "";
+    return "These Inbox items are on your list now: $names$more.";
+  }
+}
 
 /// The page [SesoriAgentService.moveAgent] filed for the user's approval.
 final class const SesoriAgentMoveRequest({
@@ -1512,6 +1525,7 @@ class SesoriAgentService({
         "${target.name} has ${source.name}'s handoff summary and transcript, and ${source.name} is retired.",
         if (retirement.duties.isNotEmpty)
           "Its duties are $dutiesOwnerName now: ${[for (final duty in retirement.duties) duty.name].join(", ")}.",
+        ?retirement.inboxItemsLine,
         if (carried.isNotEmpty)
           "Its open work is on ${target.name}'s list now: ${[for (final item in carried) item.name].join(", ")}.",
         if (refused.isNotEmpty)
@@ -1530,7 +1544,7 @@ class SesoriAgentService({
     // One transaction, so a restart never leaves duties on a retired agent,
     // and both agents are read inside it, so a retirement or move meanwhile
     // is seen.
-    final (duties, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, workToTell) = await _duties
+    final (duties, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, inboxItems) = await _duties
         .transaction(
           action: () async {
             final dutiesTo = dutiesToAgentId == null ? null : await _agents.agentById(agentId: dutiesToAgentId);
@@ -1594,8 +1608,8 @@ class SesoriAgentService({
             }
             await _duties.reassign(handed: handed);
             // Before a merge reads the open work, so it never copies these.
-            final workToTell = await _work.handInboxItemsToOrchestrator(from: agent);
-            return (handed, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, workToTell);
+            final inboxItems = await _work.handInboxItemsToOrchestrator(from: agent);
+            return (handed, dutiesTo, waitingTodoIds, secretsLost, newOwnerSessionId, inboxItems);
           },
         )
         .onError<Object>((error, stackTrace) async {
@@ -1621,13 +1635,14 @@ class SesoriAgentService({
         unawaited(_tellSecretLost(sessionId: newOwnerSessionId, duty: duty));
       }
     }
-    _tellWorkChanges(members: workToTell);
+    _tellWorkChanges(members: inboxItems.toTell);
     await _stopRetired(agent: agent);
     Log.i("Retired agent ${agent.id}; ${duties.length} duties went to ${dutiesTo?.id ?? "its orchestrator"}");
     return SesoriAgentRetirement(
       agent: agent,
       duties: duties,
       dutiesOwner: dutiesTo,
+      inboxItems: inboxItems.handed,
       openWork: await _work.openItemsOf(member: agent),
     );
   }
@@ -1832,7 +1847,7 @@ class SesoriAgentService({
   }) async {
     // The checks run inside the transaction, so nothing changes between
     // them and the move.
-    final (checked, duties, workToTell) = await _duties.transaction(
+    final (checked, duties, inboxItems) = await _duties.transaction(
       action: () async {
         final checked = await _checkMove(agentId: agentId, fromProfileId: fromProfileId, toProfileId: toProfileId);
         await _agents.moveToProfile(agentId: agentId, toProfileId: toProfileId);
@@ -1843,7 +1858,7 @@ class SesoriAgentService({
         );
       },
     );
-    _tellWorkChanges(members: workToTell);
+    _tellWorkChanges(members: inboxItems.toTell);
     final (:agent, :from, :to) = checked;
     final filesLeft = <String>[];
     try {
