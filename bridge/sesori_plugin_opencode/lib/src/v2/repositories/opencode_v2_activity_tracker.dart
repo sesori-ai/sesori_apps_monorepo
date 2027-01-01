@@ -30,11 +30,13 @@ class OpenCodeV2ActivityTracker() {
     return workingSessionIds.isEmpty ? PluginWorkState.idle : PluginWorkState.busy;
   }
 
-  /// The running sessions, sub-agents included, that may work in [directory]:
-  /// one whose folder isn't known yet is among them.
-  Set<String> runningSessionIds({required String directory}) => {
+  /// The chats at work in [directory]: the root session of each one running
+  /// there. Null stands for one whose session or parent isn't known, which may
+  /// work anywhere.
+  Set<String?> runningRootIds({required String directory}) => {
     for (final id in _active.keys)
-      if (_sessions[id] case final session when session == null || session.directory == directory) id,
+      if (_sessions[id] case final session when session == null || session.directory == directory)
+        rootSessionId(sessionId: id),
   };
 
   bool hasPendingInput({required String sessionId}) =>
@@ -73,6 +75,7 @@ class OpenCodeV2ActivityTracker() {
 
   void invalidateBaseline() => _baselineTrusted = false;
 
+  void rememberForm({required FormInfo form}) => _forms[form.id] = form;
   void removeForm({required String formId}) => _forms.remove(formId);
   void removePermission({required String requestId}) => _permissions.remove(requestId);
 

@@ -411,6 +411,7 @@ void main() {
     await api.replyForm(
       sessionId: "s",
       formId: "f",
+      directory: null,
       body: FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"choice": "yes"})),
     );
     await api.cancelForm(sessionId: "s", formId: "f", directory: null);
@@ -544,6 +545,7 @@ void main() {
       api.replyForm(
         sessionId: "s",
         formId: "f",
+        directory: null,
         body: FormReply(answer: FormAnswer.fromJson(const <String, dynamic>{"name": "made-up value"})),
       ),
       throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "status", 400)),
