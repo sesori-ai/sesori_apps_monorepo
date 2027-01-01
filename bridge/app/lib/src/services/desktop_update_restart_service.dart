@@ -39,6 +39,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
+  final PublishSubject<DesktopUpdateOffer> _offerBroadcasts = PublishSubject();
   bool _checking = false;
 
   /// Set while a check is reading if activity changed meanwhile, so the check
@@ -67,6 +68,13 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   /// restart was sent; the Orchestrator maps it to
   /// `desktopUpdate.restartStarted`. Comes before the offer reads ready again.
   Stream<DesktopUpdateVersion> get idleRestarts => _idleRestarts.stream;
+
+  /// The offer to push to Desktop's GUI over the control channel, emitted on
+  /// every [_emit] — including an unchanged re-report after Desktop reports its
+  /// update, so the GUI reconverges. The control layer (`ControlStatusNotifier`)
+  /// owns the actual send and re-sends the latest on a control-channel
+  /// reconnect; this service keeps no control-channel transport for the offer.
+  Stream<DesktopUpdateOffer> get offerBroadcasts => _offerBroadcasts.stream;
 
   /// Desktop's ready update, or null when it has none. A pending request keeps
   /// waiting with the new version.
@@ -149,6 +157,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   Future<void> dispose() async {
     _stopWaiting();
     await _idleRestarts.close();
+    await _offerBroadcasts.close();
     await _offer.close();
   }
 
@@ -262,18 +271,8 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   void _emit(DesktopUpdateOffer offer) {
     if (_offer.isClosed) return;
     if (offer != _offer.value) _offer.add(offer);
-    _sendOffer();
-  }
-
-  /// Desktop shows a waiting restart as the clients do. One it misses while
-  /// the channel is down comes again after it reports its update.
-  void _sendOffer() {
-    try {
-      _client.send(frame: jsonEncode(ControlMessage.updateOffer(offer: _offer.value).toJson()));
-    } on ControlChannelNotConnectedException {
-      Log.d("[desktop-update] Sesori Desktop is not connected to hear about its update offer");
-    } on Object catch (error, stackTrace) {
-      Log.w("[desktop-update] failed to send its update offer", error, stackTrace);
-    }
+    // Hand the snapshot to the control layer to push; emitted on every report,
+    // so Desktop reconverges after re-reporting an unchanged update too.
+    _offerBroadcasts.add(offer);
   }
 }

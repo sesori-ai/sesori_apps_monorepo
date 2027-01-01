@@ -68,6 +68,7 @@ void main() {
     late FakeControlChannelClient client;
     late DesktopUpdateRestartService service;
     late List<DesktopUpdateOffer> changes;
+    late List<DesktopUpdateOffer> offers;
     late List<Object> announced;
     late RestartHold hold;
 
@@ -78,6 +79,8 @@ void main() {
       service.provideRestartHold(hold: () async => hold);
       changes = [];
       service.changes.listen(changes.add);
+      offers = [];
+      service.offerBroadcasts.listen(offers.add);
       announced = [];
       service.changes.listen(announced.add);
       service.idleRestarts.listen(announced.add);
@@ -242,23 +245,25 @@ void main() {
       });
     });
 
-    test("Desktop's own request waits too, and Desktop hears what for", () {
+    test("Desktop's own request waits too, and the offer snapshot is broadcast", () {
       fakeAsync((async) {
         service.handleRestartWhenIdle();
         async.flushMicrotasks();
-        expect(client.sentMessages, isEmpty, reason: "no update is ready");
+        expect(offers, isEmpty, reason: "no update is ready");
 
         hold = _holds(impact: _impact);
         service.handleUpdateAvailability(ready: _update);
         service.handleRestartWhenIdle();
         async.flushMicrotasks();
-        expect(client.sentMessages.last, ControlMessage.updateOffer(offer: service.currentOffer));
+        expect(offers.last, service.currentOffer);
         expect(service.currentOffer, isA<DesktopUpdateOfferRestartWhenIdle>());
 
-        // A reconnected Desktop reports its update again and hears it once more.
-        final sent = client.sentMessages.length;
+        // A reconnected Desktop reports its update again, so the snapshot is
+        // re-broadcast even though the offer is unchanged.
+        final count = offers.length;
         service.handleUpdateAvailability(ready: _update);
-        expect(client.sentMessages.skip(sent), [ControlMessage.updateOffer(offer: service.currentOffer)]);
+        async.flushMicrotasks();
+        expect(offers.skip(count), [service.currentOffer]);
       });
     });
 

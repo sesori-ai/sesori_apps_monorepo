@@ -9,12 +9,14 @@ import "package:test/test.dart";
 import "../helpers/fake_control_channel_client.dart";
 
 const String _identityKey = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+const DesktopUpdateVersion _readyVersion = DesktopUpdateVersion(version: "2.0.0", internalBuildNumber: null);
 
 void main() {
   late FakeControlChannelClient client;
   late StreamController<List<PluginMetadata>> pluginMetadata;
   late StreamController<RelayConnectionState> relayState;
   late StreamController<String> registrations;
+  late StreamController<DesktopUpdateOffer> updateOffers;
   late ControlStatusNotifier notifier;
   late StreamController<ControlStartupState> startupState;
 
@@ -23,6 +25,7 @@ void main() {
     pluginMetadata = StreamController<List<PluginMetadata>>.broadcast();
     relayState = StreamController<RelayConnectionState>.broadcast();
     registrations = StreamController<String>.broadcast();
+    updateOffers = StreamController<DesktopUpdateOffer>.broadcast();
     startupState = StreamController<ControlStartupState>.broadcast();
     notifier = ControlStatusNotifier(
       client: client,
@@ -33,6 +36,7 @@ void main() {
       pluginMetadata: pluginMetadata.stream,
       relayConnectionState: relayState.stream,
       registrations: registrations.stream,
+      desktopUpdateOffers: updateOffers.stream,
     );
     notifier.start();
   });
@@ -43,6 +47,7 @@ void main() {
     await pluginMetadata.close();
     await relayState.close();
     await registrations.close();
+    await updateOffers.close();
     await client.dispose();
   });
 
@@ -88,6 +93,7 @@ void main() {
       pluginMetadata: pluginMetadata.stream,
       relayConnectionState: relayState.stream,
       registrations: registrations.stream,
+      desktopUpdateOffers: updateOffers.stream,
     );
     startupState.add(ControlStartupState.ready);
     await pump();
@@ -322,6 +328,44 @@ void main() {
         client.sentMessages.whereType<ControlRegistered>().map((r) => r.bridgeId).toList(),
         equals(["br_old", "br_fresh5678"]),
       );
+    });
+  });
+
+  group("update-offer pushes", () {
+    test("each offer broadcast from the scheduling service is pushed to the GUI", () async {
+      updateOffers.add(const DesktopUpdateOffer.ready(update: _readyVersion));
+      // An unchanged re-report is re-broadcast by the service and pushed again.
+      updateOffers.add(const DesktopUpdateOffer.ready(update: _readyVersion));
+      await pump();
+
+      expect(
+        client.sentMessages.whereType<ControlUpdateOffer>().map((m) => m.offer).toList(),
+        equals(const [
+          DesktopUpdateOffer.ready(update: _readyVersion),
+          DesktopUpdateOffer.ready(update: _readyVersion),
+        ]),
+      );
+    });
+
+    test("a control-channel reconnect re-sends the latest offer", () async {
+      updateOffers.add(const DesktopUpdateOffer.restartWhenIdle(update: _readyVersion, waitingFor: null));
+      await pump();
+      client.sentFrames.clear();
+
+      client.emitConnectionState(ControlChannelConnectionState.connected);
+      await pump();
+
+      expect(
+        client.sentMessages.whereType<ControlUpdateOffer>().map((m) => m.offer).toList(),
+        equals(const [DesktopUpdateOffer.restartWhenIdle(update: _readyVersion, waitingFor: null)]),
+      );
+    });
+
+    test("a reconnect before any offer re-sends no update offer", () async {
+      client.emitConnectionState(ControlChannelConnectionState.connected);
+      await pump();
+
+      expect(client.sentMessages.whereType<ControlUpdateOffer>(), isEmpty);
     });
   });
 
