@@ -428,7 +428,7 @@ void main() {
     expect(
       progress.single.progress,
       const PluginAuthenticationProgress.failed(
-        message: "Authentication failed. Check the bridge logs for details.",
+        message: "The sign-in didn't work. Try again.",
       ),
     );
   });

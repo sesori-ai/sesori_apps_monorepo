@@ -107,6 +107,9 @@ class PluginLifecycleService({
   required Set<String> disabledPluginIds,
   required Map<String, PluginSetupStatus> setupById,
 }) {
+  /// Shown in the app for every harness. The reason is only logged.
+  static const String signInFailedMessage = "The sign-in didn't work. Try again.";
+
   static const String accountOverriddenMessage =
       "This computer is set up with an API key, gateway or cloud provider that takes precedence over added "
       "accounts. Remove that setting to use accounts.";
@@ -804,20 +807,17 @@ class PluginLifecycleService({
           }(),
           PluginAuthenticationFailed(:final message) => () {
             Log.w('Plugin "$pluginId" authentication failed: $message');
-            return const PluginAuthenticationProgress.failed(
-              message: "Authentication failed. Check the bridge logs for details.",
-            );
+            return const PluginAuthenticationProgress.failed(message: signInFailedMessage);
           }(),
         };
       }
-      progress = terminal ?? const PluginAuthenticationProgress.failed(message: "Authentication ended unexpectedly.");
+      if (terminal == null) Log.w('Plugin "$pluginId" authentication ended without a result');
+      progress = terminal ?? const PluginAuthenticationProgress.failed(message: signInFailedMessage);
     } on PluginStartAbortedException {
       progress = const PluginAuthenticationProgress.cancelled();
     } on Object catch (error, stackTrace) {
       Log.w('Plugin "$pluginId" authentication failed', error, stackTrace);
-      progress = const PluginAuthenticationProgress.failed(
-        message: "Authentication failed. Check the bridge logs for details.",
-      );
+      progress = const PluginAuthenticationProgress.failed(message: signInFailedMessage);
     }
 
     // An added account's login does not change the harness's own setup.
