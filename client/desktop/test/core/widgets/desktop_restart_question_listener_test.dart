@@ -167,7 +167,7 @@ void main() {
     // update (updateState, from setUp) remains, so a local restart still works.
     updateOffer = const DesktopUpdateOffer.none();
     await pump(tester);
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     await tester.pumpAndSettle();
 
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
@@ -197,7 +197,7 @@ void main() {
     whenListen(cubit, controller.stream, initialState: ready);
 
     await pump(tester);
-    questions.add(_impact);
+    questions.add((impact: _impact, unsentFileCount: 0));
     await tester.pumpAndSettle();
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
 
