@@ -19,7 +19,7 @@ final class const AdvancedModelNotReady({
   required final Object innerError,
 }) implements Exception {
   @override
-  String toString() => "AdvancedModelNotReady(${use.name}): $innerError";
+  String toString() => "AdvancedModelNotReady(${use.name}): ${innerError.toString()}";
 }
 
 /// The operating system's own speech engine, which keeps audio on the device.
