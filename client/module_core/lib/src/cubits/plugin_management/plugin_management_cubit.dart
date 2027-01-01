@@ -122,6 +122,8 @@ class PluginManagementCubit({
                 )
               : PluginAuthenticationPresentationState.challenge(pluginId: pluginId, challenge: presentation),
         );
+        // There is nothing to read or copy first.
+        if (challenge is PluginAuthenticationLinkChallenge) await launchAuthenticationBrowser();
       case PluginAuthenticationStartFailed(:final failure):
         _setAuthenticationFailure(
           pluginId: pluginId,
@@ -150,7 +152,8 @@ class PluginManagementCubit({
       case PluginAuthenticationBrowserChallenge():
         await _service.retryBrowserAuthentication(pluginId: challenge.pluginId);
       case PluginAuthenticationDeviceCodeChallenge(verificationUri: final uri) ||
-          PluginAuthenticationPastedCodeChallenge(authorizationUri: final uri):
+          PluginAuthenticationPastedCodeChallenge(authorizationUri: final uri) ||
+          PluginAuthenticationLinkChallenge(authorizationUri: final uri):
         final generation = _authenticationGeneration;
         bool launched;
         try {
@@ -740,6 +743,7 @@ class PluginManagementCubit({
       ),
       PluginAuthenticationDeviceCodeChallenge() ||
       PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() => PluginAuthenticationPresentationState.challenge(
         pluginId: entry.key,
         challenge: _presentationForChallenge(entry.value),
@@ -804,6 +808,7 @@ class PluginManagementCubit({
       final PluginAuthenticationBrowserChallenge challenge => challenge,
       PluginAuthenticationDeviceCodeChallenge() ||
       PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() ||
       null => null,
     };
@@ -941,6 +946,9 @@ PluginAuthenticationChallengePresentation _presentationForChallenge(PluginAuthen
         challenge: challenge,
       ),
       final PluginAuthenticationPastedCodeChallenge challenge => PluginAuthenticationChallengePresentation.pastedCode(
+        challenge: challenge,
+      ),
+      final PluginAuthenticationLinkChallenge challenge => PluginAuthenticationChallengePresentation.link(
         challenge: challenge,
       ),
       final PluginAuthenticationUnsupportedChallenge challenge =>

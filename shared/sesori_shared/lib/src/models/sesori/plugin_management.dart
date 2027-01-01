@@ -74,6 +74,12 @@ enum PluginManagementCapability() {
 }
 
 /// Whether a harness offers added accounts, as its plugin declares.
+extension PluginManagementCapabilities on Iterable<PluginManagementCapability> {
+  /// Whether the app can sign the computer's own login in, in whichever way.
+  bool get signsInComputer =>
+      contains(PluginManagementCapability.authentication) || contains(PluginManagementCapability.linkAuthentication);
+}
+
 enum HarnessAccountsSupport() {
   supported,
 

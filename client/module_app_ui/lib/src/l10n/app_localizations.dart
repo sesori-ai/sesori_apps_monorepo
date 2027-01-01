@@ -2524,6 +2524,24 @@ abstract class AppLocalizations {
   /// **'The secure website could not be opened. Try again.'**
   String get harnessAuthenticationBrowserFailed;
 
+  /// No description provided for @harnessAuthenticationLinkWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on the page, then come back here.'**
+  String get harnessAuthenticationLinkWaiting;
+
+  /// Above a code the user compares with the one on the maker's sign-in page. It is not typed anywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'The page should show this code'**
+  String get harnessAuthenticationMatchingCode;
+
+  /// Shown for Grok Build, whose sign-in page has another maker's address. {address} is a host name, such as cursor.com.
+  ///
+  /// In en, this message translates to:
+  /// **'The page is on {address}.'**
+  String harnessAuthenticationPageSite(String address);
+
   /// No description provided for @harnessAuthenticationPageClosed.
   ///
   /// In en, this message translates to:

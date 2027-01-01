@@ -923,6 +923,25 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
           ],
         ],
       ),
+      PluginAuthenticationLinkChallenge(:final matchingCode) => (
+        title: loc.sesoriFirstSetupSigningInTitle(_maker),
+        line: [
+          ?linkSignInSite(context: context, pluginId: widget.pluginId, challenge: challenge),
+          loc.sesoriFirstSetupCarryOn,
+        ].join(" "),
+        actions: <Widget>[
+          if (matchingCode != null && !ended) ...[
+            LinkSignInCode(key: const Key("sesori-first-setup-matching-code"), code: matchingCode),
+            const SizedBox(height: PregoSpacing.lg),
+          ],
+          _MainButton(
+            key: const Key("sesori-first-setup-open-page"),
+            label: loc.sesoriFirstSetupOpenPageAgain,
+            onTap: openPage,
+          ),
+          ...problemNote,
+        ],
+      ),
       PluginAuthenticationUnsupportedChallenge() => (
         title: loc.sesoriFirstSetupInstalledTitle(widget.name, widget.computer),
         line: loc.harnessAuthenticationUpdateRequired,

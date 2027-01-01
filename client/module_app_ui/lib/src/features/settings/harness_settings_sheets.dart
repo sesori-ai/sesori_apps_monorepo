@@ -512,7 +512,10 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationPresentationBrowserSwitchingToCode() => loc.harnessAuthenticationGettingCode,
       PluginAuthenticationPresentationCancellingUncertain() => loc.harnessAuthenticationCancellingUncertain,
       PluginAuthenticationPresentationCancelling() => loc.harnessAuthenticationCancelling,
-      PluginAuthenticationPresentationChallenge() => loc.harnessAuthenticationWaiting,
+      PluginAuthenticationPresentationChallenge() =>
+        challenge is PluginAuthenticationLinkChallenge
+            ? loc.harnessAuthenticationLinkWaiting
+            : loc.harnessAuthenticationWaiting,
       PluginAuthenticationPresentationCodeRetry() ||
       PluginAuthenticationPresentationCodeSubmitting() ||
       PluginAuthenticationPresentationCodeSubmitted() => throw StateError("Expected a non-pasted-code challenge"),
@@ -526,8 +529,18 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
       PluginAuthenticationDeviceCodeChallenge(:final userCode) => userCode,
       PluginAuthenticationBrowserChallenge() ||
       PluginAuthenticationPastedCodeChallenge() ||
+      PluginAuthenticationLinkChallenge() ||
       PluginAuthenticationUnsupportedChallenge() => null,
     };
+    final pluginId = context.select(
+      (PluginManagementCubit cubit) => switch (cubit.state) {
+        final PluginManagementReady ready => ready.authenticationPluginId,
+        PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => null,
+      },
+    );
+    final site = pluginId != null && challenge is PluginAuthenticationLinkChallenge
+        ? linkSignInSite(context: context, pluginId: pluginId, challenge: challenge)
+        : null;
     final deviceCode = userCode != null;
     final updateRequired = challenge is PluginAuthenticationUnsupportedChallenge;
     final retry = presentation is PluginAuthenticationPresentationBrowserLaunchFailedState;
@@ -535,11 +548,13 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
     final pageClosed =
         presentation is PluginAuthenticationPresentationBrowserLaunchFailedState &&
         presentation.reason == PluginAuthenticationBrowserRetryReason.pageClosed;
-    final waitingForPage = presentation is PluginAuthenticationPresentationBrowserWaiting;
+    final waitingForPage =
+        presentation is PluginAuthenticationPresentationBrowserWaiting ||
+        presentation is PluginAuthenticationPresentationChallenge && challenge is PluginAuthenticationLinkChallenge;
     final ongoingBrowser =
         presentation is PluginAuthenticationPresentationBrowserOpening ||
         presentation is PluginAuthenticationPresentationBrowserSwitchingToCode ||
-        presentation is PluginAuthenticationPresentationBrowserWaiting ||
+        waitingForPage ||
         presentation is PluginAuthenticationPresentationBrowserFinalizing;
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
@@ -562,6 +577,17 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
               style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
             ),
           ),
+          if (site != null) ...[
+            const SizedBox(height: PregoSpacing.md),
+            Text(
+              site,
+              style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+            ),
+          ],
+          if (challenge case PluginAuthenticationLinkChallenge(:final matchingCode?)) ...[
+            const SizedBox(height: PregoSpacing.xl),
+            LinkSignInCode(key: const Key("harness_authentication_matching_code"), code: matchingCode),
+          ],
           if (userCode != null) ...[
             const SizedBox(height: PregoSpacing.xl),
             PregoGroupedRows(

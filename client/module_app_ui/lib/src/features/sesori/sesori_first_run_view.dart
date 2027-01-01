@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../utils/copy_text_to_clipboard.dart";
+import "../settings/widgets/link_sign_in.dart";
 import "sesori_ring_host.dart";
 import "sesori_suggested_tool.dart";
 

@@ -87,6 +87,7 @@ sealed class const PluginAuthenticationChallengePresentation() {
       PluginAuthenticationBrowserPresentation;
   const factory pastedCode({required PluginAuthenticationPastedCodeChallenge challenge}) =
       PluginAuthenticationPastedCodePresentation;
+  const factory link({required PluginAuthenticationLinkChallenge challenge}) = PluginAuthenticationLinkPresentation;
   const factory updateRequired({required PluginAuthenticationUnsupportedChallenge challenge}) =
       PluginAuthenticationUpdateRequiredPresentation;
 
@@ -101,6 +102,9 @@ final class const PluginAuthenticationBrowserPresentation({
 }) extends PluginAuthenticationChallengePresentation;
 final class const PluginAuthenticationPastedCodePresentation({
   @override required final PluginAuthenticationPastedCodeChallenge challenge,
+}) extends PluginAuthenticationChallengePresentation;
+final class const PluginAuthenticationLinkPresentation({
+  @override required final PluginAuthenticationLinkChallenge challenge,
 }) extends PluginAuthenticationChallengePresentation;
 final class const PluginAuthenticationUpdateRequiredPresentation({
   @override required final PluginAuthenticationUnsupportedChallenge challenge,

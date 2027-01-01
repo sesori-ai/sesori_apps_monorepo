@@ -1538,6 +1538,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessAuthenticationBrowserFailed => 'The secure website could not be opened. Try again.';
 
   @override
+  String get harnessAuthenticationLinkWaiting => 'Sign in on the page, then come back here.';
+
+  @override
+  String get harnessAuthenticationMatchingCode => 'The page should show this code';
+
+  @override
+  String harnessAuthenticationPageSite(String address) {
+    return 'The page is on $address.';
+  }
+
+  @override
   String get harnessAuthenticationPageClosed => 'The sign-in page closed before you finished.';
 
   @override

@@ -139,6 +139,13 @@ final class const PluginAuthenticationBrowserChallenge({
 final class const PluginAuthenticationPastedCodeChallenge({required final Uri authorizationUri})
     extends PluginAuthenticationChallenge;
 
+/// The user opens [authorizationUri] and approves there; nothing comes back
+/// through the app. [matchingCode] is what the page should show too.
+final class const PluginAuthenticationLinkChallenge({
+  required final Uri authorizationUri,
+  required final String? matchingCode,
+}) extends PluginAuthenticationChallenge;
+
 final class const PluginAuthenticationUnsupportedChallenge() extends PluginAuthenticationChallenge;
 
 sealed class const PluginAuthenticationStartResult() {

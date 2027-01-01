@@ -324,6 +324,38 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  for (final code in [null, "WXYZ-AB2C"]) {
+    testWidgets("a link sign-in opens its page at once; code=$code", (tester) async {
+      final link = PluginAuthenticationLinkChallenge(
+        authorizationUri: Uri.parse("https://fixture.example/made-up"),
+        matchingCode: code,
+      );
+      driver = FirstSetupDriver(capabilities: const {PluginManagementCapability.linkAuthentication})
+        ..codexChallenge = link
+        ..report(state: PluginSetupState.authenticationRequired);
+      await show(tester);
+      driver.setup.open(pluginId: codexId, installsByHand: true);
+      await pumpSetup(tester);
+      await tap(tester, _signIn);
+      verify(() => driver.launcher.launch(link.authorizationUri, mode: any(named: "mode"))).called(1);
+      expect(find.text("I'll carry on by myself once you're done."), findsOneWidget);
+      expect(find.text("Waiting for your sign-in…"), findsOneWidget);
+      expect(find.text("Use a code instead"), findsNothing);
+      expect(find.text("The page should show this code"), code == null ? findsNothing : findsOneWidget);
+      if (code != null) expect(find.text(code), findsOneWidget);
+
+      await tap(tester, _openPage);
+      verify(() => driver.launcher.launch(link.authorizationUri, mode: any(named: "mode"))).called(1);
+      driver.endSignIn(
+        pluginId: codexId,
+        progress: const PluginAuthenticationProgress.failed(message: "The sign-in didn't work. Try again."),
+      );
+      await pumpSetup(tester);
+      expect(find.text("The sign-in didn't work. Try again."), findsOneWidget);
+      expect(_signIn, findsOneWidget);
+    });
+  }
+
   testWidgets("a browser sign-in opens its page again, or goes on with a code", (tester) async {
     when(() => driver.service.retryBrowserAuthentication(pluginId: codexId)).thenAnswer((_) async {});
     when(() => driver.service.useAuthenticationCode(pluginId: codexId)).thenAnswer((_) async {});

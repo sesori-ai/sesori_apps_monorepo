@@ -609,6 +609,39 @@ void main() {
       );
     });
 
+    test("a link sign-in keeps its code and takes only an HTTPS page", () async {
+      Future<PluginAuthenticationStartResult> start({required String url}) {
+        when(
+          () => api.startAuthentication(
+            request: any(named: "request"),
+            pluginId: any(named: "pluginId"),
+            computer: any(named: "computer"),
+          ),
+        ).thenAnswer(
+          (_) async => ApiResponse.success(
+            PluginAuthenticationChallengeResponse.link(authorizationUrl: url, matchingCode: "WXYZ-AB2C"),
+          ),
+        );
+        return repository.startAuthentication(
+          pluginId: "grok",
+          target: const PluginAuthenticationTarget.computer(),
+          computer: const OnlyComputer(bridgeId: "bridge"),
+        );
+      }
+
+      expect(
+        await start(url: "https://accounts.example/made-up"),
+        isA<PluginAuthenticationStartChallenge>().having(
+          (result) => result.challenge,
+          "challenge",
+          isA<PluginAuthenticationLinkChallenge>()
+              .having((challenge) => challenge.authorizationUri, "page", Uri.parse("https://accounts.example/made-up"))
+              .having((challenge) => challenge.matchingCode, "code", "WXYZ-AB2C"),
+        ),
+      );
+      expect(await start(url: "http://accounts.example/made-up"), isA<PluginAuthenticationStartFailed>());
+    });
+
     test("maps pasted-code challenges and code submissions", () async {
       when(
         () => api.startAuthentication(
