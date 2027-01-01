@@ -2421,6 +2421,13 @@ class ChatHistoryRepository({
         if (part case MessagePartTool(:final ToolStateFull state) when state.status == ToolStatus.error) {
           compared = part.copyWith(state: state.copyWith(error: null));
         }
+        // A backend can replay the user's picture without its file name and
+        // encoded anew (Oh My Pi does both), so only its being there counts.
+        if (part case MessagePartFile(attachment: MessageAttachmentStoredImage()) when message is MessageUser) {
+          compared = part.copyWith(
+            attachment: const MessageAttachment.metadata(mime: "image/*", filename: null),
+          );
+        }
         final canonicalPart = _withoutFields(
           source: compared.toJson(),
           fields: const {"id", "sessionID", "messageID"},

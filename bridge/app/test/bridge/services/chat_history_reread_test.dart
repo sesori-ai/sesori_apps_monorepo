@@ -266,6 +266,89 @@ void main() {
     expect(await storedIds(), ["a", "new", "b"]);
   });
 
+  group("a live message with a picture, replayed under another id", () {
+    Future<void> live({required MessageWithParts message}) async {
+      await history.repository.upsertMessage(sessionId: _sessionId, message: message.info, updatedAt: 50);
+      for (final part in message.parts) {
+        await history.repository.upsertPart(
+          sessionId: _sessionId,
+          storageScope: testAttachmentStorageScope(sessionId: _sessionId),
+          part: part,
+          updatedAt: 50,
+        );
+      }
+    }
+
+    for (final (name, replayed) in [
+      ("without its file name", _picture),
+      ("without its file name and encoded anew", _otherPicture),
+    ]) {
+      test("shows once when the picture comes back $name", () async {
+        await live(
+          message: _userMessage(id: "prm_1", text: "hello", picture: null),
+        );
+        await live(
+          message: _reply(id: "live-1", text: "hi"),
+        );
+        await live(
+          message: _userMessage(id: "prm_2", text: "look", picture: (name: "p.png", base64: _picture)),
+        );
+        await live(
+          message: _reply(id: "live-2", text: "a dot"),
+        );
+
+        await import(
+          transcript: [
+            _userMessage(id: "r1", text: "hello", picture: null),
+            _reply(id: "r2", text: "hi"),
+            _userMessage(id: "r3", text: "look", picture: (name: null, base64: replayed)),
+            _reply(id: "r4", text: "a dot"),
+          ],
+          lastImportedAt: null,
+          syncedAt: 100,
+        );
+
+        expect(await storedIds(), ["r1", "r2", "r3", "r4"]);
+      });
+    }
+
+    test("stays when the replay holds only an earlier one with the same text", () async {
+      await live(
+        message: _userMessage(id: "prm_1", text: "look", picture: (name: "a.png", base64: _picture)),
+      );
+      await live(
+        message: _reply(id: "live-1", text: "a dot"),
+      );
+      await live(
+        message: _userMessage(id: "prm_2", text: "look", picture: (name: "b.png", base64: _otherPicture)),
+      );
+
+      await import(
+        transcript: [
+          _userMessage(id: "r1", text: "look", picture: (name: null, base64: _picture)),
+          _reply(id: "r2", text: "a dot"),
+        ],
+        lastImportedAt: null,
+        syncedAt: 100,
+      );
+
+      expect(await storedIds(), contains("prm_2"));
+    });
+
+    test("stays when its text came without a picture in the replay", () async {
+      await live(
+        message: _userMessage(id: "prm_1", text: "look", picture: (name: "a.png", base64: _picture)),
+      );
+      await import(
+        transcript: [_userMessage(id: "r1", text: "look", picture: null)],
+        lastImportedAt: null,
+        syncedAt: 100,
+      );
+
+      expect(await storedIds(), containsAll(["prm_1", "r1"]));
+    });
+  });
+
   test("the bridge answers other work while a long transcript is compared", () async {
     final transcript = [for (var index = 0; index < 3000; index++) _reply(id: "m$index", text: "text $index " * 20)];
     await import(transcript: transcript, lastImportedAt: null, syncedAt: 100);
@@ -330,5 +413,36 @@ MessageWithParts _failedEdit({required String id, required String error}) => _re
       sesoriTool: null,
       sesoriDetail: null,
     ),
+  ],
+);
+
+/// Two pictures of one pixel each.
+const _picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const _otherPicture =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+MessageWithParts _userMessage({
+  required String id,
+  required String text,
+  required ({String? name, String base64})? picture,
+}) => MessageWithParts(
+  info: Message.user(
+    id: id,
+    sessionID: _sessionId,
+    agent: null,
+    time: null,
+    promptId: null,
+    invocation: null,
+    handoff: null,
+  ),
+  parts: [
+    MessagePart.text(id: "$id-p", sessionID: _sessionId, messageID: id, text: text),
+    if (picture case (:final name, :final base64))
+      MessagePart.file(
+        id: "$id-f",
+        sessionID: _sessionId,
+        messageID: id,
+        attachment: MessageAttachment.inlineImage(mime: "image/png", base64: base64, filename: name),
+      ),
   ],
 );
