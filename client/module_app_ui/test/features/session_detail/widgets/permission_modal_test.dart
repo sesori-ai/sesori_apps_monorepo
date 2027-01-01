@@ -399,7 +399,11 @@ void main() {
 
   for (final (harnessId, hint) in [
     (Harness.claude.name, "What counts as matching depends on Claude Code. It lasts for this chat."),
-    (Harness.codex.name, "What counts as matching depends on Codex. You can change it in Codex's settings."),
+    (Harness.codex.name, "What counts as matching depends on Codex."),
+    (
+      Harness.copilot.name,
+      "What counts as matching depends on GitHub Copilot. You can change it in GitHub Copilot's settings.",
+    ),
     (null, "What counts as matching depends on the harness. You can change it in the harness's own settings."),
   ]) {
     testWidgets("the desktop step before Always approve says how long it lasts for $harnessId", (tester) async {

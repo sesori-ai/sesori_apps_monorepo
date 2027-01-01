@@ -730,7 +730,12 @@ final class ClaudeApprovalRegistry({
 /// the `session` destination switched the process to accept-edits (reported on
 /// `system/status`), the next edit ran without a request, and no settings file
 /// was written.
+///
+/// A command that writes to a file comes with `addDirectories` too. Sesori
+/// doesn't let a whole folder in, and with the rule alone Claude Code 2.1.358
+/// asked again for the same command, so Always is not offered there.
 _AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
+  if (_maps(suggestions).any((suggestion) => suggestion["type"] == "addDirectories")) return null;
   final rules = _sessionRules(suggestions: suggestions);
   if (rules.isNotEmpty) return _SessionRulesGrant(rules: rules);
   final acceptsEdits = _maps(suggestions).any(

@@ -197,11 +197,14 @@ reaches the backend so the turn continues.
   rule without a pattern, or for an edit "Always approve covers every file
   change in this chat's folder, and some commands there, such as deleting files
   (rm).". On desktop it stays above the final Always approve button, and that
-  step says that the approval lasts for this chat. Failure signal: an offered
+  step says that the approval lasts for this chat (for Codex it says nothing
+  about how long). Failure signal: an offered
   Always without that text, or a rule missing from it.
 - Claude Code offers Always only when its `can_use_tool` request does not set
   `suppress_always_allow_rule` and carries either at least one `addRules`
-  suggestion with rules or a `setMode` suggestion to `acceptEdits`. Always sends
+  suggestion with rules or a `setMode` suggestion to `acceptEdits`. It is not
+  offered when the request suggests a folder too (`addDirectories`, a command
+  that writes to a file), because Claude would ask again. Always sends
   the rules back with the `session`
   destination, even when Claude suggested a settings file (Bash and Skill rules
   arrive as `localSettings`), so the same command runs again in that session

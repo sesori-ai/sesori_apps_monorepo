@@ -430,6 +430,11 @@ class const _PointerPermissionActions({
                   final id? when id == Harness.claude.name => loc.diffPermissionAlwaysHintThisChat(
                     PregoBrandLogo.displayNameFor(id),
                   ),
+                  // Codex keeps a command's or file change's for the chat, and
+                  // that of a server's tool in its settings.
+                  final id? when id == Harness.codex.name => loc.diffPermissionAlwaysHintMatching(
+                    PregoBrandLogo.displayNameFor(id),
+                  ),
                   final id? => loc.diffPermissionAlwaysHintNamed(PregoBrandLogo.displayNameFor(id)),
                   null => loc.diffPermissionAlwaysHint,
                 },

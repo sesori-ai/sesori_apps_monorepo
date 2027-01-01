@@ -705,6 +705,35 @@ void main() {
       );
     });
 
+    // As Claude Code 2.1.358 sent it live for a command that writes to a file.
+    test("does not offer always for a command whose folder is suggested too", () {
+      registry.handle(
+        sessionId: "session-1",
+        message: _permission(
+          suggestions: const [
+            {
+              "type": "addRules",
+              "rules": [
+                {"toolName": "Bash", "ruleContent": "touch /work/out/a.txt"},
+              ],
+              "behavior": "allow",
+              "destination": "localSettings",
+            },
+            {
+              "type": "addDirectories",
+              "directories": ["/work/out"],
+              "destination": "session",
+            },
+            {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+          ],
+        ),
+      );
+
+      final asked = events.whereType<BridgeSsePermissionAsked>().single;
+      expect(asked.allowAlways, isFalse);
+      expect(asked.description, isNot(contains("Always approve")));
+    });
+
     for (final suggestion in const <Map<String, Object?>>[
       {"type": "setMode", "destination": "session", "mode": "bypassPermissions"},
       {"type": "setMode", "destination": "session", "mode": "plan"},

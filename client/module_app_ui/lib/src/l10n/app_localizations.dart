@@ -5680,6 +5680,12 @@ abstract class AppLocalizations {
   /// **'What counts as matching depends on {harness}. You can change it in {harness}\'s settings.'**
   String diffPermissionAlwaysHintNamed(String harness);
 
+  /// Like diffPermissionAlwaysHintNamed, for a harness where how long Always approve lasts depends on the request.
+  ///
+  /// In en, this message translates to:
+  /// **'What counts as matching depends on {harness}.'**
+  String diffPermissionAlwaysHintMatching(String harness);
+
   /// Like diffPermissionAlwaysHintNamed, for a harness whose Always approve lasts only for this chat.
   ///
   /// In en, this message translates to:
