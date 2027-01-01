@@ -772,8 +772,14 @@ reconnect or restart.
   it that is not paused or retired and has open work items, or whose own turn
   or sub-agent the restart cut off, gets one Sesori notice (`bridgeRestarted`, summary
   "Sesori restarted") after its turn. It says to check which sub-agents and
-  background tasks still run, to resume the sub-agents the restart stopped with a
-  message, and to relaunch only what can't be resumed. Claude Code's sub-agents can be
+  background tasks still run, to resume the sub-agents the restart stopped, and to
+  relaunch only what can't be resumed. It lists each of the session's own cut-off
+  sub-agents by name with the harness's own id and the way to resume it:
+  SendMessage in Claude Code, `resume_agent` before `send_input` in Codex. On any
+  other harness it says Sesori doesn't know the id and to start that one again. It
+  tells the agent never to write to another session it finds in the folder, and not to
+  start a second sub-agent for work a resumed one goes on with. A
+  sub-agent started by another sub-agent isn't listed. Claude Code's sub-agents can be
   resumed after a restart of the bridge, an update included: they keep their history,
   and are told which command was cut off; neither it nor the rest of its shell line runs
   on, and it isn't run again by itself. No process of theirs stays behind. A sub-agent the user stopped stays stopped. Failure signal:
@@ -990,6 +996,8 @@ rules where supported.
 - After a refused sign-in stops a harness, the refused message or its error row is
   missing once another message ran, or shows twice when the chat is opened first; or
   a turn that had just ended in another of its chats is announced as cut off.
+- After a restart, a cut-off sub-agent of Claude Code or Codex is missing from the
+  notice or has a wrong id, or the agent writes to another session in the folder.
 - After a restart, Sesori or an active agent with open work, a cut-off turn or a
   cut-off sub-agent gets no restart notice; one session gets it twice in a run;
   a paused or retired agent, Sesori or an agent with none of these, or an

@@ -54,6 +54,7 @@ final class ClaudePlugin({
         SessionRewindPluginApi,
         SessionForkPluginApi,
         SideQuestionPluginApi,
+        SubAgentResumePluginApi,
         WeeklyAllowancePluginApi {
   this {
     _sessions.events.listen(_eventBuffer.add).addTo(_subscriptions);
@@ -872,6 +873,14 @@ final class ClaudePlugin({
   @override
   Future<PluginProvidersResult> getProviders({required String projectId}) async =>
       (await _catalogService.getCatalog(directory: projectId, refresh: false)).providers;
+
+  /// Claude Code keeps a stopped sub-agent's history and goes on with it when
+  /// its agent sends it a message.
+  @override
+  String? subAgentResumeStep({required String sessionId}) => switch (ClaudeSubagentSessionId.agentIdOf(sessionId)) {
+    final id? => 'send a message to "$id" with SendMessage',
+    null => null,
+  };
 
   @override
   Future<void> stopBackgroundCommand({required String sessionId, required String commandId}) =>

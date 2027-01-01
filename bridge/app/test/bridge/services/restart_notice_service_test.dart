@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:drift/drift.dart" show Value;
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
@@ -10,6 +11,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/services/restart_notice_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi, SubAgentResumePluginApi;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -25,6 +27,7 @@ void main() {
   late _Notices notices;
   late RecordingInterruptionMutations mutations;
   late RestartNoticeService service;
+  late RestartNoticeService Function(BridgePluginApi plugin) serviceOn;
   late String profileId;
   late SesoriAgent sesori;
 
@@ -85,12 +88,12 @@ void main() {
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     notices = _Notices();
     mutations = RecordingInterruptionMutations();
-    service = RestartNoticeService(
+    serviceOn = (plugin) => RestartNoticeService(
       profiles: profiles,
       agents: agents,
       work: work,
       sessions: singlePluginSessionRepository(
-        plugin: FakeBridgePlugin(),
+        plugin: plugin,
         sessionDao: db.sessionDao,
         projectsDao: db.projectsDao,
         unseenCalculator: const SessionUnseenCalculator(),
@@ -98,6 +101,7 @@ void main() {
       notices: notices,
       mutations: mutations,
     );
+    service = serviceOn(FakeBridgePlugin());
     profileId = (await profiles.createProfile(name: "A", orchestratorPluginId: "fake", orchestratorAccountId: null)).id;
     sesori = await addMember(sessionId: "sesori", role: SesoriAgentRole.orchestrator);
   });
@@ -110,23 +114,70 @@ void main() {
     expect(told(), isEmpty);
   });
 
-  test("tells an idle member whose sub-agent the restart cut off, with the usual guidance", () async {
-    for (final (id, parent) in [("child", "sesori"), ("grandchild", "child")]) {
-      await recordSessionBinding(
-        database: db,
-        sessionId: id,
-        backendSessionId: "backend-$id",
-        pluginId: "fake",
-        projectId: "/scratch",
-        parentSessionId: parent,
-      );
-    }
+  Future<void> addSubAgent({required String id, required String parent, required String? title}) async {
+    await recordSessionBinding(
+      database: db,
+      sessionId: id,
+      backendSessionId: "backend-$id",
+      pluginId: "fake",
+      projectId: "/scratch",
+      parentSessionId: parent,
+    );
+    await (db.update(db.sessionTable)..where((row) => row.sessionId.equals(id))).write(
+      SessionTableCompanion(catalogTitle: Value(title)),
+    );
+  }
 
-    await notify(cutOff: const {"child", "grandchild"});
+  test("tells an idle member which of its own sub-agents the restart cut off and how to resume them", () async {
+    service = serviceOn(_ResumingPlugin());
+    await addMember(sessionId: "other", role: SesoriAgentRole.agent);
+    await addSubAgent(id: "child", parent: "sesori", title: "Fix the\nlogin test");
+    await addSubAgent(id: "untitled", parent: "sesori", title: null);
+    await addSubAgent(id: "finished", parent: "sesori", title: "Finished before");
+    await addSubAgent(id: "grandchild", parent: "child", title: "Started by the child");
+    await addSubAgent(id: "elsewhere", parent: "other", title: "Of another agent");
 
-    expect(told(), ["sesori"]);
-    expect(notices.sent.single.notice.guidance, RestartNoticeService.guidance);
+    await notify(cutOff: const {"child", "untitled", "grandchild", "elsewhere"});
+
+    final byId = {for (final sent in notices.sent) sent.sessionId: sent.notice.guidance};
+    expect(byId, {
+      "sesori":
+          "${RestartNoticeService.guidance}\n\nSub-agents the restart stopped:\n"
+          '- "Fix the login test": resume backend-child.\n'
+          "- Unnamed sub-agent: resume backend-untitled.",
+      "other":
+          "${RestartNoticeService.guidance}\n\nSub-agents the restart stopped:\n"
+          '- "Of another agent": resume backend-elsewhere.',
+    });
     expect(mutations.cleared, isEmpty);
+  });
+
+  test("a cut-off member also hears which sub-agents stopped", () async {
+    service = serviceOn(_ResumingPlugin());
+    await addSubAgent(id: "child", parent: "sesori", title: "x" * 100);
+
+    await notify(cutOff: const {"sesori", "child"});
+
+    expect(
+      notices.sent.single.notice.guidance,
+      '${RestartNoticeService.cutOffGuidance}\n\nSub-agents the restart stopped:\n'
+      '- "${"x" * 80}…": resume backend-child.',
+    );
+  });
+
+  test("a sub-agent whose id isn't known is started again, never looked for in the folder", () async {
+    await addSubAgent(id: "child", parent: "sesori", title: "Fix the login test");
+
+    await notify(cutOff: const {"child"});
+
+    expect(
+      notices.sent.single.notice.guidance,
+      endsWith("- \"Fix the login test\": Sesori doesn't know its id, so start it again."),
+    );
+    for (final guidance in [RestartNoticeService.guidance, RestartNoticeService.cutOffGuidance]) {
+      expect(guidance, contains("Never write to another session you find in this folder"));
+      expect(guidance, contains("don't start another one for the same work"));
+    }
   });
 
   test("tells Sesori and each active agent with open work, after its turn", () async {
@@ -284,6 +335,11 @@ void main() {
 
     expect(told(), ["sesori"]);
   });
+}
+
+class _ResumingPlugin() extends FakeBridgePlugin implements SubAgentResumePluginApi {
+  @override
+  String? subAgentResumeStep({required String sessionId}) => "resume $sessionId";
 }
 
 class _Notices() implements SessionNoticeService {

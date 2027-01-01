@@ -364,6 +364,12 @@ class FakeSessionRepository({
   final AppDatabase? _persistenceDatabase,
 }) implements SessionRepository {
   @override
+  Future<List<StoppedSubAgent>> stoppedSubAgents({
+    required String pluginId,
+    required Set<String> sessionIds,
+  }) async => const [];
+
+  @override
   bool mayHavePrompt({required String sessionId, required String promptId}) => false;
 
   @override

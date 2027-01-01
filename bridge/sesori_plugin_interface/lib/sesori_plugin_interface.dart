@@ -108,6 +108,7 @@ export "src/session_external_actions_plugin_api.dart";
 export "src/session_fork_plugin_api.dart";
 export "src/session_rewind_plugin_api.dart";
 export "src/side_question_plugin_api.dart";
+export "src/sub_agent_resume_plugin_api.dart";
 export "src/terminal_color_validator.dart";
 export "src/terminal_glyph_validator.dart";
 export "src/weekly_allowance_plugin_api.dart";

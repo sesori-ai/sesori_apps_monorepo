@@ -18,8 +18,9 @@ import "session_notice_service.dart";
 /// orchestrator or agent left running; a shared harness server (OpenCode 2)
 /// may keep them running. Each member that is not paused and has open work,
 /// or a turn of its own or of one of its sub-agents that the restart cut off,
-/// gets one notice, after its turn, to resume or relaunch the work that
-/// stopped and continue. An idle member without either gets none: opening the desktop app
+/// gets one notice, after its turn, naming the sub-agents the restart cut off
+/// and how to resume them, to resume or relaunch the work that stopped and
+/// continue. An idle member without either gets none: opening the desktop app
 /// would otherwise start a turn nobody asked for. A shell command it left
 /// running in the background is not recorded, so that alone sends nothing.
 /// A cut-off turn's notice is its continuation: once sent, it drops the
@@ -39,11 +40,15 @@ class RestartNoticeService({
 
   /// Resuming comes first: a relaunched sub-agent starts over. The command a
   /// sub-agent was running is not run again by itself, and may be half done.
+  /// The harness doesn't always tell the agent the id of a sub-agent it cut
+  /// off, and an agent without it has written to another session instead.
   static const String _resumeGuidance =
-      "Resume a sub-agent the restart stopped, if you can, by sending it a message to go on (SendMessage with its id "
-      "in Claude Code): it still knows what it did. Tell it that the restart may have cut off its last command, so "
-      "it checks what that did before running it again. Relaunch, from their worktrees, only the sub-agents you "
-      "can't resume and the background tasks that stopped.";
+      "Resume a sub-agent the restart stopped, if you can, by its own id, listed below or known from your own chat: "
+      "it still knows what it did. Tell it that the restart may have cut off its last command, so it checks what that "
+      "did before running it again. A resumed sub-agent goes on by itself, so don't start another one for the same "
+      "work. If its id is in neither place, Sesori doesn't know it: start that sub-agent "
+      "again. Never write to another session you find in this folder instead; it is not your sub-agent. Relaunch, "
+      "from their worktrees, only the sub-agents you can't resume and the background tasks that stopped.";
 
   /// For a member whose own turn the restart cut off: the harness records the
   /// cut-off as the user rejecting or interrupting the running tool, which
@@ -60,13 +65,23 @@ class RestartNoticeService({
   /// without waiting for them; never throws.
   Future<void> notify({required String pluginId, required Set<String> cutOffSessionIds}) async {
     try {
+      final stopped = await _sessions.stoppedSubAgents(pluginId: pluginId, sessionIds: cutOffSessionIds);
       final cutOffRootIds = await _rootsOf(sessionIds: cutOffSessionIds);
       for (final profile in await _profiles.listProfiles()) {
         if (profile.archivedAt != null) continue;
         for (final member in await _agents.membersOfProfile(profileId: profile.id)) {
           if (member.pluginId != pluginId || member.pause != null) continue;
           if (cutOffRootIds.contains(member.sessionId) || await _hasOpenWork(member: member)) {
-            unawaited(_tell(member: member, cutOff: cutOffSessionIds.contains(member.sessionId)));
+            unawaited(
+              _tell(
+                member: member,
+                cutOff: cutOffSessionIds.contains(member.sessionId),
+                stopped: [
+                  for (final subAgent in stopped)
+                    if (subAgent.parentSessionId == member.sessionId) subAgent,
+                ],
+              ),
+            );
           }
         }
       }
@@ -96,7 +111,29 @@ class RestartNoticeService({
   Future<bool> _hasOpenWork({required SesoriAgent member}) async =>
       (await _work.itemsOf(sessionId: member.sessionId)).any((item) => item.isActionable);
 
-  Future<void> _tell({required SesoriAgent member, required bool cutOff}) async {
+  /// The sub-agents to resume by id, or nothing when there are none. One that
+  /// a sub-agent started is that sub-agent's to resume, so it isn't listed.
+  static String _listOf({required List<StoppedSubAgent> stopped}) => stopped.isEmpty
+      ? ""
+      : [
+          "\n\nSub-agents the restart stopped:",
+          for (final (parentSessionId: _, :title, :resumeStep) in stopped)
+            "- ${_nameOf(title: title)}: ${resumeStep ?? "Sesori doesn't know its id, so start it again"}.",
+        ].join("\n");
+
+  static const int _maxNameLength = 80;
+
+  static String _nameOf({required String? title}) {
+    final name = title?.replaceAll(RegExp(r"\s+"), " ").trim() ?? "";
+    if (name.isEmpty) return "Unnamed sub-agent";
+    return name.length > _maxNameLength ? '"${name.substring(0, _maxNameLength)}…"' : '"$name"';
+  }
+
+  Future<void> _tell({
+    required SesoriAgent member,
+    required bool cutOff,
+    required List<StoppedSubAgent> stopped,
+  }) async {
     final outcome = await _notices.deliver(
       sessionId: member.sessionId,
       timing: SessionNoticeTiming.afterTurn,
@@ -105,7 +142,7 @@ class RestartNoticeService({
           ? null
           : SessionNotice(
               summary: cutOff ? "Sesori restarted · continuing the cut-off turn" : "Sesori restarted",
-              guidance: cutOff ? cutOffGuidance : guidance,
+              guidance: (cutOff ? cutOffGuidance : guidance) + _listOf(stopped: stopped),
               reference: null,
               detail: const SesoriNotice.bridgeRestarted(),
             ),
