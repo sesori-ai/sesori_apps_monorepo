@@ -1,4 +1,5 @@
 export "src/account_processes_plugin_api.dart";
+export "src/approval_change_lines.dart";
 export "src/background_command_stop_plugin_api.dart";
 export "src/bridge_plugin.dart";
 export "src/bridge_sse_event.dart";

@@ -48,4 +48,14 @@ class GrokApprovalRegistry({
       else if (key != "variant" && key != "tool_name")
         key: value,
   };
+
+  /// Grok sends an edit as its own tool's input, without a diff.
+  @override
+  List<String> permissionChanges({required Map<String, dynamic> toolCall}) => switch (toolCall["rawInput"]) {
+    {"old_string": final String before, "new_string": final String after} && final Map<dynamic, dynamic> input => [
+      ...approvalChangeLines(changes: [(path: null, before: before, after: after)], onlyChanged: false),
+      if (input["replace_all"] == true) "replace_all: true",
+    ],
+    _ => const [],
+  };
 }

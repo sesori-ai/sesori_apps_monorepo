@@ -326,6 +326,25 @@ class AcpApprovalRegistry({
   @protected
   Map<String, Object?> permissionArguments({required Map<String, Object?> input}) => input;
 
+  /// What an edit changes, from its [toolCall]. The diffs of ACP hold the whole
+  /// file or a part of it; one without an old text is a new file.
+  @protected
+  List<String> permissionChanges({required Map<String, dynamic> toolCall}) {
+    final diffs = [
+      if (toolCall["content"] case final List<dynamic> content)
+        for (final entry in content)
+          if (entry case {"type": "diff", "path": final String path}) (path: path, entry: entry),
+    ];
+    return approvalChangeLines(
+      changes: [
+        for (final (:path, :entry) in diffs)
+          if (entry case {"oldText": final String before, "newText": final String after})
+            (path: diffs.length > 1 ? path.replaceAll("\n", "\n  ") : null, before: before, after: after),
+      ],
+      onlyChanged: true,
+    );
+  }
+
   /// A command the title doesn't hold in full stands in its place: Oh My Pi
   /// cuts a long or multi-line one.
   ({String tool, String description}) _permissionSummary(Map<String, dynamic> params) {
@@ -343,18 +362,26 @@ class AcpApprovalRegistry({
       description: text.isEmpty
           ? "The agent didn't say what it wants to do."
           : markdownCodeBlock(
-              text: approvalToolCallLines(
-                server: null,
-                tool: text,
-                arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
-              ).join("\n"),
+              text: [
+                ...approvalToolCallLines(
+                  server: null,
+                  tool: text,
+                  arguments: toolCall["kind"] == "other" ? permissionArguments(input: input) : const {},
+                ),
+                ...permissionChanges(toolCall: toolCall),
+              ].join("\n"),
             ),
     );
   }
 
+  /// The most characters the paths below a title take, each with its line break
+  /// and indent.
+  static const _maxPathsLength = 4000;
+
   /// [title], and below it the files and folders of [toolCall] that it doesn't
   /// name in full. None for a command, where a line below would read as part of
   /// it. Later lines of a path are indented, so they can't pass for another one.
+  /// Paths past [_maxPathsLength] are only counted.
   String _withPaths({required Map<String, dynamic> toolCall, required String title}) {
     if (toolCall["kind"] == "execute") return title;
     Set<String> pathsOf(Object? entries) => {
@@ -362,13 +389,25 @@ class AcpApprovalRegistry({
         for (final entry in entries) ?_str(_asMap(entry)?["path"]),
     };
     var text = title;
+    var pathsLength = 0;
+    var hidden = 0;
     // Only an ACP diff has a path in its content.
     for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
       final shown = path.replaceAll("\n", "\n  ");
       final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
-      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : [if (text.isNotEmpty) text, shown].join("\n");
+      if (whole.hasMatch(title)) {
+        text = text.replaceAll(path, shown);
+      } else if (pathsLength + shown.length + 5 > _maxPathsLength) {
+        hidden++;
+      } else {
+        pathsLength += shown.length + 5;
+        text = [if (text.isNotEmpty) text, shown].join("\n");
+      }
     }
-    return text;
+    return [
+      if (text.isNotEmpty) text,
+      if (hidden > 0) "… $hidden more ${hidden == 1 ? "path" : "paths"} not shown",
+    ].join("\n");
   }
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;

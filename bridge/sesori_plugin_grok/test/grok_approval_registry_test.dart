@@ -52,7 +52,7 @@ void main() {
           "sessionId": sessionId,
           "toolCall": {
             "toolCallId": "call_$id",
-            "kind": "other",
+            "kind": grokTool == "search_replace" ? "edit" : "other",
             "title": "title",
             "rawInput": rawInput,
             "_meta": {
@@ -108,6 +108,27 @@ void main() {
       expect(
         emitted.whereType<BridgeSsePermissionAsked>().single.description,
         "    title\n    id: 7\n    variant: draft\n    tool_input_file: /w/input.json",
+      );
+    });
+
+    test("an edit's approval shows what it changes", () async {
+      requestPermission(
+        id: 1,
+        sessionId: "without",
+        grokTool: "search_replace",
+        rawInput: {
+          "variant": "SearchReplace",
+          "file_path": "/w/a.txt",
+          "old_string": "hi\nyou",
+          "new_string": "ho",
+          "replace_all": true,
+        },
+      );
+      await pump();
+
+      expect(
+        emitted.whereType<BridgeSsePermissionAsked>().single.description,
+        "    title\n    - hi\n    - you\n    + ho\n    replace_all: true",
       );
     });
 

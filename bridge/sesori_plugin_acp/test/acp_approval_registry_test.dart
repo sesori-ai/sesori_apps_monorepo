@@ -119,6 +119,40 @@ void main() {
           },
           ["Edit", "/w/a", "/w/b"],
         ),
+        // As Hermes 1.1.2 sends an edit: the whole file, before and after.
+        (
+          {
+            "title": "Approve edit: /w/a.txt",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a.txt", "oldText": "a\n*b*\nc\n", "newText": "a\n+B\nc\n"},
+            ],
+          },
+          ["Approve edit: /w/a.txt", "  a", "- *b*", "+ +B", "  c"],
+        ),
+        (
+          {
+            "title": "Edit",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a", "oldText": "a", "newText": "b"},
+              {"type": "diff", "path": "/w/b", "oldText": "c", "newText": "d"},
+              {"type": "diff", "path": "/w/new", "oldText": null, "newText": "e"},
+            ],
+          },
+          ["Edit", "/w/a", "/w/b", "/w/new", "/w/a", "- a", "+ b", "/w/b", "- c", "+ d"],
+        ),
+        (
+          {
+            "title": "Edit",
+            "kind": "edit",
+            "content": [
+              {"type": "diff", "path": "/w/a", "oldText": "a", "newText": "b"},
+              {"type": "diff", "path": "/w/new", "oldText": null, "newText": "e"},
+            ],
+          },
+          ["Edit", "/w/a", "/w/new", "/w/a", "- a", "+ b"],
+        ),
         (
           {
             "title": "npm test",
@@ -202,6 +236,58 @@ void main() {
             for (final line in lines) "    $line",
           ].join("\n"),
         );
+      }
+    });
+
+    test("the approval of a huge edit stays small and says what it leaves out", () async {
+      String longLines(String start) => [for (var i = 0; i < 300; i++) "$start $i ".padRight(1000, "x")].join("\n");
+      for (final (paths, allPathsFit) in [
+        ([for (var i = 0; i < 30; i++) "/w/file_$i.dart"], true),
+        ([for (var i = 0; i < 3000; i++) "/w/file_$i.dart"], false),
+        ([for (var i = 0; i < 30; i++) "/w/$i/${"d" * 5000}"], false),
+      ]) {
+        emitted.clear();
+        requests.add(
+          AcpServerRequest(
+            id: 7,
+            method: "session/request_permission",
+            params: {
+              "sessionId": "s1",
+              "toolCall": {
+                "title": "Edit",
+                "kind": "edit",
+                "content": [
+                  for (final (index, path) in paths.indexed)
+                    {
+                      "type": "diff",
+                      "path": path,
+                      "oldText": index == 1 ? "old" * 1000000 : longLines("old"),
+                      "newText": index == 1 ? "new" * 1000000 : longLines("new"),
+                    },
+                ],
+              },
+              "options": const <Object>[],
+            },
+          ),
+        );
+        await pump();
+
+        final card = emitted.whereType<BridgeSsePermissionAsked>().single.description;
+        final lines = card.split("\n");
+        expect(card.length, inInclusiveRange(10000, 20000));
+        expect(lines, contains(startsWith("    - old")));
+        expect(lines, contains(startsWith("    + new")));
+        expect(lines, contains(matches(r"^    … [\d,]+ more changed lines not shown$")));
+        expect(lines.last, startsWith("    In all: "));
+        if (allPathsFit) {
+          // Once in the list of files, once above its change.
+          for (final path in paths) {
+            expect(lines.where((line) => line == "    $path"), hasLength(2));
+          }
+        } else {
+          expect(lines, contains(matches(r"^    … [\d,]+ more paths not shown$")));
+          expect(lines, contains(matches(r"^    … [\d,]+ more changed files not shown$")));
+        }
       }
     });
 
