@@ -33,13 +33,14 @@ are separate: see [MCP management](mcp-management.md).
 - Without a secret store that opens (Linux; a macOS build that isn't a signed release; a locked keychain), a key is
   refused with `noSecretStore` before the server is contacted, and a server without a sign-in can still be added.
 - A change to the servers, their state or their number of tools sends `sesori.profiles.changed`.
-- `request_added_server` files an approval To-do, "Set up X" or "Change the address of X", with typed values: name, old
+- `request_added_server` files an approval To-do, "Set up X" or "Change X", with typed values: name, old
   and new address, sign-in, agents, purpose, and the why line that is Sesori's own. Nothing is contacted before the
   answer. "Approve everything" never answers it.
 - Asking again with the same name, capitals aside, replaces the waiting request, which closes as "Sesori asked again.".
   Of two requests filed at the same moment, only the later stays open.
 - `POST /todo/approval` answers it with `approve` or `deny`, an optional `note` and, for `approve`, the `key`. Allow
-  tries the server and stores it in one step with closing the request. A failed try answers `tryFailed` with one of the
+  tries the server and stores it in one step with closing the request. A request that names a key is tried without one
+  when none is sent, and any request takes a key or a sign-in in the browser. A failed try answers `tryFailed` with one of the
   problems of adding, stores nothing, and the request stays open. Each Allow carries an `attemptId` the app makes up:
   `/added-mcp-servers/add/cancel` with it stops that try alone, not one of another device, and a changed address keeps
   the old address and key. Declining or replacing the request stops all its tries.
@@ -50,11 +51,13 @@ are separate: see [MCP management](mcp-management.md).
   again.". The agents, the purpose and the tool settings stay.
 - An allowed request that no longer fits (name taken, chosen agent gone, server removed or changed) closes without a
   change; Sesori is told which of these it was.
-- Sesori gets one notice with the outcome and the note. When the last try before a decline found that the server asks
-  for a key the request left out, or that the address leads elsewhere, the notice says so and how to ask again; that is
+- Sesori gets one notice with the outcome and the note. After a decline it says not to send the same request again, to
+  file one with another sign-in only when the note asks for that, and to ask in the chat when something is unclear. When
+  the last try before the decline found that the address leads elsewhere, it says so and how to ask again instead; that is
   forgotten at a bridge restart. Agents that got the server get their own notice.
 - An app that doesn't know the request shows its title and details and "Update the Sesori app to answer this."
-- `GET /sesori` says `supportsAddedMcpServers: true`; it is missing on older bridges.
+- `GET /sesori` says `supportsAddedMcpServers: true` and `supportsAddedMcpSetupSignInChoice: true`; each is missing on
+  bridges older than it.
 
 ### Signing in in the browser
 
@@ -96,13 +99,15 @@ are separate: see [MCP management](mcp-management.md).
 - The add sheet takes an address and a name, which is the address's host until the user types one. "Continue" tries the
   server without a sign-in and adds it when that worked. A server that refuses (401 or 403) gets a sign-in in the
   browser, with a bridge that says `supportsAddedMcpSignIn`. When that can't be done, or the bridge is older, the field
-  for a key opens in the same sheet, and a grey sentence, not an error, says that the server needs one.
+  for a key opens in the same sheet, and a sentence above it, not an error, says that the server needs one.
 - "Use a key instead" below the address opens that field at any time and ends a try or sign-in still running. With the
   field open the key is used and nothing is tried without it; "Try without a key" goes back. A key typed before stays in
   the field and is not sent meanwhile. Another address closes a field the server's answer opened, and is tried anew.
 - A key belongs to the server it was typed for: another scheme, host or port in the address empties the field, another
   path keeps it. One typed before any address belongs to the first address entered after it.
 - The key is hidden, never logged or kept as a draft, and is not in analytics.
+- The key field, here and on a setup request, is the one secret questions use: a lock with "Kept until you remove it"
+  beside its label, "Paste the key", an eye that shows the key, and a line with a lock on where the key is kept.
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
 - The sign-in opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
   The sheet says to approve there, can open the page again and offers Cancel, then shows that the computer tries it.
@@ -121,6 +126,15 @@ are separate: see [MCP management](mcp-management.md).
   server signed in to in the browser says that the computer deletes the sign-in.
 - A setup request for a server with a sign-in in the browser has no key field; "Allow and sign in" opens the page and
   allows the request once the sign-in worked.
+- With a bridge that says `supportsAddedMcpSetupSignInChoice`, the user can allow a setup request with another sign-in
+  than it names; its address, agents and purpose never change:
+  - When a server refuses the try without a sign-in, the card stays open and says "X wants you to sign in first. Nothing
+    was added yet." ("changed" for a new address). The button becomes "Allow and sign in"; no page opens before that tap.
+  - When the browser can't be used, the key field opens on the card, below a sentence that the server needs a key.
+  - "Try without a key" closes the key field, also on a request that names a key, and "Use a key instead" opens it again.
+    What was typed stays in the field and is not sent meanwhile.
+  - The link, the note and the buttons keep their place through all of this while the card fits the screen.
+- An older bridge takes only the sign-in the request names; the card then has neither link, and says to decline.
 - While the computer tries the server, the sheet says so below the button. Cancel then stops the try and keeps the
   fields; without a try it closes the sheet, but not for a press that began during one. Closing the sheet stops a try.
 - When the computer's answer never arrives, the sheet says that the server may have been added.
@@ -133,9 +147,8 @@ are separate: see [MCP management](mcp-management.md).
 - The key is hidden and only in that field: not a draft, not logged, not in the cubit's state. It is gone once the page
   closes or the request is closed, and it is sent only to the computer the request came from. Allow with an empty
   field says what is missing.
-- While the computer tries, Decline turns into Cancel in its place, and a line says so where the one about the key was,
-  below the first button for a sign-in in the browser, or below both without a sign-in. Without a sign-in in the browser
-  nothing on the page moves, also when the last try failed. A tap on Cancel just as
+- While the computer tries, Decline turns into Cancel in its place, and a line says so below both buttons; a sign-in in
+  the browser says where it stands below the first one. Without a sign-in in the browser nothing on the page moves, also when the last try failed. A tap on Cancel just as
   the try ends never declines the request. Closing the page stops the try. A failed try keeps the fields and says why; a lost connection says that the server may have been added.
   Nothing is sent again by itself.
 - A request replaced or answered elsewhere while its page is open loses its fields and says how it ended. Done

@@ -63,8 +63,9 @@ final class const AddedMcpServerUse({
 ///
 /// A request is an approval To-do the bridge fills in itself. It never
 /// changes: asking again for the same name replaces it. Only the user answers
-/// it, and what they allow is exactly what it shows. The key they enter goes to
-/// the server and the secret store, nowhere else.
+/// it, and what they allow is exactly what it shows; how they sign in is
+/// theirs to choose. The key they enter goes to the server and the secret
+/// store, nowhere else.
 class AddedMcpSetupService({
   required final SesoriAgentRepository _agents,
   required final AddedMcpServerService _servers,
@@ -259,20 +260,14 @@ class AddedMcpSetupService({
   }
 
   /// The address the user signs in at in the browser to allow the setup request
-  /// [todoId]. Throws [AddedMcpSignInProblem.setupClosed] when it is not open.
+  /// [todoId], whichever sign-in it names. Throws
+  /// [AddedMcpSignInProblem.setupClosed] when it is not open.
   Future<Uri> addressToSignIn({required String todoId, required String? note}) async {
     final (:todo, :setup, note: _) = await _openSetup(todoId: todoId, note: note);
     _failedTries.remove(todo.id);
     return switch (setup.connection) {
-      McpServerSetupWeb(:final address, signIn: AddedMcpServerSignIn.browser) => _servers.checkAddress(
-        address: address,
-        needsKey: true,
-      ),
-      McpServerSetupWeb() || McpServerSetupConnectionUnknown() => throw ArgumentError.value(
-        todo.id,
-        "todoId",
-        "asks for no sign-in in the browser",
-      ),
+      McpServerSetupWeb(:final address) => _servers.checkAddress(address: address, needsKey: true),
+      McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
     };
   }
 
@@ -340,13 +335,11 @@ class AddedMcpSetupService({
       McpServerSetupConnectionUnknown() => throw StateError("The setup request ${todo.id} has an unknown connection"),
     };
     switch (signIn) {
-      case AddedMcpServerSignIn.key when key.isEmpty:
-        return const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded);
-      case AddedMcpServerSignIn.key || AddedMcpServerSignIn.none:
-        break;
-      // Only a sign-in in the browser answers it.
-      case AddedMcpServerSignIn.browser:
+      // Without a key, only a sign-in in the browser answers it.
+      case AddedMcpServerSignIn.browser when key.isEmpty:
         return const TodoSettleTryFailed(problem: AddedMcpServerProblem.signInRefused);
+      case AddedMcpServerSignIn.key || AddedMcpServerSignIn.none || AddedMcpServerSignIn.browser:
+        break;
       case AddedMcpServerSignIn.unknown:
         throw StateError("The setup request ${todo.id} has an unknown sign-in");
     }

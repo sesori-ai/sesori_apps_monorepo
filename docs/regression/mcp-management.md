@@ -825,6 +825,10 @@ Native format constraints, nested/secret fields and unsupported keywords decline
 with a visible warning. Optional omission remains distinct from false, zero and
 empty text; choice labels never become native answer values.
 
+Known limit: a form field that asks for a key or password is typed as readable
+text. The form schema of MCP has no format for secrets, and its rules don't let a
+server ask for them in a form, so such a field can't be told from any other.
+
 Validation errors and failed writes keep the native request pending. Accepted or
 negative replies settle it once. Existing stop/archive notification/process-exit
 and teardown paths cancel waits. A failed archive cancellation retains the request

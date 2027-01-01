@@ -31,6 +31,12 @@ sealed class SesoriState with _$SesoriState {
     // COMPATIBILITY 2026-12-31 (v2.0.2): Older bridges omit it because they lack the routes; the app then offers only
     // a key. Remove @Default and require the field once all supported bridges send it.
     @Default(false) bool supportsAddedMcpSignIn,
+
+    /// Whether the user may allow an MCP server setup request with another
+    /// sign-in than the one it names.
+    // COMPATIBILITY 2026-12-31 (v2.0.4): Older bridges omit it because they take only the sign-in the request names; the
+    // app then offers no other. Remove @Default and require the field once all supported bridges send it.
+    @Default(false) bool supportsAddedMcpSetupSignInChoice,
   }) = _SesoriState;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);

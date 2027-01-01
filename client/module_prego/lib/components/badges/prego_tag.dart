@@ -41,9 +41,12 @@ class const PregoTag({
         borderRadius: BorderRadius.circular(PregoRadius.sm),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: PregoSpacing.xs,
-          vertical: PregoSpacing.xxs,
+        // A glyph has room of its own at the start, which the label lacks.
+        padding: EdgeInsetsDirectional.fromSTEB(
+          PregoSpacing.xs,
+          PregoSpacing.xxs,
+          icon == null ? PregoSpacing.xs : PregoSpacing.sm,
+          PregoSpacing.xxs,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

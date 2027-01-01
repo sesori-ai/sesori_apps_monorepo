@@ -18,7 +18,7 @@ class const AddedMcpSetupTextBuilder({required final PageAnswerTextBuilder _text
   static const String outdatedReason = "Something changed after Sesori asked, so nothing was added or changed.";
 
   String title({required String serverName, required bool isChange}) =>
-      isChange ? "Change the address of $serverName" : "Set up $serverName";
+      isChange ? "Change $serverName" : "Set up $serverName";
 
   /// What the request shows, for an app that doesn't know it.
   String details({required SesoriApprovalMcpServerSetup setup}) {

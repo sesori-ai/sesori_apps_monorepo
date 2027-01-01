@@ -10,6 +10,8 @@ import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/mcp_server_setup_outcome.dart";
 import "../../services/added_mcp_sign_in_service.dart";
 import "../../services/models/added_mcp_sign_in_outcome.dart";
+import "../../services/models/sesori_computer_state.dart";
+import "../../services/sesori_profile_service.dart";
 import "mcp_server_setup_state.dart";
 
 /// The user's answer to one MCP server setup request, while its page is open.
@@ -18,6 +20,7 @@ class McpServerSetupCubit({
   required final InboxRepository _inbox,
   required final AddedMcpServersRepository _servers,
   required final AddedMcpSignInService _signIns,
+  required final SesoriProfileService _profiles,
 
   /// The computer the request came from: a typed key reaches no other.
   required final OnlyComputer _computer,
@@ -27,6 +30,16 @@ class McpServerSetupCubit({
   int _attempt = 0;
 
   this : super(const McpServerSetupEditing(failure: null));
+
+  /// Whether the computer takes another sign-in than the one the request names.
+  bool get canChooseSignIn => switch (_profiles.computer.value) {
+    SesoriComputerReady(:final bridgeId, :final sesori) =>
+      bridgeId == _computer.bridgeId && sesori.supportsAddedMcpSetupSignInChoice,
+    SesoriComputerPending() ||
+    SesoriComputerBridgeOutdated() ||
+    SesoriComputerLoadFailed() ||
+    SesoriComputerNotSetUp() => false,
+  };
 
   /// Has the computer try the server, and add or change it when that worked.
   Future<void> allow({required String? note, required String? key}) {
@@ -52,7 +65,11 @@ class McpServerSetupCubit({
       attemptId: attemptId,
       target: AddedMcpSignInTarget.setupRequest(todoId: _todoId, note: note),
       onPhase: ({required phase}) {
-        if (!isClosed) emit(McpServerSetupSigningIn(attemptId: attemptId, phase: phase));
+        if (isClosed) return;
+        // A sign-in the user stopped changes nothing anymore.
+        if (state case McpServerSetupSigningIn(attemptId: final current) when current == attemptId) {
+          emit(McpServerSetupSigningIn(attemptId: attemptId, phase: phase));
+        }
       },
     );
     if (isClosed) return;

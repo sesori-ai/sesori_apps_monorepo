@@ -238,7 +238,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         note ?? "",
       ),
       TodoCantDo(:final note) => (
-        "the user declined it, so nothing was added or changed. ${_correction(failedTry: failedTry) ?? "Don't ask again by yourself."}",
+        "the user declined it, so nothing was added or changed. ${_correction(failedTry: failedTry) ?? _afterDecline}",
         note,
       ),
       TodoOpen() || TodoWithdrawn() => throw StateError("The setup request ${todo.id} has no answer"),
@@ -249,19 +249,20 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     ].join(" ");
   }
 
+  static const String _afterDecline =
+      "Don't send the same request again. If their note asks for another sign-in, file a request with that one. If "
+      "something is unclear, ask them in the chat.";
+
   /// How Sesori puts a declined request right, when its last try failed for
   /// something only a new request can change.
   String? _correction({required AddedMcpServerProblem? failedTry}) => switch (failedTry) {
-    AddedMcpServerProblem.keyNeeded =>
-      "It could not be done as asked: the server asks for a sign-in. Unless their note says otherwise, ask again "
-          "with sign_in “browser”, or “key” if the service gives out keys.",
-    AddedMcpServerProblem.browserSignInUnavailable =>
-      "It could not be done as asked: Sesori can't sign in to the server in the browser. Unless their note says "
-          "otherwise, ask again with sign_in “key” if the service gives out keys.",
     AddedMcpServerProblem.redirect =>
       "It could not be done as asked: its address leads to a different one. Unless their note says otherwise, find "
           "the final address and ask again with it.",
     null ||
+    // The user could sign in another way on the request itself.
+    AddedMcpServerProblem.keyNeeded ||
+    AddedMcpServerProblem.browserSignInUnavailable ||
     AddedMcpServerProblem.invalidName ||
     AddedMcpServerProblem.nameTaken ||
     AddedMcpServerProblem.invalidAddress ||

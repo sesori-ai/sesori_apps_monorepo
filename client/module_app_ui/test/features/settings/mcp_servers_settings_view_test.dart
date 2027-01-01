@@ -54,8 +54,8 @@ AddedMcpServersReady _ready({required List<AddedMcpServerSummary> servers, bool 
 const _address = Key("add-mcp-server-address");
 const _name = Key("add-mcp-server-name");
 const _key = Key("add-mcp-server-key");
-const _useKey = Key("add-mcp-server-use-key");
-const _noKey = Key("add-mcp-server-no-key");
+const _useKey = Key("mcp-server-use-key");
+const _noKey = Key("mcp-server-no-key");
 const _add = Key("add-mcp-server-add");
 const _cancel = Key("add-mcp-server-cancel");
 
@@ -557,9 +557,11 @@ void main() {
         await tester.pump();
         addStates.add(AddMcpServerEditing(failure: failure));
         await tester.pumpAndSettle();
-        final shown = find.byWidgetPredicate(
+        final mistake = find.byWidgetPredicate(
           (widget) => widget is Text && "${widget.key}".contains("add-mcp-server-problem-"),
         );
+        // A server that wants a key gives a reason, which then stays.
+        final shown = mistake.evaluate().isEmpty ? find.byKey(const Key("add-mcp-server-key-reason")) : mistake;
         sentences.putIfAbsent(tester.widget<Text>(shown).data ?? "", () => {}).add(problem);
         expect(find.descendant(of: find.byKey(_address), matching: find.textContaining("example")), findsOneWidget);
       }
@@ -611,7 +613,15 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      expect(find.byKey(const Key("add-mcp-server-problem-key")).hitTestable(), findsOneWidget);
+      final reason = find.byKey(const Key("add-mcp-server-key-reason"));
+      expect(reason.hitTestable(), findsOneWidget);
+      if (find.byType(PregoTopNavigationSheets).evaluate().isNotEmpty) {
+        // Taller than the room there is, it starts below the sheet's header.
+        expect(
+          tester.getTopLeft(reason).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.byType(PregoTopNavigationSheets)).dy),
+        );
+      }
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);
@@ -683,12 +693,34 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Open the sign-in page again"), findsNothing);
+    final reason = find.byKey(const Key("add-mcp-server-key-reason"));
+    expect(tester.getBottomLeft(reason).dy, lessThan(tester.getTopLeft(find.byKey(_key)).dy));
+    // An empty key is never sent, and the tap says why.
+    clearInteractions(adding);
+    for (final empty in ["", "  "]) {
+      await tester.enterText(find.byKey(_key), empty);
+      await tapVisible(tester, key: _add);
+      await tester.pumpAndSettle();
+      expect(find.text("Enter the key.").hitTestable(), findsOneWidget);
+    }
+    verifyNever(
+      () => adding.add(
+        name: any(named: "name"),
+        address: any(named: "address"),
+        key: any(named: "key"),
+        canSignInInBrowser: any(named: "canSignInInBrowser"),
+      ),
+    );
     await tester.enterText(find.byKey(_key), "made-up");
+    await tester.pumpAndSettle();
+    expect(find.text("Enter the key."), findsNothing);
+    expect(reason, findsOneWidget, reason: "typing the key moves nothing");
 
     // Another address may be another server, which is asked again.
     await tester.enterText(find.byKey(_address), "https://other.example.com/mcp");
     await tester.pumpAndSettle();
     expect(find.byKey(_key), findsNothing);
+    expect(reason, findsNothing);
     await tapVisible(tester, key: _add);
     verify(
       () => adding.add(

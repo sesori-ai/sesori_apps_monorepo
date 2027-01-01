@@ -4,11 +4,11 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
-import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../../widgets/secret_input.dart";
 import "../../session_detail/widgets/transcript_motion.dart";
 import "added_mcp_server_try.dart";
 import "settings_section.dart";
@@ -51,7 +51,7 @@ class const AddMcpServerSheet({
 class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   final TextEditingController _address = TextEditingController();
   final TextEditingController _name = TextEditingController();
-  final TextEditingController _key = TextEditingController();
+  final SecretInputController _key = SecretInputController();
   final Map<_Part, GlobalKey> _parts = {for (final part in _Part.values) part: GlobalKey()};
   final GlobalKey _cancel = GlobalKey();
   final GlobalKey _hosts = GlobalKey();
@@ -70,6 +70,10 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
   /// Whether the press on Cancel began while a try ran.
   bool _pressMeansTry = false;
   _Problem? _problem;
+
+  /// Why the server's answer opened the key field, above it. It stays while the
+  /// user answers it, so that nothing moves.
+  String? _keyReason;
 
   @override
   void initState() {
@@ -115,13 +119,14 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     );
   }
 
-  /// Shows [problem] below its part.
+  /// Shows [problem] below its part, or as the reason for the key field.
   void _show({required _Problem problem}) {
     setState(() {
-      _problem = problem;
+      _problem = problem.isError ? problem : null;
+      if (!problem.isError) _keyReason = problem.text;
       if (problem.part == _Part.key && _keyUse == _KeyUse.none) _keyUse = _KeyUse.asked;
     });
-    unawaited(revealGrown(context: context, target: _parts[problem.part]));
+    unawaited(revealGrown(context: context, target: _parts[problem.part], showsEnd: problem.isError));
   }
 
   /// An edit answers the problem shown.
@@ -154,7 +159,12 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
       _key.clear();
       _keyServer = null;
     }
-    if (_keyUse == _KeyUse.asked) setState(() => _keyUse = _KeyUse.none);
+    if (_keyUse == _KeyUse.asked) {
+      setState(() {
+        _keyUse = _KeyUse.none;
+        _keyReason = null;
+      });
+    }
     if (!_isNameTyped) _name.text = Uri.tryParse(_address.text.trim())?.host ?? "";
   }
 
@@ -164,6 +174,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
     setState(() {
       _keyUse = _keyUse == _KeyUse.none ? _KeyUse.chosen : _KeyUse.none;
       _problem = null;
+      _keyReason = null;
     });
   }
 
@@ -192,9 +203,9 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         // Something may have opened over the sheet, which stays then.
         route.isCurrent ? context.popModal() : route.navigator?.removeRoute(route);
       case AddMcpServerSigningIn(phase: AddedMcpSignInElsewhere()):
-        unawaited(revealGrown(context: context, target: _hosts));
+        unawaited(revealGrown(context: context, target: _hosts, showsEnd: false));
       case AddMcpServerTrying() || AddMcpServerSigningIn():
-        unawaited(revealGrown(context: context, target: _cancel));
+        unawaited(revealGrown(context: context, target: _cancel, showsEnd: false));
       case AddMcpServerEditing():
         break;
     }
@@ -208,12 +219,12 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
         ?child,
         AnimatedBanner(
           banner: switch (_problem) {
-            (part: final shown, :final text, :final isError) when shown == part => Padding(
+            (part: final shown, :final text, isError: _) when shown == part => Padding(
               padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
               child: AddedMcpServerProblemText(
                 textKey: Key("add-mcp-server-problem-${part.name}"),
                 text: text,
-                isError: isError,
+                isError: true,
               ),
             ),
             _ => null,
@@ -259,37 +270,7 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
               onSubmitted: (_) => (withKey ? _keyFocus : _nameFocus).requestFocus(),
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            // The label alone is too low to tap well.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTap: _toggleKey,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: AnimatedSwitcher(
-                    duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [...previous, ?current],
-                    ),
-                    child: PregoButtonsSolid(
-                      key: Key(withKey ? "add-mcp-server-no-key" : "add-mcp-server-use-key"),
-                      label: withKey ? loc.settingsMcpServersNoKey : loc.settingsMcpServersUseKey,
-                      hierarchy: PregoButtonsSolidHierarchy.link,
-                      size: PregoButtonsSolidSize.sm,
-                      contentAtStart: true,
-                      onPressed: _toggleKey,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          AddedMcpServerKeyToggle(isWithKey: withKey, onTap: _toggleKey),
           AnimatedSize(
             duration: context.isReducedMotion ? Duration.zero : transcriptMotionDuration,
             curve: transcriptMotionCurve,
@@ -299,16 +280,34 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
                     padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
                     child: _part(
                       part: _Part.key,
-                      child: PregoInputField(
-                        key: const Key("add-mcp-server-key"),
-                        controller: _key,
-                        focusNode: _keyFocus,
-                        label: loc.settingsMcpServersKey,
-                        enabled: !isTrying,
-                        obscureText: true,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        onChanged: (_) => _keyEdited(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AnimatedBanner(
+                            banner: switch (_keyReason) {
+                              final reason? => Padding(
+                                padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+                                child: AddedMcpServerProblemText(
+                                  textKey: const Key("add-mcp-server-key-reason"),
+                                  text: reason,
+                                  isError: false,
+                                ),
+                              ),
+                              null => null,
+                            },
+                          ),
+                          AddedMcpServerKeyField(
+                            inputKey: const Key("add-mcp-server-key"),
+                            controller: _key,
+                            focusNode: _keyFocus,
+                            label: loc.settingsMcpServersKey,
+                            enabled: !isTrying,
+                            onChanged: _keyEdited,
+                            textInputAction: TextInputAction.next,
+                            // The eye in between would close the keyboard.
+                            onSubmitted: _nameFocus.requestFocus,
+                          ),
+                        ],
                       ),
                     ),
                   )

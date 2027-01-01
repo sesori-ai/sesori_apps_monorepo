@@ -495,6 +495,12 @@ void main() {
       await expectNothingStored();
     });
 
+    test("one that names a key is allowed without one when the server needs none", () async {
+      expect(await answer(todo: await request(asked(signIn: "key"))), const TodoSettleAccepted());
+      expect((await stored()).signIn, isA<AddedMcpNoSignIn>());
+      expect(storage.values, isEmpty);
+    });
+
     test("declined after a try that only another request can put right, tells Sesori how", () async {
       stub.key = "Bearer $key";
       final keyless = await request(asked());
@@ -502,9 +508,11 @@ void main() {
       expect(await answer(todo: keyless, decision: "deny"), const TodoSettleAccepted());
       expect(
         toldSesori().single,
-        contains("the server asks for a sign-in. Unless their note says otherwise, ask again"),
+        contains(
+          "the user declined it, so nothing was added or changed. Don't send the same request again. If their note asks "
+          "for another sign-in, file a request with that one. If something is unclear, ask them in the chat.",
+        ),
       );
-      expect(toldSesori().single, isNot(contains("Don't ask again")));
 
       stub
         ..key = null
@@ -518,7 +526,7 @@ void main() {
       final broken = await request(asked());
       expect(await answer(todo: broken), const TodoSettleTryFailed(problem: AddedMcpServerProblem.serverError));
       expect(await answer(todo: broken, decision: "deny"), const TodoSettleAccepted());
-      expect(toldSesori().last, contains("Don't ask again by yourself."));
+      expect(toldSesori().last, contains("Don't send the same request again."));
       await expectNothingStored();
     });
 
@@ -688,7 +696,7 @@ void main() {
         stub.key = "Bearer old-key";
         final server = await addDirectly(signIn: AddedMcpServerService.bearerSignIn(typed: "old-key"));
         final todo = await request(move(address: moved.address, signIn: "key"));
-        expect(todo.title, "Change the address of Posts");
+        expect(todo.title, "Change Posts");
         expect(
           todo.details,
           allOf(
@@ -706,18 +714,19 @@ void main() {
         );
         expect((await stored()).address, stub.address);
 
+        expect(moved.requests, isEmpty);
         moved.key = "Bearer $key";
         expect(
           await answer(todo: todo),
           const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded),
         );
-        expect(moved.requests, isEmpty);
+        expect((await stored()).address, stub.address);
         expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
         final after = await stored();
         expect((after.id, after.address, after.purpose), (server.id, moved.address, "old line"));
         expect(after.access, isA<AddedMcpChosenAgents>().having((a) => a.agentIds, "agentIds", {ana.id}));
         expect(storage.values.values.map(utf8.decode), ["Bearer $key"]);
-        expect(notices.sent.single.notice.summary, "You allowed “Change the address of Posts”.");
+        expect(notices.sent.single.notice.summary, "You allowed “Change Posts”.");
         expect(toldSesori().single, contains("the service “Posts” uses the new address now."));
       });
 
@@ -944,6 +953,32 @@ void main() {
         await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.setupClosed));
       });
 
+      for (final named in ["none", "key"]) {
+        test("one that names “$named” is allowed by signing in, once the server refused it without", () async {
+          final todo = await request(asked(signIn: named));
+          expect(stub.requests, isEmpty);
+          expect(await answer(todo: todo), const TodoSettleTryFailed(problem: AddedMcpServerProblem.keyNeeded));
+          await expectNothingStored();
+
+          await signIns.finish(
+            attemptId: "try",
+            returned: await agreed(todo: todo),
+          );
+          await pumpEventQueue();
+          expect((await stored()).signIn, isA<AddedMcpBrowserSignIn>());
+          expect(await waiting(), isEmpty);
+        });
+      }
+
+      test("one that can't be signed in to is allowed with a key", () async {
+        signInServer.metadata = {"registration_endpoint": null};
+        final todo = await request(asked(signIn: "browser"));
+        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
+        stub.key = "Bearer $key";
+        expect(await answer(todo: todo, key: key), const TodoSettleAccepted());
+        expect((await stored()).signIn, isA<AddedMcpKeySignIn>());
+      });
+
       test("one declined meanwhile stores nothing", () async {
         final todo = await request(asked(signIn: "browser"));
         final returned = await agreed(todo: todo);
@@ -955,23 +990,13 @@ void main() {
         await expectNothingStored();
       });
 
-      test("one that can't be signed in to stays open, and declining it says what to ask for", () async {
+      test("one that can't be signed in to stays open, and declining it asks for no other sign-in", () async {
         signInServer.metadata = {"registration_endpoint": null};
         final todo = await request(asked(signIn: "browser"));
         await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
         expect(await waiting(), hasLength(1));
         await answer(todo: todo, decision: "deny");
-        expect(toldSesori().single, contains("Sesori can't sign in to the server in the browser"));
-      });
-
-      test("a sign-in that starts after all forgets why the last one didn't", () async {
-        signInServer.metadata = {"registration_endpoint": null};
-        final todo = await request(asked(signIn: "browser"));
-        await expectLater(agreed(todo: todo), fails(AddedMcpSignInProblem.unavailable));
-        signInServer.metadata = {};
-        await agreed(todo: todo);
-        await answer(todo: todo, decision: "deny");
-        expect(toldSesori().single, isNot(contains("can't sign in")));
+        expect(toldSesori().single, contains("Don't send the same request again."));
       });
     });
 
