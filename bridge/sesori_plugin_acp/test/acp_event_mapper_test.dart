@@ -767,6 +767,25 @@ void main() {
       expect(part.state.output, "wrapped output");
     });
 
+    PluginMessagePartTool failedStep({required String id, required String text}) => mapper
+        .map(
+          update({
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": id,
+            "status": "failed",
+            "content": [
+              {
+                "type": "content",
+                "content": {"type": "text", "text": text},
+              },
+            ],
+          }),
+        )
+        .whereType<BridgeSseMessagePartUpdated>()
+        .map((event) => event.part)
+        .whereType<PluginMessagePartTool>()
+        .single;
+
     test("a step the user refused says so, in place of the harness's wording", () {
       mapper.beginTurn(sessionId: "s1", messageId: null);
       mapper.map(
@@ -788,7 +807,7 @@ void main() {
       );
       final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
       expect(part.state.status, PluginToolStatus.error);
-      expect(part.state.error, permissionRefusedNotRunText);
+      expect(part.state.error, "You didn't allow this step");
     });
 
     test("a failed step the user did not refuse keeps the harness's wording", () {
@@ -842,7 +861,7 @@ void main() {
         }),
       );
       final aPart = aEvents.whereType<BridgeSseMessagePartUpdated>().single.part;
-      expect(aPart.state.error, permissionRefusedNotRunText);
+      expect(aPart.state.error, "You didn't allow this step");
       final bEvents = mapper.map(
         update({
           "sessionUpdate": "tool_call_update",
@@ -857,7 +876,39 @@ void main() {
         }),
       );
       final bPart = bEvents.whereType<BridgeSseMessagePartUpdated>().single.part;
-      expect(bPart.state.error, permissionRefusedNotRunText);
+      expect(bPart.state.error, "You didn't allow this step");
+    });
+
+    test("a refused step says so when it fails after the user allowed another step", () {
+      mapper.beginTurn(sessionId: "s1", messageId: null);
+      for (final id in ["tc-a", "tc-b"]) {
+        mapper.map(update({"sessionUpdate": "tool_call", "toolCallId": id, "kind": "execute", "status": "pending"}));
+      }
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-a", reply: PluginPermissionReply.reject);
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-b", reply: PluginPermissionReply.once);
+
+      expect(failedStep(id: "tc-a", text: "User denied permission.").state.error, "You didn't allow this step");
+      expect(failedStep(id: "tc-b", text: "boom").state.error, "boom");
+      // The agent was allowed to go on, so the turn did not stop at the refusal.
+      expect(mapper.mapPermissionRefusal(sessionId: "s1"), isEmpty);
+    });
+
+    test("a refused step still says so when it updates after the agent wrote on", () {
+      mapper.beginTurn(sessionId: "s1", messageId: null);
+      mapper.map(
+        update({"sessionUpdate": "tool_call", "toolCallId": "tc-a", "kind": "execute", "status": "pending"}),
+      );
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-a", reply: PluginPermissionReply.reject);
+      expect(failedStep(id: "tc-a", text: "User denied permission.").state.error, "You didn't allow this step");
+      mapper.map(
+        update({
+          "sessionUpdate": "agent_message_chunk",
+          "content": {"type": "text", "text": "I will try something else."},
+        }),
+      );
+
+      expect(failedStep(id: "tc-a", text: "Rejected by user.").state.error, "You didn't allow this step");
+      expect(mapper.mapPermissionRefusal(sessionId: "s1"), isEmpty);
     });
 
     test("a partial tool_call_update preserves the tool's prior name/title/output", () {

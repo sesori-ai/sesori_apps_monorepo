@@ -94,7 +94,7 @@ void main() {
     expect(await partsWrittenAt(syncedAt: 200), unorderedEquals(["c-p", "f-p"]));
   });
 
-  test("a step the user refused keeps those words when the harness only says refused or not answered", () async {
+  test("a step the user refused keeps those words over the harness's own, and no other failed step", () async {
     const ambiguous = "Not run: refused or not answered in time";
     const refused = "You didn't allow this step";
     await import(
@@ -110,13 +110,13 @@ void main() {
       transcript: [
         _failedEdit(id: "a", error: ambiguous),
         _failedEdit(id: "b", error: ambiguous),
-        _failedEdit(id: "c", error: "disk full"),
+        _failedEdit(id: "c", error: "User denied permission."),
       ],
       lastImportedAt: 100,
       syncedAt: 200,
     );
 
-    expect(await shownErrors(), [refused, ambiguous, "disk full"]);
+    expect(await shownErrors(), [refused, ambiguous, refused]);
   });
 
   test("a refused step keeps those words, once, when the replay has it under another id", () async {

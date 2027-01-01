@@ -371,7 +371,12 @@ reaches the backend so the turn continues.
   card). The bridge replaces it only where it is sure: for the ACP harnesses (Copilot,
   Grok, Oh My Pi, Hermes, Cursor, Antigravity, Muse, and DeepSeek over its ACP adapter),
   where the bridge knows it replied reject for that exact step id. The text shows on
-  every kind of refused step, commands included, next to the command. When the refusal
+  every kind of refused step, commands included, next to the command. It stays when the
+  user then allows another step, when the refused step updates again after the agent
+  wrote on, and after a reload, where the bridge's stored words win over the harness's.
+  Hermes asks under an id of its own, so the bridge finds the running step with the same
+  command or file; of two running edits of one file it can't tell which was refused, so
+  they keep "Not run: refused or not answered in time". When the refusal
   request named no step id, or for a different step that fails in the same turn, the
   card keeps the harness's own words. Claude Code and Codex are not covered here: they
   route a refused step through their own result mappers, so they still show today's
