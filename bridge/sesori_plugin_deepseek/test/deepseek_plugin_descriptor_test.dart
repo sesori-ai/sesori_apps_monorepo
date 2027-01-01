@@ -345,7 +345,7 @@ void main() {
     expect(descriptor.injectsSesoriTools, isFalse);
   });
 
-  for (final (adapterVersion, carries) in [("0.2.5", false), ("0.3.0", true), ("0.3.1", true)]) {
+  for (final (adapterVersion, carries) in [("0.2.5", false), ("0.3.0", true), ("0.3.2", true)]) {
     test("adapter $adapterVersion ${carries ? "carries" : "does not carry"} Sesori tools", () async {
       final processes = _ProcessService(serveAcp: true, adapterVersion: adapterVersion);
       final descriptor = DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion());

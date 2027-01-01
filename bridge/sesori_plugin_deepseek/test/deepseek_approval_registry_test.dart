@@ -166,7 +166,7 @@ void main() {
     void shell({required String id, required String command, String session = "s1"}) =>
         step(id: id, session: session, fields: {"kind": "execute", "title": command});
 
-    (String, String) ask({required String id, String session = "s1"}) {
+    (String, String) ask({required String id, String session = "s1", Map<String, Object?>? escalation}) {
       registry.handleRequest(
         AcpServerRequest(
           id: 50 + events.length,
@@ -174,6 +174,10 @@ void main() {
           params: {
             "sessionId": session,
             "toolCall": {"toolCallId": id},
+            if (escalation != null)
+              "_meta": {
+                "sesori.ai/deepseek": {"sandboxEscalation": escalation},
+              },
             "options": const [
               {"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
               {"optionId": "reject-once", "name": "Reject", "kind": "reject_once"},
@@ -191,6 +195,16 @@ void main() {
     test("the whole command, as a code block", () {
       shell(id: "call-1", command: "echo *a* &&\n  rm __b__");
       expect(ask(id: "call-1"), ("execute", "    echo *a* &&\n      rm __b__"));
+    });
+
+    // Shape of adapter 0.3.2.
+    test("the sandbox it leaves and DeepSeek's reason, around the command", () {
+      shell(id: "call-1", command: "npm publish");
+      expect(
+        ask(id: "call-1", escalation: {"mode": "danger-full-access", "reason": "Needs *npm*"}).$2,
+        "Runs outside DeepSeek's sandbox.\n\n    npm publish\n\nDeepSeek's reason: Needs \\*npm\\*",
+      );
+      expect(ask(id: "call-1", escalation: {"mode": "workspace-write", "reason": " "}).$2, "    npm publish");
     });
 
     test("two approvals open at once, also with one id in two sessions", () {

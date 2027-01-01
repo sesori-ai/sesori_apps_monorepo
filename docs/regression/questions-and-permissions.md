@@ -66,7 +66,9 @@ reaches the backend so the turn continues.
 - A DeepSeek approval names the command it is about, or the file of an edit, on
   the needs-you card and in the dialog. DeepSeek sends only a step
   id, so the bridge takes the text from the step with that id. When it can't be
-  sure, it says "DeepSeek didn't say what it wants to run". Failure signal: an
+  sure, it says "DeepSeek didn't say what it wants to run". From adapter 0.3.2,
+  a step that asks for full access says "Runs outside DeepSeek's sandbox." above
+  it, and DeepSeek's own reason stands below. Failure signal: an
   approval naming an internal id such as `call_15`, or another step's command.
 - Permission dialogs use the shared Prego action sheet in both themes. Like
   the question form, it floats on phone and is a centred dialog on desktop. It

@@ -92,6 +92,22 @@ class DeepSeekApprovalRegistry({
     super.handleRequest(request);
   }
 
+  /// Adapter 0.3.2 says which sandbox the step asks to leave, and DeepSeek's
+  /// reason for it.
+  @override
+  String permissionDescription({required String description, required Map<String, dynamic> params}) => switch (params) {
+    {
+      "_meta": {deepSeekExtensionMetadataKey: {"sandboxEscalation": final Map<dynamic, dynamic> escalation}},
+    } =>
+      [
+        if (escalation["mode"] == "danger-full-access") "Runs outside DeepSeek's sandbox.",
+        description,
+        if (escalation["reason"] case final String reason when reason.trim().isNotEmpty)
+          "DeepSeek's reason: ${markdownWords(text: reason)}",
+      ].join("\n\n"),
+    _ => description,
+  };
+
   @override
   bool handleExtensionRequest(AcpServerRequest request) {
     if (request.method == DeepSeekAcpApi.inputCancelMethod) {

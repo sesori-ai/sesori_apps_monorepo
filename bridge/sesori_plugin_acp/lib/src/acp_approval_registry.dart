@@ -278,7 +278,7 @@ class AcpApprovalRegistry({
       sessionId: sessionId,
       displaySessionId: sessionId,
       tool: summary.tool,
-      description: summary.description,
+      description: permissionDescription(description: summary.description, params: request.params),
       allowAlways: _allowsAlways(request.params),
     );
   }
@@ -310,6 +310,11 @@ class AcpApprovalRegistry({
         );
     }
   }
+
+  /// The Markdown an approval shows: [description] says what the step does, and
+  /// the harness can add what else its request [params] say.
+  @protected
+  String permissionDescription({required String description, required Map<String, dynamic> params}) => description;
 
   /// What a permission request is about, from its tool call's [title].
   @protected
