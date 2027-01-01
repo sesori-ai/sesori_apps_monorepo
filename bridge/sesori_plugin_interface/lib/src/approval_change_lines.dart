@@ -16,6 +16,9 @@ typedef ApprovalChange = ({String? path, String before, String after});
 List<String> approvalChangeLines({required List<ApprovalChange> changes, required bool onlyChanged}) {
   final writer = _ApprovalChangeWriter();
   for (final change in changes) {
+    writer.reservePath(path: change.path);
+  }
+  for (final change in changes) {
     writer.add(change: change, onlyChanged: onlyChanged);
   }
   return writer.finish();
@@ -36,13 +39,28 @@ class _ApprovalChangeWriter() {
   /// The most characters shown of one line, for files such as minified ones.
   static const _maxLineLength = 1000;
 
+  /// The most characters all lines of one approval take together. Paths use at
+  /// most a third, removed lines at most half of what the paths leave.
+  static const _maxLength = 15000;
+
+  /// What a line takes besides its text: its line break and the indent of the
+  /// code block.
+  static const _lineCost = 5;
+
   /// The most changed lines [_compare] looks for: its time and memory grow with
   /// the square of it.
   static const _maxEdits = 2000;
 
   final _lines = <String>[];
+  var _left = _maxLength;
+  late final _removedLimit = _left ~/ 2;
+  var _removedLength = 0;
   var _removed = 0;
   var _added = 0;
+
+  /// Files whose path line has room, and those left out for lack of it.
+  var _files = 0;
+  var _hiddenFiles = 0;
 
   /// Whether every change was compared to its end; otherwise the counts also
   /// hold equal lines.
@@ -51,6 +69,16 @@ class _ApprovalChangeWriter() {
   /// Changed lines left out since the last line written.
   var _hidden = 0;
   var _shortened = false;
+
+  /// Keeps room for [path] and a note below it, so that the lines of the files
+  /// before it can't take it.
+  void reservePath({required String? path}) {
+    if (path == null) return;
+    final cost = _cut(text: path).length + 60;
+    if (_left - cost < _maxLength * 2 ~/ 3) return;
+    _left -= cost;
+    _files++;
+  }
 
   void add({required ApprovalChange change, required bool onlyChanged}) {
     final (:path, :before, :after) = change;
@@ -65,17 +93,32 @@ class _ApprovalChangeWriter() {
         ? _compare(before: old, after: updated)
         : [(removedFrom: 0, removedTo: old.length, addedFrom: 0, addedTo: updated.length)];
 
+    final hasRoom = path == null || _files-- > 0;
     if (path != null && blocks.isNotEmpty) {
-      _writeHidden();
-      _lines.add(path);
+      if (hasRoom) {
+        _writeHidden();
+        _lines.add(_cut(text: path));
+      } else {
+        _hiddenFiles++;
+      }
     }
     var started = false;
     var writtenTo = 0;
     for (final (index, block) in blocks.indexed) {
       final removed = old.getRange(block.removedFrom, block.removedTo);
       final added = updated.getRange(block.addedFrom, block.addedTo);
-      final shownRemoved = removed.take(max(0, _maxLines - _removed));
-      final shownAdded = added.take(max(0, _maxLines - _added));
+      final shownRemoved = _fitting(
+        marker: "-",
+        lines: removed.take(hasRoom ? max(0, _maxLines - _removed) : 0),
+        length: min(_left, _removedLimit - _removedLength),
+      );
+      final removedLength = _lengthOf(lines: shownRemoved);
+      final shownAdded = _fitting(
+        marker: "+",
+        lines: added.take(hasRoom ? max(0, _maxLines - _added) : 0),
+        length: _left - removedLength,
+      );
+      _removedLength += removedLength;
       _removed += removed.length;
       _added += added.length;
       if (shownRemoved.isEmpty && shownAdded.isEmpty) {
@@ -83,47 +126,78 @@ class _ApprovalChangeWriter() {
         continue;
       }
 
-      final contextFrom = max(writtenTo, block.removedFrom - _context);
+      final changedLength = removedLength + _lengthOf(lines: shownAdded);
+      var contextFrom = max(writtenTo, block.removedFrom - _context);
+      var context = _contextLines(lines: old.getRange(contextFrom, block.removedFrom), besides: changedLength);
+      if (context.isEmpty) contextFrom = block.removedFrom;
       final skipped = started ? contextFrom > writtenTo : path == null && _lines.isNotEmpty;
-      if (skipped && _hidden == 0) _lines.add("@@");
+      if (skipped && _hidden == 0) _write(lines: const ["@@"]);
       _writeHidden();
       started = true;
-      _write(marker: " ", lines: old.getRange(contextFrom, block.removedFrom));
-      _write(marker: "-", lines: shownRemoved);
+      _write(lines: context);
+      _write(lines: shownRemoved);
       _hidden += removed.length - shownRemoved.length;
       if (shownAdded.isNotEmpty) _writeHidden();
-      _write(marker: "+", lines: shownAdded);
+      _write(lines: shownAdded);
       _hidden += added.length - shownAdded.length;
 
       final nextFrom = index + 1 < blocks.length ? blocks[index + 1].removedFrom : old.length;
       writtenTo = min(nextFrom, block.removedTo + _context);
-      if (writtenTo > block.removedTo) _writeHidden();
-      _write(marker: " ", lines: old.getRange(block.removedTo, writtenTo));
+      context = _contextLines(lines: old.getRange(block.removedTo, writtenTo), besides: 0);
+      if (context.isEmpty) {
+        writtenTo = block.removedTo;
+      } else {
+        _writeHidden();
+      }
+      _write(lines: context);
     }
   }
 
   List<String> finish() {
     _writeHidden();
+    if (_hiddenFiles > 0) {
+      _lines.add("… ${_grouped(_hiddenFiles)} more changed ${_hiddenFiles == 1 ? "file" : "files"} not shown");
+    }
     if (_shortened) {
       _lines.add("In all: $_upTo${_grouped(_removed)} removed, $_upTo${_grouped(_added)} added.");
     }
     return _lines;
   }
 
-  void _write({required String marker, required Iterable<String> lines}) {
+  /// The first of [lines], marked and cut, that take at most [length].
+  List<String> _fitting({required String marker, required Iterable<String> lines, required int length}) {
+    final fitting = <String>[];
+    var left = length;
     for (final line in lines) {
-      final left = line.length - _maxLineLength;
-      _lines.add(
-        left > 0
-            ? "$marker ${line.substring(0, _maxLineLength)}… ${_grouped(left)} more characters not shown"
-            : "$marker $line",
-      );
+      final text = "$marker ${_cut(text: line)}";
+      left -= text.length + _lineCost;
+      if (left < 0) break;
+      fitting.add(text);
     }
+    return fitting;
+  }
+
+  /// All of the equal [lines], or none once the changed ones need the room.
+  List<String> _contextLines({required Iterable<String> lines, required int besides}) {
+    final fitting = _fitting(marker: " ", lines: lines, length: _left - besides - _maxLength ~/ 4);
+    return fitting.length == lines.length ? fitting : const [];
+  }
+
+  static int _lengthOf({required List<String> lines}) =>
+      lines.fold(0, (length, line) => length + line.length + _lineCost);
+
+  static String _cut({required String text}) => text.length > _maxLineLength
+      ? "${text.substring(0, _maxLineLength)}… ${_grouped(text.length - _maxLineLength)} more characters not shown"
+      : text;
+
+  void _write({required List<String> lines}) {
+    _lines.addAll(lines);
+    _left -= _lengthOf(lines: lines);
   }
 
   void _writeHidden() {
     if (_hidden == 0) return;
-    _lines.add("… $_upTo${_grouped(_hidden)} more changed ${_hidden == 1 ? "line" : "lines"} not shown");
+    _write(lines: ["… $_upTo${_grouped(_hidden)} more changed ${_hidden == 1 ? "line" : "lines"} not shown"]);
     _hidden = 0;
     _shortened = true;
   }

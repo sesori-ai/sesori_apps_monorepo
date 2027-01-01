@@ -222,7 +222,8 @@ reaches the backend so the turn continues.
   Where that text is the whole file or holds lines around the change, only the
   lines that differ show, with two equal ones around them and `@@` between
   separate places. Every harness's approval shows at most 200 removed and 200
-  added lines, and 1,000 characters of a line. A cut one says where it left out
+  added lines, 1,000 characters of a line and 15,000 in all (about 20,000 with
+  the title and the paths of an ACP request). A cut one says where it left out
   how many changed lines, and ends with the counts of the whole change ("up to"
   when the file has too many changes to compare to its end).
   Failure signal: a file approval that names no file although the request does,

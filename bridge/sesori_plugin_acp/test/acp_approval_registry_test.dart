@@ -239,6 +239,58 @@ void main() {
       }
     });
 
+    test("the approval of a huge edit stays small and says what it leaves out", () async {
+      String longLines(String start) => [for (var i = 0; i < 300; i++) "$start $i ".padRight(1000, "x")].join("\n");
+      for (final (paths, allPathsFit) in [
+        ([for (var i = 0; i < 30; i++) "/w/file_$i.dart"], true),
+        ([for (var i = 0; i < 3000; i++) "/w/file_$i.dart"], false),
+        ([for (var i = 0; i < 30; i++) "/w/$i/${"d" * 5000}"], false),
+      ]) {
+        emitted.clear();
+        requests.add(
+          AcpServerRequest(
+            id: 7,
+            method: "session/request_permission",
+            params: {
+              "sessionId": "s1",
+              "toolCall": {
+                "title": "Edit",
+                "kind": "edit",
+                "content": [
+                  for (final (index, path) in paths.indexed)
+                    {
+                      "type": "diff",
+                      "path": path,
+                      "oldText": index == 1 ? "old" * 1000000 : longLines("old"),
+                      "newText": index == 1 ? "new" * 1000000 : longLines("new"),
+                    },
+                ],
+              },
+              "options": const <Object>[],
+            },
+          ),
+        );
+        await pump();
+
+        final card = emitted.whereType<BridgeSsePermissionAsked>().single.description;
+        final lines = card.split("\n");
+        expect(card.length, inInclusiveRange(10000, 20000));
+        expect(lines, contains(startsWith("    - old")));
+        expect(lines, contains(startsWith("    + new")));
+        expect(lines, contains(matches(r"^    … [\d,]+ more changed lines not shown$")));
+        expect(lines.last, startsWith("    In all: "));
+        if (allPathsFit) {
+          // Once in the list of files, once above its change.
+          for (final path in paths) {
+            expect(lines.where((line) => line == "    $path"), hasLength(2));
+          }
+        } else {
+          expect(lines, contains(matches(r"^    … [\d,]+ more paths not shown$")));
+          expect(lines, contains(matches(r"^    … [\d,]+ more changed files not shown$")));
+        }
+      }
+    });
+
     test("permission without allow_always hides Always live and pending", () async {
       requests.add(
         const AcpServerRequest(

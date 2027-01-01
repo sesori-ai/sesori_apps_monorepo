@@ -374,9 +374,14 @@ class AcpApprovalRegistry({
     );
   }
 
+  /// The most characters the paths below a title take, each with its line break
+  /// and indent.
+  static const _maxPathsLength = 4000;
+
   /// [title], and below it the files and folders of [toolCall] that it doesn't
   /// name in full. None for a command, where a line below would read as part of
   /// it. Later lines of a path are indented, so they can't pass for another one.
+  /// Paths past [_maxPathsLength] are only counted.
   String _withPaths({required Map<String, dynamic> toolCall, required String title}) {
     if (toolCall["kind"] == "execute") return title;
     Set<String> pathsOf(Object? entries) => {
@@ -384,13 +389,25 @@ class AcpApprovalRegistry({
         for (final entry in entries) ?_str(_asMap(entry)?["path"]),
     };
     var text = title;
+    var pathsLength = 0;
+    var hidden = 0;
     // Only an ACP diff has a path in its content.
     for (final path in {...pathsOf(toolCall["locations"]), ...pathsOf(toolCall["content"])}) {
       final shown = path.replaceAll("\n", "\n  ");
       final whole = RegExp("(?<![^\\s`'\"(])${RegExp.escape(path)}(?![^\\s`'\"),:])");
-      text = whole.hasMatch(title) ? text.replaceAll(path, shown) : [if (text.isNotEmpty) text, shown].join("\n");
+      if (whole.hasMatch(title)) {
+        text = text.replaceAll(path, shown);
+      } else if (pathsLength + shown.length + 5 > _maxPathsLength) {
+        hidden++;
+      } else {
+        pathsLength += shown.length + 5;
+        text = [if (text.isNotEmpty) text, shown].join("\n");
+      }
     }
-    return text;
+    return [
+      if (text.isNotEmpty) text,
+      if (hidden > 0) "… $hidden more ${hidden == 1 ? "path" : "paths"} not shown",
+    ].join("\n");
   }
 
   static String? _str(Object? value) => value is String && value.isNotEmpty ? value : null;
