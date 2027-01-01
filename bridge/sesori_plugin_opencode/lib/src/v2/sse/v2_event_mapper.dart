@@ -442,11 +442,13 @@ class const V2EventMapper({required final V2ModelMapper _modelMapper, required f
     return message == null ? const [] : mapMessageSnapshot(message: message);
   }
 
-  /// [shellCommand] is the command a shell permission request asks for, if found.
+  /// [shellCommand] and [mcpServer] are what is known about a permission
+  /// request; see [V2ModelMapper.mapPermission].
   List<BridgeSseEvent> mapInput({
     required V2EventData event,
     required String? displaySessionId,
     required String? shellCommand,
+    required String? mcpServer,
   }) {
     switch (event) {
       case V2PermissionAsked():
@@ -463,6 +465,7 @@ class const V2EventMapper({required final V2ModelMapper _modelMapper, required f
           ),
           displaySessionId: displaySessionId,
           shellCommand: shellCommand,
+          mcpServer: mcpServer,
         );
         return [
           BridgeSsePermissionAsked(

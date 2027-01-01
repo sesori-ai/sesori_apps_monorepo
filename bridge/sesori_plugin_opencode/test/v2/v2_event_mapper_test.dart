@@ -444,6 +444,7 @@ void main() {
                   ).data,
                   displaySessionId: "root",
                   shellCommand: null,
+                  mcpServer: null,
                 )
                 .single
             as BridgeSsePermissionAsked;
@@ -464,6 +465,7 @@ void main() {
                   ).data,
                   displaySessionId: "root",
                   shellCommand: null,
+                  mcpServer: null,
                 )
                 .single
             as BridgeSsePermissionReplied;
@@ -492,6 +494,7 @@ void main() {
                   ).data,
                   displaySessionId: "root",
                   shellCommand: null,
+                  mcpServer: null,
                 )
                 .single
             as BridgeSseQuestionAsked;
@@ -510,6 +513,7 @@ void main() {
             ).data,
             displaySessionId: "root",
             shellCommand: null,
+            mcpServer: null,
           )
           .single,
       isA<BridgeSseQuestionReplied>(),
@@ -526,6 +530,7 @@ void main() {
             ).data,
             displaySessionId: "root",
             shellCommand: null,
+            mcpServer: null,
           )
           .single,
       isA<BridgeSseQuestionRejected>(),

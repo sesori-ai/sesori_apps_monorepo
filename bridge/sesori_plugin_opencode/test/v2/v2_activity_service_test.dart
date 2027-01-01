@@ -607,6 +607,50 @@ void main() {
     });
   });
 
+  group("a server's tool approval", () {
+    // Recorded from OpenCode 2.7.0.
+    PermissionRequest request({List<String> resources = const ["*"]}) => PermissionRequest.fromJson({
+      "id": "permission",
+      "sessionID": "child",
+      "action": "notes_delete_note",
+      "resources": resources,
+      "save": const ["*"],
+      "metadata": const {
+        "input": {"id": "n_1_", "note": "Keep *this*\nsecond line", "api_token": "made-up-value"},
+      },
+    });
+    const arguments = "    id: n_1_\n    note: Keep *this*\n      second line\n    api_token: [REDACTED]";
+
+    setUp(() => service.coldStart());
+
+    Future<(String?, String?)> descriptions({required PermissionRequest request}) async {
+      final events = await service.handleEvent(
+        envelope: frame(type: "permission.asked", data: request.toJson()),
+      );
+      final pending = await service.getPendingPermissions(sessionId: "child");
+      return (events.whereType<BridgeSsePermissionAsked>().single.description, pending.single.description);
+    }
+
+    test("shows the server, the tool and its arguments, live and after a reload", () async {
+      repository.mcpServer = "notes";
+      const text = "    notes: delete_note\n$arguments";
+      expect(await descriptions(request: request()), (text, text));
+    });
+
+    test("keeps OpenCode's joined name when the server is not known", () async {
+      const text = "    notes_delete_note\n$arguments";
+      expect(await descriptions(request: request()), (text, text));
+      repository.mcpServerFailure = StateError("Fixture server list failure");
+      expect(await descriptions(request: request()), (text, text));
+    });
+
+    test("leaves a request that names what it is about as it is", () async {
+      const text = "    /work/a.txt";
+      expect(await descriptions(request: request(resources: const ["/work/a.txt"])), (text, text));
+      expect(repository.calls, isNot(contains(startsWith("mcp-server:"))));
+    });
+  });
+
   test("an interrupted execution retires the session's pending permissions", () async {
     tracker.seed(
       sessions: [root, child],
@@ -967,6 +1011,16 @@ class FakeRepository() implements OpenCodeV2Repository {
   Future<V2AgentNames> getAgentNames({required String directory}) async {
     calls.add("agents:$directory");
     return names;
+  }
+
+  String? mcpServer;
+  Object? mcpServerFailure;
+
+  @override
+  Future<String?> mcpServerForAction({required String directory, required String action}) async {
+    calls.add("mcp-server:$action:$directory");
+    if (mcpServerFailure case final failure?) throw failure;
+    return mcpServer;
   }
 
   @override

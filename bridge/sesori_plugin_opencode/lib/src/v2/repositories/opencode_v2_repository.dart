@@ -51,6 +51,16 @@ class OpenCodeV2Repository({
     return const V2McpMapper().map(servers: servers, scope: scope);
   }
 
+  /// The MCP server whose tool OpenCode calls [action], or null unless exactly
+  /// one fits.
+  Future<String?> mcpServerForAction({required String directory, required String action}) async {
+    final servers = [
+      for (final server in await _api.listMcpServers(directory: directory))
+        if (action.startsWith(V2ModelMapper.mcpToolPrefix(server: server.name))) server.name,
+    ];
+    return servers.length == 1 ? servers.single : null;
+  }
+
   Future<String> getSessionDirectory({required String sessionId}) => _api.getMcpSessionDirectory(sessionId: sessionId);
 
   Future<IntegrationInfo> _mcpIntegration({required String directory, required String name}) async {

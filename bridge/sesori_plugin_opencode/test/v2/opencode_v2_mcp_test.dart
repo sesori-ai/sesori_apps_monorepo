@@ -77,6 +77,40 @@ http.Response _inventory({required String status}) => http.Response(
 );
 
 void main() {
+  test("the server of a tool's action is named only when exactly one fits", () async {
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          "location": {"directory": _directory},
+          "data": [
+            for (final name in ["my.server", "notes", "notes_delete"])
+              {
+                "name": name,
+                "status": {"status": "connected"},
+              },
+          ],
+        }),
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    final repository = OpenCodeV2Repository(
+      api: OpenCodeV2Api(
+        client: OpenCodeRawHttpClient(serverURL: "http://localhost:4096", password: null, client: client),
+        defaultDirectory: "/scratch",
+      ),
+      modelMapper: const V2ModelMapper(pluginId: "fixture"),
+      messageMapper: const V2MessageMapper(),
+    );
+    Future<String?> server({required String action}) =>
+        repository.mcpServerForAction(directory: _directory, action: action);
+
+    expect(await server(action: "my_server_list"), "my.server");
+    expect(await server(action: "notes_add"), "notes");
+    expect(await server(action: "notes_delete_note"), isNull);
+    expect(await server(action: "other_list"), isNull);
+  });
+
   for (final integrationId in <String?>[null, "native-integration"]) {
     test("authentication limitation follows the native integration ID: $integrationId", () async {
       final service = _service(

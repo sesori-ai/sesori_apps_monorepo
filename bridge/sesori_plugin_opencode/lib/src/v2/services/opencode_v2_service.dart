@@ -629,41 +629,56 @@ class OpenCodeV2Service({
         ),
   ];
 
-  Future<List<PluginPendingPermission>> getPendingPermissions({required String sessionId}) async => [
-    for (final permission in _tracker.permissions)
-      if (permission.sessionID == sessionId || _tracker.rootSessionId(sessionId: permission.sessionID) == sessionId)
+  Future<List<PluginPendingPermission>> getPendingPermissions({required String sessionId}) async {
+    final pending = <PluginPendingPermission>[];
+    for (final permission in _tracker.permissions.toList()) {
+      final displaySessionId = _tracker.rootSessionId(sessionId: permission.sessionID);
+      if (permission.sessionID != sessionId && displaySessionId != sessionId) continue;
+      final (:shellCommand, :mcpServer) = await _permissionDetails(permission: permission);
+      pending.add(
         _modelMapper.mapPermission(
           permission: permission,
-          displaySessionId: _tracker.rootSessionId(sessionId: permission.sessionID),
-          shellCommand: await _shellCommandFor(
-            sessionId: permission.sessionID,
-            action: permission.action,
-            source: permission.source,
-          ),
+          displaySessionId: displaySessionId,
+          shellCommand: shellCommand,
+          mcpServer: mcpServer,
         ),
-  ];
-
-  /// The command of the shell call a permission request names as its [source],
-  /// read from the chat; null for any other request, or when it is not there.
-  Future<String?> _shellCommandFor({
-    required String sessionId,
-    required String action,
-    required PermissionSource? source,
-  }) async {
-    if (!V2MessageMapper.isShellTool(name: action) || source is! PermissionSource00Inline) return null;
-    try {
-      final message = await _repository.getMessage(
-        sessionId: sessionId,
-        messageId: source.messageID,
-        directory: await _directory(sessionId: sessionId),
       );
-      for (final part in message?.parts ?? const <PluginMessagePart>[]) {
-        if (part case PluginMessagePartTool(:final id, :final state) when id == source.id) return state.shellCommand;
-      }
-    } catch (error) {
-      Log.w("OpenCode v2 could not read the command of a permission request: ${error.runtimeType}");
     }
-    return null;
+    return pending;
+  }
+
+  /// What OpenCode knows about [permission] beyond the request: the command of
+  /// the shell call it names as its source, read from the chat, and the server
+  /// of the MCP tool it asks for. Null for other requests or when not found.
+  Future<({String? shellCommand, String? mcpServer})> _permissionDetails({
+    required PermissionRequest? permission,
+  }) async {
+    if (permission != null) {
+      try {
+        if (permission case PermissionRequest(:final PermissionSource00Inline source)
+            when V2MessageMapper.isShellTool(name: permission.action)) {
+          final message = await _repository.getMessage(
+            sessionId: permission.sessionID,
+            messageId: source.messageID,
+            directory: await _directory(sessionId: permission.sessionID),
+          );
+          for (final part in message?.parts ?? const <PluginMessagePart>[]) {
+            if (part case PluginMessagePartTool(:final id, :final state) when id == source.id) {
+              return (shellCommand: state.shellCommand, mcpServer: null);
+            }
+          }
+        } else if (V2ModelMapper.mcpToolArguments(permission: permission) != null) {
+          final server = await _repository.mcpServerForAction(
+            directory: await _directory(sessionId: permission.sessionID),
+            action: permission.action,
+          );
+          return (shellCommand: null, mcpServer: server);
+        }
+      } catch (error) {
+        Log.w("OpenCode v2 could not look up what a permission request is about: ${error.runtimeType}");
+      }
+    }
+    return (shellCommand: null, mcpServer: null);
   }
 
   Future<void> replyToQuestion({
@@ -847,13 +862,17 @@ class OpenCodeV2Service({
         if (_mapper.mapSession(event: event, session: session) case final projected?) result.add(projected);
       }
     }
+    final (:shellCommand, :mcpServer) = await _permissionDetails(
+      permission: event is V2PermissionAsked
+          ? _tracker.permissions.where((permission) => permission.id == event.id).firstOrNull
+          : null,
+    );
     result.addAll(
       _mapper.mapInput(
         event: event,
         displaySessionId: sessionId == null ? null : _tracker.rootSessionId(sessionId: sessionId),
-        shellCommand: event is V2PermissionAsked
-            ? await _shellCommandFor(sessionId: event.sessionID, action: event.action, source: event.source)
-            : null,
+        shellCommand: shellCommand,
+        mcpServer: mcpServer,
       ),
     );
     try {

@@ -111,6 +111,7 @@ void main() {
       }),
       displaySessionId: "root",
       shellCommand: null,
+      mcpServer: null,
     );
     expect(permission.description, "    Approval needed");
     expect(permission.displaySessionId, "root");
@@ -135,6 +136,7 @@ void main() {
           ),
           displaySessionId: "root",
           shellCommand: null,
+          mcpServer: null,
         )
         .allowAlways;
     expect(allowAlways(save: const ["https://example.com/*"]), isTrue);

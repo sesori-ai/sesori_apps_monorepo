@@ -1,3 +1,4 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show approvalToolCallLines;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
 
@@ -174,13 +175,25 @@ class const V2ModelMapper({required final String _pluginId}) {
     source: PluginCommandSource.skill,
   );
 
+  /// The start of the names OpenCode gives the tools of MCP server [server].
+  static String mcpToolPrefix({required String server}) => "${server.replaceAll(RegExp("[^a-zA-Z0-9_-]"), "_")}_";
+
+  /// The arguments of the MCP tool call [permission] asks for; null for any
+  /// other request, which names in `resources` what it is about.
+  static Map<String, dynamic>? mcpToolArguments({required PermissionRequest permission}) => switch (permission) {
+    PermissionRequest(resources: ["*"], metadata: {"input": final Map<String, dynamic> input}) => input,
+    _ => null,
+  };
+
   /// [shellCommand] is the whole command of the call this asks for. OpenCode's
   /// `resources` only list its parts, without `cd` and the operators between
   /// them, so they are labelled when they have to stand in for it.
+  /// [mcpServer] is the server of the MCP tool this asks for, when known.
   PluginPendingPermission mapPermission({
     required PermissionRequest permission,
     required String? displaySessionId,
     required String? shellCommand,
+    required String? mcpServer,
   }) => PluginPendingPermission(
     id: permission.id,
     sessionID: permission.sessionID,
@@ -189,6 +202,13 @@ class const V2ModelMapper({required final String _pluginId}) {
     description: switch (permission) {
       _ when shellCommand != null => markdownCodeBlock(text: shellCommand),
       PermissionRequest(:final message?) => markdownCodeBlock(text: message),
+      PermissionRequest(:final action) when mcpToolArguments(permission: permission) != null => markdownCodeBlock(
+        text: approvalToolCallLines(
+          server: mcpServer,
+          tool: mcpServer == null ? action : action.substring(mcpToolPrefix(server: mcpServer).length),
+          arguments: mcpToolArguments(permission: permission) ?? const {},
+        ).join("\n"),
+      ),
       PermissionRequest(resources: []) => markdownCodeBlock(text: permission.action),
       PermissionRequest(:final action, :final resources) when V2MessageMapper.isShellTool(name: action) =>
         "OpenCode's summary of the command:\n\n${markdownCodeBlock(text: resources.join(", "))}",
