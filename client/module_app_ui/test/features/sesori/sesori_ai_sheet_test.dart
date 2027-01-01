@@ -607,6 +607,50 @@ void main() {
   group("in the app's font", () {
     setUpAll(loadAppFont);
 
+    testWidgets("at the largest text on the smallest phone the switch button scrolls into reach, and back", (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final calls = await _open(tester, busy: true, screen: const Size(320, 568));
+      final claude = find.byKey(const Key("sesori-ai-harness-claude"));
+      await tester.ensureVisible(claude);
+      await tester.pumpAndSettle();
+      await tester.tap(claude);
+      await tester.pumpAndSettle();
+      // An overflow would fail the test on its own.
+      await tester.drag(claude, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_switchButton).bottom, lessThanOrEqualTo(568));
+      await tester.drag(_switchButton, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(claude.hitTestable(), findsOneWidget);
+
+      await tester.drag(claude, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await tester.tap(_switchButton);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+      expect(calls.switches, hasLength(1));
+    });
+
+    testWidgets("the keyboard keeps the search field focused and in view when it makes the sheet scroll", (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(tester, busy: true, screen: const Size(375, 667));
+      await tester.ensureVisible(find.byKey(const Key("sesori-ai-harness-claude")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("sesori-ai-harness-claude")));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 253 * 3);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(667 - 253));
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    });
+
     for (final (label, screen, textScale) in [
       ("a short phone at 2x text", const Size(375, 667), 2.0),
       ("a landscape phone", const Size(667, 375), 1.0),
