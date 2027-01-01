@@ -15,6 +15,8 @@ import "../api/claude_process_factory.dart";
 import "../api/claude_project_settings_api.dart";
 import "../api/claude_sesori_mcp_config_api.dart";
 import "../api/claude_settings_api.dart";
+import "../api/claude_sign_in_browser_api.dart";
+import "../api/claude_sign_in_return_api.dart";
 import "../api/claude_transcript_api.dart";
 import "../api/models/claude_auth_status_dto.dart";
 import "../claude_approval_registry.dart";
@@ -451,17 +453,18 @@ final class const ClaudePluginDescriptor({
     required StartAbortSignal aborted,
   }) {
     final binaryPath = _binary(config: config, environment: environment);
+    final executor = HostProcessCommandExecutor(
+      includeParentEnvironment: true,
+      processes: processes,
+      runInShell: false,
+      maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+    );
     final accountTokens = switch (target) {
       PluginAuthenticationComputerTarget() => null,
       PluginAuthenticationAccountTarget(:final accountId) => ClaudeAccountTokenRepository(
         accountId: accountId,
         statusApi: ClaudeAuthStatusApi(
-          executor: HostProcessCommandExecutor(
-            includeParentEnvironment: true,
-            processes: processes,
-            runInShell: false,
-            maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
-          ),
+          executor: executor,
           binaryPath: binaryPath,
           environment: environment,
           timeout: _probeTimeout,
@@ -478,6 +481,10 @@ final class const ClaudePluginDescriptor({
         binaryPath: binaryPath,
         workingDirectory: stateDirectory,
         environment: ClaudeLoginEnvironment.overrides,
+        browserApi: acceptsBrowserReturn && (io.Platform.isMacOS || io.Platform.isLinux)
+            ? ClaudeSignInBrowserApi(executor: executor, directory: stateDirectory)
+            : null,
+        returnApi: ClaudeSignInReturnApi(),
       ),
       accountTokens: accountTokens,
       aborted: aborted,

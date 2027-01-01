@@ -7,7 +7,8 @@ import "../models/claude_pasted_code.dart";
 import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
 
-/// Runs one Claude Code login as a pasted-code operation.
+/// Runs one Claude Code login: through the browser when [_repository] gets an
+/// address for that, else with a code the user pastes.
 ///
 /// The CLI never exits on its own, so two budgets bound it: the sign-in URL
 /// must appear within [_urlBudget], and the CLI must exit (or, for an added
@@ -24,10 +25,13 @@ final class ClaudeAuthenticationService({
 }) {
   final Completer<void> _rejectedCode = Completer<void>();
 
-  PluginAuthenticationOperation authenticate() =>
-      PluginAuthenticationOperation.pastedCode(events: _events(), submitCode: _submitCode);
+  PluginAuthenticationOperation authenticate() => PluginAuthenticationOperation.browserOrPastedCode(
+    events: _events(),
+    submitRedirect: _repository.submitRedirect,
+    submitCode: _submitCode,
+  );
 
-  Stream<PluginAuthenticationPastedCodeEvent> _events() async* {
+  Stream<PluginAuthenticationBrowserOrPastedCodeEvent> _events() async* {
     try {
       final abort = _aborted.whenAborted.then<Never>((_) => throw const PluginStartAbortedException());
       final elapsed = Stopwatch()..start();
@@ -37,7 +41,13 @@ final class ClaudeAuthenticationService({
         budget: _urlBudget,
         stage: "print a sign-in URL",
       );
-      yield PluginAuthenticationPastedCodeChallenge(authorizationUri: authorizationUri);
+      final browser = await Future.any([_repository.browserChallenge(), abort]);
+      yield browser == null
+          ? PluginAuthenticationPastedCodeChallenge(authorizationUri: authorizationUri)
+          : PluginAuthenticationBrowserChallenge(
+              authorizationUri: browser.authorizationUri,
+              expectedCallbackUri: browser.callbackUri,
+            );
       final rejected = _rejectedCode.future.then<Never>(
         (_) => throw ClaudeAuthenticationException(message: "The pasted code is not a code#state pair"),
       );

@@ -1461,7 +1461,7 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 
 | Harness | Login initiated from Sesori | Current local alternative/setup |
 |---|---|---|
-| Claude | Implemented: claude.ai pasted-code login on mobile and desktop; "Sign in again" while ready | `claude auth login` on the bridge machine remains an alternative. |
+| Claude | Implemented: claude.ai sign-in through the browser on macOS and Linux bridges, with a pasted code as the way out and on Windows; "Sign in again" while ready | `claude auth login` on the bridge machine remains an alternative. |
 | OpenCode | Not implemented | Local `opencode auth login` or provider configuration. |
 | Codex | Implemented: ChatGPT sign-in through the browser, with a device code as the way out; "Sign in again" while ready | Local Codex login/configuration remains an alternative. |
 | Copilot | Not implemented | `copilot login` on the bridge machine. |
@@ -1475,9 +1475,11 @@ it does not claim an unprobed upstream ACP/RPC login API is supported or unsuppo
 | Antigravity | Implemented: personal Google sign-in with a pasted code on mobile and desktop | None needed; the login runs on the bridge. |
 
 Claude, Codex, Antigravity, Cursor and Grok implement `InteractivePluginAuthenticationDescriptor.authenticate`.
-Claude drives `claude auth login --claudeai` on the bridge: the user opens the sign-in page from the app and pastes the
-code it shows, for claude.ai subscription accounts only. The login sets `BROWSER=true` to keep the host browser closed,
-which is verified on macOS but not on Windows, where the host may still open a sign-in tab. See
+Claude drives `claude auth login --claudeai` on the bridge, for claude.ai subscription accounts only. When the app passes
+the return on, `BROWSER` names a script of the bridge that receives the sign-in address, and the bridge hands the page's
+return to the listener Claude Code opens. Otherwise, on Windows, and after "Use a code instead", the user pastes the code
+the page shows, and `BROWSER=true` keeps the host browser closed. That is verified on macOS but not on Windows, where the
+host may still open a sign-in tab. See
 [Claude Code authentication](regression/claude-code-authentication.md).
 Codex signs in through the browser when the app passes the return on, and with a device code otherwise: for older apps,
 when the browser way can't start, and after "Use a code instead". The bridge asks its app-server for the sign-in page
@@ -1505,7 +1507,7 @@ changes per account; config, skills, MCP servers and history stay shared. See
 
 | Harness | Added accounts | How an account's login is used | Computer "Sign in again" while ready |
 |---|---|---|---|
-| Claude | ✅ macOS and Linux (`claude setup-token`, pasted code); 🚫 Windows | `CLAUDE_CODE_OAUTH_TOKEN` per process; the computer's login is untouched | ✅ New processes read the new login; nothing restarts |
+| Claude | ✅ macOS and Linux (`claude setup-token`, the same sign-in); 🚫 Windows | `CLAUDE_CODE_OAUTH_TOKEN` per process; the computer's login is untouched | ✅ New processes read the new login; nothing restarts |
 | Codex | ✅ macOS and Linux (the same sign-in into the account's own `CODEX_HOME`); 🚫 Windows | One stdio `codex app-server` per account with `CODEX_HOME=<state>/accounts/<id>/home`; `CODEX_SQLITE_HOME` keeps the bridge's value, else the shared home; the home links shared entries such as `sessions/`, skills and config, but not logins, caches, install state or SQLite files | ✅ Restarts once idle; a busy harness switches after it restarts |
 | Every other harness | 🚫 No accounts capability | — | 🚫 |
 

@@ -3,9 +3,10 @@
 ## Capability
 
 Signing the bridge machine's Claude Code CLI into a claude.ai subscription account from the phone or desktop app. The
-bridge drives the official `claude auth login --claudeai`: the user opens the sign-in page from the app, approves
-access, and pastes the code the page shows. Sesori never performs the token exchange, never reads or writes the CLI's
-credential store, and never sets `ANTHROPIC_API_KEY`.
+bridge drives the official `claude auth login --claudeai`: the user opens the sign-in page from the app and approves
+access, and the page leads back to Sesori. When that isn't possible, the user pastes the code the page shows. Sesori
+never performs the token exchange, never reads or writes the CLI's credential store, and never sets
+`ANTHROPIC_API_KEY`.
 
 On macOS and Linux bridges, Sesori can also add Claude Code accounts next to the computer's login. An added account
 signs in through `claude setup-token` and keeps its token in Sesori. Sessions on that account get the token as
@@ -35,11 +36,24 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
   logged.
 - A login spawns `claude auth login --claudeai` through the host process service in the plugin state directory, which
   the bridge creates first: a computer that never ran Claude Code from Sesori has none. The
-  bridge environment is inherited unchanged except `BROWSER=true`, which the CLI treats as "no browser". `HOME` is
+  bridge environment is inherited unchanged except `BROWSER`: `true`, which the CLI treats as "no browser", or our
+  script for a sign-in through the browser (below). `HOME` is
   never overridden, so the credential lands where sessions already read it. The login spawn uses its own process
   factory and never reports into session health.
-- The first `https://` token on a stdout line becomes the pasted-code challenge. ANSI CSI and OSC 8 escapes are
-  removed first, and lines split across output chunks still parse. A token over 16384 characters or without a
+- Through the browser, on macOS and Linux bridges, when the app passes the page's return on (`acceptsBrowserReturn`):
+  - `BROWSER` names a small script in the state directory, readable and writable by its owner only. The CLI starts it
+    with the sign-in address, and it hands the address to the bridge over a local connection with a one-time key. The
+    script itself holds nothing of the sign-in. The address stays in memory: never in a log, error, file, SSE
+    event or message.
+  - An HTTPS address with one state and a `http://localhost:<port>` return becomes a browser challenge. When none
+    arrives within five seconds after the printed URL, the same attempt goes on with a code, without a new CLI.
+  - The bridge passes on only a return with this sign-in's exact address and state, once, directly to the CLI's
+    listener; any other is refused before the CLI sees it, because a wrong state ends its sign-in.
+  - `auth login` exits by itself after a refused return. `setup-token` keeps running, so without a token within
+    15 seconds the return counts as refused, and the app goes on with a code.
+  - "Use a code instead" and older apps get the pasted code, as before.
+- Otherwise the first `https://` token on a stdout line becomes the pasted-code challenge. ANSI CSI and OSC 8 escapes
+  are removed first, and lines split across output chunks still parse. A token over 16384 characters or without a
   host fails the start at once. No URL within 90 seconds, or a CLI exit first, also fails the start.
 - A start the computer answers with an error reads "Claude Code sign-in failed on your computer. Try again.", with the
   details in the bridge log only. The app says "Check your connection and try again." only when the request itself
@@ -104,8 +118,8 @@ signs in through `claude setup-token` and keeps its token in Sesori. Sessions on
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Automated: the Claude descriptor advertises authentication, and accounts on macOS and Linux; it stores an added account's token owner-only only when `auth status` reports `oauth_token`, and deletes it on removal; sessions launch with an account's token, restart after a re-sign-in or account switch, and a removed account's turn fails with its row; an added account's 401 fails only its turn; an overridden sign-in reaches the app as the fixed explanation; a project that sets its own key launches nothing on an account, refuses a first prompt with the reason (answered as a 409 refusal by the app) and fails a later turn with its row, and a malformed or unreadable project settings file fails the launch without a fake key in it reaching the error, logs or events; logged-out setup maps to authentication required with and without a custom base URL; the base-URL repository tests cover the environment, user settings, a settings override, malformed or unreadable settings, and Anthropic's own URL; a turn auth failure raising login or external-configuration recovery with and without a custom base URL, the bridge runtime mapping external-configuration recovery to blocked unavailable setup that re-inspection clears, and the shared contract and client mapper round-trip the pasted-code challenge and code request. |
-| L2 Routine | Automated: scripted CLI output through the Claude service (fragmented OSC 8 URL, exit before and after the challenge, stderr arriving after the reported exit, both budgets, abort while waiting and while submitting, rejected shape failing even when the stopped CLI exits 0, pipes released and no signal sent when the CLI exited while a descendant holds its pipes open, exact stdin bytes, forced stop, spawn failure, logs free of URLs and codes) and spawn wiring (binary, arguments, state directory, `BROWSER`, `HOME`); a fake pasted-code plugin through the bridge runtime gate, lifecycle service, and code route; sheet widget tests on phone and desktop. The [CLI probe](#cli-probe) when the plugin's minimum or target version changes. Live plugin for the probe. |
-| L3 Release | A real login from the iOS app and from the macOS desktop app against a macOS arm64 bridge running the real CLI with a real claude.ai account: no host browser opens, the pasted code completes, `claude auth status` reports logged in, the harness becomes ready, and a Claude session starts from Sesori. An explicit cancel mid-flow leaves no `claude auth login` process. Client end to end. |
+| L2 Routine | Automated: scripted CLI output through the Claude service (fragmented OSC 8 URL, exit before and after the challenge, stderr arriving after the reported exit, both budgets, abort while waiting and while submitting, rejected shape failing even when the stopped CLI exits 0, pipes released and no signal sent when the CLI exited while a descendant holds its pipes open, exact stdin bytes, forced stop, spawn failure, logs free of URLs and codes) and spawn wiring (binary, arguments, state directory, `BROWSER`, `HOME`); a sign-in through the browser with the real script and a local listener (the return passed on once and only with its exact address and state, a refused or unanswered return, no usable address going on with a code in the same attempt, an added account's token and its refused return, the one-time key, nothing of the sign-in in logs or files); a fake pasted-code plugin through the bridge runtime gate, lifecycle service, and code route; sheet widget tests on phone and desktop. The [CLI probe](#cli-probe) when the plugin's minimum or target version changes. Live plugin for the probe. |
+| L3 Release | A real login from the iOS app and from the macOS desktop app against a macOS arm64 bridge running the real CLI with a real claude.ai account: no host browser opens, the page leads back to Sesori, "Use a code instead" and its pasted code complete too, `claude auth status` reports logged in, the harness becomes ready, and a Claude session starts from Sesori. An explicit cancel mid-flow leaves no `claude auth login` process. Client end to end. |
 | L4 Extended | A Linux headless bridge (credentials file), a well-formed wrong code, a budget expiry on the real CLI, an older app against the new bridge (update required), a bridge restart mid-login, an explicit `bin` override, and a supervised desktop bridge whose Keychain write may fall back to the credentials file. Client end to end. |
 | L5 Full | A Windows bridge, where a host sign-in tab is an accepted limitation, and the Android app. Client end to end. |
 
@@ -128,6 +142,23 @@ then `Paste code here if prompted > ` without a newline. The URL is `https://cla
 `code=true`, PKCE, `state`, and a `platform.claude.com` redirect. The malformed line prints
 `Invalid code. Please make sure the full code was copied.` on stderr and the CLI keeps running. On 2.1.273 a
 well-formed wrong code prints `Login failed: …` on stderr and exits 1 within a second.
+
+### Sign-in through the browser
+
+The CLI's documentation doesn't mention `BROWSER` for its sign-in, so check it on every new version, for both commands
+and with the same throwaway directory and a made-up code. `$dir/browser.sh` is an executable script that writes its
+first argument to `$dir/address`:
+
+```sh
+printf '#!/bin/sh\nprintf %%s "$1" > "%s/address"\n' "$dir" > "$dir/browser.sh"; chmod 700 "$dir/browser.sh"
+CLAUDE_CONFIG_DIR="$dir" BROWSER="$dir/browser.sh" claude auth login --claudeai   # then: claude setup-token
+```
+
+Expected, as verified on 2.1.358: the script is called once, about when the URL is printed. The address is
+`https://claude.com/cai/oauth/authorize` with one `state` and `redirect_uri=http://localhost:<port>/callback`. Opening
+that return with the right state and a made-up code answers HTTP 200; `auth login` then exits 1, `setup-token` keeps
+running. With a wrong state it answers HTTP 400. If the script isn't called or the address differs, Sesori goes on with
+a code: nothing breaks, but the way through the browser is gone. Delete `$dir` afterwards; it held the address.
 
 ## Exploration Guidance
 
@@ -154,6 +185,9 @@ restart the bridge mid-login, and use an explicit `bin` override.
 
 ## Known Limitations
 
+- A successful return through the browser is unverified for both commands until the owner's live check: only made-up codes
+  were used.
+- Windows bridges keep the pasted code: `BROWSER` must name a program there, not a script.
 - The real `claude setup-token` output after a sign-in is unverified: the token prefix and wrapping, Enter as a
   separate CR, and completion on the line after the token rest on scripted output until the owner's live check.
 - Project-level credentials are detected only from `apiKeyHelper`, `env.ANTHROPIC_API_KEY` and
@@ -174,6 +208,7 @@ restart the bridge mid-login, and use an explicit `bin` override.
 - `bridge/sesori_plugin_claude/lib/src/`: `runtime/claude_plugin_descriptor.dart`,
   `services/claude_authentication_service.dart`, `repositories/claude_authentication_repository.dart`,
   `repositories/parsers/claude_login_output_parser.dart`, `models/claude_pasted_code.dart`,
+  `models/claude_browser_challenge.dart`, `api/claude_sign_in_browser_api.dart`, `api/claude_sign_in_return_api.dart`,
   `foundation/claude_login_environment.dart`, `api/claude_process_launch.dart`, `api/claude_account_token_storage.dart`,
   `api/claude_auth_status_api.dart`, `api/claude_project_settings_api.dart`, `repositories/claude_account_token_repository.dart`,
   `repositories/claude_session_process_repository.dart`

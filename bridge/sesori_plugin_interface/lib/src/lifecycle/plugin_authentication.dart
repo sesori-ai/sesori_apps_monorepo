@@ -115,6 +115,12 @@ sealed class const PluginAuthenticationOperation() {
     required Future<void> Function({required String code}) submitCode,
   }) = PluginAuthenticationPastedCodeOperation;
 
+  const factory browserOrPastedCode({
+    required Stream<PluginAuthenticationBrowserOrPastedCodeEvent> events,
+    required Future<void> Function({required Uri redirectUri}) submitRedirect,
+    required Future<void> Function({required String code}) submitCode,
+  }) = PluginAuthenticationBrowserOrPastedCodeOperation;
+
   const factory link({
     required Stream<PluginAuthenticationLinkEvent> events,
   }) = PluginAuthenticationLinkOperation;
@@ -151,6 +157,16 @@ final class const PluginAuthenticationPastedCodeOperation({
   required final Future<void> Function({required String code}) submitCode,
 }) extends PluginAuthenticationOperation;
 
+/// A login that learns only once it runs whether the browser can return. Its
+/// challenge says which of the two submissions it waits for. The rules of
+/// [PluginAuthenticationBrowserOperation] and
+/// [PluginAuthenticationPastedCodeOperation] apply to them.
+final class const PluginAuthenticationBrowserOrPastedCodeOperation({
+  @override required final Stream<PluginAuthenticationBrowserOrPastedCodeEvent> events,
+  required final Future<void> Function({required Uri redirectUri}) submitRedirect,
+  required final Future<void> Function({required String code}) submitCode,
+}) extends PluginAuthenticationOperation;
+
 /// Link login needs nothing back: the user approves on the provider's page, and
 /// the harness notices by itself. The link is private to this sign-in, so no
 /// [PluginAuthenticationFailed.message] may contain it, as the bridge logs it.
@@ -166,6 +182,8 @@ sealed class const PluginAuthenticationBrowserEvent() implements PluginAuthentic
 
 sealed class const PluginAuthenticationPastedCodeEvent() implements PluginAuthenticationEvent;
 
+sealed class const PluginAuthenticationBrowserOrPastedCodeEvent() implements PluginAuthenticationEvent;
+
 sealed class const PluginAuthenticationLinkEvent() implements PluginAuthenticationEvent;
 
 final class const PluginAuthenticationDeviceCodeChallenge({
@@ -176,12 +194,13 @@ final class const PluginAuthenticationDeviceCodeChallenge({
 final class const PluginAuthenticationBrowserChallenge({
   required final Uri authorizationUri,
   required final Uri expectedCallbackUri,
-}) extends PluginAuthenticationEvent implements PluginAuthenticationBrowserEvent;
+}) extends PluginAuthenticationEvent
+    implements PluginAuthenticationBrowserEvent, PluginAuthenticationBrowserOrPastedCodeEvent;
 
 /// [authorizationUri] is an absolute HTTPS sign-in page the user opens.
 final class const PluginAuthenticationPastedCodeChallenge({required final Uri authorizationUri})
     extends PluginAuthenticationEvent
-    implements PluginAuthenticationPastedCodeEvent;
+    implements PluginAuthenticationPastedCodeEvent, PluginAuthenticationBrowserOrPastedCodeEvent;
 
 /// [authorizationUri] is an absolute HTTPS sign-in page on one of the provider's
 /// own hosts. [matchingCode] is a code the page should show too, for the user to
@@ -201,6 +220,7 @@ final class const PluginAuthenticationCompleted({required final String? suggeste
         PluginAuthenticationDeviceCodeEvent,
         PluginAuthenticationBrowserEvent,
         PluginAuthenticationPastedCodeEvent,
+        PluginAuthenticationBrowserOrPastedCodeEvent,
         PluginAuthenticationLinkEvent;
 
 /// An added account's sign-in worked, but the harness on this computer is set
@@ -211,7 +231,8 @@ final class const PluginAuthenticationAccountOverridden()
     implements
         PluginAuthenticationDeviceCodeEvent,
         PluginAuthenticationBrowserEvent,
-        PluginAuthenticationPastedCodeEvent;
+        PluginAuthenticationPastedCodeEvent,
+        PluginAuthenticationBrowserOrPastedCodeEvent;
 
 final class const PluginAuthenticationFailed({required final String message})
     extends PluginAuthenticationEvent
@@ -219,4 +240,5 @@ final class const PluginAuthenticationFailed({required final String message})
         PluginAuthenticationDeviceCodeEvent,
         PluginAuthenticationBrowserEvent,
         PluginAuthenticationPastedCodeEvent,
+        PluginAuthenticationBrowserOrPastedCodeEvent,
         PluginAuthenticationLinkEvent;

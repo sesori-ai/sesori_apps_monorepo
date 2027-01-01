@@ -603,6 +603,52 @@ void main() {
     await thirdDone;
   });
 
+  test("a login that takes a return or a code gets either, once", () async {
+    final redirectUri = Uri.parse("http://127.0.0.1/callback?code=code");
+    for (final sendsCode in [false, true]) {
+      final submitted = <Object>[];
+      final events = StreamController<PluginAuthenticationBrowserOrPastedCodeEvent>();
+      final runtime = _runtime(
+        factory: _FakeGenerationFactory(startGate: Future<void>.value()),
+        descriptor: _AuthenticationDescriptor(
+          authenticate: ({required aborted}) => PluginAuthenticationOperation.browserOrPastedCode(
+            events: events.stream,
+            submitRedirect: ({required redirectUri}) async => submitted.add(redirectUri),
+            submitCode: ({required code}) async => submitted.add(code),
+          ),
+          recordStore: ({required store}) {},
+        ),
+      );
+      addTearDown(runtime.dispose);
+      final operation = runtime.authenticate(
+        acceptsBrowserReturn: true,
+        pluginId: "one",
+        target: const PluginAuthenticationTarget.computer(),
+      );
+      final done = operation.events.drain<void>();
+      Future<PluginRuntimeAuthenticationContinuationResult> submit({required bool code}) => code
+          ? runtime.submitAuthenticationCode(pluginId: "one", generation: operation.generation, code: "opaque#state")
+          : runtime.submitAuthenticationRedirect(
+              pluginId: "one",
+              generation: operation.generation,
+              redirectUri: redirectUri,
+            );
+
+      expect(await submit(code: sendsCode), isA<PluginRuntimeAuthenticationContinuationApplied>());
+      expect(
+        await submit(code: !sendsCode),
+        isA<PluginRuntimeAuthenticationContinuationConflict>().having(
+          (result) => result.reason,
+          "reason",
+          PluginRuntimeAuthenticationContinuationConflictReason.alreadySubmitted,
+        ),
+      );
+      expect(submitted, [sendsCode ? "opaque#state" : redirectUri]);
+      await events.close();
+      await done;
+    }
+  });
+
   test("pasted codes use the one-shot continuation gate", () async {
     final events = StreamController<PluginAuthenticationPastedCodeEvent>();
     final submitted = <String>[];
