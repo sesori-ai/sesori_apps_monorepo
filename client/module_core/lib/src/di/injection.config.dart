@@ -742,6 +742,15 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i555.ProductAnalyticsPreferenceService>(
+      () => _i555.ProductAnalyticsPreferenceService(
+        capability: gh<_i684.AnalyticsRuntimeCapability>(),
+        authSession: gh<_i442.AuthSession>(),
+        preferenceRepository: gh<_i804.ProductAnalyticsPreferenceRepository>(),
+        lifecycleSource: gh<_i904.LifecycleSource>(),
+        connectionService: gh<_i369.ConnectionService>(),
+      ),
+    );
     gh.lazySingleton<_i137.IssueReportRepository>(
       () => _i137.IssueReportRepository(
         api: gh<_i226.IssueReportApi>(),
@@ -757,13 +766,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i37.ViewDeclarationApi>(
       () => _i37.ViewDeclarationApi(
         connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
-    gh.lazySingleton<_i555.ProductAnalyticsPreferenceService>(
-      () => _i555.ProductAnalyticsPreferenceService(
-        capability: gh<_i684.AnalyticsRuntimeCapability>(),
-        authSession: gh<_i442.AuthSession>(),
-        preferenceRepository: gh<_i804.ProductAnalyticsPreferenceRepository>(),
       ),
     );
     gh.lazySingleton<_i458.NotificationPreferencesRepository>(

@@ -4,9 +4,12 @@ import "package:injectable/injectable.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
 
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
 import "../foundation/models/product_analytics/analytics_runtime_capability.dart";
 import "../foundation/models/product_analytics/product_analytics_preference.dart";
 import "../logging/logging.dart";
+import "../platform/lifecycle_source.dart";
 import "../repositories/models/product_analytics_preference_models.dart";
 import "../repositories/product_analytics_preference_repository.dart";
 import "models/product_analytics_preference_runtime.dart";
@@ -28,6 +31,8 @@ class ProductAnalyticsPreferenceService({
   required final AnalyticsRuntimeCapability _capability,
   required final AuthSession _authSession,
   required final ProductAnalyticsPreferenceRepository _preferenceRepository,
+  required final LifecycleSource _lifecycleSource,
+  required final ConnectionService _connectionService,
 }) {
   final ProductAnalyticsPreferenceStateMapper _stateMapper = ProductAnalyticsPreferenceStateMapper(
     capability: _capability,
@@ -36,6 +41,7 @@ class ProductAnalyticsPreferenceService({
   final ProductAnalyticsAccountOperationDispatcher _operations = ProductAnalyticsAccountOperationDispatcher();
 
   StreamSubscription<AuthState>? _authSubscription;
+  StreamSubscription<void>? _cameBackSubscription;
   ProductAnalyticsAccountSession _session = const ProductAnalyticsSignedOutSession(generation: 0);
   int _generationCounter = 0;
   ProductAnalyticsLogoutState _logout = const ProductAnalyticsLogoutIdle();
@@ -83,12 +89,22 @@ class ProductAnalyticsPreferenceService({
   int? get deferrableGeneration {
     if (!_capability.isEnabled ||
         _isPreparingLogout ||
+        _session.serverAnswer is ProductAnalyticsServerAnswerMissing ||
         state.preference is! ProductAnalyticsPreferenceUnknown ||
         state.synchronization is ProductAnalyticsSynchronizationFailed) {
       return null;
     }
     return authenticatedGeneration;
   }
+
+  /// Whether something seen at [occurredAtUtc] may be sent, now that the
+  /// setting is known. What was seen after a failed request and before the
+  /// answer may not, whoever kept it.
+  bool mayCollect({required DateTime occurredAtUtc}) => switch (_session.serverAnswer) {
+    ProductAnalyticsServerAnswered(:final collectsFromUtc) =>
+      collectsFromUtc == null || !occurredAtUtc.isBefore(collectsFromUtc),
+    ProductAnalyticsServerAnswerPending() || ProductAnalyticsServerAnswerMissing() => false,
+  };
 
   Future<void> start() {
     if (_disposed) return Future<void>.value();
@@ -106,8 +122,26 @@ class ProductAnalyticsPreferenceService({
         }),
       );
     });
+    _cameBackSubscription = MergeStream<void>([
+      _lifecycleSource.lifecycleStateStream.where((state) => state == LifecycleState.resumed),
+      _connectionService.status.map(_isOnline).distinct().where((online) => online),
+    ]).listen((_) => _askAgainIfUnanswered());
     await initialStateObserved.future;
     await _awaitLatestLocalInitialization();
+  }
+
+  /// Whether [status] shows that the relay, and so the network, was reached.
+  static bool _isOnline(ConnectionStatus status) => switch (status) {
+    ConnectionConnected() || ConnectionBridgeOffline() => true,
+    ConnectionDisconnected() || ConnectionReconnecting() || ConnectionLost() => false,
+  };
+
+  void _askAgainIfUnanswered() {
+    unawaited(
+      _reconcileIfNeeded(force: false, allowDuringLogout: false).catchError((Object error, StackTrace stackTrace) {
+        logw("Failed to ask for the analytics preference again", error, stackTrace);
+      }),
+    );
   }
 
   Future<void> markPostSplashReady() async {
@@ -334,7 +368,7 @@ class ProductAnalyticsPreferenceService({
             userId: userId,
             generation: generation,
             snapshot: current.snapshot,
-            reconciled: false,
+            serverAnswer: const ProductAnalyticsServerAnswerPending(),
           );
         }
         if (!completion.isCompleted) completion.complete();
@@ -397,13 +431,15 @@ class ProductAnalyticsPreferenceService({
     await _awaitLatestLocalInitialization();
     final userId = _userId;
     if (!_postSplashReady || userId == null || _localReadFailed) return;
-    if (!force && _session.reconciled) return;
+    if (!force && _session.serverAnswer is ProductAnalyticsServerAnswered) return;
     final generation = _generation;
     await _runAccountOperation(
       generation: generation,
       userId: userId,
       operation: () async {
-        if (!force && _session.generation == generation && _session.reconciled) return;
+        if (!force && _session.generation == generation && _session.serverAnswer is ProductAnalyticsServerAnswered) {
+          return;
+        }
         if (_volatileDisable != null) return;
         if (!_canApply(
           generation: generation,
@@ -470,7 +506,9 @@ class ProductAnalyticsPreferenceService({
       return;
     }
     if (_isPreparingLogout) _requireLogoutRecovery();
-    _session = _session.markReconciled();
+    if (!_isAnswer(result: result)) {
+      _session = _session.withServerAnswer(answer: const ProductAnalyticsServerAnswerMissing());
+    }
     await _applyRepositoryResult(
       result: result,
       pendingPreference: pendingPreference ?? _intent.latestPreference,
@@ -478,11 +516,36 @@ class ProductAnalyticsPreferenceService({
     );
   }
 
+  /// Whether the server said what the setting is. Anything else is asked again
+  /// when the app comes back.
+  static bool _isAnswer({required ProductAnalyticsPreferenceRepositoryResult result}) => switch (result) {
+    ProductAnalyticsPreferenceSynchronized() || ProductAnalyticsPreferenceServerConfirmedStorageFailed() => true,
+    ProductAnalyticsPreferencePendingSync() ||
+    ProductAnalyticsPreferenceVolatileDisablePending() ||
+    ProductAnalyticsPreferenceRefreshRequired() ||
+    ProductAnalyticsPreferenceTimedOut() ||
+    ProductAnalyticsPreferenceFailed() ||
+    ProductAnalyticsPreferenceStorageFailed() => false,
+  };
+
+  void _markAnswered() {
+    _session = switch (_session.serverAnswer) {
+      ProductAnalyticsServerAnswerPending() => _session.withServerAnswer(
+        answer: const ProductAnalyticsServerAnswered(collectsFromUtc: null),
+      ),
+      ProductAnalyticsServerAnswerMissing() => _session.withServerAnswer(
+        answer: ProductAnalyticsServerAnswered(collectsFromUtc: DateTime.now().toUtc()),
+      ),
+      ProductAnalyticsServerAnswered() => _session,
+    };
+  }
+
   Future<void> _applyRepositoryResult({
     required ProductAnalyticsPreferenceRepositoryResult result,
     required ProductAnalyticsPreference? pendingPreference,
     required bool publishState,
   }) async {
+    if (_isAnswer(result: result)) _markAnswered();
     final transition = _stateMapper.fromRepositoryResult(
       result: result,
       currentSnapshot: _snapshot,
@@ -557,6 +620,8 @@ class ProductAnalyticsPreferenceService({
     _postSplashReady = false;
     await _authSubscription?.cancel();
     _authSubscription = null;
+    await _cameBackSubscription?.cancel();
+    _cameBackSubscription = null;
     await _state.close();
   }
 }

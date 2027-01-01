@@ -63,6 +63,10 @@ to the auth server. The warehouse is external.
 - Disable applies immediately here and records durable local intent before any network work; a failed sync shows
   pending, never saved, and survives logout and restart. Enable activates only after server success plus local
   persistence.
+- When the request for the account's preference gets no answer, the app asks again when it comes back to the front or
+  its connection returns, never on a timer, until it has an answer. Until then nothing is sent, and nothing seen between
+  the failed request and the answer is sent later. An answer at once means one request only, and an answer for a
+  signed-out or switched account is ignored.
 - Account preferences are scoped typed SQL values. Production-mobile import
   preserves opaque preference JSON, including pending disable, before analytics
   runtime preparation or consent reads. Failed import resets local state before
@@ -239,6 +243,8 @@ account against a real property.
 
 - `harness_turn_usage` fires twice for one turn, counts tokens from before the bridge saw the turn start, counts cached
   input twice, or leaves a source, internal or unofficial install, or an account whose preference isn't enabled.
+- After a failed preference request, account-linked events stay off until the next start although the app came back or
+  reconnected, the app asks on a timer, or something seen before the answer is sent.
 - `desktop_restart_requested` is reported before the bridge accepts the restart, for a cancel, or from the desktop app.
 - Any event carries a prohibited field, a free-form string, or an entity identifier including a hashed one; or a login
   event carries a user key.
