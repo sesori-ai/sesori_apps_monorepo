@@ -97,7 +97,7 @@ class const SesoriHomeHeader({
 }
 
 /// "Sesori · `profile` ▾", or "Sesori ▾" before the profile is known, cross-fading to the next profile's name on a
-/// switch. Where the title would lose the profile's name, as on a 320 px phone with large text, the name stands alone. A
+/// switch. Where the title doesn't fit whole, as with a long name on a phone, the profile's name stands alone. A
 /// dot on the ▾ says another profile has something waiting. Where the buttons leave no room for the words, as
 /// in a narrow split-screen window, the ▾ stands alone and screen readers still hear them.
 class const _ProfileTitle({
@@ -110,7 +110,7 @@ class const _ProfileTitle({
 
   static const double _minTapWidth = 44;
 
-  /// The [title], or the profile's name alone where the title would be cut before about three letters of the name.
+  /// The [title], or the profile's name alone where the title doesn't fit whole.
   String _wordsFor({
     required BuildContext context,
     required String title,
@@ -119,17 +119,13 @@ class const _ProfileTitle({
   }) {
     final name = profileName;
     if (name == null) return title;
-    final scaler = MediaQuery.textScalerOf(context);
-    double widthOf({required String text}) => TextPainter.computeWidth(
-      text: TextSpan(text: text, style: style),
+    final titleWidth = TextPainter.computeWidth(
+      text: TextSpan(text: title, style: style),
       textDirection: Directionality.of(context),
-      textScaler: scaler,
+      textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     );
-    final titleWidth = widthOf(text: title);
-    if (titleWidth <= room) return title;
-    final roomForName = room - (titleWidth - widthOf(text: name));
-    return roomForName < _minWordsWidth * scaler.growthOf(style: style) ? name : title;
+    return titleWidth <= room ? title : name;
   }
 
   @override
