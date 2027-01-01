@@ -314,7 +314,7 @@ void main() {
       }
       await request.response.close();
     });
-    final plugin = OpenCodePlugin(serverUrl: "http://127.0.0.1:${server.port}", password: null);
+    final plugin = OpenCodePlugin(outlivesBridge: false, serverUrl: "http://127.0.0.1:${server.port}", password: null);
     addTearDown(() async {
       await plugin.dispose();
       await subscription.cancel();

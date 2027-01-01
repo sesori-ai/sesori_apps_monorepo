@@ -88,6 +88,7 @@ OpenCodeManagedApi _buildProductionApi({
   OpenCodeProtocolV1() => OpenCodePlugin(
     serverUrl: serverUrl,
     password: password,
+    outlivesBridge: outlivesBridge,
     onConnected: onConnected,
     onDisconnected: onDisconnected,
   ),
@@ -1028,9 +1029,10 @@ class const OpenCodePluginDescriptor({
       },
       outlivesBridge: switch (mode) {
         _OpenCodeServerMode.attached => true,
-        // systemd sets this for what it runs, and ends a service's processes
+        // systemd sets either for what it runs, and ends a service's processes
         // with it, the shared server too when this bridge started it.
-        _OpenCodeServerMode.shared => !host.environment.containsKey("INVOCATION_ID"),
+        _OpenCodeServerMode.shared =>
+          !host.environment.containsKey("INVOCATION_ID") && !host.environment.containsKey("NOTIFY_SOCKET"),
         _OpenCodeServerMode.managed => false,
       },
       sesoriMcp: switch (protocol) {

@@ -48,7 +48,7 @@ class SecretService({
   Stream<String> get expired => _ephemeral.expired;
 
   /// How many secrets are kept in memory only, so a restart drops them.
-  int get memoryOnlyCount => _ephemeral.all().length;
+  int get memoryOnlyCount => _ephemeral.count;
 
   /// [answers] with each secret swapped for the id it is now kept under.
   /// Only [receiverSessionIds], the sessions the answer notice goes to, may

@@ -1366,17 +1366,19 @@ void main() {
       expect(host.processes.signals, equals(<String>["graceful:7777"]));
     });
 
-    test("a shared service may end with a bridge that systemd runs", () async {
-      registerService();
-      final host = sharedHost();
-      host.environment = {...host.environment, "INVOCATION_ID": "a1b2"};
+    for (final variable in ["INVOCATION_ID", "NOTIFY_SOCKET"]) {
+      test("a shared service may end with a bridge that systemd runs ($variable)", () async {
+        registerService();
+        final host = sharedHost();
+        host.environment = {...host.environment, variable: "a1b2"};
 
-      final plugin = await descriptor().start(host);
+        final plugin = await descriptor().start(host);
 
-      expect(plugin.describe().details["mode"], equals("shared"));
-      expect(apiRecorder.outlivesBridge, isFalse);
-      await plugin.shutdown(budget: null);
-    });
+        expect(plugin.describe().details["mode"], equals("shared"));
+        expect(apiRecorder.outlivesBridge, isFalse);
+        await plugin.shutdown(budget: null);
+      });
+    }
 
     test("spawns a private server when OpenCode cannot start the shared service", () async {
       final host = sharedHost();

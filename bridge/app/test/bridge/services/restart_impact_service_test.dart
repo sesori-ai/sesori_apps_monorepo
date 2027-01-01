@@ -88,6 +88,23 @@ void main() {
     );
   });
 
+  test("a harness that can't answer is listed for a command an idle session left running", () async {
+    final session = _session(id: "c").copyWith(
+      backgroundCommands: const [
+        ActiveSessionBackgroundCommand(id: "1", command: "npm run dev", startedAt: null, stoppable: false),
+      ],
+    );
+
+    expect(
+      await _impact(
+        works: [
+          _work(impact: null, sessions: [session]),
+        ],
+      ),
+      _nothing.copyWith(unseenPluginIds: ["claude"]),
+    );
+  });
+
   test("a harness that runs on loses nothing", () async {
     final impact = await _impact(
       works: [

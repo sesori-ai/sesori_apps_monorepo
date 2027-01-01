@@ -44,7 +44,9 @@ void main() {
     "sudo API_KEY=made/upkey npm run dev": "sudo",
     "API_KEY=made/upkey\nnpm run dev": "npm run dev",
   };
-  shown.forEach((command, name) => test(command, () => expect(commandShortName(command: command), name)));
+  shown.forEach(
+    (command, name) => test(command, () => expect(const CommandShortNamer().shortNameOf(command: command), name)),
+  );
 
   const onlyCounted = [
     "",
@@ -75,6 +77,6 @@ void main() {
     "made;up/key",
   ];
   for (final command in onlyCounted) {
-    test("only counted: $command", () => expect(commandShortName(command: command), isNull));
+    test("only counted: $command", () => expect(const CommandShortNamer().shortNameOf(command: command), isNull));
   }
 }

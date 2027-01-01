@@ -257,12 +257,15 @@ final class ClaudeSessionService({
 
   /// The text of every shell that runs in the background, of all sessions: the
   /// ones the CLI was asked to start there, and whatever still runs once the
-  /// main agent stopped. Unlike [backgroundCommands], a working main agent or
-  /// sub-agent hides none.
+  /// main agent stopped, other than a running sub-agent's own. Unlike
+  /// [backgroundCommands], a working main agent or sub-agent hides none that
+  /// was started there.
   List<String?> allBackgroundCommands() => [
     for (final MapEntry(key: sessionId, value: state) in _turns.entries)
-      for (final launch in state.commandLaunches.values)
-        if (launch.inBackground || !isMainAgentRunning(sessionId: sessionId) && !_runsSubAgent(state: state))
+      for (final MapEntry(key: taskId, value: launch) in state.commandLaunches.entries)
+        if (launch.inBackground ||
+            !isMainAgentRunning(sessionId: sessionId) &&
+                (!state.subAgentOwnedTaskIds.contains(taskId) || !_runsSubAgent(state: state)))
           launch.command,
   ];
 

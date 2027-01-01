@@ -23,6 +23,7 @@ class RestartImpactService({
   required final DutyScriptService _dutyScripts,
 }) {
   static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
+  static const CommandShortNamer _commandNames = CommandShortNamer();
 
   /// The most names of one kind the user reads.
   static const int _maxNames = 2;
@@ -46,7 +47,9 @@ class RestartImpactService({
         case null:
           // Only while it works: an open session of an idle harness is no
           // sign of a command.
-          if (running.isNotEmpty) unseenPluginIds.add(work.pluginId);
+          if (work.sessions.any((session) => _runningCalculator.hasWork(session: session))) {
+            unseenPluginIds.add(work.pluginId);
+          }
       }
       if (running.any((session) => memberSessionIds.contains(session.id))) agentTurnRunning = true;
       for (final session in work.sessions) {
@@ -60,7 +63,7 @@ class RestartImpactService({
       commandCount: commands.length,
       commandNames: [
         for (final command in commands)
-          if (command != null) ?commandShortName(command: command),
+          if (command != null) ?_commandNames.shortNameOf(command: command),
       ].take(_maxNames).toList(),
       subAgentCount: subAgentCount,
       subAgentsResumable: subAgentsResumable,

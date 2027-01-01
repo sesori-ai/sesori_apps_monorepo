@@ -2923,6 +2923,24 @@ void main() {
       expect(afterAgent.backgroundCommands.single.command, isNull);
     });
 
+    test("a restart's stopped commands hold the main agent's shell beside a running sub-agent's", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+      process.emit(_assistantToolUse(id: "toolu-shell", name: "Bash", input: {"command": "npm run dev"}));
+      process.emit(_shellTaskStarted(taskId: "shell-task-1", toolUseId: "toolu-shell"));
+      _launchAgent(process);
+      process.emit(_result());
+      process.emit({
+        ..._shellTaskStarted(taskId: "sub-agent-shell", toolUseId: "toolu-sub-agent-bash"),
+        "owned_by_subagent": true,
+        "parent_task_id": "abc123",
+      });
+      await pump();
+
+      expect(await _backgroundCommandsStopped(harness.plugin), ["npm run dev"]);
+    });
+
     test("a restart's stopped commands leave out one the turn waits for", () async {
       await harness.createSession();
       final process = harness.processes.single;
