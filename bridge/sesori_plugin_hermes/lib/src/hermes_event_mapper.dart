@@ -107,36 +107,19 @@ class HermesEventMapper({
     _ => null,
   };
 
-  /// Steps the user refused in Sesori, by session and step. Hermes does not
-  /// keep who ended a file edit's approval; after a restart the bridge's stored
-  /// chat still has it.
-  final Set<(String sessionId, String toolCallId)> _refusedInSesori = {};
-
-  @override
-  void recordPermissionReply({
-    required String sessionId,
-    required String? toolCallId,
-    required PluginPermissionReply reply,
-  }) {
-    super.recordPermissionReply(sessionId: sessionId, toolCallId: toolCallId, reply: reply);
-    if (toolCallId != null && reply == PluginPermissionReply.reject) _refusedInSesori.add((sessionId, toolCallId));
-  }
-
   /// Shows what a shell command printed, without Hermes's frame. A failed
   /// command that printed nothing keeps the frame, for its exit code, and a
   /// frame this doesn't know stays as it came.
-  Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
+  static Map<String, dynamic> _withPlainShellOutput({required Map<String, dynamic> params}) {
     if (params["update"]
         case {
               "content": [{"type": "content", "content": {"type": "text", "text": final String text}}],
             } &&
             final Map<Object?, Object?> update) {
       final String? output;
-      if (permissionEndOf(update: update) case final end?) {
-        final refusedHere =
-            end == PluginPermissionEnd.refusedOrUnanswered &&
-            _refusedInSesori.any((step) => step.$1 == params["sessionId"] && step.$2 == update["toolCallId"]);
-        output = (refusedHere ? PluginPermissionEnd.refusedInSesori : end).notRunText;
+      if (permissionEndOf(update: update)?.notRunText case final notRunText?) {
+        // The shared mapper names a refusal given in Sesori instead.
+        output = notRunText;
       } else if (update["status"] == "failed" && _refusedCommand.hasMatch(text)) {
         output = PluginPermissionEnd.refusedInSesori.notRunText;
       } else {
@@ -273,7 +256,6 @@ class HermesEventMapper({
   @override
   void forgetSession(String sessionId) {
     _startedReplies.remove(sessionId);
-    _refusedInSesori.removeWhere((step) => step.$1 == sessionId);
     super.forgetSession(sessionId);
   }
 

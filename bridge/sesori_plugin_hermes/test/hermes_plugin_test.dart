@@ -173,15 +173,15 @@ void main() {
       setUp(connect);
 
       const deniedEdit = "write_file failed for a.txt: Edit approval denied by ACP client; file was not modified.";
-      Future<void> askEdit({required String id, required int number}) async {
+      Future<void> askEdit({required String id, required int number, required String path}) async {
         await update(
           update: {
             "sessionUpdate": "tool_call",
             "toolCallId": id,
-            "title": "write_file: a.txt",
+            "title": "write_file: $path",
             "kind": "edit",
             "locations": [
-              {"path": "a.txt"},
+              {"path": path},
             ],
           },
         );
@@ -189,11 +189,11 @@ void main() {
           number: number,
           toolCall: {
             "toolCallId": "edit-approval-$number",
-            "title": "Approve edit: /repo/a.txt",
+            "title": "Approve edit: /repo/$path",
             "kind": "edit",
             "rawInput": {
               "tool": "write_file",
-              "arguments": {"path": "a.txt", "content": "new"},
+              "arguments": {"path": path, "content": "new"},
             },
           },
         );
@@ -237,7 +237,7 @@ void main() {
       });
 
       test("goes away for a file edit that was refused or not answered in time", () async {
-        await askEdit(id: "e", number: 1);
+        await askEdit(id: "e", number: 1, path: "a.txt");
         final asked = await plugin.getPendingPermissions(sessionId: "s1");
         await end(
           id: "e",
@@ -255,7 +255,7 @@ void main() {
         final events = <BridgeSseEvent>[];
         final subscription = plugin.events.listen(events.add);
         addTearDown(subscription.cancel);
-        await askEdit(id: "e", number: 1);
+        await askEdit(id: "e", number: 1, path: "a.txt");
         final asked = await plugin.getPendingPermissions(sessionId: "s1");
         await plugin.replyToPermission(
           requestId: asked.single.id,
@@ -270,12 +270,44 @@ void main() {
           fails(error: "You didn't allow this step"),
         );
 
-        await askEdit(id: "e2", number: 2);
+        await askEdit(id: "e2", number: 2, path: "a.txt");
         await end(id: "e2", status: "failed", text: deniedEdit);
         expect(
           events.whereType<BridgeSseMessagePartUpdated>().last.part,
           fails(error: "Not run: refused or not answered in time"),
         );
+      });
+
+      test("keeps naming a refused file edit when another edit is allowed and the agent writes on", () async {
+        final events = <BridgeSseEvent>[];
+        final subscription = plugin.events.listen(events.add);
+        addTearDown(subscription.cancel);
+        await askEdit(id: "e", number: 1, path: "a.txt");
+        await askEdit(id: "e2", number: 2, path: "b.txt");
+        final asked = await plugin.getPendingPermissions(sessionId: "s1");
+        for (final (index, answer) in [PluginPermissionReply.reject, PluginPermissionReply.once].indexed) {
+          await plugin.replyToPermission(requestId: asked[index].id, sessionId: "s1", reply: answer);
+        }
+        Future<String?> shownAfterFailure() async {
+          await end(id: "e", status: "failed", text: deniedEdit);
+          return events
+              .whereType<BridgeSseMessagePartUpdated>()
+              .map((event) => event.part)
+              .whereType<PluginMessagePartTool>()
+              .last
+              .state
+              .error;
+        }
+
+        expect(await shownAfterFailure(), "You didn't allow this step");
+        await update(
+          update: {
+            "sessionUpdate": "agent_message_chunk",
+            "messageId": "m1",
+            "content": {"type": "text", "text": "I will leave a.txt alone."},
+          },
+        );
+        expect(await shownAfterFailure(), "You didn't allow this step");
       });
 
       test("says nothing about an approval that only closed with its turn", () async {

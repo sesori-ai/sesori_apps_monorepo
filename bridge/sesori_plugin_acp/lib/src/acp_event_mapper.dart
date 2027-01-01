@@ -225,6 +225,7 @@ class AcpEventMapper({
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
     _permissionRefusedLast.remove(sessionId);
+    _refusedSteps.remove(sessionId);
     // Exact per-session removal — session ids are opaque agent strings that may
     // themselves contain ':', so a prefix match on a composite key could wipe a
     // different session's tools.
@@ -323,9 +324,12 @@ class AcpEventMapper({
   final Set<String> _openIdlessAssistant = {};
 
   /// Sessions whose current turn last saw the user refuse a permission, with no
-  /// text, thinking or other new step since, with the refused step's id when
-  /// the request named it.
-  final Map<String, String?> _permissionRefusedLast = {};
+  /// text, thinking or other new step since.
+  final Set<String> _permissionRefusedLast = {};
+
+  /// The steps the user refused in the current turn, by session. They stay when
+  /// the agent goes on, because a refused step can fail or update after that.
+  final Map<String, Set<String>> _refusedSteps = {};
 
   /// Advance the turn counter for [sessionId]. Call before `session/prompt`
   /// so the next batch of streamed chunks groups under a fresh message id.
@@ -346,6 +350,7 @@ class AcpEventMapper({
     _idlessAssistantSeq.remove(sessionId);
     _openIdlessAssistant.remove(sessionId);
     _permissionRefusedLast.remove(sessionId);
+    _refusedSteps.remove(sessionId);
     // Tool state is retained across a turn (so a reordered late `tool_call_update`
     // still merges onto its terminal state instead of blanking the card), and
     // cleared here at the turn boundary to keep it bounded.
@@ -383,24 +388,25 @@ class AcpEventMapper({
   }) {
     switch (reply) {
       case PluginPermissionReply.reject:
-        _permissionRefusedLast[sessionId] = toolCallId;
+        _permissionRefusedLast.add(sessionId);
+        if (toolCallId != null) (_refusedSteps[sessionId] ??= {}).add(toolCallId);
       case PluginPermissionReply.once || PluginPermissionReply.always:
         _permissionRefusedLast.remove(sessionId);
+        _refusedSteps[sessionId]?.remove(toolCallId);
     }
   }
 
-  /// A step other than the refused one means the agent went on. The refused
-  /// step can itself first appear with its closing update.
+  /// A step other than a refused one means the agent went on. A refused step
+  /// can itself first appear with its closing update.
   void _recordNewStep({required String sessionId, required String toolCallId}) {
-    if (_permissionRefusedLast[sessionId] != toolCallId) _permissionRefusedLast.remove(sessionId);
+    if (!_userRefusedStep(sessionId: sessionId, toolCallId: toolCallId)) _permissionRefusedLast.remove(sessionId);
   }
 
   /// Ends the current turn of [sessionId] with one row saying the user did not
   /// allow a step, when that refusal was the last thing that happened in it.
   /// Empty when the agent went on after it.
   List<BridgeSseEvent> mapPermissionRefusal({required String sessionId}) {
-    if (!_permissionRefusedLast.containsKey(sessionId)) return const [];
-    _permissionRefusedLast.remove(sessionId);
+    if (!_permissionRefusedLast.remove(sessionId)) return const [];
     return _haltNoticeEvents(
       sessionId: sessionId,
       notice: const AcpHaltNotice(errorName: "acp_permission_refused", kind: PluginErrorKind.permissionRefused),
@@ -1253,7 +1259,12 @@ class AcpEventMapper({
       ...boundaryEvents,
       if (prior == null || messageTime != prior.time)
         _toolEnvelope(sessionId: sessionId, messageId: messageId, time: messageTime),
-      _toolPartEvent(sessionId: sessionId, messageId: messageId, state: state),
+      _toolPartEvent(
+        sessionId: sessionId,
+        messageId: messageId,
+        state: state,
+        userRefused: _userRefusedStep(sessionId: sessionId, toolCallId: toolCallId),
+      ),
     ];
     return events;
   }
@@ -1355,7 +1366,12 @@ class AcpEventMapper({
       // drops.
       if (prior == null || messageTime != prior.time)
         _toolEnvelope(sessionId: sessionId, messageId: messageId, time: messageTime),
-      _toolPartEvent(sessionId: sessionId, messageId: messageId, state: state),
+      _toolPartEvent(
+        sessionId: sessionId,
+        messageId: messageId,
+        state: state,
+        userRefused: _userRefusedStep(sessionId: sessionId, toolCallId: toolCallId),
+      ),
     ];
     // Retained (not pruned on terminal) so a late reordered update still merges
     // onto the terminal state; bounded by the [beginTurn] / [forgetSession]
@@ -1409,8 +1425,12 @@ class AcpEventMapper({
     required String sessionId,
     required String messageId,
     required _LiveTool state,
+    // Whether the user refused this exact step in Sesori, so its failure says
+    // so plainly instead of repeating the harness's own wording.
+    required bool userRefused,
   }) {
     final content = state.contentTracker.snapshot;
+    final isError = state.status == PluginToolStatus.error;
     return BridgeSseMessagePartUpdated(
       part: _toolPart(
         partId: toolPartId(messageId: messageId),
@@ -1422,14 +1442,21 @@ class AcpEventMapper({
           title: _contentMapper.toolTitle(tool: state.tool, title: state.title),
           shellCommand: state.shellCommand,
           // A failed tool's output is its error; in both fields it would show twice.
-          output: state.status == PluginToolStatus.error ? null : content.output,
-          error: state.status == PluginToolStatus.error ? content.output : null,
+          output: isError ? null : content.output,
+          error: isError ? (userRefused ? PluginPermissionEnd.refusedInSesori.notRunText : content.output) : null,
           attachments: content.attachments,
         ),
         sesoriTool: state.sesoriTool,
       ),
     );
   }
+
+  /// Whether the user refused this exact step in Sesori (the bridge replied
+  /// reject for [toolCallId]), so a failed tool says that rather than the
+  /// harness's wording. A refusal whose request named no step is not matched,
+  /// so that step keeps the harness's text.
+  bool _userRefusedStep({required String sessionId, required String toolCallId}) =>
+      _refusedSteps[sessionId]?.contains(toolCallId) ?? false;
 
   PluginMessage _messageFor({
     required _ChunkRole role,

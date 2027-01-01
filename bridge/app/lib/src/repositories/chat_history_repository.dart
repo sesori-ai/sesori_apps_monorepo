@@ -2328,12 +2328,11 @@ class ChatHistoryRepository({
   }
 
   /// Keeps that the user refused a step in Sesori when the harness's own history
-  /// only says that it was refused or not answered in time. [storedPartJsons]
-  /// are the parts of the stored message that the replayed one replaces. A tool
-  /// that Hermes replays under another id is the only part of its message.
+  /// words that failure its own way. [storedPartJsons] are the parts of the
+  /// stored message that the replayed one replaces. A tool that a harness
+  /// replays under another id is the only part of its message.
   MessagePart _withStoredRefusal({required MessagePart part, required List<String> storedPartJsons}) {
-    if (part case MessagePartTool(:final ToolStateFull state)
-        when state.error == PluginPermissionEnd.refusedOrUnanswered.notRunText) {
+    if (part case MessagePartTool(:final ToolStateFull state) when state.status == ToolStatus.error) {
       final refused = PluginPermissionEnd.refusedInSesori.notRunText;
       for (final json in storedPartJsons) {
         if (_decodeStoredPart(json: jsonDecodeMap(json))
