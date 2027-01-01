@@ -73,13 +73,13 @@ enum PluginManagementCapability() {
   unknown,
 }
 
-/// Whether a harness offers added accounts, as its plugin declares.
 extension PluginManagementCapabilities on Iterable<PluginManagementCapability> {
   /// Whether the app can sign the computer's own login in, in whichever way.
   bool get signsInComputer =>
       contains(PluginManagementCapability.authentication) || contains(PluginManagementCapability.linkAuthentication);
 }
 
+/// Whether a harness offers added accounts, as its plugin declares.
 enum HarnessAccountsSupport() {
   supported,
 
@@ -387,12 +387,14 @@ sealed class PluginAuthenticationChallengeResponse with _$PluginAuthenticationCh
 
   /// The user opens [authorizationUrl] and approves there; the harness notices by
   /// itself. [matchingCode] is a code the page should show too, if there is one.
+  /// With [showsHost] the app says which site the page is on.
   // COMPATIBILITY 2027-01-01 (v2.0.4): only for apps that know
   // [PluginManagementCapability.linkAuthentication]; older ones never start it.
   @FreezedUnionValue("link")
   const factory link({
     required String authorizationUrl,
     required String? matchingCode,
+    required bool showsHost,
   }) = PluginAuthenticationLinkChallengeResponse;
 
   const factory unknown() = PluginAuthenticationUnknownChallengeResponse;

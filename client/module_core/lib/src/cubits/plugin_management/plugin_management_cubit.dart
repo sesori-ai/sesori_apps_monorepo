@@ -166,7 +166,7 @@ class PluginManagementCubit({
           );
           launched = false;
         }
-        if (isClosed || launched || generation != _authenticationGeneration) return;
+        if (isClosed || generation != _authenticationGeneration) return;
         final latest = state;
         if (latest is! PluginManagementReady) return;
         final latestChallenge = _authenticationChallengeData(latest.authentication);
@@ -176,6 +176,18 @@ class PluginManagementCubit({
         if (latest.authentication is! PluginAuthenticationPresentationChallenge &&
             latest.authentication is! PluginAuthenticationPresentationCodeRetry &&
             latest.authentication is! PluginAuthenticationPresentationBrowserLaunchFailedState) {
+          return;
+        }
+        if (launched) {
+          // The page is open now, so an earlier failure to open it is over.
+          if (latest.authentication is PluginAuthenticationPresentationBrowserLaunchFailedState) {
+            _setAuthentication(
+              PluginAuthenticationPresentationState.challenge(
+                pluginId: challenge.pluginId,
+                challenge: _presentationForChallenge(challenge.challenge),
+              ),
+            );
+          }
           return;
         }
         _setAuthentication(

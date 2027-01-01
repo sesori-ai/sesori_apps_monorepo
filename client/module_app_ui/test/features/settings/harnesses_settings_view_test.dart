@@ -1053,7 +1053,11 @@ void main() {
           ),
         ],
       );
-      final challenge = PluginAuthenticationLinkChallenge(authorizationUri: Uri.parse(address), matchingCode: code);
+      final challenge = PluginAuthenticationLinkChallenge(
+        authorizationUri: Uri.parse(address),
+        matchingCode: code,
+        showsHost: site != null,
+      );
       authenticationChallenges.add({id: challenge});
       when(
         () => service.startAuthentication(

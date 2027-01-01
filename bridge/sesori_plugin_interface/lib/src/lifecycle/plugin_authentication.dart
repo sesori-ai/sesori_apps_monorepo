@@ -185,10 +185,12 @@ final class const PluginAuthenticationPastedCodeChallenge({required final Uri au
 
 /// [authorizationUri] is an absolute HTTPS sign-in page on one of the provider's
 /// own hosts. [matchingCode] is a code the page should show too, for the user to
-/// compare; null when the harness prints none.
+/// compare; null when the harness prints none. With [showsHost] the app says
+/// which site the page is on, for a harness whose page is on another brand's.
 final class const PluginAuthenticationLinkChallenge({
   required final Uri authorizationUri,
   required final String? matchingCode,
+  required final bool showsHost,
 }) extends PluginAuthenticationEvent implements PluginAuthenticationLinkEvent;
 
 /// The login finished. [suggestedLabel] is a name for a new account the

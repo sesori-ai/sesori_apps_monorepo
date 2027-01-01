@@ -7,8 +7,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 /// Signs in by running the harness's own login command. It prints a link, waits
 /// until the user approved on that page, keeps the login itself and exits 0.
 ///
-/// The link must be HTTPS on one of [_hosts]. Neither it nor anything else the
-/// command prints is ever logged.
+/// The link must be HTTPS on one of [_hosts]. When the command fails, the log
+/// gets what it printed without links, codes and long opaque values.
 final class LinkAuthenticationService({
   required final HostProcessService _processes,
   required final String _logTag,
@@ -17,6 +17,7 @@ final class LinkAuthenticationService({
   required final Map<String, String> _environment,
   required final bool _runInShell,
   required final Set<String> _hosts,
+  required final bool _showsHost,
   required final StartAbortSignal _aborted,
   final Duration _linkBudget = const Duration(seconds: 60),
   final Duration _overallBudget = const Duration(minutes: 10),
@@ -24,7 +25,9 @@ final class LinkAuthenticationService({
   final Duration _killGrace = const Duration(seconds: 3),
 }) {
   static const int _maxOutput = 64 * 1024;
+  static const int _maxLogged = 2000;
   static final RegExp _link = RegExp(r"https?://[^\s<>]+");
+  static final RegExp _opaque = RegExp(r"\S*://\S*|[A-Za-z0-9_.=-]{32,}");
   static final RegExp _code = RegExp(r"\b[A-Z0-9]{4}-[A-Z0-9]{4}\b");
 
   final StringBuffer _output = StringBuffer();
@@ -58,7 +61,9 @@ final class LinkAuthenticationService({
       await _within(
         work: Future.any([
           _linkPrinted.future,
-          exited.then((exitCode) => throw _LoginFailure("exited with code $exitCode before it printed a link")),
+          exited.then(
+            (exitCode) => throw _LoginFailure("exited with code $exitCode before it printed a link: ${_printed()}"),
+          ),
           abort,
         ]),
         budget: _linkBudget,
@@ -73,11 +78,12 @@ final class LinkAuthenticationService({
         budget: _overallBudget - elapsed.elapsed,
         stage: "finish",
       );
-      if (exitCode != 0) throw _LoginFailure("exited with code $exitCode");
+      if (exitCode != 0) throw _LoginFailure("exited with code $exitCode: ${_printed()}");
       yield const PluginAuthenticationCompleted(suggestedLabel: null);
     } on PluginStartAbortedException {
       rethrow;
     } on Object catch (error, stackTrace) {
+      if (_aborted.isAborted) throw const PluginStartAbortedException();
       Log.w("[$_logTag] login failed", error, stackTrace);
       yield PluginAuthenticationFailed(message: "The $_logTag login could not be completed.");
     } finally {
@@ -102,7 +108,16 @@ final class LinkAuthenticationService({
       authorizationUri: link,
       // The link may hold the code too.
       matchingCode: _code.firstMatch(output.replaceAll(_link, " "))?.group(0),
+      showsHost: _showsHost,
     );
+  }
+
+  /// The end of the output, for the log.
+  String _printed() {
+    final text = stripAnsi(
+      value: _output.toString(),
+    ).replaceAll(_opaque, "<removed>").replaceAll(_code, "<removed>").trim();
+    return text.length > _maxLogged ? text.substring(text.length - _maxLogged) : text;
   }
 
   /// Reads to the end, so the command never blocks on a full pipe.
@@ -130,7 +145,7 @@ final class LinkAuthenticationService({
       work.timeout(budget, onTimeout: () => throw _LoginFailure("did not $stage in time"));
 }
 
-/// Its text is fixed, so it never holds anything the command printed.
+/// Its reason is logged, so it never holds the link or the code.
 class const _LoginFailure(final String _reason) implements Exception {
   @override
   String toString() => "Login command $_reason";

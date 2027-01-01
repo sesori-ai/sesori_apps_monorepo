@@ -855,7 +855,7 @@ class PluginLifecycleService({
             }
             return terminal;
           }(),
-          PluginAuthenticationLinkChallenge(:final authorizationUri, :final matchingCode) => () {
+          PluginAuthenticationLinkChallenge(:final authorizationUri, :final matchingCode, :final showsHost) => () {
             if (authorizationUri.scheme != "https" || authorizationUri.host.isEmpty) {
               throw StateError("Plugin authentication returned an invalid sign-in link.");
             }
@@ -864,6 +864,7 @@ class PluginLifecycleService({
                 PluginAuthenticationChallengeResponse.link(
                   authorizationUrl: authorizationUri.toString(),
                   matchingCode: matchingCode,
+                  showsHost: showsHost,
                 ),
               );
             }

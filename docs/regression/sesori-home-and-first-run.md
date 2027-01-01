@@ -120,7 +120,8 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
     clipboard says so. A wrong or expired code, or an ended sign-in, says so under the field; "Open the page again" is
     then the main button, there is no Continue, and the new sign-in starts with an empty field. Codex opens its page right away
     and offers "Open the page again" and "Use a code instead", which shows its device code with "Copy code and open the
-    page". Cursor and Grok Build open their page right away and offer "Open the page again".
+    page". Cursor and Grok Build open their page right away and offer "Open the page again"; Grok Build
+    also names the page's site, and 1.x shows the code to compare with the page.
   - **Cancelled**: a cancelled sign-in reads "The sign-in was cancelled, so nothing changed.", never as a failed one.
   - **Ready**: "‹tool› is ready on ‹computer›." for 1.5 s, then Sesori is set up on it and the first chat opens by itself,
     once.

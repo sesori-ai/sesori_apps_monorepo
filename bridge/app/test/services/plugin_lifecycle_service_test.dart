@@ -285,12 +285,14 @@ void main() {
         PluginAuthenticationLinkChallenge(
           authorizationUri: Uri.parse("https://auth.example/made-up"),
           matchingCode: "WXYZ-AB2C",
+          showsHost: true,
         ),
       );
       expect((await challenge).toJson(), {
         "type": "link",
         "authorizationUrl": "https://auth.example/made-up",
         "matchingCode": "WXYZ-AB2C",
+        "showsHost": true,
       });
       repository.authenticationEvents.add(const PluginAuthenticationCompleted(suggestedLabel: null));
       await repository.authenticationEvents.close();

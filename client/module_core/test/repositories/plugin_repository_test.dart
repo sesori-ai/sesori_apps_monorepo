@@ -619,7 +619,11 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => ApiResponse.success(
-            PluginAuthenticationChallengeResponse.link(authorizationUrl: url, matchingCode: "WXYZ-AB2C"),
+            PluginAuthenticationChallengeResponse.link(
+              authorizationUrl: url,
+              matchingCode: "WXYZ-AB2C",
+              showsHost: true,
+            ),
           ),
         );
         return repository.startAuthentication(
@@ -636,7 +640,8 @@ void main() {
           "challenge",
           isA<PluginAuthenticationLinkChallenge>()
               .having((challenge) => challenge.authorizationUri, "page", Uri.parse("https://accounts.example/made-up"))
-              .having((challenge) => challenge.matchingCode, "code", "WXYZ-AB2C"),
+              .having((challenge) => challenge.matchingCode, "code", "WXYZ-AB2C")
+              .having((challenge) => challenge.showsHost, "showsHost", isTrue),
         ),
       );
       expect(await start(url: "http://accounts.example/made-up"), isA<PluginAuthenticationStartFailed>());

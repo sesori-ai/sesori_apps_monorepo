@@ -767,6 +767,14 @@ void main() {
       (cubit.state as PluginManagementReady).authentication,
       isA<PluginAuthenticationPresentationBrowserLaunchFailedState>(),
     );
+
+    when(() => urlLauncher.launch(any(), mode: any(named: "mode"))).thenAnswer((_) async => true);
+    await cubit.launchAuthenticationBrowser();
+
+    expect(
+      (cubit.state as PluginManagementReady).authentication,
+      isA<PluginAuthenticationPresentationChallenge>(),
+    );
   });
 
   group("pasted-code authentication", () {

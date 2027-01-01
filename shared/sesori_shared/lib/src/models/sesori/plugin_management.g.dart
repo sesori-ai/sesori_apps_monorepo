@@ -324,6 +324,7 @@ PluginAuthenticationLinkChallengeResponse _$PluginAuthenticationLinkChallengeRes
 ) => PluginAuthenticationLinkChallengeResponse(
   authorizationUrl: json['authorizationUrl'] as String,
   matchingCode: json['matchingCode'] as String?,
+  showsHost: json['showsHost'] as bool,
   $type: json['type'] as String?,
 );
 
@@ -332,6 +333,7 @@ Map<String, dynamic> _$PluginAuthenticationLinkChallengeResponseToJson(
 ) => <String, dynamic>{
   'authorizationUrl': instance.authorizationUrl,
   'matchingCode': ?instance.matchingCode,
+  'showsHost': instance.showsHost,
   'type': instance.$type,
 };
 

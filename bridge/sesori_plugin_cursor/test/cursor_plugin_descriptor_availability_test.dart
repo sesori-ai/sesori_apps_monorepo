@@ -533,7 +533,8 @@ void main() {
       expect(events, [
         isA<PluginAuthenticationLinkChallenge>()
             .having((event) => event.authorizationUri.toString(), "link", "https://cursor.com/made-up?mode=login")
-            .having((event) => event.matchingCode, "code", isNull),
+            .having((event) => event.matchingCode, "code", isNull)
+            .having((event) => event.showsHost, "showsHost", isFalse),
         isA<PluginAuthenticationCompleted>(),
       ]);
       expect(processes.spawnedArguments, [

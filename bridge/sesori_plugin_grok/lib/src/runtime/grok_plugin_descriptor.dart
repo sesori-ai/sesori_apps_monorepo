@@ -175,6 +175,8 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor implements Int
       environment: environment,
       runInShell: io.Platform.isWindows,
       hosts: const {"cursor.com", "accounts.x.ai"},
+      // People would not expect Grok's page on cursor.com.
+      showsHost: true,
       aborted: aborted,
     ).authenticate(),
   );

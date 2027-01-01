@@ -101,7 +101,8 @@ void main() {
         expect(events, [
           isA<PluginAuthenticationLinkChallenge>()
               .having((event) => event.authorizationUri.host, "host", host)
-              .having((event) => event.matchingCode, "code", code),
+              .having((event) => event.matchingCode, "code", code)
+              .having((event) => event.showsHost, "showsHost", isTrue),
           isA<PluginAuthenticationCompleted>(),
         ]);
         expect(processes.spawnedArguments, [

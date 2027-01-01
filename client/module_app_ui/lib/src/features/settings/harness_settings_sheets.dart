@@ -538,8 +538,8 @@ class _AuthenticationSheetState() extends State<_AuthenticationSheet> {
         PluginManagementLoading() || PluginManagementUnsupported() || PluginManagementFailure() => null,
       },
     );
-    final site = pluginId != null && challenge is PluginAuthenticationLinkChallenge
-        ? linkSignInSite(context: context, pluginId: pluginId, challenge: challenge)
+    final site = challenge is PluginAuthenticationLinkChallenge
+        ? linkSignInSite(context: context, challenge: challenge)
         : null;
     final deviceCode = userCode != null;
     final updateRequired = challenge is PluginAuthenticationUnsupportedChallenge;

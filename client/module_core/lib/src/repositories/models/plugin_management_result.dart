@@ -141,9 +141,11 @@ final class const PluginAuthenticationPastedCodeChallenge({required final Uri au
 
 /// The user opens [authorizationUri] and approves there; nothing comes back
 /// through the app. [matchingCode] is what the page should show too.
+/// With [showsHost] the app says which site the page is on.
 final class const PluginAuthenticationLinkChallenge({
   required final Uri authorizationUri,
   required final String? matchingCode,
+  required final bool showsHost,
 }) extends PluginAuthenticationChallenge;
 
 final class const PluginAuthenticationUnsupportedChallenge() extends PluginAuthenticationChallenge;

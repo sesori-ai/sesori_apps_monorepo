@@ -218,6 +218,7 @@ class const CursorPluginDescriptor({
       aborted: aborted,
     );
     if (selection is! ManagedRuntimeSelected) {
+      if (aborted.isAborted) throw const PluginStartAbortedException();
       yield const PluginAuthenticationFailed(message: "No usable Cursor CLI was found to sign in with.");
       return;
     }
@@ -229,6 +230,7 @@ class const CursorPluginDescriptor({
       environment: {...environment, "NO_OPEN_BROWSER": "1"},
       runInShell: io.Platform.isWindows,
       hosts: const {"cursor.com"},
+      showsHost: false,
       aborted: aborted,
     ).authenticate();
   }

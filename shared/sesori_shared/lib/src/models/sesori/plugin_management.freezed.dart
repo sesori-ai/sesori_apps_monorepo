@@ -1178,11 +1178,12 @@ Map<String, dynamic> toJson() {
 @JsonSerializable()
 
 class PluginAuthenticationLinkChallengeResponse implements PluginAuthenticationChallengeResponse {
-  const PluginAuthenticationLinkChallengeResponse({required this.authorizationUrl, required this.matchingCode,  String? $type}): $type = $type ?? 'link';
+  const PluginAuthenticationLinkChallengeResponse({required this.authorizationUrl, required this.matchingCode, required this.showsHost,  String? $type}): $type = $type ?? 'link';
   factory PluginAuthenticationLinkChallengeResponse.fromJson(Map<String, dynamic> json) => _$PluginAuthenticationLinkChallengeResponseFromJson(json);
 
  final  String authorizationUrl;
  final  String? matchingCode;
+ final  bool showsHost;
 
 @JsonKey(name: 'type')
 final String $type;

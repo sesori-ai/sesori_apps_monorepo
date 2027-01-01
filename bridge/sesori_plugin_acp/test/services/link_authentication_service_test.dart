@@ -47,6 +47,7 @@ void main() {
       environment: const {},
       runInShell: false,
       hosts: const {"cursor.com", "accounts.x.ai"},
+      showsHost: true,
       aborted: aborted ?? StartAbortSignal.never,
       linkBudget: linkBudget,
       overallBudget: overallBudget,
@@ -66,7 +67,8 @@ void main() {
         isA<PluginAuthenticationLinkChallenge>()
             .having((event) => event.authorizationUri.host, "host", host)
             .having((event) => event.authorizationUri.hasQuery, "query", isTrue)
-            .having((event) => event.matchingCode, "code", code),
+            .having((event) => event.matchingCode, "code", code)
+            .having((event) => event.showsHost, "showsHost", isTrue),
         isA<PluginAuthenticationCompleted>(),
       ]);
       expect(processes.signals, isEmpty);
@@ -130,6 +132,40 @@ void main() {
     final failed = events.whereType<PluginAuthenticationFailed>().single;
     expect(failed.message, allOf(isNot(contains("http")), isNot(contains("WXYZ"))));
   });
+
+  test("a failed command's output is logged without links, codes and long opaque values", () async {
+    final logged = <String>[];
+    final sink = Log.sink;
+    Log.sink = logged.add;
+    addTearDown(() => Log.sink = sink);
+    final opaque = "made-up" * 8;
+    await login(
+      prints: "${_codeForm}could not write /made-up/auth.json for $opaque\n",
+      then: "sleep 0.5; exit 7",
+    ).authenticate().toList();
+    final text = logged.join("\n");
+    expect(text, allOf(contains("exited with code 7"), contains("could not write /made-up/auth.json")));
+    expect(text, allOf(isNot(contains("https")), isNot(contains("accounts.x.ai"))));
+    expect(text, allOf(isNot(contains("WXYZ")), isNot(contains(opaque))));
+  });
+
+  test("an exit after the sign-in was cancelled counts as cancelled", () async {
+    final service = login(
+      prints: "stopping\n",
+      then: "exit 1",
+      aborted: _LateAbortSignal(processes: processes),
+    );
+    await expectLater(service.authenticate(), emitsError(isA<PluginStartAbortedException>()));
+  });
+}
+
+/// Aborted once the command started, but its future says so only later.
+class _LateAbortSignal({required final _RealProcesses _processes}) implements StartAbortSignal {
+  @override
+  bool get isAborted => _processes._started.isNotEmpty;
+
+  @override
+  Future<void> get whenAborted => Completer<void>().future;
 }
 
 class _RealProcesses() implements HostProcessService {

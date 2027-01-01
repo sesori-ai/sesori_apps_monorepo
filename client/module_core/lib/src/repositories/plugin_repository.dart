@@ -209,12 +209,17 @@ class PluginRepository({required final PluginApi _api}) {
         final uri? => PluginAuthenticationPastedCodeChallenge(authorizationUri: uri),
         null => null,
       },
-      PluginAuthenticationLinkChallengeResponse(:final authorizationUrl, :final matchingCode) => switch (_httpsUri(
-        url: authorizationUrl,
-      )) {
-        final uri? => PluginAuthenticationLinkChallenge(authorizationUri: uri, matchingCode: matchingCode),
-        null => null,
-      },
+      PluginAuthenticationLinkChallengeResponse(:final authorizationUrl, :final matchingCode, :final showsHost) =>
+        switch (_httpsUri(
+          url: authorizationUrl,
+        )) {
+          final uri? => PluginAuthenticationLinkChallenge(
+            authorizationUri: uri,
+            matchingCode: matchingCode,
+            showsHost: showsHost,
+          ),
+          null => null,
+        },
       PluginAuthenticationUnknownChallengeResponse() => const PluginAuthenticationUnsupportedChallenge(),
     };
     return challenge == null

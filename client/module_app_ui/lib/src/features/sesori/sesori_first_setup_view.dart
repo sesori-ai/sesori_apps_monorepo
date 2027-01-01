@@ -926,7 +926,7 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
       PluginAuthenticationLinkChallenge(:final matchingCode) => (
         title: loc.sesoriFirstSetupSigningInTitle(_maker),
         line: [
-          ?linkSignInSite(context: context, pluginId: widget.pluginId, challenge: challenge),
+          ?linkSignInSite(context: context, challenge: challenge),
           loc.sesoriFirstSetupCarryOn,
         ].join(" "),
         actions: <Widget>[

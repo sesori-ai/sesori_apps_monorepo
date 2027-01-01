@@ -329,6 +329,7 @@ void main() {
       final link = PluginAuthenticationLinkChallenge(
         authorizationUri: Uri.parse("https://fixture.example/made-up"),
         matchingCode: code,
+        showsHost: code != null,
       );
       driver = FirstSetupDriver(capabilities: const {PluginManagementCapability.linkAuthentication})
         ..codexChallenge = link
@@ -338,11 +339,12 @@ void main() {
       await pumpSetup(tester);
       await tap(tester, _signIn);
       verify(() => driver.launcher.launch(link.authorizationUri, mode: any(named: "mode"))).called(1);
-      expect(find.text("I'll carry on by myself once you're done."), findsOneWidget);
+      expect(find.textContaining("I'll carry on by myself once you're done."), findsOneWidget);
       expect(find.text("Waiting for your sign-in…"), findsOneWidget);
       expect(find.text("Use a code instead"), findsNothing);
       expect(find.text("The page should show this code"), code == null ? findsNothing : findsOneWidget);
       if (code != null) expect(find.text(code), findsOneWidget);
+      expect(find.textContaining("The page is on fixture.example."), code == null ? findsNothing : findsOneWidget);
 
       await tap(tester, _openPage);
       verify(() => driver.launcher.launch(link.authorizationUri, mode: any(named: "mode"))).called(1);
