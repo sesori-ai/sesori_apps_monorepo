@@ -128,6 +128,15 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     return _offer.value;
   }
 
+  /// Desktop's own "when idle" request. Its answer is the offer's change.
+  Future<void> handleRestartWhenIdle() async {
+    try {
+      await requestRestart(timing: DesktopRestartTiming.whenIdle);
+    } on DesktopUpdateNotReadyException catch (error, stackTrace) {
+      Log.w("Sesori Desktop asked to restart without a ready update", error, stackTrace);
+    }
+  }
+
   /// Cancels a pending "when idle" request and returns the resulting offer.
   DesktopUpdateOffer cancelPendingRestart() {
     _stopWaiting();
@@ -251,7 +260,18 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   }
 
   void _emit(DesktopUpdateOffer offer) {
-    if (_offer.isClosed || offer == _offer.value) return;
-    _offer.add(offer);
+    if (_offer.isClosed) return;
+    if (offer != _offer.value) _offer.add(offer);
+    _sendOffer();
+  }
+
+  /// Desktop shows a waiting restart as the clients do. One it misses while
+  /// the channel is down comes again after it reports its update.
+  void _sendOffer() {
+    try {
+      _client.send(frame: jsonEncode(ControlMessage.updateOffer(offer: _offer.value).toJson()));
+    } on ControlChannelNotConnectedException {
+      Log.d("[desktop-update] Sesori Desktop is not connected to hear about its update offer");
+    }
   }
 }

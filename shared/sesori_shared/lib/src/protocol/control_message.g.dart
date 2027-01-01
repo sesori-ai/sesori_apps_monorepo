@@ -223,6 +223,31 @@ Map<String, dynamic> _$ControlRestartImpactResponseToJson(
   'type': instance.$type,
 };
 
+ControlRestartWhenIdle _$ControlRestartWhenIdleFromJson(Map json) =>
+    ControlRestartWhenIdle($type: json['type'] as String?);
+
+Map<String, dynamic> _$ControlRestartWhenIdleToJson(
+  ControlRestartWhenIdle instance,
+) => <String, dynamic>{'type': instance.$type};
+
+ControlCancelScheduledRestart _$ControlCancelScheduledRestartFromJson(
+  Map json,
+) => ControlCancelScheduledRestart($type: json['type'] as String?);
+
+Map<String, dynamic> _$ControlCancelScheduledRestartToJson(
+  ControlCancelScheduledRestart instance,
+) => <String, dynamic>{'type': instance.$type};
+
+ControlUpdateOffer _$ControlUpdateOfferFromJson(Map json) => ControlUpdateOffer(
+  offer: DesktopUpdateOffer.fromJson(
+    Map<String, dynamic>.from(json['offer'] as Map),
+  ),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$ControlUpdateOfferToJson(ControlUpdateOffer instance) =>
+    <String, dynamic>{'offer': instance.offer.toJson(), 'type': instance.$type};
+
 _ControlUnhealthyPlugin _$ControlUnhealthyPluginFromJson(Map json) =>
     _ControlUnhealthyPlugin(
       displayName: json['displayName'] as String,

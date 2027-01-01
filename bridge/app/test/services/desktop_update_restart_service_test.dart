@@ -242,6 +242,26 @@ void main() {
       });
     });
 
+    test("Desktop's own request waits too, and Desktop hears what for", () {
+      fakeAsync((async) {
+        service.handleRestartWhenIdle();
+        async.flushMicrotasks();
+        expect(client.sentMessages, isEmpty, reason: "no update is ready");
+
+        hold = _holds(impact: _impact);
+        service.handleUpdateAvailability(ready: _update);
+        service.handleRestartWhenIdle();
+        async.flushMicrotasks();
+        expect(client.sentMessages.last, ControlMessage.updateOffer(offer: service.currentOffer));
+        expect(service.currentOffer, isA<DesktopUpdateOfferRestartWhenIdle>());
+
+        // A reconnected Desktop reports its update again and hears it once more.
+        final sent = client.sentMessages.length;
+        service.handleUpdateAvailability(ready: _update);
+        expect(client.sentMessages.skip(sent), [ControlMessage.updateOffer(offer: service.currentOffer)]);
+      });
+    });
+
     test("a check that fails or hangs keeps the request waiting", () {
       fakeAsync((async) {
         startPolling();

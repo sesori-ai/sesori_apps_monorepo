@@ -121,6 +121,20 @@ sealed class ControlMessage with _$ControlMessage {
     required RestartImpact? impact,
   }) = ControlRestartImpactResponse;
 
+  /// GUI → helper: restart Desktop into its ready update once that loses
+  /// nothing, as a client's "when idle" request does.
+  @FreezedUnionValue("restart_when_idle")
+  const factory restartWhenIdle() = ControlRestartWhenIdle;
+
+  /// GUI → helper: withdraw a waiting restart, whoever asked for it.
+  @FreezedUnionValue("cancel_scheduled_restart")
+  const factory cancelScheduledRestart() = ControlCancelScheduledRestart;
+
+  /// helper → GUI: the [offer] clients see, so Desktop shows a waiting restart
+  /// too. Sent after every [ControlUpdateAvailability] and on each change.
+  @FreezedUnionValue("update_offer")
+  const factory updateOffer({required DesktopUpdateOffer offer}) = ControlUpdateOffer;
+
   factory fromJson(Map<String, dynamic> json) => _$ControlMessageFromJson(json);
 }
 

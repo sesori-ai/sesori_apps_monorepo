@@ -119,6 +119,9 @@ Future<void> main(List<String> arguments) async {
             ControlRestartToUpdate() ||
             ControlRestartImpactRequest() ||
             ControlRestartImpactResponse() ||
+            ControlRestartWhenIdle() ||
+            ControlCancelScheduledRestart() ||
+            ControlUpdateOffer() ||
             ControlTokenResponse() ||
             ControlTokenRetryLater() ||
             ControlPromptResponse() ||

@@ -497,8 +497,9 @@ class BridgeControlCubit._create({
   /// when the bridge couldn't say. [restartToUpdate] is the yes.
   Stream<RestartImpact?> get restartQuestions => _restartQuestions.stream;
 
-  /// Restarts at once when that loses nothing; otherwise brings the window up
-  /// and asks through [restartQuestions].
+  /// Restarts at once when that loses nothing; otherwise, or when a restart
+  /// already waits and could be cancelled, brings the window up and asks
+  /// through [restartQuestions].
   Future<void> askToRestartToUpdate() async {
     if (_controlsLocked || _activity == BridgeControlActivity.checkingRestart) return;
     if (_processService.state is BridgeProcessRunning) {
@@ -510,7 +511,7 @@ class BridgeControlCubit._create({
       _activity = BridgeControlActivity.idle;
       _rebuildMenu();
       if (_controlsLocked) return;
-      if (!(impact?.stopsNothing ?? false)) {
+      if (!(impact?.stopsNothing ?? false) || _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
         await showWindow();
         if (!isClosed) _restartQuestions.add(impact);
         return;
@@ -518,6 +519,12 @@ class BridgeControlCubit._create({
     }
     await restartToUpdate();
   }
+
+  /// Restarts once nothing would be lost; the state's update offer then says
+  /// what it waits for.
+  void restartWhenIdle() => _restartImpactService.restartWhenIdle();
+
+  void cancelScheduledRestart() => _restartImpactService.cancelScheduledRestart();
 
   /// Quits so the installed update starts in its place.
   Future<void> restartToUpdate() => _exit(intent: DesktopExitIntent.restartToUpdate);

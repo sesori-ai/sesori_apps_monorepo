@@ -41,28 +41,57 @@ class _DesktopRestartQuestionListenerState() extends State<DesktopRestartQuestio
     // The tray can ask again while the question is still open.
     if (_open || navigator == null || update is! DesktopUpdateReady) return;
     _open = true;
-    final loc = navigator.loc;
-    final bool? confirmed;
+    final RestartChoice? choice;
     try {
-      confirmed = await showPregoModal<bool>(
+      choice = await showPregoModal<RestartChoice>(
         context: navigator,
-        title: loc.settingsDesktopRestartSheetTitle,
+        title: navigator.loc.settingsDesktopRestartSheetTitle,
         width: PregoModalWidth.request,
-        builder: (_) => RestartQuestionBody(
-          lead: loc.settingsDesktopRestartSheetReady(switch (update.internalBuildNumber) {
-            final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
-            null => update.version,
-          }),
-          impact: impact,
-          after: null,
-        ),
+        builder: (_) => _RestartQuestion(impact: impact, update: update),
       );
     } finally {
       _open = false;
     }
-    if (confirmed ?? false) await control.restartToUpdate();
+    switch (choice) {
+      case RestartChoice.now:
+        await control.restartToUpdate();
+      case RestartChoice.whenIdle:
+        control.restartWhenIdle();
+      case RestartChoice.cancelScheduled:
+        control.cancelScheduledRestart();
+      case null:
+    }
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Follows a waiting restart, which another client can schedule or cancel.
+class const _RestartQuestion({required final RestartImpact? impact, required final DesktopUpdateReady update})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final version = switch (update.internalBuildNumber) {
+      final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
+      null => update.version,
+    };
+    final offer = context.select((BridgeControlCubit control) => control.state.controlStatus.updateOffer);
+    final (lead, scheduled) = switch (offer) {
+      DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
+        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
+        true,
+      ),
+      DesktopUpdateOfferReady() || DesktopUpdateOfferNone() => (loc.settingsDesktopRestartSheetReady(version), false),
+    };
+    return RestartChoiceBody(
+      lead: lead,
+      impact: impact,
+      scheduled: scheduled,
+      busy: false,
+      // A bridge that didn't answer can't be asked to wait either.
+      offersWhenIdle: impact != null,
+    );
+  }
 }

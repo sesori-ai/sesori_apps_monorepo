@@ -87,6 +87,7 @@ BridgeControlState _bridgeState({required BridgeProcessState process}) => Bridge
     relay: ControlRelayConnectionState.disconnected,
     unhealthyPlugins: [],
     activeSessionCount: 0,
+    updateOffer: DesktopUpdateOffer.none(),
   ),
   updateState: const DesktopUpdateManagedBySystem(),
   otherBridgeSurvived: false,

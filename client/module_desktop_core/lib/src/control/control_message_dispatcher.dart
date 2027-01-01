@@ -102,7 +102,11 @@ class ControlMessageDispatcher({
         unawaited(_answerUpdateCheck());
       case ControlRestartImpactResponse(:final id, :final impact):
         _restartImpactService.handleAnswer(id: id, impact: impact);
+      case ControlUpdateOffer(:final offer):
+        _statusTracker.applyUpdateOffer(offer: offer);
       case ControlRestartImpactRequest() ||
+          ControlRestartWhenIdle() ||
+          ControlCancelScheduledRestart() ||
           ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||

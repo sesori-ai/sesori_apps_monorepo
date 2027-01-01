@@ -9,6 +9,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "restart_choice_body.dart";
 import "restart_impact_lines.dart";
 
 const Duration _switchDuration = Duration(milliseconds: 200);
@@ -225,12 +226,6 @@ String _versionLabel({required AppLocalizations loc, required DesktopUpdateVersi
       null => update.version,
     };
 
-enum _RestartChoice() {
-  now,
-  whenIdle,
-  cancelScheduled,
-}
-
 /// Restarts at once when the restart loses nothing; otherwise the sheet says
 /// what it stops first. A scheduled restart always opens the sheet, which can
 /// cancel it.
@@ -240,12 +235,12 @@ Future<void> _askToRestart({required BuildContext context}) async {
   final impact = await cubit.restartImpact(computer: computer);
   // The app may have moved to another computer meanwhile.
   if (!context.mounted || cubit.computer.bridgeId != computer.bridgeId) return;
-  final _RestartChoice? choice;
+  final RestartChoice? choice;
   switch (cubit.state) {
     case DesktopRestartOfferReady() when impact?.stopsNothing ?? false:
-      choice = _RestartChoice.now;
+      choice = RestartChoice.now;
     case DesktopRestartOfferReady() || DesktopRestartOfferScheduled():
-      choice = await showPregoModal<_RestartChoice>(
+      choice = await showPregoModal<RestartChoice>(
         context: context,
         title: context.loc.settingsDesktopRestartSheetTitle,
         builder: (sheetContext) => BlocProvider.value(
@@ -262,9 +257,9 @@ Future<void> _askToRestart({required BuildContext context}) async {
     context: context,
     choice: choice,
     request: switch (choice) {
-      _RestartChoice.now => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.now),
-      _RestartChoice.whenIdle => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.whenIdle),
-      _RestartChoice.cancelScheduled => cubit.cancelScheduled,
+      RestartChoice.now => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.now),
+      RestartChoice.whenIdle => () => cubit.restart(computer: computer, timing: DesktopRestartTiming.whenIdle),
+      RestartChoice.cancelScheduled => cubit.cancelScheduled,
     },
   );
 }
@@ -280,7 +275,7 @@ Future<void> _cancelScheduled({required BuildContext context}) => _run(
 /// Sends [request] and answers with a toast when it didn't go through.
 Future<void> _run({
   required BuildContext context,
-  required _RestartChoice choice,
+  required RestartChoice choice,
   required Future<DesktopRestartRequestOutcome> Function() request,
 }) async {
   final presenter = PregoPopupAlertPresenter.of(context);
@@ -293,8 +288,8 @@ Future<void> _run({
     case DesktopRestartRequestOutcome.failed:
       presenter.show(
         title: switch (choice) {
-          _RestartChoice.now || _RestartChoice.whenIdle => loc.settingsDesktopRestartFailed,
-          _RestartChoice.cancelScheduled => loc.settingsDesktopRestartCancelFailed,
+          RestartChoice.now || RestartChoice.whenIdle => loc.settingsDesktopRestartFailed,
+          RestartChoice.cancelScheduled => loc.settingsDesktopRestartCancelFailed,
         },
         variant: PregoPopupAlertsNotificationsVariant.error,
       );
@@ -307,7 +302,6 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final prego = context.prego;
     final state = context.watch<DesktopRestartOfferCubit>().state;
     final (String? lead, bool scheduled, bool busy) = switch (state) {
       DesktopRestartOfferReady(:final update, :final busy) => (
@@ -316,12 +310,11 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         busy,
       ),
       DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
-        waitingFor == null
-            ? loc.settingsDesktopRestartSheetScheduled(_versionLabel(loc: loc, update: update))
-            : loc.settingsDesktopRestartSheetWaiting(
-                _versionLabel(loc: loc, update: update),
-                RestartImpactLines.waitLabel(loc: loc, wait: waitingFor),
-              ),
+        RestartChoiceBody.waitingLead(
+          loc: loc,
+          version: _versionLabel(loc: loc, update: update),
+          waitingFor: waitingFor,
+        ),
         true,
         busy,
       ),
@@ -331,8 +324,6 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         true,
       ),
     };
-    void choose(_RestartChoice choice) => context.popModal(choice);
-    final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
       listenWhen: (_, next) => switch (next) {
         DesktopRestartOfferHidden() || DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() => true,
@@ -343,79 +334,13 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
       listener: (context, _) {
         if (ModalRoute.of(context)?.isCurrent ?? false) context.popModal();
       },
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (lead != null) Text(lead, style: bodyStyle),
-            if (scheduled && (impact?.secretCount ?? 0) > 0) ...[
-              const SizedBox(height: PregoSpacing.sm),
-              Text(loc.settingsDesktopRestartSheetSecretRule, style: bodyStyle),
-            ],
-            const SizedBox(height: PregoSpacing.lg),
-            RestartImpactLines(impact: impact),
-            if (!scheduled) ...[
-              const SizedBox(height: PregoSpacing.lg),
-              Text(_idleRule(loc: loc), style: bodyStyle),
-            ],
-            const SizedBox(height: PregoSpacing.x2l),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: PregoSpacing.md,
-              children: [
-                PregoButtonsSolid(
-                  key: const Key("desktop_restart_now"),
-                  label: loc.settingsDesktopRestartNow,
-                  hierarchy: PregoButtonsSolidHierarchy.primary,
-                  size: PregoButtonsSolidSize.xl,
-                  fullWidth: true,
-                  onPressed: busy ? null : () => choose(_RestartChoice.now),
-                ),
-                if (scheduled)
-                  PregoButtonsSolid(
-                    key: const Key("desktop_restart_cancel_scheduled"),
-                    label: loc.settingsDesktopRestartCancelScheduled,
-                    hierarchy: PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.xl,
-                    fullWidth: true,
-                    onPressed: busy ? null : () => choose(_RestartChoice.cancelScheduled),
-                  )
-                else
-                  PregoButtonsSolid(
-                    key: const Key("desktop_restart_when_idle"),
-                    label: loc.settingsDesktopRestartWhenIdle,
-                    hierarchy: PregoButtonsSolidHierarchy.secondary,
-                    size: PregoButtonsSolidSize.xl,
-                    fullWidth: true,
-                    onPressed: busy ? null : () => choose(_RestartChoice.whenIdle),
-                  ),
-                PregoButtonsSolid(
-                  key: const Key("desktop_restart_dismiss"),
-                  label: scheduled ? loc.settingsDesktopRestartSheetKeepWaiting : loc.settingsDesktopRestartSheetCancel,
-                  hierarchy: PregoButtonsSolidHierarchy.tertiary,
-                  size: PregoButtonsSolidSize.xl,
-                  fullWidth: true,
-                  onPressed: () => context.popModal(),
-                ),
-              ],
-            ),
-          ],
-        ),
+      child: RestartChoiceBody(
+        lead: lead,
+        impact: impact,
+        scheduled: scheduled,
+        busy: busy,
+        offersWhenIdle: true,
       ),
     );
-  }
-
-  /// What "Restart when idle" waits for.
-  String _idleRule({required AppLocalizations loc}) {
-    final impact = this.impact;
-    if (impact == null) return loc.settingsDesktopRestartSheetIdleRule;
-    final rule = impact.unseenPluginIds.isEmpty
-        ? loc.settingsDesktopRestartSheetLossRule
-        : loc.settingsDesktopRestartSheetLossAndQuietRule(
-            RestartImpactLines.harnesses(loc: loc, pluginIds: impact.unseenPluginIds),
-          );
-    return impact.secretCount == 0 ? rule : "$rule ${loc.settingsDesktopRestartSheetSecretRule}";
   }
 }

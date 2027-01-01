@@ -159,6 +159,23 @@ const _bridgeState = BridgeControlState(
   otherBridgeSurvived: false,
 );
 
+const _waitsForCommand = RestartWait(
+  impact: RestartImpact(
+    commandCount: 1,
+    commandNames: ["npm run dev"],
+    subAgentCount: 0,
+    subAgentsResumable: true,
+    requestCount: 0,
+    secretCount: 0,
+    scheduledJobCount: 0,
+    scheduledJobNames: [],
+    unseenPluginIds: [],
+    agentTurnRunning: false,
+  ),
+  sessionCount: 0,
+  quietPluginIds: [],
+);
+
 void main() {
   setUpAll(() async {
     registerFallbackValue(const OnlyComputer(bridgeId: null));
@@ -574,6 +591,38 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
   });
 
+  testWidgets("while a restart waits, the row names what for and a tap opens the question", (tester) async {
+    const ready = DesktopUpdateReady(version: "1.10.0", internalBuildNumber: null);
+    updateStates.add(ready);
+    whenListen(
+      bridgeControl,
+      const Stream<BridgeControlState>.empty(),
+      initialState: BridgeControlState(
+        trayAvailability: SystemTrayAvailability.available,
+        activity: BridgeControlActivity.idle,
+        statusLabel: "Connected",
+        statusDetail: null,
+        processState: const BridgeProcessRunning(pid: 42),
+        desiredState: BridgeProcessDesiredState.on,
+        toggleTarget: BridgeProcessDesiredState.off,
+        launchAtLoginEnabled: false,
+        controlStatus: BridgeControlStatus.offline.copyWith(
+          updateOffer: const DesktopUpdateOffer.restartWhenIdle(
+            update: DesktopUpdateVersion(version: "1.10.0", internalBuildNumber: null),
+            waitingFor: _waitsForCommand,
+          ),
+        ),
+        updateState: ready,
+      ),
+    );
+    when(bridgeControl.askToRestartToUpdate).thenAnswer((_) async {});
+    await tester.pumpWidget(updateSection());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("Waiting for npm run dev"));
+    verify(bridgeControl.askToRestartToUpdate).called(1);
+  });
+
   for (final (agents, title, subtitle) in [
     (2, "Stopping 2 agents…", "Sesori's agents go on after the restart. Then Sesori installs 2.0.1 and reopens."),
     (1, "Stopping 1 agent…", "Sesori's agents go on after the restart. Then Sesori installs 2.0.1 and reopens."),
@@ -602,6 +651,7 @@ void main() {
             relay: ControlRelayConnectionState.connected,
             unhealthyPlugins: const [],
             activeSessionCount: agents,
+            updateOffer: const DesktopUpdateOffer.none(),
           ),
           updateState: const DesktopUpdateReady(version: "2.0.1", internalBuildNumber: null),
           otherBridgeSurvived: false,

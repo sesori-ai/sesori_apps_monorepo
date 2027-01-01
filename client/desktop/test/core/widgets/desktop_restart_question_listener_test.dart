@@ -31,6 +31,7 @@ const _impact = RestartImpact(
 void main() {
   late _MockBridgeControlCubit cubit;
   late StreamController<RestartImpact?> questions;
+  late DesktopUpdateOffer updateOffer;
 
   setUp(() {
     cubit = _MockBridgeControlCubit();
@@ -38,6 +39,12 @@ void main() {
     addTearDown(questions.close);
     final state = _MockBridgeControlState();
     when(() => state.updateState).thenReturn(const DesktopUpdateReady(version: "2.1.0", internalBuildNumber: null));
+    updateOffer = const DesktopUpdateOffer.ready(
+      update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+    );
+    when(
+      () => state.controlStatus,
+    ).thenAnswer((_) => BridgeControlStatus.offline.copyWith(updateOffer: updateOffer));
     when(() => cubit.state).thenReturn(state);
     when(() => cubit.restartQuestions).thenAnswer((_) => questions.stream);
     when(() => cubit.restartToUpdate()).thenAnswer((_) async {});
@@ -74,16 +81,45 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key("restart_question_cancel")));
+    await tester.tap(find.byKey(const Key("desktop_restart_dismiss")));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.restartToUpdate());
-    expect(find.byKey(const Key("restart_question_now")), findsNothing);
+    expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
 
     questions.add(null);
     await tester.pumpAndSettle();
     expect(find.text("Commands that are still running may stop."), findsOneWidget);
-    await tester.tap(find.byKey(const Key("restart_question_now")));
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
+    await tester.tap(find.byKey(const Key("desktop_restart_now")));
     await tester.pumpAndSettle();
     verify(() => cubit.restartToUpdate()).called(1);
+  });
+
+  testWidgets("restarts when idle, and a waiting restart can be cancelled", (tester) async {
+    await pump(tester);
+    questions.add(_impact.copyWith(secretCount: 1));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Restart when idle waits until nothing would be lost. It doesn't wait for secrets kept only until a restart.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.restartWhenIdle()).called(1);
+
+    updateOffer = const DesktopUpdateOffer.restartWhenIdle(
+      update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+      waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: []),
+    );
+    questions.add(_impact.copyWith(secretCount: 1));
+    await tester.pumpAndSettle();
+    expect(find.text("Version 2.1.0 is waiting for npm run dev."), findsOneWidget);
+    expect(find.text("It doesn't wait for secrets kept only until a restart."), findsOneWidget);
+    await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.cancelScheduledRestart()).called(1);
+    verifyNever(() => cubit.restartToUpdate());
   });
 }
