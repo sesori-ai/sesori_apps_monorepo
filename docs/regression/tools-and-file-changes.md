@@ -575,8 +575,9 @@ guarantee.
   empty modal; tapping a long summary stalls before the ripple, skips the
   modal's entry transition, or leaves the spinner in place; the Claude summary
   appears live but not after reload, or the reverse.
-- One Claude compaction shows two rows, or its first row ends as "Compaction
-  failed", after a message or Sesori notice arrives while it runs.
+- One Claude compaction shows two rows after a message or Sesori notice arrives
+  while it runs, or a row reads "Compaction failed" although Claude reported no
+  failure.
 - A running compaction shows no timer although its message has a creation
   time, its timer restarts on reopen or is announced every second, “Working…”
   or the sub-agents row shows beside it, or “Working…” stays away after it
