@@ -68,7 +68,7 @@ void main() {
               sesoriToolResolver: null,
               sessionId: "s1",
               agentId: "ACP",
-              initialUserMessage: (id: "s1-initial-user", time: initialTime),
+              initialUserMessage: (id: "s1-initial-user", time: initialTime, texts: const {"first"}),
               messageIdOverride: null,
               messageTimeResolver: null,
               haltClassifier: null,
@@ -100,6 +100,46 @@ void main() {
         ("s1-h1-assistant", null),
         ("s1-h2-user", null),
       ]);
+    });
+
+    AcpReplayCollector sentOpening({required Set<String> texts}) => AcpReplayCollector(
+      sessionUpdateNormalizer: null,
+      shellCommandResolver: null,
+      toolNameResolver: null,
+      sesoriToolResolver: null,
+      sessionId: "s1",
+      agentId: "ACP",
+      initialUserMessage: (
+        id: "s1-initial-user",
+        time: const PluginMessageTime(created: 1000, completed: null),
+        texts: texts,
+      ),
+      messageIdOverride: null,
+      messageTimeResolver: null,
+      haltClassifier: null,
+      toolPartReplacement: null,
+      toolPartSuppression: null,
+    );
+
+    Map<String, dynamic> userChunk({required String text, required String? messageId}) => upd({
+      "sessionUpdate": "user_message_chunk",
+      "messageId": ?messageId,
+      "content": {"type": "text", "text": text},
+    });
+
+    test("a replay that starts after a compaction leaves the opening prompt its identity", () {
+      final collector = sentOpening(texts: const {"Fix it"})
+        ..consume(userChunk(text: "Fix it in the tests too", messageId: "u7"));
+
+      expect(collector.build().map((message) => (message.info.id, message.info.time)), [("s1-mu7-user", null)]);
+    });
+
+    test("an opening prompt replayed in chunks and trimmed keeps its identity", () {
+      final collector = sentOpening(texts: const {"Context.\n\nFix it\n", "Fix it\n"})
+        ..consume(userChunk(text: "Context.", messageId: null))
+        ..consume(userChunk(text: "Fix it", messageId: null));
+
+      expect(collector.build().single.info.id, "s1-initial-user");
     });
 
     final assistantParityCases = <({String name, List<Map<String, dynamic>> updates})>[
@@ -234,6 +274,7 @@ void main() {
                   initialUserMessage: (
                     id: "s1-initial-user",
                     time: const PluginMessageTime(created: 1000, completed: null),
+                    texts: {if (content.length > 1) "beforeafter" else ""},
                   ),
                   messageIdOverride: null,
                   messageTimeResolver: null,
@@ -1711,6 +1752,7 @@ void main() {
               initialUserMessage: (
                 id: "s1-initial-user",
                 time: const PluginMessageTime(created: 1000, completed: null),
+                texts: const {"before"},
               ),
               messageIdOverride: null,
               messageTimeResolver: null,
