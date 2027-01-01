@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/rendering.dart" show RenderAbstractViewport;
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -339,22 +340,30 @@ class _AddedMcpServerStartButtonState() extends State<AddedMcpServerStartButton>
   }
 }
 
-/// Scrolls [target] into sight once what appears in it has its full height. When
-/// it is taller than the screen, shows its end with [showsEnd], else its start.
+/// Scrolls [target] into sight, clear of the sheet's header, once what appears in
+/// it has its full height. When it is taller than the screen, shows its end with
+/// [showsEnd], else its start.
 Future<void> revealGrown({required BuildContext context, required GlobalKey? target, required bool showsEnd}) async {
   final duration = context.isReducedMotion ? Duration.zero : transcriptMotionDuration;
   // The growth starts with the next frame, so it ends a little later.
   await Future<void>.delayed(duration + const Duration(milliseconds: 50));
-  const start = ScrollPositionAlignmentPolicy.keepVisibleAtStart;
-  const end = ScrollPositionAlignmentPolicy.keepVisibleAtEnd;
-  for (final policy in showsEnd ? [start, end] : [end, start]) {
+  for (final atEnd in showsEnd ? [false, true] : [true, false]) {
     final shown = target?.currentContext;
     if (shown == null || !shown.mounted) return;
-    await Scrollable.ensureVisible(
-      shown,
-      duration: duration,
-      curve: transcriptMotionCurve,
-      alignmentPolicy: policy,
-    );
+    if (atEnd) {
+      await Scrollable.ensureVisible(
+        shown,
+        duration: duration,
+        curve: transcriptMotionCurve,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      continue;
+    }
+    final box = shown.findRenderObject();
+    final position = Scrollable.maybeOf(shown)?.position;
+    if (box == null || position == null) return;
+    final start =
+        RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset - PregoBottomSheet.topInsetAround(shown);
+    if (position.pixels > start) await position.moveTo(start, duration: duration, curve: transcriptMotionCurve);
   }
 }

@@ -613,7 +613,15 @@ void main() {
         ),
       );
       await pumpFrames(tester);
-      expect(find.byKey(const Key("add-mcp-server-key-reason")).hitTestable(), findsOneWidget);
+      final reason = find.byKey(const Key("add-mcp-server-key-reason"));
+      expect(reason.hitTestable(), findsOneWidget);
+      if (find.byType(PregoTopNavigationSheets).evaluate().isNotEmpty) {
+        // Taller than the room there is, it starts below the sheet's header.
+        expect(
+          tester.getTopLeft(reason).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.byType(PregoTopNavigationSheets)).dy),
+        );
+      }
       addStates.add(const AddMcpServerTrying(attemptId: "a1"));
       await pumpFrames(tester);
       expect(find.byKey(_cancel).hitTestable(), findsOneWidget);

@@ -117,6 +117,25 @@ class const PregoBottomSheet({
     ),
   );
 
+  /// How much of the top of the sheet around [context] its header covers; 0
+  /// outside a sheet. Content scrolled to the top must stop below it.
+  static double topInsetAround(BuildContext context) =>
+      switch (context.findAncestorWidgetOfExactType<PregoBottomSheet>()) {
+        final sheet? => _insetUnder(context, header: sheet._header),
+        null => 0,
+      };
+
+  PregoTopNavigationSheets get _header => PregoTopNavigationSheets(
+    title: title,
+    subtitle: subtitle,
+    alignment: alignment,
+    onClose: onClose,
+    onBack: onBack,
+    actions: actions,
+    leading: leading,
+    titleMayWrap: titleMayWrap,
+  );
+
   static double _insetUnder(BuildContext context, {required PregoTopNavigationSheets header}) =>
       header.heightOf(context) + _fadeExtent;
 
@@ -130,16 +149,7 @@ class const PregoBottomSheet({
     final bottomSafe = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final surface = surfaceColor ?? colors.bgSecondary;
-    final header = PregoTopNavigationSheets(
-      title: title,
-      subtitle: subtitle,
-      alignment: alignment,
-      onClose: onClose,
-      onBack: onBack,
-      actions: actions,
-      leading: leading,
-      titleMayWrap: titleMayWrap,
-    );
+    final header = _header;
     final contentTopInset = _insetUnder(context, header: header);
 
     // Cap the sheet just below the status bar. Size is unaffected by the modal's

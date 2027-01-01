@@ -220,7 +220,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder target) async {
-    await tester.ensureVisible(target);
+    // In the middle, clear of the sheet's header.
+    await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(target);
   }
