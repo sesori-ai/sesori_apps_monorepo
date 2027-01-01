@@ -67,6 +67,18 @@ class SesoriChatService({
     return computer.sesori.profiles.where((profile) => profile.orchestrator?.sessionId == sessionId).firstOrNull?.id;
   }
 
+  /// The name of the profile whose Sesori chat is session [sessionId], as far as
+  /// Sesori on the computer the app works on has loaded. Null for any other
+  /// session.
+  String? loadedProfileNameOfChat({required String sessionId}) => switch (_profileService.computer.value) {
+    SesoriComputerReady(:final sesori) =>
+      sesori.profiles.where((profile) => profile.orchestrator?.sessionId == sessionId).firstOrNull?.name,
+    SesoriComputerPending() ||
+    SesoriComputerBridgeOutdated() ||
+    SesoriComputerLoadFailed() ||
+    SesoriComputerNotSetUp() => null,
+  };
+
   /// Opens the profile [profileId], whose chat [show] then brings up.
   Future<void> openProfile({required String profileId}) => _profileService.select(profileId: profileId);
 

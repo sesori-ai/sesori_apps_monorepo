@@ -513,6 +513,74 @@ void main() {
     ).called(1);
   });
 
+  for (final (:profileName, :sessionId, :title) in [
+    (profileName: "Work", sessionId: "sesori-session", title: "Sesori · Work"),
+    (
+      profileName: "*Side* [x](y) `#1` _z_ <b>",
+      sessionId: "sesori-session",
+      title: "Sesori · *Side* [x](y) `#1` _z_ <b>",
+    ),
+    (
+      profileName: "The very long name of a profile for all the work of the week",
+      sessionId: "sesori-session",
+      title: "Sesori · The very long name of a profile for all the work of the week",
+    ),
+    (profileName: "Work", sessionId: "session-root", title: "Fix the build"),
+    // Sesori has not loaded, so its chat can't be told from others.
+    (profileName: null, sessionId: "sesori-session", title: "Fix the build"),
+  ]) {
+    test("an alert of $sessionId is titled '$title' with the profile $profileName", () async {
+      final profile = profileName == null ? null : _profile.copyWith(name: profileName);
+      final computer = BehaviorSubject.seeded(
+        profile == null
+            ? const SesoriComputerState.pending()
+            : SesoriComputerState.ready(
+                bridgeId: "computer-a",
+                sesori: SesoriState(profiles: [profile], eligibleHarnesses: const []),
+                openProfile: profile,
+              ),
+      );
+      addTearDown(computer.close);
+      when(() => profileService.computer).thenAnswer((_) => computer.stream);
+      when(
+        () => sessionRepository.getSession(sessionId: sessionId),
+      ).thenAnswer((_) async => ApiResponse<Session>.success(_session.copyWith(id: sessionId)));
+      final shown = <({Object? title, Object? body})>[];
+      when(
+        () => localNotificationClient.show(
+          title: any(named: "title"),
+          body: any(named: "body"),
+          category: any(named: "category"),
+          sessionId: any(named: "sessionId"),
+          projectId: any(named: "projectId"),
+          sessionTitle: any(named: "sessionTitle"),
+          accountId: any(named: "accountId"),
+          bridgeId: any(named: "bridgeId"),
+          agentId: any(named: "agentId"),
+          inboxItem: any(named: "inboxItem"),
+          notificationId: any(named: "notificationId"),
+        ),
+      ).thenAnswer((call) async {
+        shown.add((title: call.namedArguments[#title], body: call.namedArguments[#body]));
+      });
+      await service.start();
+
+      connectionEvents.add(
+        SseEvent(
+          data: SesoriSseEvent.questionAsked(
+            id: "question-own",
+            sessionID: sessionId,
+            displaySessionId: null,
+            questions: const [],
+          ),
+        ),
+      );
+      await pumpEventQueue(times: 20);
+
+      expect(shown, [(title: title, body: "Question waiting for your response")]);
+    });
+  }
+
   test("alerts once of a request that stays open while the window is left again and again", () async {
     when(() => windowHost.currentState).thenReturn(WindowHostState.focused);
     when(

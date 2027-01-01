@@ -225,7 +225,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   credentials are cleared; any other account-ending auth transition clears alerts and fences a newly authenticated
   account's writes until that cleanup finishes. The preference defaults enabled, persists under desktop application
   data, and disabling it clears already-delivered alerts.
-- Desktop local content is limited to the session title plus category-level permission/question copy. The hidden
+- Desktop local content is limited to a title plus category-level permission/question copy. The title is the session's,
+  or `Sesori · <profile>` for Sesori's own chat once Sesori on that computer has loaded. The hidden
   routing payload also carries session, project, and account identity so opens can be account-bound; none of that
   metadata is rendered. It never includes prompt, transcript, question, permission-description, or tool payload. The
   service subscribes before Linux initialization can emit launch callbacks and retries a transient initialization
