@@ -20,6 +20,7 @@ void main() {
   test("a step that is no shell command shows why it was not run, and no other error", () {
     for (final (error, shown) in [
       ("Not run: refused or not answered in time", "Not run: refused or not answered in time"),
+      (permissionRefusedNotRunText, permissionRefusedNotRunText),
       ("write_file failed for a.txt: No space", null),
     ]) {
       final state = PluginToolState(

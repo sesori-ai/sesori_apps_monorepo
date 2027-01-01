@@ -1253,7 +1253,12 @@ class AcpEventMapper({
       ...boundaryEvents,
       if (prior == null || messageTime != prior.time)
         _toolEnvelope(sessionId: sessionId, messageId: messageId, time: messageTime),
-      _toolPartEvent(sessionId: sessionId, messageId: messageId, state: state),
+      _toolPartEvent(
+        sessionId: sessionId,
+        messageId: messageId,
+        state: state,
+        userRefused: _userRefusedStep(sessionId: sessionId, toolCallId: toolCallId),
+      ),
     ];
     return events;
   }
@@ -1355,7 +1360,12 @@ class AcpEventMapper({
       // drops.
       if (prior == null || messageTime != prior.time)
         _toolEnvelope(sessionId: sessionId, messageId: messageId, time: messageTime),
-      _toolPartEvent(sessionId: sessionId, messageId: messageId, state: state),
+      _toolPartEvent(
+        sessionId: sessionId,
+        messageId: messageId,
+        state: state,
+        userRefused: _userRefusedStep(sessionId: sessionId, toolCallId: toolCallId),
+      ),
     ];
     // Retained (not pruned on terminal) so a late reordered update still merges
     // onto the terminal state; bounded by the [beginTurn] / [forgetSession]
@@ -1409,8 +1419,12 @@ class AcpEventMapper({
     required String sessionId,
     required String messageId,
     required _LiveTool state,
+    // True only when the user refused this exact step in Sesori, so its failure
+    // says so plainly instead of repeating the harness's own wording.
+    bool userRefused = false,
   }) {
     final content = state.contentTracker.snapshot;
+    final isError = state.status == PluginToolStatus.error;
     return BridgeSseMessagePartUpdated(
       part: _toolPart(
         partId: toolPartId(messageId: messageId),
@@ -1422,14 +1436,21 @@ class AcpEventMapper({
           title: _contentMapper.toolTitle(tool: state.tool, title: state.title),
           shellCommand: state.shellCommand,
           // A failed tool's output is its error; in both fields it would show twice.
-          output: state.status == PluginToolStatus.error ? null : content.output,
-          error: state.status == PluginToolStatus.error ? content.output : null,
+          output: isError ? null : content.output,
+          error: isError ? (userRefused ? permissionRefusedNotRunText : content.output) : null,
           attachments: content.attachments,
         ),
         sesoriTool: state.sesoriTool,
       ),
     );
   }
+
+  /// Whether the user refused this exact step in Sesori (the bridge replied
+  /// reject for [toolCallId]), so a failed tool says that rather than the
+  /// harness's wording. A refusal whose request named no step is not matched,
+  /// so that step keeps the harness's text.
+  bool _userRefusedStep({required String sessionId, required String toolCallId}) =>
+      _permissionRefusedLast[sessionId] == toolCallId;
 
   PluginMessage _messageFor({
     required _ChunkRole role,

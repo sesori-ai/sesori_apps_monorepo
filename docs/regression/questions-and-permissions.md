@@ -365,6 +365,19 @@ reaches the backend so the turn continues.
   stays on screen while the turn goes on, or a command that only prints Hermes's
   sentence closes a card. Every harness is listed in
   [Requests the harness withdrew](../HARNESS_CAPABILITIES.md#requests-the-harness-withdrew).
+- A step the user refused in Sesori reads "You didn't allow this step" in place of the
+  harness's own wording (the harness fails the step and returns, for example, "User
+  denied permission." or "rejected by user"; that text would otherwise show on the
+  card). The bridge replaces it only where it is sure: for the ACP harnesses (Copilot,
+  Grok, Oh My Pi, Hermes, Cursor, Antigravity, Muse, and DeepSeek over its ACP adapter),
+  where the bridge knows it replied reject for that exact step id. The text shows on
+  every kind of refused step, commands included, next to the command. When the refusal
+  request named no step id, or for a different step that fails in the same turn, the
+  card keeps the harness's own words. Claude Code and Codex are not covered here: they
+  route a refused step through their own result mappers, so they still show today's
+  wording; folding them in is separate work. Failure signal: a refused ACP step shows
+  the harness's raw denial instead of "You didn't allow this step", or an unrelated
+  failed step is mislabelled as refused.
 - ACP and Codex teardown attempts every pending backend resolution independently,
   logs responder or request-subscription failures, and still clears each stale
   client prompt. One failed resolution never skips later pending entries.

@@ -767,6 +767,55 @@ void main() {
       expect(part.state.output, "wrapped output");
     });
 
+    test("a step the user refused says so, in place of the harness's wording", () {
+      mapper.beginTurn(sessionId: "s1", messageId: null);
+      mapper.map(
+        update({"sessionUpdate": "tool_call", "toolCallId": "tc-r", "kind": "execute", "status": "pending"}),
+      );
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-r", reply: PluginPermissionReply.reject);
+      final events = mapper.map(
+        update({
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc-r",
+          "status": "failed",
+          "content": [
+            {
+              "type": "content",
+              "content": {"type": "text", "text": "User denied permission."},
+            },
+          ],
+        }),
+      );
+      final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
+      expect(part.state.status, PluginToolStatus.error);
+      expect(part.state.error, permissionRefusedNotRunText);
+    });
+
+    test("a failed step the user did not refuse keeps the harness's wording", () {
+      mapper.beginTurn(sessionId: "s1", messageId: null);
+      mapper.map(
+        update({"sessionUpdate": "tool_call", "toolCallId": "tc-a", "kind": "execute", "status": "pending"}),
+      );
+      mapper.recordPermissionReply(sessionId: "s1", toolCallId: "tc-a", reply: PluginPermissionReply.reject);
+      // A different step fails; it was not the one refused, so its own words stand.
+      final events = mapper.map(
+        update({
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc-b",
+          "status": "failed",
+          "content": [
+            {
+              "type": "content",
+              "content": {"type": "text", "text": "boom"},
+            },
+          ],
+        }),
+      );
+      final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
+      expect(part.state.status, PluginToolStatus.error);
+      expect(part.state.error, "boom");
+    });
+
     test("a partial tool_call_update preserves the tool's prior name/title/output", () {
       // Seed the tool card.
       mapper.map(
