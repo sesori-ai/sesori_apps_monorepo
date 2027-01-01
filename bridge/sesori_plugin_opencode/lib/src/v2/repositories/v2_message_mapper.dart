@@ -378,7 +378,7 @@ class const V2MessageMapper() {
     return PluginToolState(
       status: status,
       title: metadata == null ? null : V2ToolPresentationFields.fromJson(metadata).title,
-      shellCommand: input == null || !_isShellTool(name: toolName)
+      shellCommand: input == null || !isShellTool(name: toolName)
           ? null
           : V2ToolPresentationFields.fromJson(input).command,
       output: text.isEmpty ? null : _truncate(text: text.join("\n")),
@@ -389,7 +389,7 @@ class const V2MessageMapper() {
     );
   }
 
-  static bool _isShellTool({required String name}) => name == "bash" || name == "shell";
+  static bool isShellTool({required String name}) => name == "bash" || name == "shell";
 
   /// OpenCode names an MCP tool it exposes directly `<server>_<tool>`.
   static const _sesoriToolPrefix = "${sesoriMcpServerName}_";

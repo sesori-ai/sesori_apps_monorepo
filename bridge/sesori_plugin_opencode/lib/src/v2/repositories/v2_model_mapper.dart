@@ -18,6 +18,7 @@ import "../models/openapi/provider_info.g.dart";
 import "../models/openapi/session_info.g.dart";
 import "../models/openapi/skill_info.g.dart";
 import "../models/v2_agent_names.dart";
+import "v2_message_mapper.dart";
 
 /// Pure v2 catalog projection with plugin-owned agent-name normalization.
 class const V2ModelMapper({required final String _pluginId}) {
@@ -173,17 +174,26 @@ class const V2ModelMapper({required final String _pluginId}) {
     source: PluginCommandSource.skill,
   );
 
+  /// [shellCommand] is the whole command of the call this asks for. OpenCode's
+  /// `resources` only list its parts, without `cd` and the operators between
+  /// them, so they are labelled when they have to stand in for it.
   PluginPendingPermission mapPermission({
     required PermissionRequest permission,
     required String? displaySessionId,
+    required String? shellCommand,
   }) => PluginPendingPermission(
     id: permission.id,
     sessionID: permission.sessionID,
     displaySessionId: displaySessionId,
     tool: permission.action,
-    description: markdownCodeBlock(
-      text: permission.message ?? (permission.resources.isEmpty ? permission.action : permission.resources.join(", ")),
-    ),
+    description: switch (permission) {
+      _ when shellCommand != null => markdownCodeBlock(text: shellCommand),
+      PermissionRequest(:final message?) => markdownCodeBlock(text: message),
+      PermissionRequest(resources: []) => markdownCodeBlock(text: permission.action),
+      PermissionRequest(:final action, :final resources) when V2MessageMapper.isShellTool(name: action) =>
+        "OpenCode's summary of the command:\n\n${markdownCodeBlock(text: resources.join(", "))}",
+      PermissionRequest(:final resources) => markdownCodeBlock(text: resources.join(", ")),
+    },
     // OpenCode answers "always" as "once" when the request has nothing to
     // save (no savable site, or a managed save policy cleared `save`), and
     // its Desktop app hides the option then; mirror that.

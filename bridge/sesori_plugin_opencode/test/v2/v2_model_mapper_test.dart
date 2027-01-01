@@ -110,6 +110,7 @@ void main() {
         "message": "Approval needed",
       }),
       displaySessionId: "root",
+      shellCommand: null,
     );
     expect(permission.description, "    Approval needed");
     expect(permission.displaySessionId, "root");
@@ -133,6 +134,7 @@ void main() {
             message: null,
           ),
           displaySessionId: "root",
+          shellCommand: null,
         )
         .allowAlways;
     expect(allowAlways(save: const ["https://example.com/*"]), isTrue);
