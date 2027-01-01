@@ -88,24 +88,36 @@ class const _RestartQuestion({required final RestartImpact? impact, required fin
       null => update.version,
     };
     final offer = context.select((BridgeControlCubit control) => control.state.controlStatus.updateOffer);
-    final (String? lead, bool scheduled, bool withdrawn) = switch (offer) {
+    // The offer clears for two distinct reasons: the update genuinely withdrew,
+    // or the helper's control socket dropped while Desktop still holds the
+    // verified update (markHelperDisconnected resets the offer but not the
+    // separately tracked local update state). The latter can still install
+    // locally, so tell them apart by whether a verified update remains.
+    final updateStillReady = context.select(
+      (BridgeControlCubit control) => control.state.updateState is DesktopUpdateReady,
+    );
+    final (String? lead, bool scheduled, bool busy) = switch (offer) {
       DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
         RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
         true,
         false,
       ),
       DesktopUpdateOfferReady() => (loc.settingsDesktopRestartSheetReady(version), false, false),
-      // The update withdrew while the sheet was open: keep it open so nothing
-      // jumps, but drop the stale ask and leave only Cancel live to dismiss it.
+      // Helper gone but the update is still verified locally: keep the ask and
+      // Restart now live so a disconnected helper can't block the local install.
+      DesktopUpdateOfferNone() when updateStillReady => (loc.settingsDesktopRestartSheetReady(version), false, false),
+      // The update withdrew: keep the sheet open so nothing jumps, but drop the
+      // stale ask and leave only Cancel live to dismiss it.
       DesktopUpdateOfferNone() => (null, false, true),
     };
     return RestartChoiceBody(
       lead: lead,
       impact: impact,
       scheduled: scheduled,
-      busy: withdrawn,
-      // A bridge that didn't answer, or an update that withdrew, can't be asked to wait.
-      offersWhenIdle: impact != null && !withdrawn,
+      busy: busy,
+      // When-idle needs the connected helper to watch for idle, so don't offer
+      // it once the offer has cleared, nor when we don't know the impact.
+      offersWhenIdle: impact != null && offer is! DesktopUpdateOfferNone,
     );
   }
 }

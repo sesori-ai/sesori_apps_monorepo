@@ -125,16 +125,50 @@ void main() {
     verifyNever(() => cubit.restartToUpdate());
   });
 
-  testWidgets("drops the stale ask when the update withdrew while the sheet was open", (tester) async {
+  testWidgets("keeps Restart now live when the helper disconnects but the update is still verified", (tester) async {
+    // markHelperDisconnected clears the offer to none, but the verified local
+    // update (updateState, from setUp) remains, so a local restart still works.
     updateOffer = const DesktopUpdateOffer.none();
     await pump(tester);
     questions.add(_impact);
     await tester.pumpAndSettle();
 
-    // No stale "is ready" claim and no offer to wait.
-    expect(find.textContaining("is ready"), findsNothing);
+    expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
+    // A disconnected helper can't be asked to wait for idle.
     expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
-    // Restart now is inert until the user dismisses; only Cancel stays live.
+    // Restart now drives the local install; the disconnected helper can't block it.
+    await tester.tap(find.byKey(const Key("desktop_restart_now")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.restartToUpdate()).called(1);
+  });
+
+  testWidgets("drops the stale ask when the update genuinely withdrew", (tester) async {
+    final ready = _MockBridgeControlState();
+    when(() => ready.updateState).thenReturn(const DesktopUpdateReady(version: "2.1.0", internalBuildNumber: null));
+    when(() => ready.controlStatus).thenReturn(
+      BridgeControlStatus.offline.copyWith(
+        updateOffer: const DesktopUpdateOffer.ready(
+          update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
+        ),
+      ),
+    );
+    final withdrawn = _MockBridgeControlState();
+    when(() => withdrawn.updateState).thenReturn(const DesktopUpdateIdle());
+    when(() => withdrawn.controlStatus).thenReturn(BridgeControlStatus.offline);
+    final controller = StreamController<BridgeControlState>.broadcast();
+    addTearDown(controller.close);
+    whenListen(cubit, controller.stream, initialState: ready);
+
+    await pump(tester);
+    questions.add(_impact);
+    await tester.pumpAndSettle();
+    expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
+
+    controller.add(withdrawn);
+    await tester.pumpAndSettle();
+    // No verified update remains: drop the stale ask, keep only Cancel live.
+    expect(find.textContaining("ready to install"), findsNothing);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
     await tester.tap(find.byKey(const Key("desktop_restart_now")));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.restartToUpdate());
