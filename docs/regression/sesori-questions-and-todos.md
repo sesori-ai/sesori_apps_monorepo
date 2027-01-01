@@ -432,7 +432,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   answered only through `POST /todo/approval` with `approve`, `deny`, `alwaysAllow` or `allowForTime` (with
   `allowForSeconds`, 1 second to 30 days, else 400); the first answer wins and a later one is "already settled". `/todo/settle` and `/todo/ask` refuse it with 409 "Update the Sesori app to approve
   or deny this.", so an app that doesn't know approvals can't settle it by Done. Its outcome reaches Sesori and the
-  agent in no notice or message: the bridge tells the asking session how the run went. A bridge restart, an expired
+  agent in no notice or message: the bridge tells the asking session how the run went, also when a
+  bridge restart cut the approved command short (once, and it never runs again). While it waits, a bridge restart, an expired
   secret, the user removing the secret, the agent's `forget_secret` or its `withdraw_secret_run` withdraws it. Its
   details never hold the secret.
 - A secret run's approval also carries `reason`, the agent's own sentence on why it asks (null when it gave none), and

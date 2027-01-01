@@ -89,6 +89,25 @@ class const SecretRunTextBuilder() {
     guidance: "Your run_with_secret command ${_fenced(text: command)}\ncould not start: $error",
   );
 
+  /// The bridge crashed while the command ran, which nothing ended then.
+  SessionNotice lostInCrash({required String secretTitle, required String command}) => _notice(
+    summary: "Your command with “$secretTitle” may still be running: the bridge ended while it ran.",
+    guidance:
+        "Your run_with_secret command ${_fenced(text: command)}\nwas running when the bridge ended unexpectedly. It "
+        "may still be running, or have done all or part of its work; its output is lost. It was not run again: check "
+        "whether it still runs and what it did before you call run_with_secret again. A secret kept for 1 day only "
+        "went with the restart.",
+  );
+
+  /// The bridge shut down while the command ran, and stopped it.
+  SessionNotice stoppedByRestart({required String secretTitle, required String command}) => _notice(
+    summary: "Your command with “$secretTitle” was stopped by a bridge restart.",
+    guidance:
+        "Your run_with_secret command ${_fenced(text: command)}\nwas running when the bridge restarted, which stopped "
+        "it. It may have done part of its work, and its output is lost. It was not run again: check what it did before "
+        "you call run_with_secret again. A secret kept for 1 day only went with the restart.",
+  );
+
   SessionNotice denied({required String secretTitle, required String command}) => _notice(
     summary: "The user denied your command with “$secretTitle”.",
     guidance:
@@ -155,6 +174,25 @@ class const SecretRunTextBuilder() {
   SessionNotice notSaved({required String secretTitle, required String command, required String reason}) => _notice(
     summary: "Your command's output was not saved as “$secretTitle”.",
     guidance: "Your save_secret_from_command command ${_fenced(text: command)}\nsaved nothing: $reason",
+  );
+
+  /// The bridge crashed while the save ran, whose command nothing ended then.
+  SessionNotice saveLostInCrash({required String secretTitle, required String command}) => _notice(
+    summary: "The command to save as “$secretTitle” may still be running: the bridge ended while it ran.",
+    guidance:
+        "Your save_secret_from_command command ${_fenced(text: command)}\nwas running when the bridge ended "
+        "unexpectedly. It may still be running, or have done all or part of its work. It was not run again: see with "
+        "list_secrets whether “$secretTitle” was saved, and check whether the command still runs and what it did "
+        "before you call save_secret_from_command again.",
+  );
+
+  /// The bridge shut down while the save ran, and stopped it.
+  SessionNotice saveStoppedByRestart({required String secretTitle, required String command}) => _notice(
+    summary: "Saving your command's output as “$secretTitle” was stopped by a bridge restart.",
+    guidance:
+        "Your save_secret_from_command command ${_fenced(text: command)}\nwas running when the bridge restarted, which "
+        "stopped it. It may have done part of its work. It was not run again: see with list_secrets whether "
+        "“$secretTitle” was saved, and check what the command did before you call save_secret_from_command again.",
   );
 
   /// Why a save whose command exited [exitCode] saved nothing, with the
