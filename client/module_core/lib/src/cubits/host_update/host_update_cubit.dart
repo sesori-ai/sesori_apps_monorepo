@@ -13,6 +13,7 @@ import "../../logging/logging.dart";
 import "../../repositories/host_update_repository.dart";
 import "../../repositories/models/bridge_restart.dart";
 import "../../repositories/models/host_update_result.dart";
+import "../../repositories/restart_impact_repository.dart";
 import "../../services/bridge_restart_tracker.dart";
 import "../../services/host_restart_service.dart";
 import "../../services/models/host_restart.dart";
@@ -38,6 +39,7 @@ enum HostUpdateCheckOutcome() {
 class HostUpdateCubit({
   required final ConnectionService _connectionService,
   required final HostUpdateRepository _repository,
+  required final RestartImpactRepository _restartImpactRepository,
   required final ActiveBridgeLocality _activeBridgeLocality,
   required final BridgeRestartTracker _bridgeRestartTracker,
   required final HostRestartService _hostRestartService,
@@ -105,6 +107,11 @@ class HostUpdateCubit({
         return HostUpdateCheckOutcome.failed;
     }
   }
+
+  /// What a restart of [computer]'s bridge would stop right now, null when it
+  /// can't say.
+  Future<RestartImpact?> restartImpact({required OnlyComputer computer}) =>
+      _restartImpactRepository.read(computer: computer);
 
   /// Asks a systemd-run bridge to restart into its installed update. The
   /// connection drops as it exits and comes back on the new version.

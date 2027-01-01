@@ -46,3 +46,15 @@ sealed class RestartImpact with _$RestartImpact {
 
   factory fromJson(Map<String, dynamic> json) => _$RestartImpactFromJson(json);
 }
+
+extension RestartImpactStopsNothing on RestartImpact {
+  /// Whether a restart loses nothing, so it needs no warning. A running agent
+  /// turn goes on afterwards, so it doesn't count.
+  bool get stopsNothing =>
+      commandCount == 0 &&
+      subAgentCount == 0 &&
+      requestCount == 0 &&
+      secretCount == 0 &&
+      scheduledJobCount == 0 &&
+      unseenPluginIds.isEmpty;
+}

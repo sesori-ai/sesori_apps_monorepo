@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -44,6 +46,7 @@ void main() {
     );
     when(() => bridgeKind.state).thenReturn(BridgeKind.cli);
     when(() => cubit.check()).thenAnswer((_) async => HostUpdateCheckOutcome.started);
+    when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => null);
   });
 
   Future<void> pumpRow(
@@ -307,6 +310,38 @@ void main() {
       await tester.tap(find.byKey(const Key("host_restart_now")));
       await tester.pumpAndSettle();
       verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
+    });
+
+    testWidgets("a restart that loses nothing asks nothing", (tester) async {
+      final answer = Completer<RestartImpact?>();
+      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) => answer.future);
+      when(() => cubit.restart(computer: any(named: "computer"))).thenAnswer((_) async => HostRestartResult.accepted);
+      await pumpRow(tester, state: restartable);
+      PregoGroupedRow row() => tester.widget<PregoGroupedRow>(find.byKey(const Key("host_update_setting")));
+
+      await tester.tap(find.byKey(const Key("host_update_setting")));
+      await tester.pump();
+      expect(row().busy, isTrue);
+      expect(row().onTap, isNull);
+
+      answer.complete(
+        const RestartImpact(
+          commandCount: 0,
+          commandNames: [],
+          subAgentCount: 0,
+          subAgentsResumable: true,
+          requestCount: 0,
+          secretCount: 0,
+          scheduledJobCount: 0,
+          scheduledJobNames: [],
+          unseenPluginIds: [],
+          agentTurnRunning: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("host_restart_cancel")), findsNothing);
+      verify(() => cubit.restart(computer: any(named: "computer"))).called(1);
+      expect(row().busy, isFalse);
     });
 
     testWidgets("a restart that never happened says so and can be tried again", (tester) async {

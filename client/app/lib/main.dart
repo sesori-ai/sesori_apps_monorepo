@@ -511,6 +511,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         create: (_) => DesktopRestartOfferCubit(
                           connectionService: getIt<ConnectionService>(),
                           repository: getIt<DesktopUpdateOfferRepository>(),
+                          restartImpactRepository: getIt<RestartImpactRepository>(),
                           sseEventTracker: getIt<SseEventTracker>(),
                           activeBridgeLocality: getIt<ActiveBridgeLocality>(),
                           productAnalyticsService: getIt<ProductAnalyticsService>(),
@@ -521,6 +522,7 @@ class const _SesoriAppShell() extends StatelessWidget {
                         create: (_) => HostUpdateCubit(
                           connectionService: getIt<ConnectionService>(),
                           repository: getIt<HostUpdateRepository>(),
+                          restartImpactRepository: getIt<RestartImpactRepository>(),
                           activeBridgeLocality: getIt<ActiveBridgeLocality>(),
                           bridgeRestartTracker: getIt<BridgeRestartTracker>(),
                           hostRestartService: getIt<HostRestartService>(),

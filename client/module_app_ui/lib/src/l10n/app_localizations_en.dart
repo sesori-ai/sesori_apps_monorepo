@@ -847,7 +847,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartCancel => 'Cancel';
 
   @override
-  String get settingsDesktopRestartSheetTitle => 'Restart Sesori Desktop?';
+  String get settingsDesktopRestartSheetTitle => 'Restart to update?';
 
   @override
   String settingsDesktopRestartSheetReady(String version) {
@@ -860,15 +860,114 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsDesktopRestartSheetRunning(int count) {
+  String get restartImpactUnknown => 'Commands that are still running may stop.';
+
+  @override
+  String restartImpactCommands(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Restarting now interrupts $count running sessions.',
-      one: 'Restarting now interrupts 1 running session.',
-      zero: 'No sessions are running.',
+      other: 'Restarting stops $count commands. They don\'t start again by themselves.',
+      one: 'Restarting stops 1 command. It doesn\'t start again by itself.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String restartImpactNamedCommands(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restarting stops $count commands: $names. They don\'t start again by themselves.',
+      one: 'Restarting stops 1 command: $names. It doesn\'t start again by itself.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactResumableSubAgents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sub-agents stop. Their agents may be able to pick them up again.',
+      one: '1 sub-agent stops. Its agent may be able to pick it up again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactSubAgents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sub-agents stop. Their agents may have to start them again.',
+      one: '1 sub-agent stops. Its agent may have to start it again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactRequests(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests waiting for your answer go away. The agents have to ask again.',
+      one: '1 request waiting for your answer goes away. The agent has to ask again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactSecrets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count secrets kept only until a restart: you\'ll have to enter them again.',
+      one: '1 secret kept only until a restart: you\'ll have to enter it again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactScheduledJobs(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count scheduled jobs stop: $names.',
+      one: '1 scheduled job stops: $names.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactUnseenToo(String harnesses) {
+    return 'Commands running in $harnesses may stop too. Sesori can\'t see them.';
+  }
+
+  @override
+  String restartImpactUnseen(String harnesses) {
+    return 'Commands running in $harnesses may stop. Sesori can\'t see them.';
+  }
+
+  @override
+  String get restartImpactAgentsGoOn => 'Sesori\'s agents go on by themselves.';
+
+  @override
+  String get restartImpactAgentsRepeatStep => 'Agents go on after the restart and repeat the step they were in.';
+
+  @override
+  String restartImpactNamesAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String restartImpactNamesAndMore(String names, int count) {
+    return '$names and $count more';
+  }
+
+  @override
+  String restartImpactNamesOr(String first, String last) {
+    return '$first or $last';
   }
 
   @override
@@ -982,8 +1081,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsHostRestartSheetRestartableIntro(String version, String computerName) {
-    return 'Sesori Bridge $version is installed on $computerName. Restarting stops the sessions running there, and systemd starts the bridge again on the new version.';
+    return 'Sesori Bridge $version is installed on $computerName.';
   }
+
+  @override
+  String get settingsHostRestartSheetRestartableAfter => 'systemd starts the bridge again on the new version.';
 
   @override
   String get settingsHostRestartNow => 'Restart now';

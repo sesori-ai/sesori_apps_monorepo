@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../../widgets/bridge_update_sheet.dart";
+import "restart_impact_lines.dart";
 
 const Duration _resizeDuration = Duration(milliseconds: 200);
 
@@ -42,10 +43,19 @@ class const HostUpdateRow({
 
   /// No bridge is connected: the row dims with its group, and a tap says why.
   required final bool offline,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<HostUpdateRow> createState() => _HostUpdateRowState();
+}
+
+class _HostUpdateRowState() extends State<HostUpdateRow> {
+  /// Whether the bridge is being asked what a restart stops.
+  bool _askingImpact = false;
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
+    final state = widget.state;
     const chevron = Icon(TablerRegular.chevron_right);
     final (String subtitle, Widget? trailing, bool busy, _Tap? tap) = switch (state) {
       // Never listed; kept for an exhaustive match.
@@ -106,7 +116,7 @@ class const HostUpdateRow({
       iconDot: null,
       key: const Key("host_update_setting"),
       icon: state is HostUpdateUpdated ? TablerRegular.circle_check : TablerRegular.download,
-      busy: busy,
+      busy: busy || _askingImpact,
       title: Text(loc.settingsHostUpdateTitle),
       subtitle: switch (reserved) {
         [] => subtitleText,
@@ -134,8 +144,8 @@ class const HostUpdateRow({
       },
       trailing: trailing,
       onTap: switch (tap) {
-        final tap? => () => _onTap(context: context, tap: tap),
-        null => null,
+        final tap? when !_askingImpact => () => _onTap(context: context, tap: tap),
+        _? || null => null,
       },
     );
     // A new status can take more lines, so the row grows instead of jumping.
@@ -184,7 +194,7 @@ class const HostUpdateRow({
   void _onTap({required BuildContext context, required _Tap tap}) {
     final presenter = PregoPopupAlertPresenter.of(context);
     final loc = context.loc;
-    if (offline) {
+    if (widget.offline) {
       presenter.show(title: loc.settingsHostUpdateOffline, variant: PregoPopupAlertsNotificationsVariant.info);
       return;
     }
@@ -204,21 +214,29 @@ class const HostUpdateRow({
     }
   }
 
-  /// Asks to restart a bridge that systemd brings back, and answers with a
-  /// toast when the request didn't go through.
-  static Future<void> _offerRestart({required BuildContext context, required String version}) async {
+  /// Restarts a bridge that systemd brings back, after a sheet that says what
+  /// the restart stops unless that is nothing, and answers with a toast when
+  /// the request didn't go through.
+  Future<void> _offerRestart({required BuildContext context, required String version}) async {
     final loc = context.loc;
     final presenter = PregoPopupAlertPresenter.of(context);
     final cubit = context.read<HostUpdateCubit>();
     final computer = cubit.computer;
     final computerName = context.read<ComputerSwitcherCubit>().state.currentName;
-    final confirmed = await showPregoModal<bool>(
-      context: context,
-      title: loc.settingsHostRestartSheetTitle,
-      width: PregoModalWidth.request,
-      builder: (_) => _RestartableSheetBody(version: version, computerName: computerName),
-    );
-    if (confirmed != true) return;
+    setState(() => _askingImpact = true);
+    final impact = await cubit.restartImpact(computer: computer);
+    if (mounted) setState(() => _askingImpact = false);
+    // The app may have moved to another computer meanwhile.
+    if (!context.mounted || cubit.computer.bridgeId != computer.bridgeId) return;
+    if (!(impact?.stopsNothing ?? false)) {
+      final confirmed = await showPregoModal<bool>(
+        context: context,
+        title: loc.settingsHostRestartSheetTitle,
+        width: PregoModalWidth.request,
+        builder: (_) => _RestartableSheetBody(version: version, computerName: computerName, impact: impact),
+      );
+      if (confirmed != true) return;
+    }
     switch (await cubit.restart(computer: computer)) {
       case HostRestartResult.accepted:
         return;
@@ -242,12 +260,16 @@ class const HostUpdateRow({
 }
 
 /// The restart confirm sheet for a bridge that systemd brings back.
-class const _RestartableSheetBody({required final String version, required final String? computerName})
-    extends StatelessWidget {
+class const _RestartableSheetBody({
+  required final String version,
+  required final String? computerName,
+  required final RestartImpact? impact,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
+    final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
       child: Column(
@@ -260,8 +282,10 @@ class const _RestartableSheetBody({required final String version, required final
               version,
               computerName ?? loc.settingsHostRestartSheetThatComputer,
             ),
-            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            style: bodyStyle,
           ),
+          RestartImpactLines(impact: impact),
+          Text(loc.settingsHostRestartSheetRestartableAfter, style: bodyStyle),
           const SizedBox(height: PregoSpacing.md),
           PregoButtonsSolid(
             key: const Key("host_restart_now"),

@@ -152,6 +152,7 @@ void main() {
       final cubit = HostUpdateCubit(
         connectionService: computers.connection,
         repository: repository,
+        restartImpactRepository: RestartImpactRepository(api: RestartImpactApi(client: computers.client)),
         activeBridgeLocality: const FakeActiveBridgeLocality(),
         bridgeRestartTracker: tracker,
         hostRestartService: restarts,
