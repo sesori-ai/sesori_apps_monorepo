@@ -5,8 +5,10 @@ void main() {
   test("hides the value of a secret's name in any spelling", () {
     for (final name in [
       "api_key", "apiKey", "X-Api-Key", "accessKey", "secretKey", "private_key", "signingKey", "encryption-key", //
-      "token", "accessToken", "clientSecret", "secrets", "password", "db_passwd", "passcode", //
+      "token", "accessToken", "authToken", "clientSecret", "secrets", "password", "db_passwd", "passcode", //
       "credentials", "jwt", "passphrase", "mnemonic", "seedPhrase", "seed_phrase", "recovery phrase", "sessionCookie",
+      "mnemonicPhrase", "mnemonic_words", "mnemonics", "passphrases", "passcodes", "cookieJar", "credentialsJson", //
+      "passwordConfirm", "apiKeyValue", "seed", "seed_words", "sshKey", "ssh_key", "ssh-key",
     ]) {
       for (final text in ["$name: made-up", "$name=made-up", '{"$name": "made-up"}', "$name: x"]) {
         final redacted = redactSecrets(text: text);
@@ -26,7 +28,12 @@ void main() {
   });
 
   test("keeps names that only look similar", () {
-    for (final text in ["key: a", "max_tokens: 500", "PWD=/home/me", "keyboard: us", "phrase: hello there"]) {
+    for (final text in [
+      "key: a", "max_tokens: 500", "max_tokens_to_sample: 5", "tokens: 3", "tokenCount: 3", //
+      "tokenizer: a", "random_seed: 7", "seeded: true", "seedData: a", //
+      "PWD=/home/me", "keyboard: us", "monkey: a", "publicKey: a", "sshPublicKey: a", "cache_key: a", //
+      "path: /a", "command: ls", "sshHost: a", "sshPort: 22", "sshUser: a", "secretary: a", "phrase: hello there",
+    ]) {
       expect(redactSecrets(text: text), text);
     }
   });
