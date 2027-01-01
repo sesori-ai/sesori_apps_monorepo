@@ -194,6 +194,25 @@ void main() {
     verify(() => connection.retarget(bridgeId: "local")).called(1);
   });
 
+  test("following leaves a computer only when the app works on another one and none was picked", () async {
+    void workOn(String? id) => when(() => connection.currentStatus).thenReturn(
+      ConnectionStatus.reconnecting(
+        config: ServerConnectionConfig(relayUrl: "relay", authToken: "t", bridgeId: id),
+      ),
+    );
+    final service = build(stored: null, local: "local");
+    workOn(null);
+    expect(service.followingLeavesComputer(bridgeId: "local-new"), isFalse);
+    workOn("local-new");
+    expect(service.followingLeavesComputer(bridgeId: "local-new"), isFalse);
+    workOn("local");
+    expect(service.followingLeavesComputer(bridgeId: "local-new"), isTrue);
+
+    await service.select(bridgeId: "remote", source: ComputerSwitchSource.menu);
+    workOn("remote");
+    expect(service.followingLeavesComputer(bridgeId: "local-new"), isFalse);
+  });
+
   test("another computer picked in this sign-in is never replaced by the local one", () async {
     final service = build(stored: null, local: "local");
     await service.select(bridgeId: "remote", source: ComputerSwitchSource.menu);

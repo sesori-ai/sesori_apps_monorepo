@@ -43,4 +43,25 @@ void main() {
     expect(calls, ["home", "select"]);
     expect(routes.stacks.single.paths, ["/shell-home"]);
   });
+
+  for (final leaves in [true, false]) {
+    test(
+      "following this computer ${leaves ? "goes home first" : "keeps the shell when no computer is left"}",
+      () async {
+        final calls = <String>[];
+        final selectedComputer = _MockSelectedComputerService();
+        when(() => selectedComputer.followingLeavesComputer(bridgeId: "br_local")).thenReturn(leaves);
+        when(
+          () => selectedComputer.followLocalComputer(bridgeId: "br_local"),
+        ).thenAnswer((_) async => calls.add("follow"));
+
+        await ComputerSwitchDispatcher(
+          selectedComputerService: selectedComputer,
+          routeDispatcher: _RecordingRouteDispatcher(calls: calls),
+        ).followLocalComputer(bridgeId: "br_local");
+
+        expect(calls, [if (leaves) "home", "follow"]);
+      },
+    );
+  }
 }

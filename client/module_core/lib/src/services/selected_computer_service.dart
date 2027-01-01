@@ -59,10 +59,18 @@ class SelectedComputerService({
     await _connectionService.retarget(bridgeId: localBridgeId);
   }
 
+  /// Whether [followLocalComputer] to [bridgeId] takes the app off a computer it
+  /// already works on, which may have screens open.
+  bool followingLeavesComputer({required String bridgeId}) {
+    final current = _connectionService.currentStatus.targetBridgeId;
+    return !_pickedAnotherComputer && current != null && current != bridgeId;
+  }
+
   /// Points the app at this computer's own bridge, whose id [bridgeId] just
   /// appeared or changed (a fresh install, a new login, or a re-registration),
   /// unless the user has picked another computer in this sign-in. Without this
   /// the connection keeps the relay's default computer or an id that is gone.
+  /// Navigation is the caller's, as in [select].
   Future<void> followLocalComputer({required String bridgeId}) async {
     if (_pickedAnotherComputer) return;
     await _connectionService.retarget(bridgeId: bridgeId);

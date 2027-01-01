@@ -17,4 +17,12 @@ class ComputerSwitchDispatcher({
     _routeDispatcher.returnHome();
     await _selectedComputerService.select(bridgeId: bridgeId, source: source);
   }
+
+  /// Moves the app to this computer's own bridge, whose id [bridgeId] just
+  /// appeared or changed. The shell stays as it is when the app doesn't leave
+  /// a computer by it.
+  Future<void> followLocalComputer({required String bridgeId}) async {
+    if (_selectedComputerService.followingLeavesComputer(bridgeId: bridgeId)) _routeDispatcher.returnHome();
+    await _selectedComputerService.followLocalComputer(bridgeId: bridgeId);
+  }
 }

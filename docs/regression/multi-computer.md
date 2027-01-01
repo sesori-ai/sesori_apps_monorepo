@@ -98,7 +98,8 @@ area documents linked below own the detail.
 - **Desktop.** The title line's computer button stays on every page and opens the same menu above this computer's bridge
   controls; the Cmd/Ctrl+K command palette lists the other computers. The desktop starts on the stored pick, else on
   this computer once its supervised bridge id is known, and follows that id when it appears or changes unless the user
-  picked another computer in this sign-in. Viewing another computer leaves the local bridge running and serving other
+  picked another computer in this sign-in. When that takes it off another computer, it returns to the home screen first,
+  as a switch does. Viewing another computer leaves the local bridge running and serving other
   apps; that computer's offline body never offers Start ([desktop cockpit shell](desktop-cockpit-shell.md)).
 - **Presence and linking.** The relay sends every app of the account `bridge_presence {bridgeId, online}` whenever
   any of its bridges connects or disconnects. The app applies it to the computer list at once, so the menu, the

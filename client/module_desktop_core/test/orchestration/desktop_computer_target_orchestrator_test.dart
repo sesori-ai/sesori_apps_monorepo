@@ -8,11 +8,14 @@ import "../support/bridge_id_storage.dart";
 
 class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
 
+class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
+
 class _MockAuthSession() extends Mock implements AuthSession;
 
 void main() {
   late BridgeStatusTracker tracker;
   late _MockSelectedComputerService selection;
+  late _MockComputerSwitchDispatcher switches;
   late BehaviorSubject<AuthState> authStates;
   late DesktopComputerTargetOrchestrator orchestrator;
 
@@ -25,6 +28,7 @@ void main() {
     orchestrator = DesktopComputerTargetOrchestrator(
       statusTracker: tracker,
       selectedComputerService: selection,
+      computerSwitchDispatcher: switches,
       authSession: authSession,
     );
     addTearDown(orchestrator.dispose);
@@ -33,10 +37,11 @@ void main() {
 
   setUp(() {
     selection = _MockSelectedComputerService();
+    switches = _MockComputerSwitchDispatcher();
     authStates = BehaviorSubject<AuthState>.seeded(const AuthState.initial());
     addTearDown(authStates.close);
     when(() => selection.ensureInitialTarget(localBridgeId: any(named: "localBridgeId"))).thenAnswer((_) async {});
-    when(() => selection.followLocalComputer(bridgeId: any(named: "bridgeId"))).thenAnswer((_) async {});
+    when(() => switches.followLocalComputer(bridgeId: any(named: "bridgeId"))).thenAnswer((_) async {});
   });
 
   test("start resolves the initial target without following the id it already knows", () async {
@@ -46,7 +51,7 @@ void main() {
     await pumpEventQueue();
 
     verify(() => selection.ensureInitialTarget(localBridgeId: "local")).called(1);
-    verifyNever(() => selection.followLocalComputer(bridgeId: any(named: "bridgeId")));
+    verifyNever(() => switches.followLocalComputer(bridgeId: any(named: "bridgeId")));
   });
 
   test("an id that appears is followed", () async {
@@ -55,7 +60,7 @@ void main() {
     tracker.handleRegistered(bridgeId: "local", accountId: "account-a");
     await pumpEventQueue();
 
-    verify(() => selection.followLocalComputer(bridgeId: "local")).called(1);
+    verify(() => switches.followLocalComputer(bridgeId: "local")).called(1);
   });
 
   test("an id that changes is followed", () async {
@@ -64,21 +69,21 @@ void main() {
     tracker.handleRegistered(bridgeId: "new", accountId: "account-a");
     await pumpEventQueue();
 
-    verify(() => selection.followLocalComputer(bridgeId: "new")).called(1);
+    verify(() => switches.followLocalComputer(bridgeId: "new")).called(1);
   });
 
   test("a cleared id is not followed", () async {
     await start(persistedBridgeId: null);
     tracker.handleRegistered(bridgeId: "local", accountId: "account-a");
     await pumpEventQueue();
-    clearInteractions(selection);
+    clearInteractions(switches);
 
     await tracker.clearBridgeId(
       registration: const BridgeRegistrationRecord(bridgeId: "local", accountId: "account-a"),
     );
     await pumpEventQueue();
 
-    verifyNever(() => selection.followLocalComputer(bridgeId: any(named: "bridgeId")));
+    verifyNever(() => switches.followLocalComputer(bridgeId: any(named: "bridgeId")));
   });
 
   test("a sign-out forgets the user's pick", () async {
