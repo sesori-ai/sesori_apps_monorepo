@@ -1,3 +1,4 @@
+import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
@@ -205,7 +206,13 @@ final class ClaudeApprovalRegistry({
   final Set<String> _acceptEditsSessions = {};
   int _sequence = 0;
 
-  void handle({required String sessionId, required ClaudeControlRequestMessage message}) {
+  /// [chatFolder] is the folder the session's process runs in, or null when it
+  /// is unknown.
+  void handle({
+    required String sessionId,
+    required String? chatFolder,
+    required ClaudeControlRequestMessage message,
+  }) {
     final attributedSessionId = _nonEmptyString(sessionId);
     final requestId = _nonEmptyString(message.requestId);
     if (attributedSessionId == null || requestId == null) return;
@@ -269,7 +276,7 @@ final class ClaudeApprovalRegistry({
 
     final alwaysGrant = request["suppress_always_allow_rule"] == true
         ? null
-        : _alwaysGrant(suggestions: request["permission_suggestions"]);
+        : _alwaysGrant(suggestions: request["permission_suggestions"], chatFolder: chatFolder);
     final pending = _PendingPermission(
       id: id,
       requestId: requestId,
@@ -732,10 +739,11 @@ final class ClaudeApprovalRegistry({
 /// was written.
 ///
 /// A command that writes to a file comes with `addDirectories` too. Sesori
-/// doesn't let a whole folder in, and with the rule alone Claude Code 2.1.358
-/// asked again for the same command, so Always is not offered there.
-_AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
-  if (_maps(suggestions).any((suggestion) => suggestion["type"] == "addDirectories")) return null;
+/// doesn't let a whole folder in. In the chat's own folder the rule alone is
+/// enough, but for a folder outside it Claude Code 2.1.358 asked again for the
+/// same command, so Always is not offered there.
+_AlwaysGrant? _alwaysGrant({required Object? suggestions, required String? chatFolder}) {
+  if (_suggestsFolderOutside(suggestions: suggestions, chatFolder: chatFolder)) return null;
   final rules = _sessionRules(suggestions: suggestions);
   if (rules.isNotEmpty) return _SessionRulesGrant(rules: rules);
   final acceptsEdits = _maps(suggestions).any(
@@ -744,6 +752,19 @@ _AlwaysGrant? _alwaysGrant({required Object? suggestions}) {
         ClaudePermissionMode.tryParse(_nonEmptyString(suggestion["mode"])) == ClaudePermissionMode.acceptEdits,
   );
   return acceptsEdits ? const _AcceptEditsGrant() : null;
+}
+
+bool _suggestsFolderOutside({required Object? suggestions, required String? chatFolder}) {
+  for (final suggestion in _maps(suggestions)) {
+    if (suggestion["type"] != "addDirectories") continue;
+    final folders = suggestion["directories"];
+    if (chatFolder == null || folders is! List) return true;
+    for (final folder in folders) {
+      if (folder is! String) return true;
+      if (!p.equals(chatFolder, folder) && !p.isWithin(chatFolder, folder)) return true;
+    }
+  }
+  return false;
 }
 
 /// Claude suggests saving most allow rules to a settings file: Bash and Skill

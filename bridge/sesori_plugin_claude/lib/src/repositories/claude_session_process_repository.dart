@@ -305,6 +305,8 @@ final class ClaudeSessionProcessRepository({
 
   Map<String, Object?>? handshake({required String sessionId}) => _resident[sessionId]?.client.handshake;
 
+  String? workingDirectory({required String sessionId}) => _resident[sessionId]?.client.workingDirectory;
+
   Future<PluginMcpActionResult> executeMcpServerAction({
     required PluginMcpServerTarget target,
     required PluginMcpServerAction action,

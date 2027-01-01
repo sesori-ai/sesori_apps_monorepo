@@ -1336,7 +1336,11 @@ final class ClaudeSessionService({
         _settleRetry(sessionId: event.sessionId, message: event.message);
         switch (event.message) {
           case final ClaudeControlRequestMessage request:
-            _approvals.handle(sessionId: event.sessionId, message: request);
+            _approvals.handle(
+              sessionId: event.sessionId,
+              chatFolder: _processes.workingDirectory(sessionId: event.sessionId),
+              message: request,
+            );
           case ClaudeControlCancelRequestMessage(:final requestId?):
             _approvals.withdraw(sessionId: event.sessionId, requestId: requestId);
           case ClaudeCommandStartedMessage() ||

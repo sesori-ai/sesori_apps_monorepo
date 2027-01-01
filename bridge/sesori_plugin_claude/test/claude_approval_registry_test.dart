@@ -23,6 +23,7 @@ void main() {
     test("native URL elicitation exposes only a typed cancel notice in broadcasts", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _urlElicitation(),
       );
       final notice = registry.pendingQuestionsForSession(sessionId: "session-1").single;
@@ -38,7 +39,7 @@ void main() {
 
     for (final choice in PluginExternalActionChoice.values) {
       test("URL ${choice.name} preserves the native request and exact reply", () {
-        registry.handle(sessionId: "session-1", message: _urlElicitation());
+        registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _urlElicitation());
         final pending = registry.pendingExternalActionsForSession(sessionId: "session-1").single;
         expect(pending.authorizationUrl, "https://fixture.example/setup?private=fixture-only");
         expect(pending.purpose, PluginExternalActionPurpose.authorization);
@@ -77,7 +78,7 @@ void main() {
           return true;
         },
       );
-      registry.handle(sessionId: "session-1", message: _urlElicitation());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _urlElicitation());
       events.clear();
       expect(
         registry.replyExternalAction(id: "br-1", sessionId: "session-1", choice: PluginExternalActionChoice.accept),
@@ -97,6 +98,7 @@ void main() {
       test("form mode $mode retains typed fields and only broadcasts a static notice", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _formElicitation(mode: mode),
         );
         final pending = registry.pendingFormsForSession(sessionId: "session-1").single;
@@ -166,6 +168,7 @@ void main() {
       );
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _formElicitation(mode: "form"),
       );
       final invalid = registry.replyForm(
@@ -210,6 +213,7 @@ void main() {
       test("form ${choice.name} preserves the exact native negative response", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _formElicitation(mode: "form"),
         );
         expect(
@@ -232,6 +236,7 @@ void main() {
     test("unsupported native schemas are declined with a visible capability explanation", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(requestId: "native-form", request: {"subtype": "elicitation", "mode": "form"}),
       );
       expect(responses.single.payload, {"action": "decline"});
@@ -242,6 +247,7 @@ void main() {
     test("verified MCP server context enriches permission detail without changing native grants", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "permission",
           request: {
@@ -262,6 +268,7 @@ void main() {
     test("surfaces a permission with its file and capability", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "request-1",
           request: {
@@ -288,6 +295,7 @@ void main() {
       PluginPendingPermission ask({required Map<String, Object?> request}) {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _request(requestId: "recorded", request: request),
         );
         return registry.pendingPermissionsForSession(sessionId: "session-1").last;
@@ -392,6 +400,7 @@ void main() {
     test("a sub-agent permission belongs to its child session and is answered through the root", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "request-1",
           request: {
@@ -460,6 +469,7 @@ void main() {
         events.clear();
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _permission(suggestions: suggestions),
         );
         final asked = events.whereType<BridgeSsePermissionAsked>().single;
@@ -469,7 +479,7 @@ void main() {
     });
 
     test("once allows only the current input", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
 
       expect(registry.replyPermission(id: "br-1", reply: PluginPermissionReply.once), isTrue);
 
@@ -481,7 +491,7 @@ void main() {
     });
 
     test("every approval transition invalidates the activity summary", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       expect(events.whereType<BridgeSseProjectUpdated>(), hasLength(1));
 
       expect(registry.replyPermission(id: "br-1", reply: PluginPermissionReply.once), isTrue);
@@ -492,6 +502,7 @@ void main() {
     test("always sends only addRules suggestions that carry rules", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _permission(
           suggestions: const [
             {
@@ -527,6 +538,7 @@ void main() {
       test("always saves a $destination rule for the session only", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _permission(
             suggestions: [
               {
@@ -563,6 +575,7 @@ void main() {
       test("always on a $destination accept-edits suggestion switches the session mode", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _permission(
             suggestions: [
               {"type": "setMode", "destination": destination, "mode": "acceptEdits"},
@@ -620,6 +633,7 @@ void main() {
       for (final id in const ["edit-1", "edit-2"]) {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _request(
             requestId: id,
             request: const {
@@ -652,6 +666,7 @@ void main() {
       test("${reply.name} on an accept-edits suggestion leaves the session mode alone", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _permission(
             suggestions: const [
               {"type": "setMode", "destination": "session", "mode": "acceptEdits"},
@@ -672,6 +687,7 @@ void main() {
     test("suggested rules win over an accept-edits suggestion", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _permission(
           suggestions: const [
             {"type": "setMode", "destination": "session", "mode": "acceptEdits"},
@@ -706,33 +722,54 @@ void main() {
     });
 
     // As Claude Code 2.1.358 sent it live for a command that writes to a file.
-    test("does not offer always for a command whose folder is suggested too", () {
-      registry.handle(
-        sessionId: "session-1",
-        message: _permission(
-          suggestions: const [
-            {
-              "type": "addRules",
-              "rules": [
-                {"toolName": "Bash", "ruleContent": "touch /work/out/a.txt"},
-              ],
-              "behavior": "allow",
-              "destination": "localSettings",
-            },
-            {
-              "type": "addDirectories",
-              "directories": ["/work/out"],
-              "destination": "session",
-            },
-            {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+    for (final (:folder, :offered) in const [
+      (folder: "/work/chat", offered: true),
+      (folder: "/work/chat/sub", offered: true),
+      (folder: "/work/out", offered: false),
+      (folder: "/work/chat-2", offered: false),
+      (folder: "/work", offered: false),
+    ]) {
+      test("${offered ? "offers" : "does not offer"} always for a command that suggests the folder $folder", () {
+        final rule = {
+          "type": "addRules",
+          "rules": [
+            {"toolName": "Bash", "ruleContent": "touch $folder/a.txt"},
           ],
-        ),
-      );
+          "behavior": "allow",
+          "destination": "localSettings",
+        };
+        registry.handle(
+          sessionId: "session-1",
+          chatFolder: "/work/chat",
+          message: _permission(
+            suggestions: [
+              rule,
+              {
+                "type": "addDirectories",
+                "directories": [folder],
+                "destination": "session",
+              },
+              {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+            ],
+          ),
+        );
 
-      final asked = events.whereType<BridgeSsePermissionAsked>().single;
-      expect(asked.allowAlways, isFalse);
-      expect(asked.description, isNot(contains("Always approve")));
-    });
+        final asked = events.whereType<BridgeSsePermissionAsked>().single;
+        expect(asked.allowAlways, offered);
+        expect(asked.description, offered ? contains("touch $folder/a.txt") : isNot(contains("Always approve")));
+        registry.replyPermission(id: "br-1", reply: PluginPermissionReply.always);
+
+        // Only the rule goes back, never the folder or the mode.
+        expect(
+          responses.single.payload["updatedPermissions"],
+          offered
+              ? [
+                  {...rule, "destination": "session"},
+                ]
+              : isNull,
+        );
+      });
+    }
 
     for (final suggestion in const <Map<String, Object?>>[
       {"type": "setMode", "destination": "session", "mode": "bypassPermissions"},
@@ -748,6 +785,7 @@ void main() {
       test("does not offer always for ${suggestion["type"]}/${suggestion["destination"]}/${suggestion["mode"]}", () {
         registry.handle(
           sessionId: "session-1",
+          chatFolder: "/work/chat",
           message: _permission(suggestions: [suggestion]),
         );
 
@@ -766,9 +804,10 @@ void main() {
     }
 
     test("does not offer always when Claude sends no rule to save", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "unsaveable-request",
           request: {
@@ -788,6 +827,7 @@ void main() {
     test("suppressed always degrades safely even if an older client sends it", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _permission(
           suppressAlways: true,
           suggestions: const [
@@ -814,6 +854,7 @@ void main() {
     test("AskUserQuestion maps answers by full question text", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "question-request",
           request: {
@@ -860,6 +901,7 @@ void main() {
     test("ExitPlanMode approval preserves the plan input", () {
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "plan-request",
           request: {
@@ -885,9 +927,10 @@ void main() {
     });
 
     test("reject and teardown deny requests and emit clearing events", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "question-request",
           request: {
@@ -907,9 +950,10 @@ void main() {
       expect(events.whereType<BridgeSsePermissionReplied>(), hasLength(1));
       expect(events.whereType<BridgeSseQuestionRejected>(), hasLength(1));
 
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "question-request-2",
           request: {
@@ -932,9 +976,10 @@ void main() {
     });
 
     test("a CLI withdrawal retires only that request and sends nothing back", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       registry.handle(
         sessionId: "session-1",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "request-2",
           request: {"tool_name": "Read", "input": <String, Object?>{}},
@@ -955,9 +1000,10 @@ void main() {
     });
 
     test("dispose cancels pending requests across sessions", () {
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       registry.handle(
         sessionId: "session-2",
+        chatFolder: "/work/chat",
         message: _request(
           requestId: "request-2",
           request: {"tool_name": "Read", "input": <String, Object?>{}},
@@ -976,7 +1022,7 @@ void main() {
         emit: events.add,
         respond: ({required sessionId, required requestId, required payload}) => false,
       );
-      registry.handle(sessionId: "session-1", message: _permission());
+      registry.handle(sessionId: "session-1", chatFolder: "/work/chat", message: _permission());
       events.clear();
 
       expect(registry.replyPermission(id: "br-1", reply: PluginPermissionReply.once), isFalse);
