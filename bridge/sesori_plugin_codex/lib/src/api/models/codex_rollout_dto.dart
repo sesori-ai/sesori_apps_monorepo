@@ -214,7 +214,7 @@ sealed class CodexRolloutCompletedItemDto with _$CodexRolloutCompletedItemDto {
     required String? tool,
     @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown)
     required CodexToolCallStatus status,
-    @JsonKey(name: "result") @CodexMcpResultContentConverter() required List<CodexImageBearingContentDto> content,
+    @JsonKey(name: "result") @CodexRolloutMcpResultConverter() required List<CodexImageBearingContentDto> content,
     @CodexToolErrorConverter() required String? error,
   }) = CodexRolloutCompletedMcpToolCallDto;
 

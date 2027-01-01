@@ -708,7 +708,7 @@ class CodexEventMapper({
           itemId: itemId,
           tool: tool ?? "mcp",
           shellCommand: null,
-          title: _mcpToolTitle(server: server, tool: tool),
+          title: _rolloutToolMapper.mcpToolTitle(server: server, tool: tool),
           sesoriTool: _rolloutToolMapper.sesoriToolForMcpItem(server: server, tool: tool),
           status: _parsedToolStatus(status: status, completed: completed),
           time: time,
@@ -927,15 +927,6 @@ class CodexEventMapper({
     }
     final result = buffer.toString().trim();
     return result.isEmpty ? null : result;
-  }
-
-  /// A short title for an `mcpToolCall` item (`server/tool`).
-  String? _mcpToolTitle({
-    required String? server,
-    required String? tool,
-  }) {
-    if (server != null && tool != null) return "$server/$tool";
-    return tool ?? server;
   }
 
   /// A concise rendering of the JSON-compatible arguments attached to a

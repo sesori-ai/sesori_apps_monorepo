@@ -441,27 +441,34 @@ class const CodexRolloutToolMapper({
   String? sesoriToolForMcpItem({required String? server, required String? tool}) =>
       server == sesoriMcpServerName && tool != null ? sesoriToolNameAfter(prefix: "", qualifiedName: tool) : null;
 
-  /// Whether a script, not the model itself, called this Sesori tool.
-  bool isSesoriScriptCall({required CodexRolloutCompletedMcpToolCallDto item}) =>
-      item.id.startsWith("exec-") && sesoriToolForMcpItem(server: item.server, tool: item.tool) != null;
+  /// A short title for an `mcpToolCall` item (`server/tool`).
+  String? mcpToolTitle({
+    required String? server,
+    required String? tool,
+  }) {
+    if (server != null && tool != null) return "$server/$tool";
+    return tool ?? server;
+  }
 
-  /// The row of a Sesori tool a script called, as the app-server item shows it
+  /// Whether a script, not the model itself, called this MCP tool.
+  bool isScriptMcpCall({required CodexRolloutCompletedMcpToolCallDto item}) => item.id.startsWith("exec-");
+
+  /// The row of an MCP tool a script called, as the app-server item shows it
   /// live, or null for any other call.
-  CodexProjectedTool? mapSesoriScriptCall({
+  CodexProjectedTool? mapScriptMcpCall({
     required CodexRolloutCompletedMcpToolCallDto item,
     required PluginMessageTime? time,
   }) {
-    final sesoriTool = sesoriToolForMcpItem(server: item.server, tool: item.tool);
-    if (sesoriTool == null || !isSesoriScriptCall(item: item)) return null;
+    if (!isScriptMcpCall(item: item)) return null;
     final texts = [
       for (final part in item.content)
         if (part case CodexMcpTextContentDto(:final text) when text.isNotEmpty) text,
     ];
     return CodexProjectedTool(
       canonicalId: item.id,
-      tool: sesoriTool,
+      tool: item.tool ?? "mcp",
       presentation: const CodexOrdinaryToolPresentation(),
-      title: "${item.server}/${item.tool}",
+      title: mcpToolTitle(server: item.server, tool: item.tool),
       shellCommand: null,
       status: switch (item.status) {
         CodexToolCallStatus.failed || CodexToolCallStatus.declined => PluginToolStatus.error,
@@ -478,7 +485,7 @@ class const CodexRolloutToolMapper({
               CodexImageAttachmentCandidate.base64(data: data, mime: mimeType, filenameHint: null),
         ],
       ),
-      sesoriTool: sesoriTool,
+      sesoriTool: sesoriToolForMcpItem(server: item.server, tool: item.tool),
     );
   }
 

@@ -3130,123 +3130,125 @@ void main() {
       expect(params["turnId"], equals("u-active"));
     });
 
-    test("a script that only called a Sesori tool leaves the tool's row, live and after a reload", () async {
-      const sessionId = "019a0000-1111-2222-3333-ffffffffffff";
-      final rollout = File(
-        p.join(codexHome.path, "sessions/2026/12/31/rollout-2026-12-31T08-00-00-$sessionId.jsonl"),
-      )..createSync(recursive: true);
-      void append({required String type, required Map<String, Object?> payload}) => rollout.writeAsStringSync(
-        "${jsonEncode({"timestamp": "2026-12-31T08:00:00Z", "type": type, "payload": payload})}\n",
-        mode: FileMode.append,
-      );
-      append(
-        type: "session_meta",
-        payload: {
-          "id": sessionId,
-          "timestamp": "2026-12-31T08:00:00Z",
-          "cwd": "/work/sample",
-          "model_provider": "openai",
-          "cli_version": "0.180.0",
-        },
-      );
-      fake.respondInOrder([
-        const _Response(result: _initOk),
-        const _Response(
-          result: {
-            "thread": {"id": sessionId, "cwd": "/work/sample"},
+    for (final server in ["sesori_bridge", "other"]) {
+      test("a script that only called a $server tool leaves the tool's row, live and after a reload", () async {
+        const sessionId = "019a0000-1111-2222-3333-ffffffffffff";
+        final rollout = File(
+          p.join(codexHome.path, "sessions/2026/12/31/rollout-2026-12-31T08-00-00-$sessionId.jsonl"),
+        )..createSync(recursive: true);
+        void append({required String type, required Map<String, Object?> payload}) => rollout.writeAsStringSync(
+          "${jsonEncode({"timestamp": "2026-12-31T08:00:00Z", "type": type, "payload": payload})}\n",
+          mode: FileMode.append,
+        );
+        append(
+          type: "session_meta",
+          payload: {
+            "id": sessionId,
+            "timestamp": "2026-12-31T08:00:00Z",
+            "cwd": "/work/sample",
+            "model_provider": "openai",
+            "cli_version": "0.180.0",
           },
-        ),
-        const _Response(
-          result: {
-            "turn": {"id": "u-1"},
-          },
-        ),
-      ]);
-      await plugin.sendPrompt(
-        accountId: null,
-        origin: PluginPromptOrigin.user,
-        fastMode: false,
-        promptId: "prompt-1",
-        sessionId: sessionId,
-        parts: const [PluginPromptPart.text(text: "which tasks are there?")],
-        variant: null,
-        agent: null,
-        model: null,
-      );
-      fake.pushNotification("turn/started", {
-        "threadId": sessionId,
-        "turn": {"id": "u-1"},
-      });
-      final toolRow = plugin.events.firstWhere(
-        (event) => event is BridgeSseMessagePartUpdated && event.part.messageID == "exec-1",
-      );
-      final removed = plugin.events.firstWhere((event) => event is BridgeSseMessageRemoved);
-      const result = {
-        "content": [
-          {"type": "text", "text": "No scheduled tasks."},
-        ],
-        "isError": false,
-      };
-      fake.pushNotification("item/completed", {
-        "threadId": sessionId,
-        "turnId": "u-1",
-        "item": {
-          "type": "mcpToolCall",
-          "id": "exec-1",
-          "server": "sesori_bridge",
-          "tool": "list_tasks",
-          "status": "completed",
-          "arguments": <String, Object?>{},
-          "result": result,
-        },
-      });
-      append(
-        type: "response_item",
-        payload: {
-          "type": "custom_tool_call",
-          "call_id": "call-1",
-          "name": "exec",
-          "input": "text(JSON.stringify(await tools.mcp__sesori_bridge__list_tasks({})));",
-        },
-      );
-      append(
-        type: "event_msg",
-        payload: {
-          "type": "item_completed",
-          "thread_id": sessionId,
-          "turn_id": "u-1",
+        );
+        fake.respondInOrder([
+          const _Response(result: _initOk),
+          const _Response(
+            result: {
+              "thread": {"id": sessionId, "cwd": "/work/sample"},
+            },
+          ),
+          const _Response(
+            result: {
+              "turn": {"id": "u-1"},
+            },
+          ),
+        ]);
+        await plugin.sendPrompt(
+          accountId: null,
+          origin: PluginPromptOrigin.user,
+          fastMode: false,
+          promptId: "prompt-1",
+          sessionId: sessionId,
+          parts: const [PluginPromptPart.text(text: "which tasks are there?")],
+          variant: null,
+          agent: null,
+          model: null,
+        );
+        fake.pushNotification("turn/started", {
+          "threadId": sessionId,
+          "turn": {"id": "u-1"},
+        });
+        final toolRow = plugin.events.firstWhere(
+          (event) => event is BridgeSseMessagePartUpdated && event.part.messageID == "exec-1",
+        );
+        final removed = plugin.events.firstWhere((event) => event is BridgeSseMessageRemoved);
+        const result = {
+          "content": [
+            {"type": "text", "text": "No scheduled tasks."},
+          ],
+          "isError": false,
+        };
+        fake.pushNotification("item/completed", {
+          "threadId": sessionId,
+          "turnId": "u-1",
           "item": {
-            "type": "McpToolCall",
+            "type": "mcpToolCall",
             "id": "exec-1",
-            "server": "sesori_bridge",
+            "server": server,
             "tool": "list_tasks",
             "status": "completed",
+            "arguments": <String, Object?>{},
             "result": result,
           },
-        },
-      );
-      append(
-        type: "response_item",
-        payload: {
-          "type": "custom_tool_call_output",
-          "call_id": "call-1",
-          "output": [
-            {"type": "input_text", "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"},
-            {"type": "input_text", "text": jsonEncode(result)},
-          ],
-        },
-      );
-      expect(
-        await removed,
-        isA<BridgeSseMessageRemoved>().having((event) => event.messageID, "messageID", "call-1"),
-      );
-      final replayed = (await plugin.getSessionMessages(sessionId)).expand((message) => message.parts).toList();
-      expect(replayed, hasLength(1));
-      expect(
-        await toolRow,
-        isA<BridgeSseMessagePartUpdated>().having((event) => event.part, "part", replayed.single),
-      );
-    });
+        });
+        append(
+          type: "response_item",
+          payload: {
+            "type": "custom_tool_call",
+            "call_id": "call-1",
+            "name": "exec",
+            "input": "text(JSON.stringify(await tools.mcp__${server}__list_tasks({})));",
+          },
+        );
+        append(
+          type: "event_msg",
+          payload: {
+            "type": "item_completed",
+            "thread_id": sessionId,
+            "turn_id": "u-1",
+            "item": {
+              "type": "McpToolCall",
+              "id": "exec-1",
+              "server": server,
+              "tool": "list_tasks",
+              "status": "completed",
+              "result": result,
+            },
+          },
+        );
+        append(
+          type: "response_item",
+          payload: {
+            "type": "custom_tool_call_output",
+            "call_id": "call-1",
+            "output": [
+              {"type": "input_text", "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"},
+              {"type": "input_text", "text": jsonEncode(result)},
+            ],
+          },
+        );
+        expect(
+          await removed,
+          isA<BridgeSseMessageRemoved>().having((event) => event.messageID, "messageID", "call-1"),
+        );
+        final replayed = (await plugin.getSessionMessages(sessionId)).expand((message) => message.parts).toList();
+        expect(replayed, hasLength(1));
+        expect(
+          await toolRow,
+          isA<BridgeSseMessagePartUpdated>().having((event) => event.part, "part", replayed.single),
+        );
+      });
+    }
 
     test("a Stop ends the turn with one stopped row, live and after a reload", () async {
       const sessionId = "019a0000-1111-2222-3333-eeeeeeeeeeee";

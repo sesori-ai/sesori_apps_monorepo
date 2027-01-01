@@ -2001,7 +2001,7 @@ as List<CodexUserInputDto>,
 @JsonSerializable(createToJson: false)
 
 class CodexRolloutCompletedMcpToolCallDto implements CodexRolloutCompletedItemDto {
-  const CodexRolloutCompletedMcpToolCallDto({required this.id, required this.server, required this.tool, @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) required this.status, @JsonKey(name: "result")@CodexMcpResultContentConverter() required  List<CodexImageBearingContentDto> content, @CodexToolErrorConverter() required this.error,  String? $type}): _content = content,$type = $type ?? 'McpToolCall';
+  const CodexRolloutCompletedMcpToolCallDto({required this.id, required this.server, required this.tool, @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) required this.status, @JsonKey(name: "result")@CodexRolloutMcpResultConverter() required  List<CodexImageBearingContentDto> content, @CodexToolErrorConverter() required this.error,  String? $type}): _content = content,$type = $type ?? 'McpToolCall';
   factory CodexRolloutCompletedMcpToolCallDto.fromJson(Map<String, dynamic> json) => _$CodexRolloutCompletedMcpToolCallDtoFromJson(json);
 
  final  String id;
@@ -2009,7 +2009,7 @@ class CodexRolloutCompletedMcpToolCallDto implements CodexRolloutCompletedItemDt
  final  String? tool;
 @JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) final  CodexToolCallStatus status;
  final  List<CodexImageBearingContentDto> _content;
-@JsonKey(name: "result")@CodexMcpResultContentConverter() List<CodexImageBearingContentDto> get content {
+@JsonKey(name: "result")@CodexRolloutMcpResultConverter() List<CodexImageBearingContentDto> get content {
   if (_content is EqualUnmodifiableListView) return _content;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_content);
@@ -2053,7 +2053,7 @@ abstract mixin class $CodexRolloutCompletedMcpToolCallDtoCopyWith<$Res> implemen
   factory $CodexRolloutCompletedMcpToolCallDtoCopyWith(CodexRolloutCompletedMcpToolCallDto value, $Res Function(CodexRolloutCompletedMcpToolCallDto) _then) = _$CodexRolloutCompletedMcpToolCallDtoCopyWithImpl;
 @useResult
 $Res call({
- String id, String? server, String? tool,@JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) CodexToolCallStatus status,@JsonKey(name: "result")@CodexMcpResultContentConverter() List<CodexImageBearingContentDto> content,@CodexToolErrorConverter() String? error
+ String id, String? server, String? tool,@JsonKey(unknownEnumValue: CodexToolCallStatus.unknown, defaultValue: CodexToolCallStatus.unknown) CodexToolCallStatus status,@JsonKey(name: "result")@CodexRolloutMcpResultConverter() List<CodexImageBearingContentDto> content,@CodexToolErrorConverter() String? error
 });
 
 

@@ -1,7 +1,7 @@
 import "dart:convert";
 
 import "package:codex_plugin/src/api/models/codex_rollout_dto.dart";
-import "package:codex_plugin/src/repositories/codex_sesori_script_tracker.dart";
+import "package:codex_plugin/src/repositories/codex_mcp_script_tracker.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_image_attachment_mapper.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_rollout_tool_mapper.dart";
 import "package:test/test.dart";
@@ -9,6 +9,8 @@ import "package:test/test.dart";
 // Line shapes recorded from Codex 0.180.0.
 const _listTasks = "const r = await tools.mcp__sesori_bridge__list_tasks({}); text(JSON.stringify(r));";
 const _printedResult = '{"content":[{"type":"text","text":"No scheduled tasks."}],"isError":false}';
+const _structuredResult = '{"content":[{"type":"text","text":"Two notes."}],"structuredContent":{"count":2}}';
+const _resourceResult = '{"content":[{"type":"resource_link","uri":"file:///notes.md","name":"notes"}]}';
 const _done = "Script completed\nWall time 0.1 seconds\nOutput:\n";
 
 CodexRolloutLineDto _response(Map<String, Object?> payload) =>
@@ -34,25 +36,26 @@ CodexRolloutLineDto _item(Map<String, Object?> item) => CodexRolloutLineDto.from
   "payload": {"type": "item_completed", "thread_id": "t", "turn_id": "u", "item": item},
 });
 
-CodexRolloutLineDto _call({String id = "exec-1", String server = "sesori_bridge"}) => _item({
-  "type": "McpToolCall",
-  "id": id,
-  "server": server,
-  "tool": "list_tasks",
-  "arguments": <String, Object?>{},
-  "status": "completed",
-  "result": jsonDecode(_printedResult),
-});
+CodexRolloutLineDto _call({String id = "exec-1", String server = "sesori_bridge", String result = _printedResult}) =>
+    _item({
+      "type": "McpToolCall",
+      "id": id,
+      "server": server,
+      "tool": "list_tasks",
+      "arguments": <String, Object?>{},
+      "status": "completed",
+      "result": jsonDecode(result),
+    });
 
 List<String> _replaced(List<CodexRolloutLineDto> lines) {
-  final tracker = CodexSesoriScriptTracker(
+  final tracker = CodexMcpScriptTracker(
     rolloutToolMapper: const CodexRolloutToolMapper(imageAttachmentMapper: CodexImageAttachmentMapper()),
   );
   return [for (final line in lines) ?tracker.observe(threadId: "t", line: line)];
 }
 
 void main() {
-  test("the tool's row replaces a script that only called one Sesori tool", () {
+  test("the tool's row replaces a script that only called one MCP tool", () {
     for (final printed in [
       <String>[],
       [_printedResult],
@@ -60,6 +63,17 @@ void main() {
     ]) {
       expect(_replaced([_script(), _call(), _output(printed: printed)]), ["call-1"], reason: "$printed");
     }
+  });
+
+  test("another server's tool replaces its script too", () {
+    expect(
+      _replaced([
+        _script(input: "text(JSON.stringify(await tools.mcp__other__list_tasks({})));"),
+        _call(server: "other"),
+        _output(printed: [_printedResult]),
+      ]),
+      ["call-1"],
+    );
   });
 
   final kept = {
@@ -74,7 +88,7 @@ void main() {
       _item({"type": "CommandExecution", "id": "exec-2"}),
       _output(),
     ],
-    "called two Sesori tools": [_script(), _call(), _call(id: "exec-2"), _output()],
+    "called two MCP tools": [_script(), _call(), _call(id: "exec-2"), _output()],
     "names a second tool that left no item": [
       _script(input: "await tools.mcp__sesori_bridge__list_tasks({}); await tools.other({});"),
       _call(),
@@ -90,7 +104,17 @@ void main() {
       _call(),
       _output(header: "Script running with cell ID 7\nWall time 10.0 seconds\nOutput:\n"),
     ],
-    "called another server's tool": [_script(), _call(server: "other"), _output()],
+    "got structured data the tool's row leaves out": [
+      _script(),
+      _call(result: _structuredResult),
+      _output(printed: [_structuredResult]),
+    ],
+    "got structured data and printed nothing": [_script(), _call(result: _structuredResult), _output()],
+    "got content the tool's row cannot show": [
+      _script(),
+      _call(result: _resourceResult),
+      _output(printed: [_resourceResult]),
+    ],
     "called no tool": [_script(), _output()],
     "ran beside another script": [
       _script(),

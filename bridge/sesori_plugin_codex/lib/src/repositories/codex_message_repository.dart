@@ -7,7 +7,7 @@ import "../codex_config_reader.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_replay_tool_disposition.dart";
 import "../models/codex_rewind_refusal.dart";
-import "codex_sesori_script_tracker.dart";
+import "codex_mcp_script_tracker.dart";
 import "codex_sub_agent_tracker.dart";
 import "codex_tool_lifecycle_tracker.dart";
 import "mappers/codex_rollout_tool_mapper.dart";
@@ -521,9 +521,9 @@ class CodexMessageRepository({
       threadId: sessionId,
       lines: lines,
     );
-    final sesoriScripts = CodexSesoriScriptTracker(rolloutToolMapper: _rolloutToolMapper);
+    final mcpScripts = CodexMcpScriptTracker(rolloutToolMapper: _rolloutToolMapper);
     final replacedScriptIds = {
-      for (final line in lines) ?sesoriScripts.observe(threadId: sessionId, line: line),
+      for (final line in lines) ?mcpScripts.observe(threadId: sessionId, line: line),
     };
     final messages = <PluginMessageWithParts?>[];
     final toolMessageIndexById = <String, int>{};
@@ -648,7 +648,7 @@ class CodexMessageRepository({
       if (line case CodexRolloutEventMessageLineDto(
         payload: CodexRolloutItemCompletedEventDto(:final CodexRolloutCompletedMcpToolCallDto item),
       )) {
-        final tool = _rolloutToolMapper.mapSesoriScriptCall(
+        final tool = _rolloutToolMapper.mapScriptMcpCall(
           item: item,
           time: _messageTimeFrom(raw: lineTimestamp),
         );
