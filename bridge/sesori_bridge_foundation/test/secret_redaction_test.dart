@@ -8,7 +8,7 @@ void main() {
       "token", "accessToken", "authToken", "clientSecret", "secrets", "password", "db_passwd", "passcode", //
       "credentials", "jwt", "passphrase", "mnemonic", "seedPhrase", "seed_phrase", "recovery phrase", "sessionCookie",
       "mnemonicPhrase", "mnemonic_words", "mnemonics", "passphrases", "passcodes", "cookieJar", "credentialsJson", //
-      "passwordConfirm", "apiKeyValue", "seed", "seed_words", "sshKey", "ssh_key", "ssh-key",
+      "passwordConfirm", "apiKeyValue", "seed", "walletSeed", "seed_words", "sshKey", "ssh_key", "ssh-key",
     ]) {
       for (final text in ["$name: made-up", "$name=made-up", '{"$name": "made-up"}', "$name: x"]) {
         final redacted = redactSecrets(text: text);
@@ -25,6 +25,41 @@ void main() {
       redactSecrets(text: '{"seedPhrase": "abandon ability able", "user": "me"}'),
       '{"seedPhrase=[REDACTED], "user": "me"}',
     );
+  });
+
+  test("hides a value to its real end", () {
+    for (final (text, expected) in [
+      (r'{"passphrase": "made \"up\" words", "user": "me"}', '{"passphrase=[REDACTED], "user": "me"}'),
+      ('{"password": "made, up words", "user": "me"}', '{"password=[REDACTED], "user": "me"}'),
+      ("password: made, up words\nnext line", "password=[REDACTED]\nnext line"),
+      ("credentials: {user: made, pin: up} end", "credentials=[REDACTED] end"),
+      ("credentials: {user: {name: made}, pin: up}\nnext line", "credentials=[REDACTED]\nnext line"),
+      (r'{\"password\": \"made up\", \"user\": \"me\"}', r'{\"password=[REDACTED], \"user\": \"me\"}'),
+      (r'{\"api_key\":\"made\\\"up\",\"user\":\"me\"}', r'{\"api_key=[REDACTED],\"user\":\"me\"}'),
+      ("mnemonic: |\n  made\n  up\nnext line", "mnemonic=[REDACTED]\nnext line"),
+      ("https://host/a?api_key=made&user=me", "https://host/a?api_key=[REDACTED]&user=me"),
+      ('{"Authorization": "Basic made"}', '{"Authorization: [REDACTED]'),
+      ("Cookies: 3 stored", "Cookies: 3 stored"),
+    ]) {
+      expect(redactSecrets(text: text), expected, reason: text);
+    }
+  });
+
+  test("stays fast on long text", () {
+    for (final word in [
+      "password",
+      "secret",
+      "token",
+      "cookie",
+      "apiKey",
+      'password:"',
+      "credentials:{",
+      r'secret:\"',
+    ]) {
+      final watch = Stopwatch()..start();
+      redactSecrets(text: word * (200000 ~/ word.length));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)), reason: word);
+    }
   });
 
   test("keeps names that only look similar", () {

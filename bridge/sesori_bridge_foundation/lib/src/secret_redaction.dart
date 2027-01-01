@@ -13,7 +13,7 @@ String redactSecrets({required String text}) {
   // multi-parameter scheme (e.g. Digest with several comma-separated params)
   // can't leak its remaining parameters.
   out = out.replaceAllMapped(
-    RegExp(r'(authorization)\s*[:=]\s*[^\r\n]+', caseSensitive: false),
+    RegExp(r'''(authorization)\\*["']?\s*[:=]\s*[^\r\n]+''', caseSensitive: false),
     (Match m) => '${m[1]}: [REDACTED]',
   );
 
@@ -23,19 +23,16 @@ String redactSecrets({required String text}) {
     (Match m) => 'Bearer [REDACTED]',
   );
 
-  // Values of several words or pairs: up to the closing quote, or to the end of the line.
+  // Values of several words or pairs: an unquoted one goes to the end of the line.
   out = out.replaceAllMapped(
-    RegExp(
-      r'''((?:passphrase|mnemonic|(?:seed|recovery|secret|backup)[_ -]?(?:phrase|words)|cookie|private[_ -]?key)[\w-]*|(?<![\w-])seed|ssh[_ -]?keys?)["']?\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\r\n]+)''',
-      caseSensitive: false,
-    ),
+    RegExp('$_wholeValueName$_separator(?:$_enclosedValue|[^\\r\\n]+)', caseSensitive: false),
     (Match m) => '${m[1]}=[REDACTED]',
   );
 
   // Secret key/value pairs in `=`, `:`, or JSON ("key": "value") form.
   out = out.replaceAllMapped(
     RegExp(
-      r'''((?:(?:api|access|secret|signing|encryption)[_ -]?key|secret(?!ar)|password|passwd|passcode|credential|jwt)[\w-]*|token)["']?\s*[:=]\s*["']?[^\s"',&}\]]+''',
+      '$_singleValueName$_separator(?:$_enclosedValue|[{\\[][^\\r\\n]*|["\']?[^\\s"\',&}\\]]+)',
       caseSensitive: false,
     ),
     (Match m) => '${m[1]}=[REDACTED]',
@@ -43,3 +40,27 @@ String redactSecrets({required String text}) {
 
   return out;
 }
+
+/// The rest of a name after the matched word, limited to keep long text fast.
+const _nameEnd = r'[\w-]{0,40}';
+
+const _wholeValueName =
+    r'((?:passphrase|password|passwd|passcode|mnemonic|cookie(?!s:\s\d+\sstored)|private[_\s-]?key|'
+    r'(?:seed|recovery|secret|backup)[_\s-]?(?:phrase|words))'
+    '$_nameEnd|'
+    r'(?<![\w-])(?:wallet[_-]?|master[_-]?)?seed|ssh[_\s-]?keys?)';
+
+const _singleValueName =
+    r'((?:(?:api|access|secret|signing|encryption)[_\s-]?key|secret(?!ar)|credential|jwt)'
+    '$_nameEnd|token)';
+
+/// Ends a name, whose closing quote is escaped when JSON is inside a string.
+const _separator = r'''\\*["']?\s*[:=][ \t]*''';
+
+/// A value with its own end: quoted, quoted inside a string, a flat object or
+/// list, or the lines below the name.
+const _enclosedValue =
+    r'''"[^"\\\r\n]*(?:\\.[^"\\\r\n]*)*"|'[^'\\\r\n]*(?:\\.[^'\\\r\n]*)*[']'''
+    r'''|\\"(?:[^"\\\r\n]|\\\\(?:\\.|[^\\\r\n]))*\\"'''
+    r'''|\{[^{}]*\}|\[[^\[\]]*\]'''
+    r'''|(?:[|>][+-]?[ \t]*)?\r?\n[^\r\n]+(?:\r?\n[ \t]+[^\r\n]*)*''';
