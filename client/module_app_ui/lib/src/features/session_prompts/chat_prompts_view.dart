@@ -234,13 +234,17 @@ class _ScreenState() extends State<_Screen> {
 
   Widget _buildScopeRow({required BuildContext context}) => ConstrainedBox(
     constraints: BoxConstraints(maxWidth: _view.maxWidth ?? double.infinity),
-    child: MessageSearchScopeRow(
-      scope: switch (context.watch<MessageSearchCubit>().state) {
-        MessageSearchIdle() => null,
-        MessageSearchActive(:final scope) => scope,
-      },
-      chipSize: _view.filterChipSize,
-      onFilter: context.read<MessageSearchCubit>().selectFilter,
+    // Part of the field on the computer, so choosing a filter leaves it the keyboard.
+    child: TextFieldTapRegion(
+      enabled: _view.autofocusSearch,
+      child: MessageSearchScopeRow(
+        scope: switch (context.watch<MessageSearchCubit>().state) {
+          MessageSearchIdle() => null,
+          MessageSearchActive(:final scope) => scope,
+        },
+        chipSize: _view.filterChipSize,
+        onFilter: context.read<MessageSearchCubit>().selectFilter,
+      ),
     ),
   );
 

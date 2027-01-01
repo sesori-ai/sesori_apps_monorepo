@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:ui";
 
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -134,6 +135,7 @@ void main() {
     required WidgetTester tester,
     required String? anchor,
     required double textScale,
+    bool autofocusSearch = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -164,7 +166,7 @@ void main() {
             anchorMessageId: anchor,
             maxWidth: null,
             filterChipSize: PregoFilterChipSize.regular,
-            autofocusSearch: false,
+            autofocusSearch: autofocusSearch,
             onLoadThrough: ({required messageId, required seq}) async {
               opened.add("$messageId@$seq");
               return outcome;
@@ -394,6 +396,37 @@ void main() {
       expect(filter, findsNothing);
       expect(_row(number: 300).hitTestable(), findsOneWidget);
     });
+
+    for (final (name, isComputer) in [("the computer", true), ("the phone", false)]) {
+      testWidgets(
+        "a filter and then the x leave the keyboard ${isComputer ? "with" : "away from"} the field on $name",
+        (
+          tester,
+        ) async {
+          tester.view.physicalSize = const Size(390, 800);
+          repliesFound(author: null, numbers: [290, 120]);
+          repliesFound(author: SessionSearchAuthor.sesori, numbers: [120]);
+          await pump(tester: tester, anchor: null, textScale: 1, autofocusSearch: isComputer);
+          await searchCake(tester);
+          final field = tester.state<EditableTextState>(find.byType(EditableText)).widget.focusNode;
+          final kind = isComputer ? PointerDeviceKind.mouse : PointerDeviceKind.touch;
+          expect(field.hasFocus, isTrue);
+
+          await tester.tap(find.byKey(const Key("message-search-sesori")), kind: kind);
+          await tester.pumpAndSettle();
+          expect(find.text("1 match"), findsOneWidget);
+          expect(field.hasFocus, isComputer);
+
+          // However the field lost the keyboard, the x brings it back there.
+          field.unfocus();
+          await tester.pump();
+          await tester.tap(find.byTooltip("Clear search"), kind: kind);
+          await tester.pumpAndSettle();
+          expect(find.text("cake"), findsNothing);
+          expect(field.hasFocus, isComputer);
+        },
+      );
+    }
 
     testWidgets("join by themselves once they can be searched, but not under the reader's finger", (tester) async {
       tester.view.physicalSize = const Size(390, 800);

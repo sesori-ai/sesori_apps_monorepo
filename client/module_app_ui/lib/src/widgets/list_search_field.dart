@@ -13,7 +13,8 @@ class const ListSearchField({
   required final String query,
   required final String hintText,
 
-  /// Whether the field takes the keyboard focus when it first shows.
+  /// Whether the field takes the keyboard focus when it first shows, and again
+  /// once it is cleared. False on the phone, where that opens the keyboard.
   required final bool autofocus,
   required final EdgeInsetsGeometry padding,
   required final ValueChanged<String> onChanged,
@@ -67,6 +68,7 @@ class _ListSearchFieldState() extends State<ListSearchField> {
                     onPressed: () {
                       _controller.clear();
                       widget.onChanged("");
+                      if (widget.autofocus) _focusNode.requestFocus();
                     },
                   ),
           ),
