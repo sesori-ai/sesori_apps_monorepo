@@ -1,6 +1,7 @@
 import "dart:async";
 import "dart:io";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show CommandResult;
 import "package:sesori_tool_pr_monitor/src/api/gh_cli_api.dart";
 import "package:sesori_tool_pr_monitor/src/api/models/gh_pull_request_dto.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
@@ -93,6 +94,71 @@ void main() {
       executor.enqueueStdout(stdout: '{"data": {"repository": {"pullRequest": {"title": 3}}}}');
 
       await expectLater(api.fetchPullRequest(target: _target), throwsA(isA<GhCliInvalidResponseException>()));
+    });
+  });
+
+  group("fetchPullRequestProbes", () {
+    const other = PullRequestTarget(owner: "octo-org", repo: "gadget", number: 7);
+    const emptyProbe = '{"mergeable": "MERGEABLE", "commits": {"nodes": []}, "updatedAt": "t1"}';
+
+    test("asks for every PR in one request and splits off what changes on its own", () async {
+      executor.enqueueStdout(
+        stdout: '{"data": {"pr0": {"pullRequest": $emptyProbe}, "pr1": {"pullRequest": $emptyProbe}}}',
+      );
+
+      final probes = await api.fetchPullRequestProbes(targets: const [_target, other]);
+
+      expect(probes.keys, [_target.registryKey, other.registryKey]);
+      expect(probes[other.registryKey]?.checks.mergeable, GhMergeableStateDto.mergeable);
+      expect(probes[other.registryKey]?.rest, '{"updatedAt":"t1"}');
+      final invocation = executor.invocations.single;
+      expect(invocation.arguments, containsAllInOrder(["-f", "repo1=gadget", "-F", "number0=42", "-F", "number1=7"]));
+      expect(
+        invocation.field(field: "query"),
+        contains(r"pr1: repository(owner: $owner1, name: $repo1) { pullRequest(number: $number1) { ...Probe } }"),
+      );
+    });
+
+    test("leaves out a PR that is missing or only partly answered, and keeps the others", () async {
+      const third = PullRequestTarget(owner: "octo-org", repo: "gizmo", number: 9);
+      executor.enqueueResult(
+        result: const CommandResult(
+          exitCode: 1,
+          stdout:
+              '{"data": {"pr0": null, "pr1": {"pullRequest": $emptyProbe}, "pr2": {"pullRequest": $emptyProbe}}, '
+              '"errors": [{"message": "Could not resolve to a Repository", "path": ["pr0"]}, '
+              '{"message": "Resource not accessible", "path": ["pr2", "pullRequest", "commits", "nodes", 0]}]}',
+          stderr: "gh: Could not resolve to a Repository",
+        ),
+      );
+
+      final probes = await api.fetchPullRequestProbes(targets: const [_target, other, third]);
+
+      expect(probes.keys, [other.registryKey]);
+    });
+
+    test("fails as a whole when GitHub refuses the request", () async {
+      const refused = '{"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}';
+      executor
+        ..enqueueResult(
+          result: const CommandResult(exitCode: 1, stdout: refused, stderr: "gh: API rate limit exceeded"),
+        )
+        ..enqueueFixture(name: "pull_request_graphql_errors.json")
+        ..enqueueFailure(exitCode: 4, stderr: "gh auth login");
+
+      Future<void> probe() => api.fetchPullRequestProbes(targets: const [_target]);
+      await expectLater(probe(), throwsA(isA<GhCliCommandFailedException>()));
+      await expectLater(probe(), throwsA(isA<GhCliGraphQlException>()));
+      await expectLater(probe(), throwsA(isA<GhCliUnauthenticatedException>()));
+      network.online = false;
+      executor.enqueueFailure(exitCode: 1, stderr: "could not resolve host: api.github.com");
+      await expectLater(probe(), throwsA(isA<GhCliOfflineException>()));
+    });
+
+    test("never reads a not-found answer as every PR gone", () async {
+      executor.enqueueFailure(exitCode: 1, stderr: "gh: Not Found (HTTP 404)");
+
+      expect(await api.fetchPullRequestProbes(targets: const [_target, other]), isEmpty);
     });
   });
 

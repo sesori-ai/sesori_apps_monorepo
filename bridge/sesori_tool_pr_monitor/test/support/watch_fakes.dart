@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:collection";
 
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:sesori_tool_pr_monitor/src/api/models/gh_pull_request_dto.dart";
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_linked_work.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
@@ -20,6 +21,32 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
   List<String>? lastIgnoredChecks;
   Object? _last;
 
+  /// The targets of each [fetchProbes], and whether each fetch had a probe.
+  final List<List<PullRequestTarget>> probed = [];
+  final List<bool> fetchedWithProbe = [];
+
+  /// Runs while a probe is under way; may throw.
+  Future<void> Function()? onProbe;
+  final List<PullRequestTarget> forgotten = [];
+
+  @override
+  Future<Map<String, PullRequestProbe>> fetchProbes({required List<PullRequestTarget> targets}) async {
+    probed.add(targets);
+    await onProbe?.call();
+    return {for (final target in targets) target.registryKey: probe};
+  }
+
+  static const PullRequestProbe probe = (
+    checks: GhPullRequestChecksDto(
+      mergeable: GhMergeableStateDto.mergeable,
+      commits: GhCommitConnectionDto(nodes: []),
+    ),
+    rest: "{}",
+  );
+
+  @override
+  void forget({required PullRequestTarget target}) => forgotten.add(target);
+
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
 
   /// Drops what is queued, so [snapshotOrError] is the next answer.
@@ -35,8 +62,10 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
     required List<String> requiredReviewers,
     required List<String> ignoredChecks,
     required DateTime polledAt,
+    required PullRequestProbe? probe,
   }) async {
     fetches.add(target);
+    fetchedWithProbe.add(probe != null);
     lastReplyLogins = replyLogins;
     lastRequiredReviewers = requiredReviewers;
     lastIgnoredChecks = ignoredChecks;

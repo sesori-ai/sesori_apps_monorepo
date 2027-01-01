@@ -169,7 +169,7 @@ as List<GhGraphQlErrorDto>,
 /// @nodoc
 mixin _$GhGraphQlErrorDto {
 
- String? get message;
+ String? get message; List<Object?>? get path;
 /// Create a copy of GhGraphQlErrorDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -181,20 +181,20 @@ $GhGraphQlErrorDtoCopyWith<GhGraphQlErrorDto> get copyWith => _$GhGraphQlErrorDt
 @override
 bool operator ==(Object other) {
   final _this = this as GhGraphQlErrorDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhGraphQlErrorDto&&(identical(other.message, _this.message) || other.message == _this.message));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhGraphQlErrorDto&&(identical(other.message, _this.message) || other.message == _this.message)&&const DeepCollectionEquality().equals(other.path, _this.path));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhGraphQlErrorDto;
-  return Object.hash(runtimeType,_this.message);
+  return Object.hash(runtimeType,_this.message,const DeepCollectionEquality().hash(_this.path));
 }
 
 @override
 String toString() {
   final _this = this as GhGraphQlErrorDto;
-  return 'GhGraphQlErrorDto(message: ${_this.message})';
+  return 'GhGraphQlErrorDto(message: ${_this.message}, path: ${_this.path})';
 }
 
 
@@ -205,7 +205,7 @@ abstract mixin class $GhGraphQlErrorDtoCopyWith<$Res>  {
   factory $GhGraphQlErrorDtoCopyWith(GhGraphQlErrorDto value, $Res Function(GhGraphQlErrorDto) _then) = _$GhGraphQlErrorDtoCopyWithImpl;
 @useResult
 $Res call({
- String? message
+ String? message, List<Object?>? path
 });
 
 
@@ -222,10 +222,11 @@ class _$GhGraphQlErrorDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhGraphQlErrorDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? message = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? message = freezed,Object? path = freezed,}) {
   return _then(GhGraphQlErrorDto(
 message: freezed == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as List<Object?>?,
   ));
 }
 
@@ -237,10 +238,19 @@ as String?,
 @JsonSerializable(createToJson: false)
 
 class _GhGraphQlErrorDto implements GhGraphQlErrorDto {
-  const _GhGraphQlErrorDto({required this.message});
+  const _GhGraphQlErrorDto({required this.message, required  List<Object?>? path}): _path = path;
   factory _GhGraphQlErrorDto.fromJson(Map<String, dynamic> json) => _$GhGraphQlErrorDtoFromJson(json);
 
 @override final  String? message;
+ final  List<Object?>? _path;
+@override List<Object?>? get path {
+  final value = _path;
+  if (value == null) return null;
+  if (_path is EqualUnmodifiableListView) return _path;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 
 /// Create a copy of GhGraphQlErrorDto
 /// with the given fields replaced by the non-null parameter values.
@@ -252,18 +262,18 @@ _$GhGraphQlErrorDtoCopyWith<_GhGraphQlErrorDto> get copyWith => __$GhGraphQlErro
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhGraphQlErrorDto&&(identical(other.message, message) || other.message == message));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhGraphQlErrorDto&&(identical(other.message, message) || other.message == message)&&const DeepCollectionEquality().equals(other.path, _path));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,message);
+    return Object.hash(runtimeType,message,const DeepCollectionEquality().hash(_path));
 }
 
 @override
 String toString() {
-    return 'GhGraphQlErrorDto(message: $message)';
+    return 'GhGraphQlErrorDto(message: $message, path: $path)';
 }
 
 
@@ -274,7 +284,7 @@ abstract mixin class _$GhGraphQlErrorDtoCopyWith<$Res> implements $GhGraphQlErro
   factory _$GhGraphQlErrorDtoCopyWith(_GhGraphQlErrorDto value, $Res Function(_GhGraphQlErrorDto) _then) = __$GhGraphQlErrorDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? message
+ String? message, List<Object?>? path
 });
 
 
@@ -291,10 +301,11 @@ class __$GhGraphQlErrorDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhGraphQlErrorDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? message = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? message = freezed,Object? path = freezed,}) {
   return _then(_GhGraphQlErrorDto(
 message: freezed == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,path: freezed == path ? _self._path : path // ignore: cast_nullable_to_non_nullable
+as List<Object?>?,
   ));
 }
 

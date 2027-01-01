@@ -38,14 +38,118 @@ void main() {
   Future<PullRequestSnapshot> fetch({
     List<String> requiredReviewers = const [],
     List<String> ignoredChecks = const [],
+    PullRequestProbe? probe,
+    Duration after = Duration.zero,
   }) => repository.fetchSnapshot(
     target: _target,
     selfLogin: "sesori-dev",
     replyLogins: const ["sesori-bot[bot]"],
     requiredReviewers: requiredReviewers,
     ignoredChecks: ignoredChecks,
-    polledAt: DateTime.utc(2026, 11, 20, 13),
+    polledAt: DateTime.utc(2026, 11, 20, 13).add(after),
+    probe: probe,
   );
+
+  /// GitHub's probe answer for [_target].
+  Future<PullRequestProbe?> probe({String updatedAt = "t1", String conclusion = "SUCCESS"}) async {
+    executor.enqueueStdout(
+      stdout: jsonEncode({
+        "data": {
+          "pr0": {
+            "pullRequest": {
+              "mergeable": "CONFLICTING",
+              "commits": {
+                "nodes": [
+                  {
+                    "commit": {
+                      "committedDate": "2026-11-20T12:00:00Z",
+                      "statusCheckRollup": {
+                        "contexts": {
+                          "pageInfo": {"hasNextPage": false, "endCursor": null},
+                          "nodes": [
+                            {
+                              "__typename": "CheckRun",
+                              "id": "c1",
+                              "name": "build",
+                              "status": "COMPLETED",
+                              "conclusion": conclusion,
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+              "updatedAt": updatedAt,
+            },
+          },
+        },
+      }),
+    );
+    final probes = await repository.fetchProbes(targets: const [_target]);
+    executor.invocations.clear();
+    return probes[_target.registryKey];
+  }
+
+  group("a poll with a probe", () {
+    test("reads a PR in full only when more than its checks and mergeability changed", () async {
+      final first = await probe();
+      enqueueFullPoll();
+      final full = await fetch(probe: first);
+      expect(full.mergeable, PullRequestMergeable.mergeable);
+
+      final checksChanged = await probe(conclusion: "FAILURE");
+      final reused = await fetch(probe: checksChanged, after: const Duration(minutes: 1));
+
+      expect(executor.invocations, isEmpty);
+      expect(
+        {for (final check in reused.checks) check.name: check.outcome},
+        {"build": PullRequestCheckOutcome.failure},
+      );
+      expect(reused.mergeable, PullRequestMergeable.conflicting);
+      expect(reused.reviewThreads, full.reviewThreads);
+      expect(reused.labels, full.labels);
+      expect(reused.polledAt, DateTime.utc(2026, 11, 20, 13, 1));
+
+      final commented = await probe(updatedAt: "t2");
+      enqueueFullPoll();
+      await fetch(probe: commented, after: const Duration(minutes: 2));
+      expect(executor.invocations, hasLength(6));
+    });
+
+    test("applies changed settings to the kept read", () async {
+      final unchanged = await probe();
+      enqueueFullPoll();
+      await fetch(probe: unchanged);
+      executor.invocations.clear();
+
+      final snapshot = await fetch(probe: unchanged, ignoredChecks: const ["build"]);
+
+      expect(executor.invocations, isEmpty);
+      expect(snapshot.checks, isEmpty);
+    });
+
+    test("still reads an unchanged PR in full every 30 minutes, without a probe, and once forgotten", () async {
+      final unchanged = await probe();
+      enqueueFullPoll();
+      await fetch(probe: unchanged);
+      executor.invocations.clear();
+
+      enqueueFullPoll();
+      await fetch(probe: unchanged, after: const Duration(minutes: 30));
+      expect(executor.invocations, hasLength(6));
+
+      enqueueFullPoll();
+      await fetch(after: const Duration(minutes: 31));
+      expect(executor.invocations, hasLength(12));
+
+      repository.forget(target: _target);
+      enqueueFullPoll();
+      await fetch(probe: unchanged, after: const Duration(minutes: 32));
+      expect(executor.invocations, hasLength(18));
+    });
+  });
 
   group("a full poll", () {
     test("follows every overflowing connection with its cursor", () async {

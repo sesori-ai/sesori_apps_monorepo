@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert" show jsonEncode;
 import "dart:io" show ProcessException;
 
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
@@ -45,6 +46,61 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
   Future<GhPullRequestDto> fetchPullRequest({required PullRequestTarget target}) async {
     final data = await _query(query: _pullRequestQuery, target: target, extraFields: const {}, includeNumber: true);
     return _decode<GhPullRequestDto>(() => GhPullRequestDto.fromJson(_pullRequestJson(data: data, target: target)));
+  }
+
+  /// A cheap look at each of [targets] in one request, by registry key. A PR
+  /// GitHub gives no complete answer for is left out, and does not fail the
+  /// others. Never throws [GhCliNotFoundException], which is about one PR.
+  Future<Map<String, GhPullRequestProbe>> fetchPullRequestProbes({required List<PullRequestTarget> targets}) async {
+    final result = await _execute(
+      workingDirectory: null,
+      token: null,
+      arguments: _graphQlArguments(
+        query: _probesQuery(count: targets.length),
+        fields: {
+          for (final (index, target) in targets.indexed) ...{"owner$index": target.owner, "repo$index": target.repo},
+        },
+        numbers: {for (final (index, target) in targets.indexed) "number$index": target.number},
+      ),
+    );
+    final Map<String, dynamic> data;
+    final Set<Object?> failed;
+    try {
+      final response = _probesResponse(result: result);
+      if (response == null) throw await _commandFailure(result: result);
+      failed = {for (final error in response.errors) error.path?.firstOrNull};
+      if (failed.contains(null)) throw _graphQlFailure(errors: response.errors);
+      data = _responseData(response: response);
+    } on GhCliNotFoundException {
+      return const {};
+    }
+    return _decode<Map<String, GhPullRequestProbe>>(
+      () => {
+        for (final (index, target) in targets.indexed)
+          if (!failed.contains("pr$index"))
+            if (asStringKeyedMap(value: asStringKeyedMap(value: data["pr$index"])?["pullRequest"]) case final json?)
+              target.registryKey: (
+                checks: GhPullRequestChecksDto.fromJson(json),
+                rest: jsonEncode(
+                  {...json}
+                    ..remove("mergeable")
+                    ..remove("commits"),
+                ),
+              ),
+      },
+    );
+  }
+
+  /// The answer in [result], or null when `gh` failed without one. A PR
+  /// GitHub can't show makes `gh` fail too, with the other PRs in its output.
+  GhGraphQlResponseDto? _probesResponse({required CommandResult result}) {
+    if (result.exitCode == 0) return _response(stdout: result.stdout);
+    try {
+      final response = _response(stdout: result.stdout);
+      return response.data == null ? null : response;
+    } on GhCliInvalidResponseException {
+      return null;
+    }
   }
 
   /// The next page of the head commit's check contexts, or null when the
@@ -370,7 +426,7 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     token: null,
   );
 
-  /// `-f` sends raw strings; `-F` converts [number] to an Int (and would
+  /// `-f` sends raw strings; `-F` converts a number to an Int (and would
   /// read a file for an `@` value, so it never carries text).
   Future<Map<String, dynamic>> _graphQl({
     required String query,
@@ -381,23 +437,35 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     final stdout = await _runIn(
       workingDirectory: null,
       token: token,
-      arguments: [
-        "api",
-        "graphql",
-        "--hostname",
-        "github.com",
-        "-f",
-        "query=$query",
-        for (final MapEntry(:key, :value) in fields.entries) ...["-f", "$key=$value"],
-        if (number != null) ...["-F", "number=$number"],
-      ],
+      arguments: _graphQlArguments(query: query, fields: fields, numbers: {"number": ?number}),
     );
-    final response = _decode(() => GhGraphQlResponseDto.fromJson(jsonDecodeMap(stdout)));
-    if (response.errors.isNotEmpty) {
-      throw GhCliGraphQlException(
-        errors: [for (final error in response.errors) error.message ?? "unknown GraphQL error"],
-      );
-    }
+    final response = _response(stdout: stdout);
+    if (response.errors.isNotEmpty) throw _graphQlFailure(errors: response.errors);
+    return _responseData(response: response);
+  }
+
+  List<String> _graphQlArguments({
+    required String query,
+    required Map<String, String> fields,
+    required Map<String, int> numbers,
+  }) => [
+    "api",
+    "graphql",
+    "--hostname",
+    "github.com",
+    "-f",
+    "query=$query",
+    for (final MapEntry(:key, :value) in fields.entries) ...["-f", "$key=$value"],
+    for (final MapEntry(:key, :value) in numbers.entries) ...["-F", "$key=$value"],
+  ];
+
+  GhGraphQlResponseDto _response({required String stdout}) =>
+      _decode(() => GhGraphQlResponseDto.fromJson(jsonDecodeMap(stdout)));
+
+  GhCliGraphQlException _graphQlFailure({required List<GhGraphQlErrorDto> errors}) =>
+      GhCliGraphQlException(errors: [for (final error in errors) error.message ?? "unknown GraphQL error"]);
+
+  Map<String, dynamic> _responseData({required GhGraphQlResponseDto response}) {
     final data = response.data;
     if (data == null) {
       throw const GhCliInvalidResponseException(innerError: FormatException("GraphQL response has no data"));
@@ -447,9 +515,18 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
     required String? workingDirectory,
     required String? token,
   }) async {
-    final CommandResult result;
+    final result = await _execute(arguments: arguments, workingDirectory: workingDirectory, token: token);
+    if (result.exitCode == 0) return result.stdout;
+    throw await _commandFailure(result: result);
+  }
+
+  Future<CommandResult> _execute({
+    required List<String> arguments,
+    required String? workingDirectory,
+    required String? token,
+  }) async {
     try {
-      result = await _commandExecutor.run(
+      return await _commandExecutor.run(
         executable: "gh",
         arguments: arguments,
         workingDirectory: workingDirectory,
@@ -463,20 +540,21 @@ class GhCliApi({required final CommandExecutor _commandExecutor, required final 
         failure: GhCliTimedOutException(timeout: commandTimeout, innerError: error),
       );
     }
-    if (result.exitCode == 0) return result.stdout;
-    throw switch (_failure(result: result)) {
-      final GhCliCommandFailedException failure => await _offlineOr(failure: failure),
-      (GhCliUnavailableException() ||
-              GhCliTimedOutException() ||
-              GhCliUnauthenticatedException() ||
-              GhCliNotFoundException() ||
-              GhCliOfflineException() ||
-              GhCliGraphQlException() ||
-              GhCliInvalidResponseException()) &&
-          final failure =>
-        failure,
-    };
   }
+
+  /// Why the failed [result] failed.
+  Future<GhCliException> _commandFailure({required CommandResult result}) async => switch (_failure(result: result)) {
+    final GhCliCommandFailedException failure => await _offlineOr(failure: failure),
+    (GhCliUnavailableException() ||
+            GhCliTimedOutException() ||
+            GhCliUnauthenticatedException() ||
+            GhCliNotFoundException() ||
+            GhCliOfflineException() ||
+            GhCliGraphQlException() ||
+            GhCliInvalidResponseException()) &&
+        final failure =>
+      failure,
+  };
 
   /// [failure], or [GhCliOfflineException] when this computer is offline.
   /// Asked only after a failure, so a working call costs no lookup.
@@ -568,6 +646,31 @@ $_reviewThreadNodes
       }
     }
   }
+}""";
+
+/// One `pr<index>` alias per PR. Everything but `mergeable` and `commits` is
+/// only compared with the PR's last answer, so it asks for what differs when
+/// something the full query reads has changed.
+String _probesQuery({required int count}) =>
+    """
+query(${[for (var index = 0; index < count; index++) "\$owner$index: String!, \$repo$index: String!, \$number$index: Int!"].join(", ")}) {
+${[for (var index = 0; index < count; index++) "  pr$index: repository(owner: \$owner$index, name: \$repo$index) { pullRequest(number: \$number$index) { ...Probe } }"].join("\n")}
+}
+fragment Probe on PullRequest {
+  mergeable
+  commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
+    contexts(first: 100) {
+      pageInfo { hasNextPage endCursor }
+$_checkContextNodes
+    }
+  } } } }
+  title url state headRefOid baseRefName updatedAt
+  repository { defaultBranchRef { name } }
+  reviewRequests { totalCount }
+  reviews(last: 100) { totalCount nodes { id state submittedAt lastEditedAt } }
+  reviewThreads(first: 100) { totalCount nodes { isResolved } }
+  comments(last: 100) { totalCount nodes { id lastEditedAt } }
+  labels(first: 100) { nodes { name } }
 }""";
 
 const String _checkContextsPageQuery =

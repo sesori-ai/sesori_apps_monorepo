@@ -27,6 +27,20 @@ final class const PullRequestPaginationException({
   String toString() => message;
 }
 
+/// A cheap look at a PR, for [PullRequestSnapshotRepository.fetchSnapshot].
+typedef PullRequestProbe = GhPullRequestProbe;
+
+/// A PR's last full read, [probe] from just before it, and when it was read.
+typedef _FullRead = ({
+  PullRequestProbe probe,
+  DateTime readAt,
+  GhPullRequestDto pullRequest,
+  List<GhReviewDto> reviews,
+  List<GhReviewDto> opinionatedReviews,
+  List<GhReviewThreadDto> threads,
+  List<GhLabelDto> labels,
+});
+
 /// Fetches a pull request through [GhCliApi], following every overflowing
 /// connection, and normalizes it into a [PullRequestSnapshot].
 ///
@@ -40,6 +54,30 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
   /// The state Codex embeds in its review-summary comment and edits in place.
   static final RegExp _codexStatePattern = RegExp("<!-- codex-review-state:v1 (.*?) -->", dotAll: true);
 
+  /// How many PRs one [fetchProbes] asks for: 20 cost GitHub one point, and
+  /// more in one query would slow it down.
+  static const int probeBatchSize = 20;
+
+  /// A probe can't see an edited review-thread comment, nor changes past the
+  /// first page of threads, reviews or labels, so a PR is read in full at
+  /// least this often.
+  static const Duration fullReadInterval = Duration(minutes: 30);
+
+  /// By registry key.
+  final Map<String, _FullRead> _fullReads = {};
+
+  /// One cheap request for up to [probeBatchSize] PRs, by registry key. A PR
+  /// without a complete answer is left out.
+  Future<Map<String, PullRequestProbe>> fetchProbes({required List<PullRequestTarget> targets}) =>
+      _api.fetchPullRequestProbes(targets: targets);
+
+  /// Drops what is kept of a PR nobody watches any more.
+  void forget({required PullRequestTarget target}) => _fullReads.remove(target.registryKey);
+
+  /// With a [probe] that differs from the last one only in its checks and
+  /// mergeability, those are applied to the last full read. Anything else
+  /// reads the PR in full.
+  ///
   /// [polledAt] is when the PR is read. Throws a `GhCliException` from the API (`GhCliNotFoundException` when the
   /// PR is gone) or a [PullRequestPaginationException].
   Future<PullRequestSnapshot> fetchSnapshot({
@@ -49,25 +87,30 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required List<String> requiredReviewers,
     required List<String> ignoredChecks,
     required DateTime polledAt,
+    required PullRequestProbe? probe,
   }) async {
+    final last = _fullReads[target.registryKey];
+    if (probe != null &&
+        last != null &&
+        last.probe.rest == probe.rest &&
+        polledAt.difference(last.readAt) < fullReadInterval) {
+      final pullRequest = last.pullRequest.copyWith(mergeable: probe.checks.mergeable, commits: probe.checks.commits);
+      return _normalize(
+        pullRequest: pullRequest,
+        contexts: await _checkContexts(target: target, pullRequest: pullRequest),
+        reviews: last.reviews,
+        opinionatedReviews: last.opinionatedReviews,
+        threads: last.threads,
+        labels: last.labels,
+        selfLogin: selfLogin,
+        replyLogins: replyLogins,
+        requiredReviewers: requiredReviewers,
+        ignoredChecks: ignoredChecks,
+        polledAt: polledAt,
+      );
+    }
     final pullRequest = await _api.fetchPullRequest(target: target);
-    final firstCommit = pullRequest.commits.nodes.firstOrNull;
-    final firstContexts = firstCommit?.commit.statusCheckRollup?.contexts;
-    final contexts = firstContexts == null
-        ? const <GhCheckContextDto>[]
-        : await _collect(
-            connection: "check-context",
-            nodes: firstContexts.nodes,
-            pageInfo: firstContexts.pageInfo,
-            fetchPage: (cursor) async {
-              final page = await _api.fetchCheckContextsPage(
-                target: target,
-                headSha: pullRequest.headRefOid,
-                cursor: cursor,
-              );
-              return page == null ? null : (nodes: page.nodes, pageInfo: page.pageInfo);
-            },
-          );
+    final contexts = await _checkContexts(target: target, pullRequest: pullRequest);
     final reviews = await _collect(
       connection: "latest-review",
       nodes: pullRequest.latestReviews.nodes,
@@ -104,6 +147,17 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         return (nodes: page.nodes, pageInfo: page.pageInfo);
       },
     );
+    if (probe != null) {
+      _fullReads[target.registryKey] = (
+        probe: probe,
+        readAt: polledAt,
+        pullRequest: pullRequest,
+        reviews: reviews,
+        opinionatedReviews: opinionatedReviews,
+        threads: threads,
+        labels: labels,
+      );
+    }
     return _normalize(
       pullRequest: pullRequest,
       contexts: contexts,
@@ -116,6 +170,28 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       requiredReviewers: requiredReviewers,
       ignoredChecks: ignoredChecks,
       polledAt: polledAt,
+    );
+  }
+
+  Future<List<GhCheckContextDto>> _checkContexts({
+    required PullRequestTarget target,
+    required GhPullRequestDto pullRequest,
+  }) async {
+    final firstCommit = pullRequest.commits.nodes.firstOrNull;
+    final firstContexts = firstCommit?.commit.statusCheckRollup?.contexts;
+    if (firstContexts == null) return const [];
+    return await _collect(
+      connection: "check-context",
+      nodes: firstContexts.nodes,
+      pageInfo: firstContexts.pageInfo,
+      fetchPage: (cursor) async {
+        final page = await _api.fetchCheckContextsPage(
+          target: target,
+          headSha: pullRequest.headRefOid,
+          cursor: cursor,
+        );
+        return page == null ? null : (nodes: page.nodes, pageInfo: page.pageInfo);
+      },
     );
   }
 

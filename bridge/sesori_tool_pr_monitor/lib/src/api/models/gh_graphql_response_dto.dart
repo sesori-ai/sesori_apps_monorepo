@@ -17,7 +17,9 @@ sealed class GhGraphQlResponseDto with _$GhGraphQlResponseDto {
 
 @Freezed(fromJson: true, toJson: false)
 sealed class GhGraphQlErrorDto with _$GhGraphQlErrorDto {
-  const factory({required String? message}) = _GhGraphQlErrorDto;
+  /// [path] leads to the field that failed, from the query's root; null when
+  /// the error is not about one field.
+  const factory({required String? message, required List<Object?>? path}) = _GhGraphQlErrorDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhGraphQlErrorDtoFromJson(json);
 }

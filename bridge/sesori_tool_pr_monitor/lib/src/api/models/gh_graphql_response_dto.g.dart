@@ -19,4 +19,7 @@ _GhGraphQlResponseDto _$GhGraphQlResponseDtoFromJson(Map json) => _GhGraphQlResp
       const <GhGraphQlErrorDto>[],
 );
 
-_GhGraphQlErrorDto _$GhGraphQlErrorDtoFromJson(Map json) => _GhGraphQlErrorDto(message: json['message'] as String?);
+_GhGraphQlErrorDto _$GhGraphQlErrorDtoFromJson(Map json) => _GhGraphQlErrorDto(
+  message: json['message'] as String?,
+  path: json['path'] as List<dynamic>?,
+);

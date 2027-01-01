@@ -169,8 +169,9 @@ is never your job: no `sleep`, delayed commands, cron, background loops, repeate
 
 ## Other tools
 
-- `pr_watch_status`: this session's watches, their state and how many PRs this computer polls. Each watched PR costs
-  about 60 GitHub GraphQL points an hour of the user's 5,000.
+- `pr_watch_status`: this session's watches, their state and how many PRs this computer polls. Watching costs about
+  60 GitHub GraphQL points an hour of the user's 5,000 for every 20 PRs, plus about 6 for each PR and 3 for each change
+  on one.
 - `unwatch_pr`: stop this session's watch without waiting for the merge, when the user asks. Other sessions watching
   the PR keep theirs.
 - `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings, the
