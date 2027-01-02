@@ -204,7 +204,9 @@ client's update steps shown wherever a feature needs a newer bridge.
       neither do secrets kept only until a restart, which
       would hold it up for good. A tool that can't tell about its commands (Cursor, for example)
       must also be quiet for 15 minutes, counted from the request or from its last work.
-      With nothing in the way it restarts at once. The bridge looks at the request, whenever a
+      With nothing in the way it restarts as soon as the bridge has recorded that the last turns
+      ended, or after 5 seconds without that record. Failure signal: a chat that finished before
+      the restart shows "Interrupted". The bridge looks at the request, whenever a
       session starts or stops working, and every 15 seconds. A look that fails keeps waiting.
       It never stops a command by itself and never restarts after a maximum wait.
       The sheet promises only what the connected bridge does: "Restart when idle waits until nothing

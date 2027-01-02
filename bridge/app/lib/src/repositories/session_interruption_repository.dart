@@ -20,6 +20,9 @@ class const SessionInterruptionRepository({required final SessionInterruptionDao
   Future<bool> hasRunningTurn({required String sessionId}) async =>
       await _dao.readRunning(sessionId: sessionId) != null;
 
+  /// The sessions with a running row, as [hasRunningTurn] tells for one.
+  Future<Set<String>> runningSessionIds() async => {for (final row in await _dao.readAllRunning()) row.sessionId};
+
   /// The running rows of [pluginId]'s sessions written before
   /// [startedBefore], the start of this bridge run.
   Future<List<SessionRunningTurnRecord>> readLeftovers({

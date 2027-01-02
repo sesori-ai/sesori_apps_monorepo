@@ -1564,6 +1564,7 @@ class Orchestrator({
       secrets: secretService,
       secretRuns: secretRunService,
       dutyScripts: dutyScriptService,
+      interruptions: sessionInterruptions,
     );
     _desktopUpdateRestartService?.provideRestartHold(hold: restartImpactService.hold);
     final desktopUpdateRestartPollListener = switch (_desktopUpdateRestartService) {

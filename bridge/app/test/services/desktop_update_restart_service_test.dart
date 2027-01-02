@@ -46,12 +46,14 @@ const RestartHold _cursorOpen = (
   sessionCount: 0,
   silentPluginIds: ["cursor"],
   activityIncomplete: false,
+  turnEndUnrecorded: false,
 );
 final RestartHold _cursorWorks = (
   impact: _nothing.copyWith(unseenPluginIds: ["cursor"]),
   sessionCount: 0,
   silentPluginIds: ["cursor"],
   activityIncomplete: false,
+  turnEndUnrecorded: false,
 );
 const _waitsForCursor = RestartWait(
   impact: _nothing,
@@ -60,8 +62,18 @@ const _waitsForCursor = RestartWait(
   activityUnavailable: false,
 );
 
-RestartHold _holds({RestartImpact impact = _nothing, int sessionCount = 0, bool activityIncomplete = false}) =>
-    (impact: impact, sessionCount: sessionCount, silentPluginIds: const [], activityIncomplete: activityIncomplete);
+RestartHold _holds({
+  RestartImpact impact = _nothing,
+  int sessionCount = 0,
+  bool activityIncomplete = false,
+  bool turnEndUnrecorded = false,
+}) => (
+  impact: impact,
+  sessionCount: sessionCount,
+  silentPluginIds: const [],
+  activityIncomplete: activityIncomplete,
+  turnEndUnrecorded: turnEndUnrecorded,
+);
 
 void main() {
   group("DesktopUpdateRestartService", () {
@@ -317,6 +329,37 @@ void main() {
     test("a report after dispose does not throw", () async {
       await service.dispose();
       expect(() => service.handleUpdateAvailability(ready: _update), returnsNormally);
+    });
+
+    test("a turn end that is never recorded holds the restart only for a moment", () {
+      fakeAsync((async) {
+        hold = _holds(turnEndUnrecorded: true);
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+
+        async.elapse(const Duration(seconds: 4));
+        expect(restartsSent(), 0);
+        async.elapse(const Duration(seconds: 2));
+        expect(restartsSent(), 1);
+      });
+    });
+
+    test("a turn that starts while the end of another is being recorded keeps the request waiting", () {
+      fakeAsync((async) {
+        hold = _holds(turnEndUnrecorded: true);
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.elapse(const Duration(seconds: 1));
+
+        hold = _holds(sessionCount: 1);
+        async.elapse(const Duration(seconds: 10));
+        expect(restartsSent(), 0);
+
+        hold = _holds();
+        service.handleActivityChanged();
+        async.flushMicrotasks();
+        expect(restartsSent(), 1);
+      });
     });
 
     test("a check that fails or hangs keeps the request waiting", () {
