@@ -2139,7 +2139,7 @@ it cancels every running sub-agent, background ones included, as on Grok.
 ⁶ Hermes (hermes-agent 0.19.0) has `delegate_task`, but its ACP adapter
 flattens delegation into an ordinary tool call and maps `session/cancel` to a
 hard interrupt of the whole agent; no child ids or per-delegate stop cross the
-seam. Not re-probed on the supported range (minimum 0.20.0); the plugin still
+seam. Not re-probed on the supported range (minimum 0.21.4); the plugin still
 maps no delegation data.
 
 ⁷ Pi (0.84.4) has no native sub-agents. Delegation exists only through
@@ -2281,7 +2281,7 @@ install on a phrase a later release may change.
 ¹⁷ Hermes 0.19.0 exposed no effort or thinking levels over its ACP seam. From
 0.22.6, new and load results carry a reasoning-effort `configOptions` entry
 (category `thought_level`), set through `session/set_config_option` (read in
-the 0.23.1 source, 2026-11-12). Sesori does not drive it yet, and the 0.20.0
+the 0.23.1 source, 2026-11-12). Sesori does not drive it yet, and the 0.21.4
 minimum predates it.
 
 ¹⁸ DeepSeek model ids are deliberately opaque tokens with no vendor signal, so

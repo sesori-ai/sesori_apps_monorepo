@@ -53,8 +53,9 @@ class const HermesPluginDescriptor({
   static const Duration _gatewayPingInterval = Duration(seconds: 60);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
 
-  /// Oldest Hermes Agent release with the ACP behavior this plugin requires.
-  static const String minVersion = "0.20.0";
+  /// First Hermes Agent release that ends every tool call over ACP. Before it,
+  /// finished tools could show as failed (NousResearch/hermes-agent#50723).
+  static const String minVersion = "0.21.4";
 
   /// Latest stable Hermes Agent release targeted by this plugin.
   static const String targetVersion = "1.1.2";
