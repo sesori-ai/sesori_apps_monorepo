@@ -69,13 +69,15 @@ class const QuestionPageMarkdown({
   Widget build(BuildContext context) {
     // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
     void onTapLink(String text, String? href, String title) => QuestionPageLinks.of(context)(text, href, title);
+    final styleSheet = _styleSheet(prego: context.prego, textStyle: textStyle, linkStyle: linkStyle);
     return MarkdownBody(
       data: data,
       selectable: false,
       softLineBreak: true,
       onTapLink: onTapLink,
       imageBuilder: (_, _, _) => const SizedBox.shrink(),
-      styleSheet: _styleSheet(prego: context.prego, textStyle: textStyle, linkStyle: linkStyle),
+      styleSheet: styleSheet,
+      bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       inlineSyntaxes: sessionMarkdownInlineSyntaxes,
       builders: buildSessionMarkdownBuilders(

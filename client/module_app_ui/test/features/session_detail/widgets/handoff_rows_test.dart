@@ -197,6 +197,24 @@ void main() {
     expect(opened, ["source"]);
   });
 
+  testWidgets("a list number in the summary keeps to one line", (tester) async {
+    await tester.pumpWidget(
+      app(
+        child: const HandoffCard(
+          card: TranscriptHandoffCard(
+            sourceSessionId: "source",
+            sourceTitle: "Relay retries",
+            summary: "100. Hundred",
+            transcriptPath: "/tmp/handoff/transcript.md",
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.text("100.")).height, tester.getSize(find.text("Hundred")).height);
+  });
+
   testWidgets("a summary that fits shows whole, without Show all", (tester) async {
     await tester.pumpWidget(
       app(

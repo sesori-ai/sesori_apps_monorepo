@@ -74,10 +74,12 @@ MarkdownStyleSheet buildSessionMarkdownStyleSheet({
   );
   // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
   final headingPadding = prego.isDesktopScale ? EdgeInsets.zero.copyWith(top: PregoSpacing.lg) : null;
+  final paragraph = paragraphStyle ?? prego.textTheme.textSm.regular;
   return _withTablesAndRules(
     prego: prego,
     sheet: MarkdownStyleSheet(
-      p: paragraphStyle ?? prego.textTheme.textSm.regular,
+      p: paragraph,
+      listBullet: paragraph,
       h1: heading(headings.textXl),
       h2: heading(headings.textLg),
       h3: heading(headings.textMd),

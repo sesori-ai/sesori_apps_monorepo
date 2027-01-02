@@ -305,19 +305,23 @@ class const SesoriAgentMarkdown({
   required final ExternalLinkOpener openExternalLink,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => PregoReadableSelectionArea(
-    child: MarkdownBody(
-      data: data,
-      imageBuilder: (_, _, _) => const SizedBox.shrink(),
-      styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
-      builders: {
-        "a": ChatLinkMarkdownBuilder(
-          onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
-          imageBuilder: null,
-        ),
-      },
-    ),
-  );
+  Widget build(BuildContext context) {
+    final styleSheet = buildChatMessageMarkdownStyleSheet(prego: context.prego);
+    return PregoReadableSelectionArea(
+      child: MarkdownBody(
+        data: data,
+        imageBuilder: (_, _, _) => const SizedBox.shrink(),
+        styleSheet: styleSheet,
+        bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
+        builders: {
+          "a": ChatLinkMarkdownBuilder(
+            onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+            imageBuilder: null,
+          ),
+        },
+      ),
+    );
+  }
 }
 
 /// Fades a page's content in when it first shows, so it does not pop in

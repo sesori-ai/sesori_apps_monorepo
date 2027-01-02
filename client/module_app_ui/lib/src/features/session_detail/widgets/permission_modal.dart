@@ -108,6 +108,20 @@ class const PermissionModal({
     );
     // Only what runs is code, and harnesses send it as a code block.
     final paragraphStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary);
+    final styleSheet =
+        buildSessionMarkdownStyleSheet(
+          prego: prego,
+          paragraphStyle: paragraphStyle,
+        ).copyWith(
+          // Struck text, styled like a task update's old values. Set whole,
+          // or the platform fallback's font and size win.
+          del: oldValueStyle(prego: prego, style: paragraphStyle),
+          codeblockDecoration: BoxDecoration(
+            color: prego.colors.bgSurface1,
+            borderRadius: BorderRadius.circular(prego.radius.md),
+            border: Border.all(color: prego.colors.borderSecondary),
+          ),
+        );
     final description = MarkdownBody(
       data: permission.description,
       selectable: true,
@@ -120,20 +134,8 @@ class const PermissionModal({
         PermissionFieldChangeBuilder.tag: PermissionFieldChangeBuilder(),
       },
       blockSyntaxes: [PermissionFieldChangeSyntax()],
-      styleSheet:
-          buildSessionMarkdownStyleSheet(
-            prego: prego,
-            paragraphStyle: paragraphStyle,
-          ).copyWith(
-            // Struck text, styled like a task update's old values. Set whole,
-            // or the platform fallback's font and size win.
-            del: oldValueStyle(prego: prego, style: paragraphStyle),
-            codeblockDecoration: BoxDecoration(
-              color: prego.colors.bgSurface1,
-              borderRadius: BorderRadius.circular(prego.radius.md),
-              border: Border.all(color: prego.colors.borderSecondary),
-            ),
-          ),
+      styleSheet: styleSheet,
+      bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
     );
     return _AlwaysStep(
       builder: (context, confirmingAlways, setConfirmingAlways) => PregoActionSheet(

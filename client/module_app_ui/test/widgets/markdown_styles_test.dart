@@ -60,6 +60,7 @@ void main() {
     final styleSheet = buildSessionMarkdownStyleSheet(prego: prego, paragraphStyle: paragraphStyle);
 
     expect(styleSheet.p, paragraphStyle);
+    expect(styleSheet.listBullet, paragraphStyle);
   });
 
   for (final brightness in Brightness.values) {

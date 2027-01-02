@@ -1279,8 +1279,10 @@ defaults and queued client sends coherent.
   Tables show hairline row lines under a bold, left-aligned header
   with no outer grid, and a horizontal rule is one hairline. None of these fall
   back to the SDK's purple-grey Material palette.
-  A list number of three or more digits stays on one line: it starts further
-  left, so the dots stay in line.
+  A list number stays on one line, also with three or more digits or large
+  text: it starts further left, so the dots stay in line. The same holds in
+  questions, permission requests, question pages, To-dos, handoff summaries and
+  an agent's pages.
 - User and assistant message text containing a raw HTML block renders that
   markup as a literal code block, so a pasted page or error body stays visible
   and copyable instead of being swallowed by the Markdown renderer.

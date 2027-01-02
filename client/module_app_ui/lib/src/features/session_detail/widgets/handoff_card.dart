@@ -173,6 +173,10 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
     );
     final buildImage = markdownMessageImageBuilder(isStreaming: false);
+    final styleSheet = buildSessionMarkdownStyleSheet(
+      prego: prego,
+      paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+    );
     return MarkdownBody(
       data: summary,
       selectable: false,
@@ -180,10 +184,8 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       imageBuilder: buildImage,
       onTapLink: onTapLink,
       builders: {"a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: buildImage)},
-      styleSheet: buildSessionMarkdownStyleSheet(
-        prego: prego,
-        paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
-      ),
+      styleSheet: styleSheet,
+      bulletBuilder: buildMarkdownBulletBuilder(styleSheet: styleSheet),
     );
   }
 }
