@@ -52,7 +52,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   Screen readers hear "<title>, unread" on a red row, "<title>, updated" on an orange one, and "Inbox, <n> unread" on the tab ("<n> waiting" with an
   older bridge).
 - A long-press (phone) or secondary click (desktop) on a waiting page or To-do row, approvals aside, opens its menu:
-  "Mark as unread" for a read row that is not snoozed, then "Remind me" with In 1 hour, Tomorrow (9:00 the next day)
+  "Mark as unread" for a read row that is not snoozed, then "Snooze" with In 1 hour, Tomorrow (9:00 the next day)
   and Next week (9:00 next Monday), in local time, each with the time it brings the item back. A row's change shows
   at once; when the bridge refuses it, the row goes back and "Couldn't reach your computer. Try again." shows. A
   second change to the same item while the first is still on its way says "Still saving your last change to this.

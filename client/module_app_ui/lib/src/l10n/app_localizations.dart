@@ -10747,7 +10747,7 @@ abstract class AppLocalizations {
   /// Menu section heading over the times an Inbox item can be snoozed until; it comes back unread at the top, without a notification.
   ///
   /// In en, this message translates to:
-  /// **'Remind me'**
+  /// **'Snooze'**
   String get sesoriInboxRemindMe;
 
   /// No description provided for @sesoriInboxRemindInAnHour.

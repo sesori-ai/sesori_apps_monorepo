@@ -4340,7 +4340,7 @@
   "@sesoriInboxResultHeading": {"description": "Heading over the line Sesori left on what it did about the user's answer or closed To-do."},
   "sesoriInboxMarkUnread": "Mark as unread",
   "@sesoriInboxMarkUnread": {"description": "Menu action on a read Inbox item: shows it unread again, on every device."},
-  "sesoriInboxRemindMe": "Remind me",
+  "sesoriInboxRemindMe": "Snooze",
   "@sesoriInboxRemindMe": {"description": "Menu section heading over the times an Inbox item can be snoozed until; it comes back unread at the top, without a notification."},
   "sesoriInboxRemindInAnHour": "In 1 hour",
   "sesoriInboxRemindTomorrow": "Tomorrow",
