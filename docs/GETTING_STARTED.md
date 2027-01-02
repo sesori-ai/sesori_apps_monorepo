@@ -66,7 +66,7 @@ The installer puts a `sesori-bridge` command on your PATH. If PATH has not refre
 - macOS / Linux: `~/.local/share/sesori/bin/sesori-bridge`
 - Windows (PowerShell): `& "$env:LOCALAPPDATA\sesori\bin\sesori-bridge.exe"`
 
-**Prefer npm or bun?** You can also bootstrap the Bridge with `npx @sesori/bridge` or `bunx @sesori/bridge`. It installs the same managed runtime as the shell installer.
+**Prefer npm or bun?** You can also bootstrap the Bridge with `npx @sesori/bridge@latest` or `bunx @sesori/bridge@latest`. It installs the same managed runtime as the shell installer.
 
 > If `sesori-bridge` is not found right after install, open a new terminal so the PATH update takes effect, or run the binary directly using the paths above.
 
@@ -106,7 +106,7 @@ If step 1 fails or `sesori-bridge update` is not found (Bridges released before 
 
 - macOS / Linux: `curl -fsSL https://sesori.com/install.sh | bash`
 - Windows (PowerShell): `irm https://sesori.com/install.ps1 | iex`
-- npm or bun: `npx @sesori/bridge` or `bunx @sesori/bridge`
+- npm or bun: `npx @sesori/bridge@latest` or `bunx @sesori/bridge@latest`
 
 The Bridge also updates itself in the background, but a running Bridge keeps using its old version until you restart it. Set the `SESORI_NO_UPDATE` environment variable to turn off background updates; `sesori-bridge update` still works when it is set.
 
