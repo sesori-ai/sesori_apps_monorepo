@@ -194,36 +194,53 @@ function stripMacOSAttributes(installRoot) {
   });
 }
 
+// The install root is also the bridge's data directory: its sign-in and database
+// live beside the runtime. Only the payload's own entries may be replaced there.
 function installManagedRuntime(payload, installRoot, options) {
-  var parentRoot = path.dirname(installRoot);
-  var stageRoot = path.join(parentRoot, ".sesori-stage-" + process.pid);
-  var backupRoot = path.join(parentRoot, ".sesori-backup-" + process.pid);
-  removeRecursive(stageRoot);
-  removeRecursive(backupRoot);
-  fs.mkdirSync(parentRoot, { recursive: true });
-  copyRecursive(payload.runtimeBundlePath, stageRoot);
-  writeManagedManifest(stageRoot, payload.version);
-  if (!isManagedRuntimeReady(stageRoot)) {
-    throw new Error("Bootstrap payload is incomplete. Expected lib/runtime/{bin,lib}.");
-  }
-  if (options && typeof options.beforeInstallSwap === "function") {
-    options.beforeInstallSwap();
-  }
-  var hadExistingInstall = exists(installRoot);
+  // Fixed names: the bootstrap lock allows one install at a time, and the next
+  // one clears what a killed install left here.
+  var stageRoot = path.join(installRoot, ".sesori-stage");
+  var backupRoot = path.join(installRoot, ".sesori-backup");
+  var started = [];
   try {
-    if (hadExistingInstall) {
-      fs.renameSync(installRoot, backupRoot);
-    }
-    fs.renameSync(stageRoot, installRoot);
-    removeRecursive(backupRoot);
-    stripMacOSAttributes(installRoot);
-  } catch (error) {
-    if (!exists(installRoot) && exists(backupRoot)) {
-      fs.renameSync(backupRoot, installRoot);
-    }
     removeRecursive(stageRoot);
+    removeRecursive(backupRoot);
+    copyRecursive(payload.runtimeBundlePath, stageRoot);
+    writeManagedManifest(stageRoot, payload.version);
+    if (!isManagedRuntimeReady(stageRoot)) {
+      throw new Error("Bootstrap payload is incomplete. Expected lib/runtime/{bin,lib}.");
+    }
+    if (options && typeof options.beforeInstallSwap === "function") {
+      options.beforeInstallSwap();
+    }
+    fs.mkdirSync(backupRoot);
+    // The manifest goes last, so an interrupted swap never claims the new version.
+    var manifestName = path.basename(managedManifestPath(stageRoot));
+    var entries = fs.readdirSync(stageRoot).filter(function(entry) { return entry !== manifestName; });
+    entries.concat(manifestName).forEach(function(entry) {
+      var target = path.join(installRoot, entry);
+      if (exists(target)) {
+        fs.renameSync(target, path.join(backupRoot, entry));
+      }
+      started.push(entry);
+      fs.renameSync(path.join(stageRoot, entry), target);
+    });
+  } catch (error) {
+    started.forEach(function(entry) {
+      var target = path.join(installRoot, entry);
+      var backup = path.join(backupRoot, entry);
+      removeRecursive(target);
+      if (exists(backup)) {
+        fs.renameSync(backup, target);
+      }
+    });
+    removeRecursive(stageRoot);
+    removeRecursive(backupRoot);
     throw error;
   }
+  removeRecursive(stageRoot);
+  removeRecursive(backupRoot);
+  stripMacOSAttributes(installRoot);
 }
 
 module.exports = {

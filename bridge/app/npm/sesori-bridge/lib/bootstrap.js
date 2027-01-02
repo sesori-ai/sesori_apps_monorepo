@@ -230,7 +230,7 @@ async function bootstrapManagedRuntime(pkgName, parsedOptions) {
           if (!runtimeReady) {
             throw new Error(
               "sesori-bridge: Managed runtime " + currentVersion + " is incomplete/corrupt and newer than npm payload " + preferredVersion + ".\n" +
-              "Refusing to repair it with an older npm payload. Reinstall it explicitly with `npx @sesori/bridge --force`, or delete the managed install directory and bootstrap again."
+              "Refusing to repair it with an older npm payload. Reinstall it explicitly with `npx @sesori/bridge --force`."
             );
           }
           runtimeInstall.createManagedSymlink(installRoot);
@@ -280,7 +280,7 @@ async function bootstrapManagedRuntime(pkgName, parsedOptions) {
         throw new Error(
           "sesori-bridge: Failed to install the managed runtime.\n" +
           errorMessage(error) + "\n" +
-          "Refusing to run runtime binaries from npm-owned paths. Delete the managed install directory and rerun npx @sesori/bridge if you need a clean bootstrap."
+          "Refusing to run runtime binaries from npm-owned paths. Run `npx @sesori/bridge --force` to replace the managed runtime. Your sign-in and data stay."
         );
       }
       ui.ok("Installed to " + installRoot);
