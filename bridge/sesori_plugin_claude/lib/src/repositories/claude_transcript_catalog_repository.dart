@@ -476,7 +476,7 @@ ClaudeSessionRecord? _readRootRecord({
   );
 }
 
-/// The newest timestamped record of root session [id] in its [tail]. The
+/// The newest turn of root session [id] in its [tail]. The
 /// file's mtime also moves when the CLI appends metadata without a turn, such
 /// as `cost-state` when its process exits, so it is only the fallback.
 DateTime _rootActivity({
