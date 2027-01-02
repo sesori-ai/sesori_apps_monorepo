@@ -394,6 +394,10 @@ class _QuestionModalState() extends State<QuestionModal> {
       );
     }
     final info = _currentInfo;
+    final questionStyleSheet = buildSessionMarkdownStyleSheet(
+      prego: prego,
+      paragraphStyle: prego.textTheme.textSm.medium,
+    );
     final draft = _currentDraft;
     // In a compact landscape/keyboard viewport, the header still provides Back
     // navigation. Let the question content keep the limited vertical space
@@ -482,10 +486,8 @@ class _QuestionModalState() extends State<QuestionModal> {
                                 builders: {
                                   "a": ChatLinkMarkdownBuilder(onTapLink: onTapLink, imageBuilder: buildImage),
                                 },
-                                styleSheet: buildSessionMarkdownStyleSheet(
-                                  prego: prego,
-                                  paragraphStyle: prego.textTheme.textSm.medium,
-                                ),
+                                styleSheet: questionStyleSheet,
+                                bulletBuilder: buildMarkdownBulletBuilder(styleSheet: questionStyleSheet),
                               ),
                             ),
                             const SizedBox(height: 16),

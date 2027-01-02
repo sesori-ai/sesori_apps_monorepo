@@ -98,6 +98,17 @@ Future<void> _openPermissionModal(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets("a list number in the description keeps to one line", (tester) async {
+    final router = _createRouter(
+      permission: _permission.copyWith(description: "100. Hundred"),
+      capture: _ReplyCapture(),
+    );
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openPermissionModal(tester);
+
+    expect(tester.getSize(find.text("100.")).height, tester.getSize(find.text("Hundred")).height);
+  });
+
   testWidgets("a long command fades at the lower edge until its end is reached", (tester) async {
     const more = Key("action-sheet-more-below");
     final router = _createRouter(

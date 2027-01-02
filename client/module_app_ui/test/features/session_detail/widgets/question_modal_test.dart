@@ -107,6 +107,25 @@ SesoriQuestionAsked _questionAsked({required List<QuestionInfo> questions}) {
 }
 
 void main() {
+  testWidgets("a list number in the question keeps to one line", (tester) async {
+    const question = QuestionInfo(
+      question: "100. Hundred",
+      header: "Steps",
+      multiple: false,
+      custom: true,
+      options: [QuestionOption(label: "Go", description: "")],
+    );
+    final router = _createRouter(
+      question: _questionAsked(questions: [question]),
+      capture: _ReplyCapture(),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_buildApp(router: router));
+    await _openQuestionModal(tester);
+
+    expect(tester.getSize(find.text("100.")).height, tester.getSize(find.text("Hundred")).height);
+  });
+
   testWidgets("typed external requests offer a cancel handoff instead of ordinary answers", (tester) async {
     final capture = _ReplyCapture();
     final router = _createRouter(
