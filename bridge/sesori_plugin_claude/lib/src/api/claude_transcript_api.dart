@@ -1,5 +1,6 @@
 import "dart:convert";
 import "dart:io";
+import "dart:typed_data";
 
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show resolveUserHomeDirectory;
@@ -195,9 +196,31 @@ class ClaudeTranscriptApi({required Map<String, String> environment}) {
     keep: (json, record) => (json: json, record: record),
   );
 
-  List<String> _readLines({required String transcriptPath}) => const LineSplitter().convert(
-    const Utf8Decoder(allowMalformed: true).convert(File(transcriptPath).readAsBytesSync()),
-  );
+  /// The lines of a transcript, read [_readBufferSize] bytes at a time so
+  /// neither its bytes, its text nor its list of lines is ever held whole.
+  Iterable<String> _readLines({required String transcriptPath}) sync* {
+    final lines = <String>[];
+    // The converters carry a rune, a CR LF pair or a line split between two
+    // reads over to the next one.
+    final decoder = const Utf8Decoder(allowMalformed: true).startChunkedConversion(
+      const LineSplitter().startChunkedConversion(_LineSink(lines: lines)),
+    );
+    final buffer = Uint8List(_readBufferSize);
+    final handle = File(transcriptPath).openSync();
+    try {
+      for (var count = handle.readIntoSync(buffer); count > 0; count = handle.readIntoSync(buffer)) {
+        decoder.addSlice(buffer, 0, count, false);
+        yield* lines;
+        lines.clear();
+      }
+    } finally {
+      handle.closeSync();
+    }
+    decoder.close();
+    yield* lines;
+  }
+
+  static const int _readBufferSize = 64 * 1024;
 
   /// Writes a new transcript holding [records], one compact JSON line each.
   ///
@@ -282,20 +305,23 @@ class ClaudeTranscriptApi({required Map<String, String> environment}) {
   }
 
   List<ClaudeTranscriptRecordDto> _decodeRecords(
-    List<String> lines, {
+    Iterable<String> lines, {
     required bool ignoreMalformedLastLine,
   }) => _decode(lines, ignoreMalformedLastLine: ignoreMalformedLastLine, keep: (json, record) => record);
 
   /// Decodes each line and keeps what [keep] returns, so a caller that needs
   /// only the records does not hold every raw map until the list is built.
   List<T> _decode<T>(
-    List<String> lines, {
+    Iterable<String> lines, {
     required bool ignoreMalformedLastLine,
     required T Function(Map<String, dynamic> json, ClaudeTranscriptRecordDto record) keep,
   }) {
     final entries = <T>[];
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
+    final iterator = lines.iterator;
+    var hasLine = iterator.moveNext();
+    for (var recordIndex = 1; hasLine; recordIndex++) {
+      final line = iterator.current;
+      hasLine = iterator.moveNext();
       if (line.trim().isEmpty) continue;
       Map<String, dynamic>? json;
       try {
@@ -304,15 +330,24 @@ class ClaudeTranscriptApi({required Map<String, String> environment}) {
       } on Object catch (error) {
         // The CLI appends to a live transcript, so a half-written final line is
         // expected rather than a fault, and is not warned about.
-        if (ignoreMalformedLastLine && i == lines.length - 1) continue;
+        if (ignoreMalformedLastLine && !hasLine) continue;
         Log.w(
           "[claude] skipping malformed transcript record "
-          "(recordIndex=${i + 1}, ${_shapeForLog(json)}, error=${_decodeErrorForLog(error)})",
+          "(recordIndex=$recordIndex, ${_shapeForLog(json)}, error=${_decodeErrorForLog(error)})",
         );
       }
     }
     return entries;
   }
+}
+
+/// Collects the lines a chunked [LineSplitter] completes.
+final class _LineSink({required final List<String> _lines}) implements Sink<String> {
+  @override
+  void add(String line) => _lines.add(line);
+
+  @override
+  void close() {}
 }
 
 /// Describes a record without quoting it.
