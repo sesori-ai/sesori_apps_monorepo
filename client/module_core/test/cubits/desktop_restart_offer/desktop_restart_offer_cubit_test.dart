@@ -122,19 +122,17 @@ void main() {
     ),
   );
 
-  const readyState = DesktopRestartOfferReady(
+  const readyState = DesktopRestartOfferState.ready(
     update: _update,
     runningSessionCount: 0,
     busy: false,
     notRestarted: false,
-    lossAware: true,
   );
   const notRestartedState = DesktopRestartOfferState.ready(
     update: _update,
     runningSessionCount: 0,
     busy: false,
     notRestarted: true,
-    lossAware: true,
   );
   const scheduledState = DesktopRestartOfferState.scheduled(
     update: _update,
@@ -347,13 +345,7 @@ void main() {
       );
       expect(
         cubit.state,
-        const DesktopRestartOfferState.ready(
-          update: _update,
-          runningSessionCount: 0,
-          busy: true,
-          notRestarted: false,
-          lossAware: true,
-        ),
+        const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: true, notRestarted: false),
       );
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);
@@ -424,13 +416,7 @@ void main() {
       await pumpEventQueue();
       expect(
         cubit.state,
-        const DesktopRestartOfferState.ready(
-          update: newer,
-          runningSessionCount: 0,
-          busy: false,
-          notRestarted: false,
-          lossAware: true,
-        ),
+        const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false, notRestarted: false),
       );
     });
 
@@ -662,7 +648,6 @@ void main() {
               runningSessionCount: 0,
               busy: false,
               notRestarted: false,
-              lossAware: true,
             ),
           );
         });
@@ -691,7 +676,6 @@ void main() {
               runningSessionCount: 0,
               busy: false,
               notRestarted: false,
-              lossAware: true,
             ),
           );
           expect(restartService.restart.value, isNull);
@@ -925,12 +909,24 @@ void main() {
       expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isFalse));
     });
 
-    for (final (version, lossAware) in [("2.0.4", true), ("2.0.2", false)]) {
-      test("a ready update on a $version bridge says whether it waits for what would be lost", () async {
+    for (final (version, bridge) in [("2.0.4", "loss-aware"), ("2.0.2", "older"), ("latest", "unreadable")]) {
+      test("a restart when idle on a $bridge bridge is said to wait for what it really waits for", () async {
         statuses.add(_connected(version: version));
         final cubit = create();
         await pumpEventQueue();
-        expect(cubit.state, readyState.copyWith(lossAware: lossAware));
+
+        expect(cubit.whenIdleFor(impact: null), const WhenIdleRestart.notOffered());
+        for (final unseen in [
+          const <String>[],
+          const ["cursor"],
+        ]) {
+          expect(
+            cubit.whenIdleFor(impact: _wait.impact.copyWith(requestCount: 1, unseenPluginIds: unseen)),
+            bridge == "loss-aware"
+                ? WhenIdleRestart.untilNothingIsLost(quietPluginIds: unseen)
+                : const WhenIdleRestart.afterQuietWindow(),
+          );
+        }
       });
     }
 

@@ -79,14 +79,13 @@ String toString() {
 
 
 class DesktopRestartOfferReady implements DesktopRestartOfferState {
-  const DesktopRestartOfferReady({required this.update, required this.runningSessionCount, required this.busy, required this.notRestarted, required this.lossAware});
+  const DesktopRestartOfferReady({required this.update, required this.runningSessionCount, required this.busy, required this.notRestarted});
   
 
  final  DesktopUpdateVersion update;
  final  int runningSessionCount;
  final  bool busy;
  final  bool notRestarted;
- final  bool lossAware;
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
@@ -98,18 +97,18 @@ $DesktopRestartOfferReadyCopyWith<DesktopRestartOfferReady> get copyWith => _$De
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferReady&&(identical(other.update, update) || other.update == update)&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.notRestarted, notRestarted) || other.notRestarted == notRestarted)&&(identical(other.lossAware, lossAware) || other.lossAware == lossAware));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DesktopRestartOfferReady&&(identical(other.update, update) || other.update == update)&&(identical(other.runningSessionCount, runningSessionCount) || other.runningSessionCount == runningSessionCount)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.notRestarted, notRestarted) || other.notRestarted == notRestarted));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,update,runningSessionCount,busy,notRestarted,lossAware);
+    return Object.hash(runtimeType,update,runningSessionCount,busy,notRestarted);
 }
 
 @override
 String toString() {
-    return 'DesktopRestartOfferState.ready(update: $update, runningSessionCount: $runningSessionCount, busy: $busy, notRestarted: $notRestarted, lossAware: $lossAware)';
+    return 'DesktopRestartOfferState.ready(update: $update, runningSessionCount: $runningSessionCount, busy: $busy, notRestarted: $notRestarted)';
 }
 
 
@@ -120,7 +119,7 @@ abstract mixin class $DesktopRestartOfferReadyCopyWith<$Res> implements $Desktop
   factory $DesktopRestartOfferReadyCopyWith(DesktopRestartOfferReady value, $Res Function(DesktopRestartOfferReady) _then) = _$DesktopRestartOfferReadyCopyWithImpl;
 @useResult
 $Res call({
- DesktopUpdateVersion update, int runningSessionCount, bool busy, bool notRestarted, bool lossAware
+ DesktopUpdateVersion update, int runningSessionCount, bool busy, bool notRestarted
 });
 
 
@@ -137,13 +136,12 @@ class _$DesktopRestartOfferReadyCopyWithImpl<$Res>
 
 /// Create a copy of DesktopRestartOfferState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? runningSessionCount = null,Object? busy = null,Object? notRestarted = null,Object? lossAware = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? update = null,Object? runningSessionCount = null,Object? busy = null,Object? notRestarted = null,}) {
   return _then(DesktopRestartOfferReady(
 update: null == update ? _self.update : update // ignore: cast_nullable_to_non_nullable
 as DesktopUpdateVersion,runningSessionCount: null == runningSessionCount ? _self.runningSessionCount : runningSessionCount // ignore: cast_nullable_to_non_nullable
 as int,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,notRestarted: null == notRestarted ? _self.notRestarted : notRestarted // ignore: cast_nullable_to_non_nullable
-as bool,lossAware: null == lossAware ? _self.lossAware : lossAware // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

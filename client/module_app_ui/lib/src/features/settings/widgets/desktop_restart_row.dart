@@ -323,13 +323,13 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final state = context.watch<DesktopRestartOfferCubit>().state;
-    final (String? lead, bool scheduled, bool busy, WhenIdleRestart whenIdle) = switch (state) {
-      DesktopRestartOfferReady(:final update, :final busy, :final lossAware) => (
+    final cubit = context.watch<DesktopRestartOfferCubit>();
+    final (String? lead, bool scheduled, bool busy, WhenIdleRestart whenIdle) = switch (cubit.state) {
+      DesktopRestartOfferReady(:final update, :final busy) => (
         loc.settingsDesktopRestartSheetReady(_versionLabel(loc: loc, update: update)),
         false,
         busy,
-        _whenIdleOf(impact: impact, lossAware: lossAware),
+        cubit.whenIdleFor(impact: impact),
       ),
       DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
         RestartChoiceBody.waitingLead(
@@ -367,14 +367,5 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         whenIdle: whenIdle,
       ),
     );
-  }
-
-  /// A bridge that couldn't say what a restart stops can't be asked to wait
-  /// either.
-  static WhenIdleRestart _whenIdleOf({required RestartImpact? impact, required bool lossAware}) {
-    if (impact == null) return const WhenIdleRestart.notOffered();
-    return lossAware
-        ? WhenIdleRestart.untilNothingIsLost(quietPluginIds: impact.unseenPluginIds)
-        : const WhenIdleRestart.afterQuietWindow();
   }
 }
