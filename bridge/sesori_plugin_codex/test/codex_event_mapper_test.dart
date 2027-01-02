@@ -11,6 +11,7 @@ import "package:codex_plugin/src/repositories/codex_thread_repository.dart";
 import "package:codex_plugin/src/repositories/codex_tool_lifecycle_tracker.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_image_attachment_mapper.dart";
 import "package:codex_plugin/src/repositories/mappers/codex_user_content_mapper.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
@@ -47,7 +48,11 @@ void main() {
       ),
     );
     final appServerApi = CodexAppServerApi(
-      client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+      client: CodexAppServerClient(
+        serverUrl: "ws://127.0.0.1:0",
+        channelFactory: codexChannelFactory(connectionKey: "test-key"),
+        onDisconnected: null,
+      ),
     );
     final threadRepository = CodexThreadRepository(
       appServerApi: appServerApi,

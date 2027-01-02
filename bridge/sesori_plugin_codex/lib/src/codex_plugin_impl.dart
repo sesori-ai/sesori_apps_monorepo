@@ -66,6 +66,7 @@ import "services/codex_session_service.dart";
 ///     answered through the [ApprovalRegistry].
 class CodexPlugin._({
   required final String _serverUrl,
+  required final CodexWebSocketChannelFactory _channelFactory,
   required final CodexAppServerClient Function()? _clientFactory,
   required final CodexAccountServerService _accountServers,
   required final CodexSessionService _sessionService,
@@ -291,6 +292,7 @@ class CodexPlugin._({
 
   new composed({
     required String serverUrl,
+    required CodexWebSocketChannelFactory channelFactory,
     required CodexAppServerClient Function()? clientFactory,
     required CodexAccountServerService accountServers,
     required CodexSessionService sessionService,
@@ -313,6 +315,7 @@ class CodexPlugin._({
     required CodexIdleThreadReleaseService idleThreads,
   }) : this._(
          serverUrl: serverUrl,
+         channelFactory: channelFactory,
          clientFactory: clientFactory,
          accountServers: accountServers,
          sessionService: sessionService,
@@ -511,7 +514,7 @@ class CodexPlugin._({
     return CodexAppServerClient(
       serverUrl: _serverUrl,
       onDisconnected: _handleClientDisconnected,
-      channelFactory: null,
+      channelFactory: _channelFactory,
     );
   }
 

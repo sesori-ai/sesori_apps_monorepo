@@ -52,6 +52,7 @@ const int _setupProbeOutputLimit = 64 * 1024;
 /// and the plugin tests share it, so tests exercise the production wiring.
 CodexPlugin buildCodexPlugin({
   required String serverUrl,
+  required CodexWebSocketChannelFactory channelFactory,
   required Map<String, String> environment,
   required ServerClock clock,
   required CodexToolOutcomeRepository toolOutcomeRepository,
@@ -95,6 +96,7 @@ CodexPlugin buildCodexPlugin({
   );
   return CodexPlugin.composed(
     serverUrl: serverUrl,
+    channelFactory: channelFactory,
     clientFactory: clientFactory,
     accountServers: accountServers,
     sessionService: sessionService,
@@ -531,8 +533,10 @@ class const CodexPluginDescriptor({
           ),
           ManagedRuntimeVersionRejected() =>
             hasExplicitBinary
-                ? const PluginSetupUnavailable(
-                    actionHint: "The configured Codex binary is too old. Update it and restart the bridge.",
+                ? PluginSetupUnavailable(
+                    actionHint:
+                        "The configured Codex binary is too old. Update Codex to ${manifest.minPathVersion.raw} or "
+                        "newer and restart the bridge.",
                   )
                 : PluginSetupRuntimeMissing(
                     actionHint: missingRuntimeHint(),
@@ -789,10 +793,12 @@ class const CodexPluginDescriptor({
       );
     }
 
+    final connectionKey = generateCodexConnectionKey();
     final spec = buildCodexManagedRuntimeSpec(
       host: host,
       executablePath: executablePath,
       portPolicy: portPolicy,
+      connectionKey: connectionKey,
     );
 
     // start() cleans up stale owned runtimes, selects a port, spawns, and
@@ -835,6 +841,7 @@ class const CodexPluginDescriptor({
 
     final api = buildCodexPlugin(
       serverUrl: serverUrl,
+      channelFactory: codexChannelFactory(connectionKey: connectionKey),
       environment: host.environment,
       clock: host.clock,
       toolOutcomeRepository: CodexToolOutcomeRepository(

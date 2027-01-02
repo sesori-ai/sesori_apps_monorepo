@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 import "dart:math";
 
@@ -6,6 +7,8 @@ import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
 import "package:test/test.dart";
+
+import "../support/codex_plugin_test_factory.dart";
 
 ProcessIdentity _identity({required int pid, required String? executablePath, required String? startMarker}) {
   return ProcessIdentity(
@@ -18,10 +21,84 @@ ProcessIdentity _identity({required int pid, required String? executablePath, re
   );
 }
 
+const _testKey = "test-key";
+
+/// SHA-256 of [_testKey].
+const _testKeyHash = "62af8704764faf8ea82fc61ce9c4c3908b6cb97d463a634e9e587d7c885db0ef";
+
 void main() {
+  group("connection key", () {
+    test("every start gets its own key, which Codex takes as a hash", () {
+      final key = generateCodexConnectionKey();
+
+      expect(generateCodexConnectionKey(), isNot(key));
+      expect(codexAppServerArgs(port: 51000, connectionKey: key).join(" "), isNot(contains(key)));
+    });
+
+    test("the connection sends the key", () async {
+      final server = await HttpServer.bind(codexLoopbackHost, 0);
+      addTearDown(() => server.close(force: true));
+      final header = server.first.then((request) async {
+        final value = request.headers.value(HttpHeaders.authorizationHeader);
+        await (await WebSocketTransformer.upgrade(request)).close();
+        return value;
+      });
+
+      final channel = codexChannelFactory(connectionKey: _testKey)(Uri.parse(codexServerUrl(port: server.port)));
+      await channel.ready;
+
+      expect(await header, "Bearer $_testKey");
+    });
+
+    test("a refused connection fails to initialize with a plain error", () async {
+      final server = await HttpServer.bind(codexLoopbackHost, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        request.response.statusCode = HttpStatus.unauthorized;
+        unawaited(request.response.close());
+      });
+      final log = StringBuffer();
+      final previousLevel = Log.level;
+      addTearDown(() {
+        Log.level = previousLevel;
+        Log.sink = null;
+      });
+      Log.level = LogLevel.verbose;
+      Log.sink = log.writeln;
+      final plugin = createInjectedCodexPlugin(
+        serverUrl: codexServerUrl(port: server.port),
+        channelFactory: codexChannelFactory(connectionKey: _testKey),
+        environment: const {},
+        projectCwd: Directory.systemTemp.path,
+        clientFactory: null,
+        keepaliveInterval: const Duration(minutes: 1),
+        toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
+        runtimeExit: runningCodexRuntime,
+      );
+      addTearDown(plugin.dispose);
+
+      final error = await plugin.initialize().then<Object?>((_) => null, onError: (Object error) => error);
+
+      expect(error, isA<StateError>());
+      expect(log.toString(), isNotEmpty);
+      expect("$error $log", isNot(contains(_testKey)));
+    });
+  });
+
   group("codexAppServerArgs / codexServerUrl", () {
     test("spawn args pin the loopback WebSocket on the chosen port", () {
-      expect(codexAppServerArgs(port: 51000), equals(<String>["app-server", "--listen", "ws://127.0.0.1:51000"]));
+      expect(
+        codexAppServerArgs(port: 51000, connectionKey: _testKey),
+        equals(<String>[
+          "app-server",
+          "--listen",
+          "ws://127.0.0.1:51000",
+          "--ws-auth",
+          "capability-token",
+          "--ws-token-sha256",
+          _testKeyHash,
+        ]),
+      );
     });
 
     test("the server url matches the spawn listen address", () {
@@ -69,6 +146,7 @@ void main() {
   group("buildCodexOwnershipRecord", () {
     test("maps the draft into a starting record with the spawn args", () {
       final record = buildCodexOwnershipRecord(
+        connectionKey: _testKey,
         draft: RuntimeRecordDraft(
           ownerSessionId: "owner-1",
           runtimeIdentity: _identity(pid: 4242, executablePath: "/bin/codex", startMarker: "marker"),
@@ -83,7 +161,18 @@ void main() {
       expect(record.codexStartMarker, equals("marker"));
       expect(record.codexExecutablePath, equals("/bin/codex"));
       expect(record.codexCommand, equals("/bin/codex"));
-      expect(record.codexArgs, equals(<String>["app-server", "--listen", "ws://127.0.0.1:51000"]));
+      expect(
+        record.codexArgs,
+        equals(<String>[
+          "app-server",
+          "--listen",
+          "ws://127.0.0.1:51000",
+          "--ws-auth",
+          "capability-token",
+          "--ws-token-sha256",
+          _testKeyHash,
+        ]),
+      );
       expect(record.port, equals(51000));
       expect(record.bridgePid, equals(900));
       expect(record.bridgeStartMarker, equals("bridge-marker"));
@@ -94,6 +183,7 @@ void main() {
     test("throws when the runtime executable path is unknown", () {
       expect(
         () => buildCodexOwnershipRecord(
+          connectionKey: _testKey,
           draft: RuntimeRecordDraft(
             ownerSessionId: "owner-2",
             runtimeIdentity: _identity(pid: 7, executablePath: null, startMarker: null),

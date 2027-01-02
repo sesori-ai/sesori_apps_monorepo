@@ -587,6 +587,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   session in its folder. The other harnesses share one process that runs in the bridge's own folder,
   so only the bridge log names one that did not end. The first prompt of a new session and side questions are not checked. Failure signals: a second process starts next to one that
   did not end, a refused message is lost, or a process Sesori did not start blocks a prompt.
+- The shared Codex app-server starts with `--ws-auth capability-token` and a new connection key each time, and the
+  bridge connects with that key. Both pins above support it. Failure signal: Codex starts, then stays degraded.
 - Codex keeps its long-lived app-server connection active with a local in-memory RPC;
   idle keepalives never trigger remote model discovery, and stop when the plugin is disposed.
   Codex PATH installs newer than the managed target (0.162.1, and 0.169.0 under API-key

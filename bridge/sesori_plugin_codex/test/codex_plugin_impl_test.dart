@@ -9,6 +9,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:codex_plugin/codex_plugin.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -35,7 +36,11 @@ void main() {
           serverUrl: serverUrl,
           environment: {"CODEX_HOME": tempHome.path},
           projectCwd: "/repo/example",
-          clientFactory: () => CodexAppServerClient(serverUrl: serverUrl, channelFactory: null, onDisconnected: null),
+          clientFactory: () => CodexAppServerClient(
+            serverUrl: serverUrl,
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
           keepaliveInterval: const Duration(seconds: 30),
           toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
           runtimeExit: runningCodexRuntime,
@@ -60,7 +65,11 @@ void main() {
           serverUrl: serverUrl,
           environment: {"CODEX_HOME": tempHome.path},
           projectCwd: "/repo/example",
-          clientFactory: () => CodexAppServerClient(serverUrl: serverUrl, channelFactory: null, onDisconnected: null),
+          clientFactory: () => CodexAppServerClient(
+            serverUrl: serverUrl,
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
           keepaliveInterval: const Duration(seconds: 30),
           toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
           runtimeExit: runningCodexRuntime,
@@ -147,7 +156,11 @@ void main() {
           serverUrl: serverUrl,
           environment: {"CODEX_HOME": tempHome.path},
           projectCwd: "/repo/example",
-          clientFactory: () => CodexAppServerClient(serverUrl: serverUrl, channelFactory: null, onDisconnected: null),
+          clientFactory: () => CodexAppServerClient(
+            serverUrl: serverUrl,
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
           keepaliveInterval: const Duration(seconds: 30),
           toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
           runtimeExit: runningCodexRuntime,
@@ -858,7 +871,7 @@ void main() {
         projectCwd: Directory.current.path,
         clientFactory: () => CodexAppServerClient(
           serverUrl: "ws://127.0.0.1:0",
-          channelFactory: null,
+          channelFactory: codexChannelFactory(connectionKey: "test-key"),
           onDisconnected: null,
         ),
         keepaliveInterval: const Duration(seconds: 30),
@@ -955,7 +968,7 @@ void main() {
       var disconnects = 0;
       final client = CodexAppServerClient(
         serverUrl: "ws://127.0.0.1:$port",
-        channelFactory: null,
+        channelFactory: codexChannelFactory(connectionKey: "test-key"),
         onDisconnected: () => disconnects++,
       );
 
