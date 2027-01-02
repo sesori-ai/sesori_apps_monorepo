@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
@@ -13,11 +15,14 @@ import "repositories/grok_session_catalog_repository.dart";
 import "repositories/grok_session_config_repository.dart";
 import "repositories/grok_session_control_repository.dart";
 import "repositories/grok_session_history_repository.dart";
+import "repositories/grok_turn_usage_repository.dart";
 import "repositories/mappers/grok_session_replay_collector.dart";
 import "services/grok_session_options_service.dart";
 import "services/grok_session_service.dart";
+import "services/grok_turn_usage_service.dart";
 import "trackers/grok_catalog_tracker.dart";
 import "trackers/grok_compaction_tracker.dart";
+import "trackers/grok_turn_usage_tracker.dart";
 
 /// Grok Build backend over ACP v1 with plugin-local legacy model selection.
 class GrokPlugin._({
@@ -30,6 +35,7 @@ class GrokPlugin._({
   required super.sesoriMcp,
   required GrokSessionOptionsService grokSessionOptionsService,
   required final GrokSessionService _sessionService,
+  required final GrokTurnUsageService _turnUsageService,
 }) extends AcpPlugin {
   factory({
     required String binaryPath,
@@ -64,6 +70,7 @@ class GrokPlugin._({
       environment: environment,
       pluginId: GrokPluginIdentity.id,
     );
+    final turnUsageTracker = GrokTurnUsageTracker();
     final sessionCatalogRepository = GrokSessionCatalogRepository(api: sessionStoreApi);
     return GrokPlugin._(
       launchSpec: GrokBinary.launchSpec(
@@ -79,6 +86,7 @@ class GrokPlugin._({
         configurationTracker: configurationTracker,
         childSessions: childSessionTracker,
         compactionTracker: GrokCompactionTracker(clock: clock),
+        turnUsageTracker: turnUsageTracker,
       ),
       commandTracker: commandTracker,
       processFactory: processFactory,
@@ -89,6 +97,9 @@ class GrokPlugin._({
         controlRepository: GrokSessionControlRepository(api: api),
         historyRepository: GrokSessionHistoryRepository(api: sessionStoreApi),
         liveTracker: childSessionTracker,
+      ),
+      turnUsageService: GrokTurnUsageService(
+        repository: GrokTurnUsageRepository(api: api, tracker: turnUsageTracker),
       ),
     );
   }
@@ -239,7 +250,25 @@ class GrokPlugin._({
   Future<PluginProvidersResult> getProviders({required String projectId}) => _grokSessionOptionsService.listProviders();
 
   @override
-  void onConnectionReset() => _grokSessionOptionsService.resetConnection();
+  void onConnectionReset() {
+    _grokSessionOptionsService.resetConnection();
+    _turnUsageService.reset();
+  }
+
+  @override
+  void handleAgentNotification(AcpNotification notification) {
+    super.handleAgentNotification(notification);
+    final liveClient = client;
+    if (liveClient == null) return;
+    for (final counting in _turnUsageService.countEndedTurns(client: liveClient)) {
+      unawaited(_emitTurnUsage(counting: counting));
+    }
+  }
+
+  Future<void> _emitTurnUsage({required Future<PluginTurnUsage?> counting}) async {
+    final usage = await counting;
+    if (usage != null) emitEvent(BridgeSseTurnUsage(usage: usage));
+  }
 
   @override
   bool isResumeReplayNotification(AcpNotification notification) =>

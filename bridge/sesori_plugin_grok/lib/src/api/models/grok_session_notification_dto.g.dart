@@ -84,6 +84,7 @@ _GrokQueueChangedDto _$GrokQueueChangedDtoFromJson(Map json) => _GrokQueueChange
 _GrokEventMetaDto _$GrokEventMetaDtoFromJson(Map json) => _GrokEventMetaDto(
   eventId: json['eventId'] as String?,
   agentTimestampMs: (json['agentTimestampMs'] as num?)?.toInt(),
+  isReplay: json['isReplay'],
 );
 
 _GrokUserChunkMetaDto _$GrokUserChunkMetaDtoFromJson(Map json) => _GrokUserChunkMetaDto(

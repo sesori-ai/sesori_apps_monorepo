@@ -2,6 +2,12 @@ import "dart:async";
 import "dart:convert";
 import "dart:io";
 
+import "package:acp_plugin/acp_plugin.dart" show AcpStdioClient;
+import "package:grok_plugin/src/api/grok_acp_api.dart";
+import "package:grok_plugin/src/api/models/grok_protocol_dto.dart";
+import "package:grok_plugin/src/repositories/grok_turn_usage_repository.dart";
+import "package:grok_plugin/src/services/grok_turn_usage_service.dart";
+import "package:grok_plugin/src/trackers/grok_turn_usage_tracker.dart";
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
@@ -110,6 +116,39 @@ void main() {
       expect(log.trim().split("\n"), [contains("unknown product analytics preference")]);
       expect(log, isNot(contains("user-key")));
       expect(log, isNot(contains("token")));
+    });
+  });
+
+  test("a Grok turn that ended while analytics was off is never sent, even when its total could not be read", () async {
+    final analytics = _service(server: server);
+    final grok = _FakeGrokAcpApi();
+    final tracker = GrokTurnUsageTracker();
+    final counting = GrokTurnUsageService(
+      repository: GrokTurnUsageRepository(api: grok, tracker: tracker),
+    );
+    Future<void> endTurn() async {
+      tracker.recordEndedTurn(sessionId: "session");
+      for (final counted in counting.countEndedTurns(client: _UnusedAcpClient())) {
+        if (await counted case final usage?) await _record(service: analytics, pluginId: "grok", usage: usage);
+      }
+    }
+
+    server.preferenceReply = () async => _preference(value: "disabled");
+    grok.readTotal = () => throw StateError("read failed");
+    await endTurn();
+
+    server.preferenceReply = () async => _preference(value: "enabled");
+    grok.readTotal = () => _grokTotal(input: 1100, output: 110);
+    await endTurn();
+    expect(server.sentEvents, isEmpty, reason: "the total still holds the turn that ended while analytics was off");
+
+    grok.readTotal = () => _grokTotal(input: 1107, output: 113);
+    await endTurn();
+    expect(server.sentEvents.single["params"], {
+      "harness": "grok_build",
+      "input_tokens": "7",
+      "cache_read_tokens": "0",
+      "output_tokens": "3",
     });
   });
 
@@ -248,6 +287,25 @@ Future<String> _captureLog(Future<void> Function() action) async {
   } finally {
     Log.level = previousLevel;
   }
+}
+
+GrokSessionUsageDto _grokTotal({required int input, required int output}) =>
+    GrokSessionUsageDto(inputTokens: input, outputTokens: output, cachedReadTokens: 0, cacheCreationTokens: 0);
+
+class _FakeGrokAcpApi() implements GrokAcpApi {
+  GrokSessionUsageDto Function() readTotal = () => throw StateError("no total set");
+
+  @override
+  Future<GrokSessionUsageDto> sessionUsage({required AcpStdioClient client, required String sessionId}) async =>
+      readTotal();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedAcpClient() implements AcpStdioClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// The auth server's two product analytics routes.

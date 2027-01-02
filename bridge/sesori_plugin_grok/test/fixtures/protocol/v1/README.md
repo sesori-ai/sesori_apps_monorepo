@@ -33,3 +33,10 @@ The `replay_compaction_*.json` fixtures are the `session/load` replays of those 
 order, from the same build: the `_x.ai/session/update` frames with `isReplay: true` and their `_meta.eventId` and
 `_meta.agentTimestampMs`, plus the standard chunks around them. Methods, field names, nesting, order and token counts
 are verbatim; ids are synthetic, timestamps are rebased, and texts and the model name are replaced.
+
+`turn_usage.json` was recorded on 2026-12-30 from `grok 2.0.25 (d45bc0d81417)`, driven over ACP against a local
+scripted model that reports its own distinct counts for every call. Each entry holds a `turn_completed` frame and Grok's
+answer to `_x.ai/session/usage`, asked as soon as the frame arrived. The counts equal the sum of what the model reported
+for the turn's calls. Field names, nesting, order and counts are verbatim; ids, the timestamp and the model name are
+synthetic. The process was killed before "replayed after a restart", and the session closed before "after a close and
+load". 1.0.5 and 1.0.30 answer `_x.ai/session/usage` with the same counts.

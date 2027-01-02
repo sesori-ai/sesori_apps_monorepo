@@ -116,6 +116,8 @@ sealed class GrokSubagentUpdate with _$GrokSubagentUpdate {
     @JsonKey(name: "will_wake") required bool? willWake,
   }) = GrokSubagentFinished;
 
+  /// A turn ended: completed, failed or cancelled. Grok also sends the turn's
+  /// own `usage`, which is not read: the session's total holds the counts.
   const factory turnCompleted({
     @JsonKey(name: "prompt_id") required String? promptId,
   }) = GrokTurnCompleted;
@@ -157,12 +159,14 @@ sealed class GrokQueueChangedDto with _$GrokQueueChangedDto {
 
 /// A session notification's `_meta`: Grok's id for the event and when the
 /// agent recorded it. Both are the same live and in `session/load` replay
-/// (verified 1.0.30).
+/// (verified 1.0.30). [isReplay] is `true` on an event a `session/load` repeats.
+/// Only token counting reads it, so an odd value must not drop the event.
 @Freezed(fromJson: true, toJson: false)
 sealed class GrokEventMetaDto with _$GrokEventMetaDto {
   const factory({
     required String? eventId,
     required int? agentTimestampMs,
+    required Object? isReplay,
   }) = _GrokEventMetaDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GrokEventMetaDtoFromJson(json);
