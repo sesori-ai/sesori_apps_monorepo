@@ -6,6 +6,7 @@ import "package:flutter/foundation.dart" show visibleForTesting;
 import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show shellEnvironmentIncompleteVariable;
 
 /// Variables captured from the login shell's `env -0` output.
 @visibleForTesting
@@ -72,7 +73,8 @@ enum LoginShellPlatform() {
 /// [_excludedShellVariables]. PATH merges the shell entries ahead of the
 /// inherited ones. An environment larger than the capture limit imports only
 /// its PATH. Any probe failure or timeout, or a missing usable PATH, imports
-/// nothing, so the bridge inherits the app's environment unchanged.
+/// nothing, so the bridge inherits the app's environment unchanged. In all
+/// these cases [shellEnvironmentIncompleteVariable] tells the bridge.
 @LazySingleton(as: BridgeProcessEnvironment)
 class IoBridgeProcessEnvironment.forTesting({
   required final LoginShellPlatform? _platform,
@@ -104,7 +106,7 @@ class IoBridgeProcessEnvironment.forTesting({
     final Future<Map<String, String>?> resolution = _resolutionInFlight ??= _resolve();
     try {
       final Map<String, String>? resolved = await resolution;
-      return resolved ?? const <String, String>{};
+      return resolved ?? const <String, String>{shellEnvironmentIncompleteVariable: "1"};
     } finally {
       if (identical(_resolutionInFlight, resolution)) {
         _resolutionInFlight = null;
@@ -238,7 +240,7 @@ class IoBridgeProcessEnvironment.forTesting({
           "The login-shell environment exceeded $_maxCapturedShellEnvironmentBytes bytes; "
           "importing only its PATH",
         );
-        return path == null ? const <String, String>{} : <String, String>{"PATH": path};
+        return <String, String>{"PATH": ?path, shellEnvironmentIncompleteVariable: "1"};
     }
   }
 

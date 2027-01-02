@@ -760,6 +760,72 @@ void main() {
         expect(await _waitUntilGone(pid: installerPid), isTrue, reason: 'the installer survived');
       });
 
+      for (final timesOut in [false, true]) {
+        test('a Claude Code update finishes after ${timesOut ? 'its timeout' : 'the bridge stops'}', () async {
+          if (Platform.isWindows) {
+            return;
+          }
+
+          final home = Directory.systemTemp.createTempSync('claude-update-');
+          addTearDown(() => home.deleteSync(recursive: true));
+          // Stands in for Claude Code: its update takes a moment and then
+          // switches the launcher, as Anthropic's does.
+          final versions = Directory('${home.path}/.local/share/claude/versions')..createSync(recursive: true);
+          final old = File('${versions.path}/2.1.332')
+            ..writeAsStringSync(
+              '#!/bin/sh\n'
+              'echo "\$\$ \$(ps -o pgid= -p \$\$)" > "${home.path}/pids.tmp"; '
+              'mv "${home.path}/pids.tmp" "${home.path}/pids"\n'
+              'sleep 1; echo updating; echo updating >&2\n'
+              'ln -sfn "${versions.path}/2.1.358" "${home.path}/.local/bin/claude"\n',
+            );
+          Process.runSync('chmod', ['+x', old.path]);
+          final launcher = Link('${home.path}/.local/bin/claude')..createSync(old.path, recursive: true);
+          final realService = BridgeHostProcessService(
+            pluginId: 'agent',
+            processStarter: Process.start,
+            processRepository: ProcessRepository(
+              api: SystemProcessApi(processRunner: ProcessRunner(), clock: const ServerClock(), isWindows: false),
+              windowsJobObjectApi: WindowsJobObjectApi(),
+              currentUser: null,
+            ),
+            harnessProcessRepository: harnessProcesses,
+            currentBridge: _testBridge,
+            clock: const ServerClock(),
+            currentUser: null,
+            isWindows: false,
+            bridgeEnvironment: const {},
+          );
+          final stop = StartAbortController();
+          final update = ClaudePluginDescriptor(updateTimeout: Duration(milliseconds: timesOut ? 400 : 60000))
+              .upgradeRuntime(
+                config: const PluginConfig(values: {ClaudePluginDescriptor.binOption: null}),
+                processes: realService,
+                environment: {'HOME': home.path, 'PATH': '/usr/bin:/bin'},
+                stateDirectory: home.path,
+                startAborted: stop.signal,
+                runtimeInUse: RuntimeInUseSignal.never,
+              )
+              .toList();
+          final ended = timesOut
+              ? expectLater(update.then((events) => events.last), completion(isA<ProvisionVendorUpdateFailed>()))
+              : expectLater(update, throwsA(isA<PluginStartAbortedException>()));
+          final pids = File('${home.path}/pids');
+          for (var attempt = 0; attempt < 100 && !pids.existsSync(); attempt++) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+          final [pid, group] = pids.readAsStringSync().trim().split(RegExp(r'\s+'));
+          expect(group, pid, reason: "Ctrl+C in the bridge's terminal must not reach the updater");
+
+          if (!timesOut) stop.abort();
+          await ended;
+
+          expect(launcher.targetSync(), old.path, reason: 'the bridge does not wait');
+          expect(await _waitUntilGone(pid: int.parse(pid)), isTrue);
+          expect(launcher.targetSync(), endsWith('/2.1.358'));
+        });
+      }
+
       test('a check that takes too long ends what its wrapper script started', () async {
         if (Platform.isWindows) {
           return;

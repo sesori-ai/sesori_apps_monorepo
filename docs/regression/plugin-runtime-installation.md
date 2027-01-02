@@ -18,8 +18,8 @@ from the app or management API, or at bridge start when Sesori manages an older 
   mutation without exposing managed Install. Installation revalidates before cleanup, download, scratch preparation,
   validation, activation, and final cleanup, preserving managed copies while PATH is present.
 - A positively identified outdated default PATH runtime reports `runtimeOutdated` with only its sanitized parsed version
-  and descriptor-authored guidance. Updating a PATH runtime stays with the user: the bridge never exposes or runs a
-  harness updater.
+  and descriptor-authored guidance. Updating a PATH runtime stays with the user: the bridge never runs a
+  harness updater, except Claude Code's for the copy Anthropic's installer manages (below).
 - When the user's own copy (PATH, a configured path, or the CLI inside the Codex desktop app) is usable but older than
   the version the harness's plugin targets, a ready or authentication-required setup also carries that target as
   `newerRuntimeVersion`. The comparison makes no network request and uses the harness's own version scheme (Cursor:
@@ -69,8 +69,38 @@ from the app or management API, or at bridge start when Sesori manages an older 
   picks the current version and places `claude` in `~/.local/bin`. The bridge gives it 20 minutes, reports no size, and
   stops it with the bridge. A failed download or a nonzero exit fails the install and leaves Install available. The
   installer doesn't put that folder on PATH, so when `claude` is absent from PATH the bridge uses the copy there, for
-  setup, sign-in and sessions, without a restart; a `claude` on PATH wins. Sesori never updates or removes it. A
+  setup, sign-in and sessions, without a restart; a `claude` on PATH wins. Sesori never removes it. A
   configured `--claude-bin` removes Install.
+- Claude Code doesn't update itself in the mode the bridge runs it in, so once per start, in the background upgrade step,
+  the bridge runs Anthropic's own `claude update`, unmodified, when all of this holds: no `--claude-bin`; the `claude` it
+  would start is `~/.local/bin/claude`, linking straight into `~/.local/share/claude/versions/<version>` (on Windows
+  `claude.exe`, as large as a file in that folder); it is older than the plugin's target; and automatic updates are on.
+  They are off when the bridge's environment, the user's `settings.json` or the organization's `managed-settings.json`
+  sets `DISABLE_AUTOUPDATER` or `DISABLE_UPDATES` to anything but `0`, `false`, `no`, `off` or nothing, or
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` to anything at all, `0` included. Settings that can't be read count as
+  off; the log names the file and the problem without quoting it. So does an organization managing Claude Code in a place the bridge only checks for, without reading it: the macOS
+  managed preferences `com.anthropic.claudecode.plist` (device or user), the `Settings` value under
+  `SOFTWARE\Policies\ClaudeCode` in the Windows registry (HKLM or HKCU), a `managed-settings.d` folder that isn't empty,
+  or a `remote-settings.json` in Claude Code's config directory with more in it than `{}`.
+  They also count as off when Sesori Desktop couldn't read the shell profile, or only its PATH, and says so with
+  `SESORI_SHELL_ENVIRONMENT_INCOMPLETE`. The bridge doesn't ask `claude doctor`, which writes a test entry to the login keychain. Any other copy (npm,
+  Homebrew, WinGet, a replaced launcher) is never started for this or touched. A copy below the minimum version is
+  updated on macOS and Linux. On Windows it is skipped, because a failed update before `2.1.217` could leave no
+  `claude.exe`.
+- That update never waits for chats and never ends one. The updater installs next to the version in use and then
+  switches the launcher, so a running process, also of a terminal or another bridge, keeps its version until it next
+  starts. It follows the user's release channel, so it can end below the target; that is no failure. Nor is a second updater
+  that finds another one running (another bridge, or one still going from before a restart): it ends without a change. It outlives a bridge
+  that stops meanwhile. After 20 minutes the bridge stops waiting: on macOS and Linux the updater still goes on, with
+  its output in `claude-update.log` in the plugin's state folder; on Windows the limit ends it. The bridge
+  never changes Claude Code's settings.
+- While it runs, a sign-in, Add account, restart, refresh or switch-off is refused with "Claude Code is being updated. Try again
+  in a few minutes." Apps before v2.0.4 show their general refusal.
+- After a successful update the shown version refreshes without a restart; the "is available" line goes once that version
+  reaches the target. After a failed
+  one the old version stays in use, and the harness's page alone adds one text: "Sesori couldn't update Claude Code:
+  Anthropic's updater reported an error. It tries again the next time Sesori starts." or the same with "took too long".
+  A copy below the minimum keeps its own hint instead.
 - Every downloaded candidate is validated before placement or sentinel creation. The shared installer first completes
   checksum verification, archive traversal/symlink checks, extraction and executable hardening, then invokes the
   harness's required backend-neutral validator. Existing harnesses retain their exact bundled `--version` check through
@@ -105,7 +135,7 @@ from the app or management API, or at bridge start when Sesori manages an older 
   stay in the log.
 - A duplicate request joins the running install, another command for the same harness
   conflicts, and a shutdown mid-install ends it as interrupted so a retry redoes it.
-- Startup upgrades run only when an outdated or incomplete pinned runtime exists and PATH is verified absent. An exact
+- Startup upgrades of managed runtimes run only when an outdated or incomplete pinned runtime exists and PATH is verified absent. An exact
   pin suppresses repair only when its canonical binary and last-written non-empty sentinel are present. PATH presence, a
   completed pin, or any newer-version directory blocks an unasked download or downgrade. Concurrent probes
   follow ownership settlement and finish before downloads, so downloads never delay startup. Each upgrade occupies the
@@ -222,12 +252,17 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   restarted.
 - A failed upgrade downgrading a harness that was ready on an older supported runtime, or
   its failure detail reaching the client instead of the log.
+- A Claude Code update ending or breaking a running chat, terminal session or second bridge; touching an npm, Homebrew,
+  WinGet or configured copy; running with automatic updates off; repeating within one bridge start; or leaving a
+  `claude` that no longer starts after a failed download.
 - A harness reading as runtime-missing with an Install action while an upgrade is already
   installing it, or a ready harness reading as installing (or as a failed install) during
   a background update.
 
 ## Known Limitations
 
+- `DISABLE_AUTOUPDATER` from a Windows policy the user may not read, or from server-managed settings Claude Code hasn't
+  saved on this computer, isn't seen before a Claude Code update. `DISABLE_UPDATES` is: the updater itself obeys it.
 - Retained client failure is not persisted or historical: a new surface cannot reconstruct an
   earlier failure from runtimeMissing alone.
 

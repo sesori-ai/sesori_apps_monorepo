@@ -26,3 +26,9 @@ abstract final class RelayProtocol() {
   static const int encryptedMessageOverheadBytes = 1 + 24 + 16;
   static const int maxPlaintextMessageBytes = maxMessageBytes - encryptedMessageOverheadBytes;
 }
+
+/// Sesori Desktop sets this to `1` for its bridge when it could not read the
+/// user's shell profile, or only its PATH, so a variable the user exports there
+/// may be missing.
+// COMPATIBILITY 2027-01-02 (v2.0.4): older Desktop versions never set it.
+const String shellEnvironmentIncompleteVariable = "SESORI_SHELL_ENVIRONMENT_INCOMPLETE";

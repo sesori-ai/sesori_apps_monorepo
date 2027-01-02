@@ -137,7 +137,9 @@ and keep native close/quit behavior safe.
   variable names appear at debug level. An environment over 64 KiB imports
   only its PATH. If the login-shell probe fails, times out or returns no
   usable PATH, the desktop imports nothing and preserves the inherited
-  environment unchanged; both cases retain a bounded diagnostic warning. Each
+  environment unchanged; both cases retain a bounded diagnostic warning and set
+  `SESORI_SHELL_ENVIRONMENT_INCOMPLETE=1` for the helper, which then doesn't
+  update Claude Code in that start. Each
   supervised start resolves the environment again so a bridge restart picks up
   profile changes and newly installed harnesses; concurrent resolution callers
   still share one in-flight probe.

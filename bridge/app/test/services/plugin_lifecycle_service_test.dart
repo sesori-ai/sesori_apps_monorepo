@@ -3353,6 +3353,34 @@ void main() {
     expect(repository.installCalls, isZero);
   });
 
+  test("a harness whose upgrade check fails doesn't keep another from upgrading", () async {
+    final repository =
+        _CommandLifecycleRepository(
+            inspectionResult: const PluginSetupReady(),
+            inspectionGate: null,
+            startFailureMessage: null,
+          )
+          ..installEvents = const [ProvisionReady(binaryPath: "/managed/one")]
+          ..upgradeErrors["hung"] = TimeoutException("claude --version")
+          ..needsUpgrade = true;
+    addTearDown(repository.dispose);
+    final service = _commandService(
+      repository: repository,
+      settingsRepository: null,
+      managementCapabilities: installCapableManagementCapabilities,
+      disabledPluginIds: const {},
+      pluginIds: const ["hung", "one"],
+      setupById: const {"hung": PluginSetupReady(), "one": PluginSetupReady()},
+    );
+    addTearDown(service.dispose);
+
+    await service.upgradeManagedRuntimes();
+    await pumpEventQueue();
+
+    expect(repository.upgradeQueries, unorderedEquals(["hung", "one"]));
+    expect(repository.installCalls, 1);
+  });
+
   test("startup does not ask a disabled plugin whether it needs an upgrade", () async {
     final repository = _CommandLifecycleRepository(
       inspectionResult: const PluginSetupReady(),
@@ -3440,6 +3468,62 @@ void main() {
     expect(repository.inspectCalls, isZero, reason: "a failed upgrade must not re-inspect");
     expect(service.managementSnapshot.plugins.single.setup.runtimeVersion, "1.0.0");
   });
+
+  for (final (name, setup, hint, newer) in [
+    (
+      "a harness that works",
+      const PluginSetupReady.versioned(runtimeVersion: "1.0.0", newerRuntimeVersion: "2.0.0"),
+      "Couldn't update it.",
+      "2.0.0",
+    ),
+    (
+      "a harness below its minimum",
+      const PluginSetupRuntimeOutdated(actionHint: "Update One.", runtimeVersion: "0.1.0"),
+      "Update One.",
+      null,
+    ),
+  ]) {
+    test("a failed vendor update of $name keeps it as it was and says why on its page", () async {
+      final repository =
+          _CommandLifecycleRepository(
+              inspectionResult: setup,
+              inspectionGate: null,
+              startFailureMessage: null,
+            )
+            ..installEvents = const [ProvisionVendorUpdateFailed(message: "Couldn't update it.")]
+            ..needsUpgrade = true;
+      addTearDown(repository.dispose);
+      final service = _commandService(
+        repository: repository,
+        settingsRepository: null,
+        managementCapabilities: installCapableManagementCapabilities,
+        disabledPluginIds: const {},
+        setupById: {"one": setup},
+      );
+      addTearDown(service.dispose);
+
+      const refresh = PluginLifecycleCommandRequest.refresh();
+      await service.command(pluginId: "one", request: refresh);
+
+      await service.upgradeManagedRuntimes();
+      await pumpEventQueue();
+
+      expect(repository.installUpgradeFlags, [true], reason: "it isn't tried again before the next start");
+      final failed = service.managementSnapshot.plugins.single;
+      expect(failed.actionHint, hint);
+      expect(failed.setup.newerRuntimeVersion, newer);
+      expect(failed.setup.runtimeVersion, setup.runtimeVersion);
+
+      repository.inspectionResult = const PluginSetupReady.versioned(
+        runtimeVersion: "2.0.0",
+        newerRuntimeVersion: null,
+      );
+      await service.command(pluginId: "one", request: refresh);
+      final refreshed = service.managementSnapshot.plugins.single;
+      expect(refreshed.setup.runtimeVersion, "2.0.0");
+      expect(refreshed.actionHint, isNull, reason: "the text goes once the copy is current");
+    });
+  }
 
   test("a startup upgrade of a runtime-missing harness reports the install in progress until it ends", () async {
     final installGate = Completer<void>();
@@ -3563,7 +3647,11 @@ void main() {
     final service = _commandService(
       repository: repository,
       settingsRepository: null,
-      managementCapabilities: installCapableManagementCapabilities,
+      managementCapabilities: {
+        ...installCapableManagementCapabilities,
+        PluginControlCapability.authentication,
+        PluginControlCapability.accounts,
+      },
       disabledPluginIds: const {},
       setupById: const {"one": PluginSetupReady.versioned(runtimeVersion: "1.0.0", newerRuntimeVersion: null)},
     );
@@ -3576,6 +3664,32 @@ void main() {
     final updating = service.managementSnapshot.plugins.single;
     expect(updating.installActivity, PluginInstallActivity.idle);
     expect(updating.setup.state, PluginSetupState.ready);
+    for (final request in const [
+      PluginLifecycleCommandRequest.restart(mode: PluginStopMode.safe),
+      PluginLifecycleCommandRequest.refresh(),
+    ]) {
+      expect(
+        () => service.command(pluginId: "one", request: request),
+        throwsA(
+          isA<PluginManagementConflictException>().having((error) => error.conflict.reasons, "reasons", [
+            PluginLifecycleConflictReason.updating,
+          ]),
+        ),
+      );
+    }
+    for (final target in [
+      const PluginSignInTarget.computer(),
+      PluginAccountSignInTarget(accountId: "new", onSignedIn: ({required suggestedLabel}) async {}),
+    ]) {
+      expect(
+        () => service.authenticate(pluginId: "one", target: target, acceptsBrowserReturn: false),
+        throwsA(
+          isA<PluginAuthenticationConflictException>().having((error) => error.conflict.reasons, "reasons", [
+            PluginAuthenticationConflictReason.updating,
+          ]),
+        ),
+      );
+    }
 
     installGate.complete();
     // Waits for the active install to settle.
@@ -4592,6 +4706,7 @@ PluginLifecycleService _commandService({
   required BridgeSettingsRepository? settingsRepository,
   required Set<String> disabledPluginIds,
   required Map<String, PluginSetupStatus> setupById,
+  List<String> pluginIds = const ["one"],
   Set<PluginControlCapability> managementCapabilities = defaultManagementCapabilities,
   Set<PluginMcpScopeKind> mcpScopes = noMcpScopes,
   PluginAccountDefaultName? accountDefaultName,
@@ -4604,24 +4719,25 @@ PluginLifecycleService _commandService({
     idleTimerScheduler: const PluginIdleTimerScheduler(),
     bridgeIdProvider: FakeBridgeIdProvider("br_test1234"),
     plugins: [
-      (
-        id: "one",
-        displayName: "One",
-        activationPolicy: PluginActivationPolicy.onDemand,
-        residencyPolicy: PluginResidencyPolicy.transient,
-        sessionOptionsScope: PluginSessionOptionsScope.project,
-        managementCapabilities: managementCapabilities,
-        supportsPromptAttachments: false,
-        namesCommandInvocations: false,
-        supportsSideQuestions: false,
-        reportsWeeklyAllowance: false,
-        supportsCompactionOnRequest: false,
-        busyPromptHandling: PluginBusyPromptHandling.steer,
-        mcpScopes: mcpScopes,
-        sessionBranching: noSessionBranching,
-        accountDefaultName: accountDefaultName,
-        accountRemovalNotice: accountRemovalNotice,
-      ),
+      for (final pluginId in pluginIds)
+        (
+          id: pluginId,
+          displayName: pluginId == "one" ? "One" : pluginId,
+          activationPolicy: PluginActivationPolicy.onDemand,
+          residencyPolicy: PluginResidencyPolicy.transient,
+          sessionOptionsScope: PluginSessionOptionsScope.project,
+          managementCapabilities: managementCapabilities,
+          supportsPromptAttachments: false,
+          namesCommandInvocations: false,
+          supportsSideQuestions: false,
+          reportsWeeklyAllowance: false,
+          supportsCompactionOnRequest: false,
+          busyPromptHandling: PluginBusyPromptHandling.steer,
+          mcpScopes: mcpScopes,
+          sessionBranching: noSessionBranching,
+          accountDefaultName: accountDefaultName,
+          accountRemovalNotice: accountRemovalNotice,
+        ),
     ],
     disabledPluginIds: disabledPluginIds,
     setupById: setupById,
@@ -4845,6 +4961,7 @@ class _CommandLifecycleRepository({
   int restartCalls = 0;
   int prepareDisableCalls = 0;
   int installCalls = 0;
+  final List<bool> installUpgradeFlags = [];
   List<RuntimeProvisionProgress> installEvents = const [];
 
   /// Replaces [installEvents] for a test that feeds the install step by step.
@@ -4852,7 +4969,9 @@ class _CommandLifecycleRepository({
   Completer<void>? installGate;
   bool needsUpgrade = false;
   Completer<void>? upgradeGate;
-  Object? upgradeError;
+
+  /// Plugins whose upgrade check throws, listed next to "one".
+  final Map<String, Object> upgradeErrors = {};
   final List<String> upgradeQueries = [];
   StreamController<PluginAuthenticationEvent> authenticationEvents = StreamController<PluginAuthenticationEvent>();
   int authenticationCalls = 0;
@@ -4919,8 +5038,9 @@ class _CommandLifecycleRepository({
   }
 
   @override
-  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId}) async* {
+  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId, required bool isUpgrade}) async* {
     installCalls++;
+    installUpgradeFlags.add(isUpgrade);
     await installGate?.future;
     yield* installController?.stream ?? Stream.fromIterable(installEvents);
   }
@@ -4929,12 +5049,30 @@ class _CommandLifecycleRepository({
   Future<bool> needsManagedRuntimeUpgrade({required String pluginId}) async {
     upgradeQueries.add(pluginId);
     await upgradeGate?.future;
-    if (upgradeError case final error?) throw error;
+    if (upgradeErrors[pluginId] case final error?) throw error;
     return needsUpgrade;
   }
 
   @override
-  List<PluginRuntimeSnapshot> get snapshot => [_current];
+  List<PluginRuntimeSnapshot> get snapshot => [
+    _current,
+    for (final pluginId in upgradeErrors.keys)
+      PluginRuntimeSnapshot(
+        pluginId: pluginId,
+        projectOwnership: _current.projectOwnership,
+        setup: _current.setup,
+        setupSource: _current.setupSource,
+        accessGate: _current.accessGate,
+        startAllowed: _current.startAllowed,
+        generation: null,
+        state: _current.state,
+        workState: _current.workState,
+        leaseCount: 0,
+        transition: _current.transition,
+        generationResidency: _current.generationResidency,
+        signInCheckDue: false,
+      ),
+  ];
 
   @override
   Stream<List<PluginRuntimeSnapshot>> get snapshots => _snapshots.stream;

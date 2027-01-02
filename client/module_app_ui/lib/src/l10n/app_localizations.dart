@@ -2500,6 +2500,12 @@ abstract class AppLocalizations {
   /// **'The bridge rejected the action because the harness state changed.'**
   String get harnessManagementConflict;
 
+  /// Shown when a sign-in, restart or refresh is refused because the computer updates the harness in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'{harness} is being updated. Try again in a few minutes.'**
+  String harnessBeingUpdated(String harness);
+
   /// No description provided for @harnessManagementUncertain.
   ///
   /// In en, this message translates to:

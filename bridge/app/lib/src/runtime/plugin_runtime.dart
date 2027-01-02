@@ -554,7 +554,7 @@ class PluginRuntime({
   /// An install may overlap a generation running from an older managed runtime
   /// version, so the descriptor also receives the slot's live in-use fact to
   /// gate its cleanup.
-  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId}) async* {
+  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId, required bool isUpgrade}) async* {
     final slot = _requireSlot(pluginId);
     if (_shuttingDown) {
       yield const ProvisionFailed(message: "The bridge is shutting down.");
@@ -562,8 +562,9 @@ class PluginRuntime({
     }
     final mutation = _RuntimeMutation();
     _runtimeMutations.add(mutation);
+    final descriptor = slot.registration.descriptor;
     try {
-      yield* slot.registration.descriptor.installRuntime(
+      yield* (isUpgrade ? descriptor.upgradeRuntime : descriptor.installRuntime)(
         config: slot.registration.config,
         processes: _setupProcesses,
         environment: _environment,

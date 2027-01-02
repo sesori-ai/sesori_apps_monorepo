@@ -280,8 +280,30 @@ abstract class const BridgePluginDescriptor() {
     );
   }
 
+  /// Runs the background upgrade that [needsManagedRuntimeUpgrade] asked for,
+  /// under the contract of [installRuntime], which it is by default. Claude Code
+  /// runs its vendor's updater instead, which may outlive [startAborted].
+  Stream<RuntimeProvisionProgress> upgradeRuntime({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required StartAbortSignal startAborted,
+    required RuntimeInUseSignal runtimeInUse,
+  }) => installRuntime(
+    config: config,
+    processes: processes,
+    environment: environment,
+    stateDirectory: stateDirectory,
+    startAborted: startAborted,
+    runtimeInUse: runtimeInUse,
+  );
+
   /// Whether a bridge start should install this plugin's pinned managed runtime
   /// in the background because Sesori already manages an older one.
+  ///
+  /// Claude Code has no managed runtime: it asks for its vendor's updater when
+  /// the copy from Anthropic's installer is older than the plugin's target.
   ///
   /// True only when the plugin can install a managed runtime under [config],
   /// an outdated managed version exists under [stateDirectory], and the

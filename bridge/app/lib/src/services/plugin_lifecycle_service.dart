@@ -153,6 +153,9 @@ class PluginLifecycleService({
   Future<void>? _disposeFuture;
   final ParallelLock _settingsMutationLock = ParallelLock(maxParallelOperations: 1);
   final Map<String, _ActivePluginCommand> _activePluginCommands = {};
+
+  /// Why the last vendor update of a harness failed, in text for its page.
+  final Map<String, String> _vendorUpdateFailures = {};
   final Map<String, _ActivePluginAuthentication> _activePluginAuthentications = {};
   final Set<String> _removingAccountIds = {};
   final Set<String> _deferredReadyPluginIds = {};
@@ -447,7 +450,12 @@ class PluginLifecycleService({
       throw PluginManagementConflictException(
         conflict: PluginLifecycleConflict(
           pluginId: pluginId,
-          reasons: const [PluginLifecycleConflictReason.transitioning],
+          reasons: [
+            if (_isUpdating(pluginId: pluginId))
+              PluginLifecycleConflictReason.updating
+            else
+              PluginLifecycleConflictReason.transitioning,
+          ],
           current: _managementRowForPluginId(pluginId),
         ),
       );
@@ -493,6 +501,7 @@ class PluginLifecycleService({
       startedOnWorkingRuntime: _hasWorkingRuntime(setup: _setupOf(pluginId: pluginId)),
     );
     _activePluginCommands[pluginId] = command;
+    _vendorUpdateFailures.remove(pluginId);
     _publishManagementIfChanged();
     unawaited(_executeInstall(pluginId: pluginId, command: command));
   }
@@ -503,7 +512,8 @@ class PluginLifecycleService({
   /// Called once per bridge start, after single-live-bridge ownership is settled
   /// so no other bridge is using this machine's managed runtime directories.
   /// Waits for each plugin's first setup check, so a start must not await it. A
-  /// managed refresh is admitted only when PATH is absent. A plugin with a
+  /// managed refresh is admitted only when PATH is absent; Claude Code's own
+  /// updater also runs for a copy below the minimum version. A plugin with a
   /// command already in flight is skipped; that command owns the slot.
   Future<void> upgradeManagedRuntimes() async {
     if (_disposing) return;
@@ -529,16 +539,14 @@ class PluginLifecycleService({
       if (_disposing) return;
       if (!decision.shouldUpgrade ||
           _activePluginCommands.containsKey(decision.pluginId) ||
-          !_isManagementCapabilityAvailable(
+          !_supportsManagementCapability(
             pluginId: decision.pluginId,
             capability: PluginControlCapability.install,
-          )) {
+          ) ||
+          _setupOf(pluginId: decision.pluginId) is PluginSetupManagedInstallBlockedUnknown) {
         continue;
       }
-      Log.i(
-        'Plugin "${decision.pluginId}" has an outdated managed runtime and no PATH install; '
-        "updating it in the background.",
-      );
+      Log.i('Plugin "${decision.pluginId}" has an outdated runtime; updating it in the background.');
       _admitInstall(
         pluginId: decision.pluginId,
         request: const PluginLifecycleInstallRequest(),
@@ -546,6 +554,13 @@ class PluginLifecycleService({
       );
     }
   }
+
+  /// Whether the startup upgrade of [pluginId] runs, and no user's Install
+  /// joined it.
+  bool _isUpdating({required String pluginId}) => switch (_activePluginCommands[pluginId]) {
+    _ActiveRuntimeProvisionCommand(:final installCompletion) => installCompletion == InstallCompletion.reinspectOnly,
+    _ActiveResponseCommand() || null => false,
+  };
 
   Stream<PluginInstallProgressUpdate> get installProgress => _installProgressController.stream;
 
@@ -598,7 +613,12 @@ class PluginLifecycleService({
       throw PluginAuthenticationConflictException(
         conflict: PluginAuthenticationConflict(
           pluginId: pluginId,
-          reasons: const [PluginAuthenticationConflictReason.inFlight],
+          reasons: [
+            if (_isUpdating(pluginId: pluginId))
+              PluginAuthenticationConflictReason.updating
+            else
+              PluginAuthenticationConflictReason.inFlight,
+          ],
           current: _managementRowForPluginId(pluginId),
         ),
       );
@@ -1018,7 +1038,10 @@ class PluginLifecycleService({
       // Stop at the terminal event instead of draining the stream: the install
       // service still sweeps superseded versions after yielding ProvisionReady,
       // and the phone should not wait on that housekeeping.
-      await for (final event in _lifecycleRepository.installRuntime(pluginId: pluginId)) {
+      await for (final event in _lifecycleRepository.installRuntime(
+        pluginId: pluginId,
+        isUpgrade: command.installCompletion == InstallCompletion.reinspectOnly,
+      )) {
         switch (event) {
           case ProvisionDownloading():
             _emitInstallProgress(
@@ -1092,6 +1115,16 @@ class PluginLifecycleService({
             phase: installed ? PluginInstallPhase.completed : PluginInstallPhase.failed,
             download: null,
             message: installed ? null : "The runtime installed, but the harness still needs setup. Check its status.",
+          );
+        case ProvisionVendorUpdateFailed(:final message):
+          Log.w('Plugin "$pluginId" update failed: $message');
+          _vendorUpdateFailures[pluginId] = message;
+          _emitInstallProgress(
+            command: command,
+            pluginId: pluginId,
+            phase: PluginInstallPhase.failed,
+            download: null,
+            message: message,
           );
         case ProvisionFailed():
           // Descriptor failure text is not a trusted wire payload; the phone
@@ -1714,10 +1747,16 @@ class PluginLifecycleService({
       plugin: plugin,
       setup: _setupOf(pluginId: plugin.id),
     );
+    final runtimeState = _mapRuntimeState(snapshot.state);
+    // Only while the harness works and stays behind, so the text shows on its
+    // page and never as the reason a chat is blocked.
+    final updateFailure = runtimeState.isRoutable && setup.newerRuntimeVersion != null
+        ? _vendorUpdateFailures[plugin.id]
+        : null;
     final settings = _bridgeSettingsRepository.currentSettings;
     return PluginManagementMetadata(
       setup: setup,
-      runtimeState: _mapRuntimeState(snapshot.state),
+      runtimeState: runtimeState,
       workState: _mapWorkState(snapshot.workState),
       authenticationState: _activePluginAuthentications.containsKey(plugin.id)
           ? PluginAuthenticationState.inProgress
@@ -1742,7 +1781,7 @@ class PluginLifecycleService({
           // which the bridge console says nothing about.
           : setup.state == PluginSetupState.runtimeMissing
           ? setup.actionHint
-          : setup.actionHint ?? _managementActionHint(snapshot.state),
+          : setup.actionHint ?? _managementActionHint(snapshot.state) ?? updateFailure,
       failureReason: _failureReason(snapshot: snapshot),
       accounts: _accountsByPluginId[plugin.id] ?? const [],
       computerAccountEmail: _computerAccountEmails[plugin.id],

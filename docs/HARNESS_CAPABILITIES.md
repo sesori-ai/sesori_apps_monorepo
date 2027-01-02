@@ -796,7 +796,7 @@ Windows ends them through the job object at the kill itself; Oh My Pi and Hermes
 | Capability | Claude | OpenCode | Antigravity | Codex | Copilot | Cursor | Hermes | Pi | OMP | DeepSeek | Grok | Muse |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Installed on request | ✅ Through Anthropic's own installer | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
-| Superseded managed runtime upgraded automatically on bridge start | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| Superseded managed runtime upgraded automatically on bridge start | ⚠️ No managed copy; the copy from Anthropic's installer is updated with `claude update`, not verified live yet | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 | ✅ |
 
 Antigravity can explicitly download Google's proprietary official CLI `1.5.29` directly from Google's
 `storage.googleapis.com/antigravity-public` bucket. Before choosing Install, review
@@ -821,9 +821,12 @@ live on 1.4.28 and 1.5.1 with a custom endpoint and no Meta account; a signed-in
 Claude, Hermes, and Grok have no Sesori-managed runtime at all: they resolve a
 user-installed CLI from PATH or an explicit binary option. For Claude, Install
 runs Anthropic's official installer and the bridge also looks in `~/.local/bin`,
-where that puts it; Claude Code updates itself. Separately, standard descriptors
-can identify an outdated default PATH runtime; updating it stays with the user
-for every harness, because the bridge never runs a harness updater.
+where that puts it. On bridge start it runs Anthropic's own `claude update` for
+that copy when it is older than the plugin's target and automatic updates are on
+in Claude Code; npm, Homebrew and WinGet copies stay with the user. Separately,
+standard descriptors can identify an outdated default PATH runtime; updating it
+stays with the user for every other harness, because the bridge runs no other
+harness updater.
 
 The managed startup upgrade only replaces a runtime Sesori already manages. A machine with no
 managed version directory keeps the explicit Install action; it never downloads

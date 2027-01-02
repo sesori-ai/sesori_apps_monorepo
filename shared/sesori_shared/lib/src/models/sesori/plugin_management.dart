@@ -142,6 +142,11 @@ enum PluginLifecycleConflictReason() {
   busy,
   workStateUnknown,
   transitioning,
+
+  /// The bridge is updating the harness in the background.
+  // COMPATIBILITY 2027-01-02 (v2.0.4): older apps read it as [unknown] and show
+  // their general refusal; bridges before it send [transitioning].
+  updating,
   notEnabled,
   unsupported,
   unknown,
@@ -149,6 +154,11 @@ enum PluginLifecycleConflictReason() {
 
 enum PluginAuthenticationConflictReason() {
   inFlight,
+
+  /// The bridge is updating the harness in the background.
+  // COMPATIBILITY 2027-01-02 (v2.0.4): older apps read it as [unknown] and show
+  // their general refusal; bridges before it send [inFlight].
+  updating,
   setupNotRequired,
   unsupported,
   noActive,

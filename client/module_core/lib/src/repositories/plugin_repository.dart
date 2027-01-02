@@ -242,6 +242,7 @@ class PluginRepository({required final PluginApi _api}) {
             PluginAuthenticationConflictReason.alreadySubmitted =>
               PluginAuthenticationContinuationRejection.alreadySubmitted,
             PluginAuthenticationConflictReason.inFlight ||
+            PluginAuthenticationConflictReason.updating ||
             PluginAuthenticationConflictReason.setupNotRequired ||
             PluginAuthenticationConflictReason.setupNotReady ||
             PluginAuthenticationConflictReason.unsupported ||

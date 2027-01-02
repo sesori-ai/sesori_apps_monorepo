@@ -980,6 +980,9 @@ class _ToolSetupPageState() extends State<_ToolSetupPage> {
     return switch (error) {
       PluginAuthenticationPresentationNotFound() => loc.harnessAuthenticationNotFound,
       PluginAuthenticationPresentationUnsupported() => loc.harnessAuthenticationUnsupported,
+      PluginAuthenticationPresentationConflict(:final conflict)
+          when conflict.reasons.contains(PluginAuthenticationConflictReason.updating) =>
+        loc.harnessBeingUpdated(conflict.current.setup.displayName),
       PluginAuthenticationPresentationConflict() => loc.harnessAuthenticationConflict,
       PluginAuthenticationPresentationUncertain() => loc.sesoriFirstSetupSignInInterrupted,
       PluginAuthenticationPresentationInvalidChallenge() => loc.harnessAuthenticationInvalidChallenge,
