@@ -17,7 +17,6 @@ import "package:sesori_bridge/src/routing/cancel_added_mcp_server_add_handler.da
 import "package:sesori_bridge/src/routing/get_added_mcp_servers_handler.dart";
 import "package:sesori_bridge/src/routing/remove_added_mcp_server_handler.dart";
 import "package:sesori_bridge/src/services/added_mcp_server_service.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -231,10 +230,8 @@ void main() {
     );
   });
 
-  test("Linux, without a secret store, refuses a key and adds a server without a sign-in", () async {
-    service = await startService(
-      storage: OsSecretStorageApi.forPlatform(platform: PlatformOs.linux, scope: "test"),
-    );
+  test("without a secret store, refuses a key and adds a server without a sign-in", () async {
+    service = await startService(storage: FakeOsSecretStorageApi(available: false));
     expect(
       await add(key: _key),
       const AddAddedMcpServerResult.notAdded(problem: AddedMcpServerProblem.noSecretStore),

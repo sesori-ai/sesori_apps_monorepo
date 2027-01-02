@@ -25,7 +25,11 @@ void main() {
   String newScope() => "test-${random.nextInt(1 << 32).toRadixString(16)}";
 
   OsSecretStorageApi store({String? scope}) {
-    final storage = OsSecretStorageApi.forPlatform(platform: PlatformOs.windows, scope: scope ?? newScope());
+    final storage = OsSecretStorageApi.forPlatform(
+      platform: PlatformOs.windows,
+      scope: scope ?? newScope(),
+      filesDirectory: "unused",
+    );
     addTearDown(() async {
       for (final id in await storage.ids()) {
         await storage.delete(id: id);

@@ -1,5 +1,6 @@
 import "dart:convert";
 import "dart:ffi";
+import "dart:io";
 import "dart:typed_data";
 
 import "package:ffi/ffi.dart";
@@ -19,6 +20,8 @@ import "package:win32/win32.dart"
         GetLastError,
         PWSTR,
         StringExtension;
+
+import "../foundation/data_directory_hardening.dart";
 
 /// Whether this computer's secret store can keep the bridge's persistent
 /// secrets on this start without ever asking the user for anything.
@@ -54,6 +57,23 @@ final class const OsSecretStorageException({required final int status}) implemen
   String toString() => "OsSecretStorageException(status: $status)";
 }
 
+/// The file of a secret could not be read, written or deleted. [status] is the
+/// system's error number.
+final class const SecretFileException({
+  /// Why, for the log; never any of the file's contents.
+  required final String reason,
+  required super.status,
+}) extends OsSecretStorageException {
+  /// EPERM, for a failed chmod, which has no error number of its own.
+  static const int notPermitted = 1;
+
+  /// EBADMSG.
+  static const int damaged = 74;
+
+  @override
+  String toString() => "SecretFileException: $reason";
+}
+
 /// The operating system's secret store, holding the values of persistent
 /// secrets by id. It never asks the user for anything: a call that would
 /// need a dialog fails instead.
@@ -61,14 +81,21 @@ abstract interface class OsSecretStorageApi() {
   /// The store for the bridge's data directory [scope]: each data directory
   /// keeps, lists and sweeps only its own values, so two bridges with
   /// different data directories never touch each other's secrets.
-  factory forPlatform({required PlatformOs platform, required String scope}) => switch (platform) {
+  ///
+  /// Linux keeps the values as files in [filesDirectory], which only this store
+  /// uses. It needs no [scope], so the values stay when the data directory moves.
+  factory forPlatform({
+    required PlatformOs platform,
+    required String scope,
+    required String filesDirectory,
+  }) => switch (platform) {
     PlatformOs.macos => _MacosKeychainApi(
       keychainPath: null,
       service: "${_MacosKeychainApi.servicePrefix}:$scope",
       requirement: _MacosKeychainApi.releaseRequirement,
     ),
     PlatformOs.windows => _WindowsCredentialApi(targetPrefix: "${_WindowsCredentialApi.targetPrefix}:$scope:"),
-    PlatformOs.linux => const _NoSecretStorageApi(),
+    PlatformOs.linux => _SecretFilesApi(directory: filesDirectory),
   };
 
   /// The keychain file at [keychainPath] alone: every call targets it and
@@ -145,26 +172,101 @@ class ReleaseProbeKeychainApi({required String keychainPath}) {
   Future<Uint8List?> readUnchecked() => _unchecked.read(id: _probeId);
 }
 
-/// Where the bridge has no secret store it can use without prompts.
-final class const _NoSecretStorageApi() implements OsSecretStorageApi {
+/// One file per value in [_directory], readable only by the user's account and
+/// not encrypted. Each value is written on its own, so writes at the same time
+/// can't undo each other.
+final class const _SecretFilesApi({required final String _directory}) implements OsSecretStorageApi {
+  static const String _checkId = "check";
+
+  /// Ends every file, so a cut off one is noticed.
+  static const String _end = "\n";
+
   @override
   int? get maxValueBytes => null;
 
+  /// Refuses a folder that doesn't keep the permissions it is given, such as a
+  /// Windows drive under WSL.
   @override
-  Future<OsSecretStorageCheck> check() async =>
-      const OsSecretStorageUnavailable(reason: "this platform has no prompt-free secret store yet", isLocked: false);
+  Future<OsSecretStorageCheck> check() async {
+    try {
+      await write(id: _checkId, value: Uint8List.fromList(utf8.encode(_checkId)));
+      final isPrivate =
+          await _hasMode(path: _directory, mode: ownerOnlyDirectoryMode) &&
+          await _hasMode(
+            path: _path(id: _checkId),
+            mode: ownerOnlyFileMode,
+          );
+      await delete(id: _checkId);
+      if (isPrivate) return const OsSecretStorageAvailable();
+      return OsSecretStorageUnavailable(
+        reason: "$_directory can't be limited to the user's account",
+        isLocked: false,
+      );
+    } on SecretFileException catch (error) {
+      return OsSecretStorageUnavailable(reason: error.reason, isLocked: false);
+    }
+  }
 
   @override
-  Future<void> write({required String id, required Uint8List value}) => throw StateError("No secret store");
+  Future<void> write({required String id, required Uint8List value}) => _failing(
+    () => writeRestrictedFile(
+      filePath: _path(id: id),
+      contents: "${base64.encode(value)}$_end",
+    ),
+  );
 
   @override
-  Future<Uint8List?> read({required String id}) => throw StateError("No secret store");
+  Future<Uint8List?> read({required String id}) => _failing(() async {
+    final String contents;
+    try {
+      contents = await File(_path(id: id)).readAsString();
+    } on PathNotFoundException {
+      return null;
+    }
+    try {
+      if (!contents.endsWith(_end)) throw const FormatException("The end is missing");
+      return base64.decode(contents.substring(0, contents.length - _end.length));
+    } on FormatException {
+      // Its error is left out: it quotes the contents.
+      throw SecretFileException(
+        reason: "${_path(id: id)} is damaged",
+        status: SecretFileException.damaged,
+      );
+    }
+  });
 
   @override
-  Future<void> delete({required String id}) => throw StateError("No secret store");
+  Future<void> delete({required String id}) => _failing(() async {
+    try {
+      await File(_path(id: id)).delete();
+    } on PathNotFoundException {
+      // Already gone.
+    }
+  });
 
+  /// Also what an interrupted [write] left, so the cleanup at start deletes it.
   @override
-  Future<Set<String>> ids() => throw StateError("No secret store");
+  Future<Set<String>> ids() => _failing(
+    () async => {await for (final file in Directory(_directory).list()) p.basename(file.path)},
+  );
+
+  String _path({required String id}) => p.join(_directory, id);
+
+  static Future<bool> _hasMode({required String path, required String mode}) async =>
+      (await FileStat.stat(path)).mode & 0x1ff == int.parse(mode, radix: 8);
+
+  static Future<T> _failing<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on FileSystemException catch (error) {
+      throw SecretFileException(
+        reason: error.toString(),
+        status: error.osError?.errorCode ?? SecretFileException.notPermitted,
+      );
+    } on ProcessException catch (error) {
+      throw SecretFileException(reason: error.toString(), status: error.errorCode);
+    }
+  }
 }
 
 const _keychainAssetId = "package:sesori_bridge/macos_keychain.dylib";

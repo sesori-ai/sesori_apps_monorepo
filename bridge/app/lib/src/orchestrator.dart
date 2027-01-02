@@ -571,6 +571,7 @@ class Orchestrator({
       storage: OsSecretStorageApi.forPlatform(
         platform: platform,
         scope: secretScope(dataDirectory: dataDirectory),
+        filesDirectory: p.join(dataDirectory, "secrets", "agents"),
       ),
       dao: PersistentSecretDao(database: database),
     );
@@ -588,6 +589,7 @@ class Orchestrator({
     storage: OsSecretStorageApi.forPlatform(
       platform: platform,
       scope: addedMcpKeyScope(dataDirectory: dataDirectory),
+      filesDirectory: p.join(dataDirectory, "secrets", "mcp-servers"),
     ),
     dao: AddedMcpServerDao(database: database),
     todos: SesoriTodoDao(database: database),
@@ -600,6 +602,7 @@ class Orchestrator({
       OsSecretStorageApi.forPlatform(
         platform: platform,
         scope: "${secretScope(dataDirectory: dataDirectory)}-accounts",
+        filesDirectory: p.join(dataDirectory, "secrets", "accounts"),
       );
 
   @visibleForTesting
