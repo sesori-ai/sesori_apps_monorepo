@@ -100,7 +100,8 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
     );
     final (String? lead, bool scheduled, bool busy) = switch (offer) {
       DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
-        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
+        // Desktop's own bridge comes with it, so it always waits this way.
+        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor, lossAware: true),
         true,
         false,
       ),

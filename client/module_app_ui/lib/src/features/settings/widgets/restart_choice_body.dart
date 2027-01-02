@@ -35,14 +35,18 @@ class const RestartChoiceBody({
   required final WhenIdleRestart whenIdle,
 }) extends StatelessWidget {
   /// The [lead] while a restart into [version] waits. A null [waitingFor] is a
-  /// bridge that doesn't say what for.
+  /// bridge that doesn't say what for; [lossAware] is whether it waits until the
+  /// restart loses nothing, not for a fixed time.
   static String waitingLead({
     required AppLocalizations loc,
     required String version,
     required RestartWait? waitingFor,
-  }) => waitingFor == null
-      ? loc.settingsDesktopRestartSheetScheduled(version)
-      : loc.settingsDesktopRestartSheetWaiting(version, RestartImpactLines.waitLabel(loc: loc, wait: waitingFor));
+    required bool lossAware,
+  }) => switch (waitingFor) {
+    final wait? => loc.settingsDesktopRestartSheetWaiting(version, RestartImpactLines.waitLabel(loc: loc, wait: wait)),
+    null when lossAware => loc.settingsDesktopRestartSheetScheduledLossAware(version),
+    null => loc.settingsDesktopRestartSheetScheduled(version),
+  };
 
   @override
   Widget build(BuildContext context) {

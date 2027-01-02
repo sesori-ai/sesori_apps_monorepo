@@ -68,7 +68,7 @@ void main() {
           other(children: const []),
         ],
       ),
-      _nothing.copyWith(subAgentCount: 2),
+      _nothing.copyWith(subAgentCount: 2, cutOffChatCount: 2),
     );
     expect(
       await _impact(
@@ -77,7 +77,7 @@ void main() {
           other(children: const ["b1"]),
         ],
       ),
-      _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false),
+      _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false, cutOffChatCount: 2),
     );
   });
 
@@ -116,7 +116,7 @@ void main() {
     expect(await _impact(works: [unseen(running: false)]), _nothing.copyWith(requestCount: 1));
     expect(
       await _impact(works: [unseen(running: true)]),
-      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"]),
+      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"], cutOffChatCount: 1),
     );
   });
 
@@ -152,12 +152,13 @@ void main() {
     expect(impact, _nothing);
   });
 
-  test("a turn counts only for Sesori and its agents", () async {
+  test("a running turn goes on for Sesori and its agents, and is cut off in any other chat", () async {
     const stops = PluginRestartStops(backgroundCommands: []);
     for (final (id, running, expected) in [
-      ("member", true, true),
-      ("member", false, false),
-      ("leftover", true, false),
+      ("member", true, _nothing.copyWith(agentTurnRunning: true)),
+      ("member", false, _nothing),
+      ("leftover", true, _nothing.copyWith(cutOffChatCount: 1)),
+      ("leftover", false, _nothing),
     ]) {
       final impact = await _impact(
         works: [
@@ -167,7 +168,9 @@ void main() {
           ),
         ],
       );
-      expect(impact, _nothing.copyWith(agentTurnRunning: expected), reason: "$id $running");
+      expect(impact, expected, reason: "$id $running");
+      // Only the chat nobody goes on with is worth asking about.
+      expect(impact.stopsNothing, expected.cutOffChatCount == 0, reason: "$id $running");
     }
   });
 
@@ -201,6 +204,7 @@ void main() {
     );
 
     expect(hold.sessionCount, 2);
+    expect(hold.impact.cutOffChatCount, 2);
     expect(hold.silentPluginIds, ["cursor", "grok"]);
     expect(hold.impact.unseenPluginIds, ["cursor"]);
   });

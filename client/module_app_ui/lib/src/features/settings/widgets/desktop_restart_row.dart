@@ -331,11 +331,12 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         busy,
         cubit.whenIdleFor(impact: impact),
       ),
-      DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
+      DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy, :final lossAware) => (
         RestartChoiceBody.waitingLead(
           loc: loc,
           version: _versionLabel(loc: loc, update: update),
           waitingFor: waitingFor,
+          lossAware: lossAware,
         ),
         true,
         busy,

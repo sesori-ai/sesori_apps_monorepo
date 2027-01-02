@@ -55,6 +55,7 @@ class RestartImpactService({
     final unseenPluginIds = <String>[];
     final silentPluginIds = <String>[];
     var sessionCount = 0;
+    var cutOffChatCount = 0;
     var agentTurnRunning = false;
     var activityIncomplete = false;
     for (final work in await _sessions.restartImpacts()) {
@@ -73,7 +74,10 @@ class RestartImpactService({
           }
           silentPluginIds.add(work.pluginId);
       }
-      sessionCount += running.where((session) => !memberSessionIds.contains(session.id)).length;
+      final unattended = running.where((session) => !memberSessionIds.contains(session.id));
+      sessionCount += unattended.length;
+      // One-off tasks are counted as sub-agents below.
+      cutOffChatCount += unattended.where((session) => !taskSessionIds.contains(session.id)).length;
       if (running.any((session) => memberSessionIds.contains(session.id))) agentTurnRunning = true;
       // Whoever asked for a one-off task can't go on with it after a restart.
       final taskCount = running.where((session) => taskSessionIds.contains(session.id)).length;
@@ -100,6 +104,7 @@ class RestartImpactService({
       scheduledJobNames: jobs.take(_maxNames).toList(),
       unseenPluginIds: unseenPluginIds,
       agentTurnRunning: agentTurnRunning,
+      cutOffChatCount: cutOffChatCount,
     );
     return (
       impact: impact,

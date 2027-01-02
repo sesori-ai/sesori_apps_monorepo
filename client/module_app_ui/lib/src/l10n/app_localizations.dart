@@ -1720,6 +1720,12 @@ abstract class AppLocalizations {
   /// **'Sesori Desktop restarts into {version} once no session has run for 15 minutes.'**
   String settingsDesktopRestartSheetScheduled(String version);
 
+  /// Like settingsDesktopRestartSheetScheduled, for a computer whose restart waits until it loses nothing, while it hasn't said yet what it waits for.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop restarts into {version} once nothing would be lost.'**
+  String settingsDesktopRestartSheetScheduledLossAware(String version);
+
   /// First sentence of the restart sheet while a restart waits until it loses nothing. what is built like in settingsDesktopRestartWaiting.
   ///
   /// In en, this message translates to:
@@ -1755,6 +1761,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 sub-agent stops. Its agent may have to start it again.} other{{count} sub-agents stop. Their agents may have to start them again.}}'**
   String restartImpactSubAgents(int count);
+
+  /// Restart sheet line: the chats in the middle of a turn that aren't Sesori's agents, so nobody goes on with them after the restart.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 older chat stops before it has finished.} other{{count} older chats stop before they have finished.}}'**
+  String restartImpactCutOffChats(int count);
 
   /// Restart sheet line: approvals and questions that wait for the user and are lost in a restart.
   ///

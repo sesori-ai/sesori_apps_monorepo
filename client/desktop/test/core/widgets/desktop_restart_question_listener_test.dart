@@ -164,6 +164,7 @@ void main() {
       questions.add(question);
       await tester.pumpAndSettle();
       expect(find.text(rule), findsOneWidget);
+      expect(find.text("Sesori Desktop restarts into 2.1.0 once nothing would be lost."), findsOneWidget);
     });
   }
 
