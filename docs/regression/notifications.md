@@ -189,7 +189,8 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load.
   The banner of a `notify_user` notification stays.
 - Android folds several of the app's notifications into one entry, across profiles. A tap on the folded entry opens the
-  Inbox of the profile of its newest notification and removes none of them; a tap on a single row opens its own item.
+  Inbox of the profile of the newest one that names a profile, or of the open profile when none does, and removes none
+  of them; a tap on a single row opens its own item.
   Dealt-with items leave the fold, the others stay, and the fold goes with the last one. This holds with the app open,
   in the background and closed. Before Android 12, a tap or swipe on the last notification can leave an empty Sesori
   entry, which goes when the app opens. Regrouping never rings again. Failure signal: the tap only opens the app or

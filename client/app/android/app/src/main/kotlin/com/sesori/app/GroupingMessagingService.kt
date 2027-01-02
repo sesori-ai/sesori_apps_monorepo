@@ -23,8 +23,8 @@ class GroupingMessagingService : FlutterFirebaseMessagingService() {
         try {
             updateGroup(intent = intent)
         } catch (e: RuntimeException) {
-            // The push itself is handled; uncaught, this would close the app. Only its type, as in NotificationGroupService.
-            Log.e(TAG, "Failed to group a push: ${e.javaClass.name}")
+            // Uncaught, this would close the app. Logged without its message, as in NotificationGroupService.
+            Log.e(TAG, "Failed to group a push: ${e.javaClass.name}\n${e.stackTrace.joinToString("\n")}")
         }
     }
 

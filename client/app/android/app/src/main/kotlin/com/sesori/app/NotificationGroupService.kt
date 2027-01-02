@@ -54,8 +54,8 @@ internal class NotificationGroupService(
             change()
             null
         } catch (e: RuntimeException) {
-            // Only its type: Android's message can describe the notification.
-            Log.e(TAG, "Failed to change the notification group: ${e.javaClass.name}")
+            // Without its message, which can describe the notification.
+            Log.e(TAG, "Failed to change the notification group: ${e.javaClass.name}\n${e.stackTrace.joinToString("\n")}")
             e.javaClass.name
         }
         mainHandler.post {
