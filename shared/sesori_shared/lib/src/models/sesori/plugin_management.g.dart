@@ -550,6 +550,7 @@ const _$PluginLifecycleConflictReasonEnumMap = {
   PluginLifecycleConflictReason.busy: 'busy',
   PluginLifecycleConflictReason.workStateUnknown: 'workStateUnknown',
   PluginLifecycleConflictReason.transitioning: 'transitioning',
+  PluginLifecycleConflictReason.updating: 'updating',
   PluginLifecycleConflictReason.notEnabled: 'notEnabled',
   PluginLifecycleConflictReason.unsupported: 'unsupported',
   PluginLifecycleConflictReason.unknown: 'unknown',
@@ -583,6 +584,7 @@ Map<String, dynamic> _$PluginAuthenticationConflictToJson(
 
 const _$PluginAuthenticationConflictReasonEnumMap = {
   PluginAuthenticationConflictReason.inFlight: 'inFlight',
+  PluginAuthenticationConflictReason.updating: 'updating',
   PluginAuthenticationConflictReason.setupNotRequired: 'setupNotRequired',
   PluginAuthenticationConflictReason.unsupported: 'unsupported',
   PluginAuthenticationConflictReason.noActive: 'noActive',

@@ -157,6 +157,220 @@ void main() {
     });
   });
 
+  group("ClaudePluginDescriptor automatic update", () {
+    late Directory home;
+    late Directory pathDirectory;
+    late Map<String, String> environment;
+
+    setUp(() async {
+      home = await Directory.systemTemp.createTemp("claude-home");
+      pathDirectory = await Directory.systemTemp.createTemp("claude-update-path");
+      environment = {"HOME": home.path, "USERPROFILE": home.path, "USER": "test", "PATH": pathDirectory.path};
+    });
+    tearDown(() async {
+      await home.delete(recursive: true);
+      await pathDirectory.delete(recursive: true);
+    });
+
+    String program({required String path}) {
+      final file = File(path)..createSync(recursive: true);
+      if (!Platform.isWindows) Process.runSync("chmod", ["+x", path]);
+      return file.path;
+    }
+
+    /// Lays out what Anthropic's installer leaves behind.
+    String installNative() {
+      if (Platform.isWindows) {
+        program(path: "${home.path}/.local/share/claude/versions/2.1.332");
+        return program(path: "${home.path}/.local/bin/claude.exe");
+      }
+      final version = program(path: "${home.path}/.local/share/claude/versions/2.1.332");
+      return (Link("${home.path}/.local/bin/claude")..createSync(version, recursive: true)).path;
+    }
+
+    _ProbeProcess answer({required String stdout, int exitCode = 0}) =>
+        _ProbeProcess(stdoutText: stdout, exitCode: Future.value(exitCode));
+
+    Future<bool> needsUpdate({required _ProcessService processes, PluginConfig pluginConfig = config}) =>
+        const ClaudePluginDescriptor().needsManagedRuntimeUpgrade(
+          config: pluginConfig,
+          processes: processes,
+          environment: environment,
+          stateDirectory: "${home.path}/state",
+        );
+
+    Future<List<RuntimeProvisionProgress>> update({
+      required _ProcessService processes,
+      StartAbortSignal? startAborted,
+    }) => const ClaudePluginDescriptor()
+        .upgradeRuntime(
+          config: config,
+          processes: processes,
+          environment: environment,
+          stateDirectory: home.path,
+          startAborted: startAborted ?? StartAbortSignal.never,
+          runtimeInUse: RuntimeInUseSignal.never,
+        )
+        .toList();
+
+    for (final (version, updates) in [
+      ("2.1.100", !Platform.isWindows),
+      ("2.1.332", true),
+      (ClaudePluginDescriptor.targetVersion, false),
+      ("99.0.0", false),
+    ]) {
+      test("$version ${updates ? "is" : "isn't"} updated", () async {
+        final launcher = installNative();
+        final processes = _ProcessService([
+          answer(stdout: "$version (Claude Code)\n"),
+        ]);
+
+        expect(await needsUpdate(processes: processes), updates);
+        expect(processes.executables.where((executable) => executable != "reg"), [launcher]);
+        expect(processes.arguments.where((arguments) => arguments.first != "query"), [
+          ["--version"],
+        ], reason: "`claude doctor` would write to the login keychain");
+      });
+    }
+
+    for (final (settings, updates) in [
+      ('{"env":{"DISABLE_AUTOUPDATER":"1"}}', false),
+      ('{"env":{"DISABLE_UPDATES":"true"}}', false),
+      ('{"env":{"DISABLE_AUTOUPDATER":1}}', false),
+      ('{"env":{"DISABLE_AUTOUPDATER":true}}', false),
+      ('{"env":{"DISABLE_AUTOUPDATER":false}}', true),
+      ('{"env":{"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"0"}}', false),
+      ("not json", false),
+      ('{"env":{"DISABLE_AUTOUPDATER":"0"}}', true),
+      ('{"autoUpdatesChannel":"stable"}', true),
+    ]) {
+      test("${updates ? "updates" : "never updates"} with the user's settings $settings", () async {
+        installNative();
+        File("${home.path}/.claude/settings.json")
+          ..createSync(recursive: true)
+          ..writeAsStringSync(settings);
+
+        expect(
+          await needsUpdate(processes: _ProcessService([answer(stdout: "2.1.332 (Claude Code)\n")])),
+          updates,
+        );
+      });
+    }
+
+    test("never updates when the bridge's environment turns updates off", () async {
+      installNative();
+      environment["DISABLE_AUTOUPDATER"] = "1";
+
+      expect(await needsUpdate(processes: _ProcessService([answer(stdout: "2.1.332 (Claude Code)\n")])), isFalse);
+    });
+
+    test("a version check that hangs is ended and reported to the caller", () async {
+      installNative();
+      final hung = _ProbeProcess(stdoutText: "", exitCode: Completer<int>().future);
+      final processes = _ProcessService([hung]);
+
+      await expectLater(
+        const ClaudePluginDescriptor(probeTimeout: Duration(milliseconds: 50)).needsManagedRuntimeUpgrade(
+          config: config,
+          processes: processes,
+          environment: environment,
+          stateDirectory: home.path,
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(processes.forceSignaledPids, [hung.pid]);
+    });
+
+    test("leaves npm, Homebrew, replaced launchers and a configured binary alone", () async {
+      final processes = _ProcessService([]);
+      expect(await needsUpdate(processes: processes), isFalse, reason: "not installed");
+
+      final launcher = installNative();
+      expect(
+        await needsUpdate(
+          processes: processes,
+          pluginConfig: PluginConfig(values: {ClaudePluginDescriptor.binOption: launcher}),
+        ),
+        isFalse,
+      );
+
+      final onPath = "${pathDirectory.path}/claude";
+      for (final target in [
+        "lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
+        "Caskroom/claude-code/1/claude",
+      ]) {
+        final binary = program(path: "${home.path}/$target");
+        if (Platform.isWindows) {
+          program(path: "$onPath.exe");
+        } else {
+          Link(onPath).createSync(binary);
+        }
+        expect(await needsUpdate(processes: processes), isFalse, reason: target);
+        if (!Platform.isWindows) Link(onPath).deleteSync();
+      }
+
+      if (!Platform.isWindows) Link(launcher).deleteSync();
+      File(program(path: launcher)).writeAsStringSync("the user's own");
+      if (Platform.isWindows) File("$onPath.exe").deleteSync();
+      expect(await needsUpdate(processes: processes), isFalse, reason: "the user's own launcher");
+      expect(processes.executables, isEmpty, reason: "none of these copies is even started");
+    });
+
+    test("a version check that fails is no version", () async {
+      installNative();
+      final processes = _ProcessService([answer(stdout: "2.1.332 (Claude Code)\n", exitCode: 1)]);
+      expect(await needsUpdate(processes: processes), isFalse);
+    });
+
+    test("no update starts once the bridge stops", () async {
+      installNative();
+      final processes = _ProcessService([]);
+      await expectLater(
+        update(processes: processes, startAborted: _AbortOnSecondCheck()),
+        throwsA(isA<PluginStartAbortedException>()),
+      );
+      expect(processes.executables, isEmpty);
+    });
+
+    test("runs Anthropic's updater and nothing else", () async {
+      final launcher = installNative();
+      final processes = _ProcessService([answer(stdout: "")]);
+
+      final events = await update(processes: processes);
+
+      expect(events.last, isA<ProvisionReady>());
+      if (Platform.isWindows) {
+        expect(processes.executables.single, launcher);
+        expect(processes.arguments.single, ["update"]);
+      } else {
+        expect(processes.executables.single, "bash");
+        expect(processes.arguments.single[1], contains(r'"$0" update'));
+        expect(processes.arguments.single[2], launcher);
+      }
+    });
+
+    test("a failed update says so and leaves the installed copy alone", () async {
+      final launcher = installNative();
+      if (!Platform.isWindows) File("${home.path}/claude-update.log").writeAsStringSync("offline");
+      for (final outcome in [
+        answer(stdout: "", exitCode: 1),
+        const ProcessException("bash", [], "missing", 2),
+      ]) {
+        final events = await update(processes: _ProcessService([outcome]));
+        expect(
+          events.last,
+          isA<ProvisionVendorUpdateFailed>().having(
+            (event) => event.message,
+            "message",
+            "Sesori couldn't update Claude Code: Anthropic's updater reported an error. "
+                "It tries again the next time Sesori starts.",
+          ),
+        );
+      }
+      expect(File(launcher).existsSync(), isTrue);
+    });
+  });
+
   group("ClaudePluginDescriptor.inspectSetup", () {
     test("declares the Claude plugin contract and bare bin option", () {
       const descriptor = ClaudePluginDescriptor();

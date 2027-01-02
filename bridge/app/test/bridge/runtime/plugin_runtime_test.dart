@@ -188,7 +188,7 @@ void main() {
     addTearDown(runtime.dispose);
 
     final events = <RuntimeProvisionProgress>[];
-    final done = runtime.installRuntime(pluginId: "one").listen(events.add).asFuture<void>();
+    final done = runtime.installRuntime(pluginId: "one", isUpgrade: false).listen(events.add).asFuture<void>();
     await Future<void>.delayed(Duration.zero);
     expect(events.single, isA<ProvisionResolving>());
 
@@ -220,7 +220,7 @@ void main() {
     );
     addTearDown(runtime.dispose);
 
-    final done = runtime.installRuntime(pluginId: "one").drain<void>();
+    final done = runtime.installRuntime(pluginId: "one", isUpgrade: false).drain<void>();
     await _waitUntil(() => inUseReadings.isNotEmpty);
     await runtime.start(pluginId: "one");
     installGate.complete();
@@ -262,7 +262,7 @@ void main() {
     addTearDown(runtime.dispose);
 
     runtime.beginShutdown();
-    final events = await runtime.installRuntime(pluginId: "one").toList();
+    final events = await runtime.installRuntime(pluginId: "one", isUpgrade: false).toList();
 
     expect(events.single, isA<ProvisionFailed>());
   });

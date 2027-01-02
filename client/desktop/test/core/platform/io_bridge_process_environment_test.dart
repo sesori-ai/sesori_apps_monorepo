@@ -95,7 +95,10 @@ void main() {
         readPasswdFile: () => null,
       );
 
-      expect(await environment.resolve(), <String, String>{"PATH": "/shell/bin:/system/bin"});
+      expect(await environment.resolve(), <String, String>{
+        "PATH": "/shell/bin:/system/bin",
+        "SESORI_SHELL_ENVIRONMENT_INCOMPLETE": "1",
+      });
     });
 
     for (final (LoginShellPlatform platform, String configuredShell, String command)
@@ -401,7 +404,7 @@ void main() {
       final Map<String, String> first = await environment.resolve();
       final Map<String, String> second = await environment.resolve();
 
-      expect(first, isEmpty);
+      expect(first, const <String, String>{"SESORI_SHELL_ENVIRONMENT_INCOMPLETE": "1"});
       expect(second, <String, String>{"PATH": "/shell/bin:/system/bin", "SHELL_ONLY": "value"});
       expect(calls, 2);
     });
@@ -430,7 +433,9 @@ void main() {
           readPasswdFile: () => null,
         );
 
-        expect(await environment.resolve(), isEmpty, reason: "$shellEnvironment");
+        expect(await environment.resolve(), const <String, String>{
+          "SESORI_SHELL_ENVIRONMENT_INCOMPLETE": "1",
+        }, reason: "$shellEnvironment");
       }
     });
 
@@ -462,7 +467,7 @@ void main() {
           readPasswdFile: () => null,
         );
 
-        expect(await environment.resolve(), isEmpty);
+        expect(await environment.resolve(), const <String, String>{"SESORI_SHELL_ENVIRONMENT_INCOMPLETE": "1"});
       }
     });
 

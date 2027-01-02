@@ -54,8 +54,8 @@ class PluginLifecycleRepository({required final PluginRuntime _runtime}) {
 
   Future<PluginRuntimeCommandResult> start({required String pluginId}) => _runtime.start(pluginId: pluginId);
 
-  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId}) =>
-      _runtime.installRuntime(pluginId: pluginId);
+  Stream<RuntimeProvisionProgress> installRuntime({required String pluginId, required bool isUpgrade}) =>
+      _runtime.installRuntime(pluginId: pluginId, isUpgrade: isUpgrade);
 
   Future<bool> needsManagedRuntimeUpgrade({required String pluginId}) =>
       _runtime.needsManagedRuntimeUpgrade(pluginId: pluginId);

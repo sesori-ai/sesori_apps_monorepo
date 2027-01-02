@@ -73,3 +73,10 @@ final class const ProvisionFailed({required final String message}) extends Runti
   @override
   String toString() => "ProvisionFailed(message: $message)";
 }
+
+/// The vendor's own updater failed on a copy Sesori doesn't manage. The old
+/// version stays in use, and [message] is fixed text for the harness's page.
+final class const ProvisionVendorUpdateFailed({required super.message}) extends ProvisionFailed {
+  @override
+  String toString() => "ProvisionVendorUpdateFailed(message: $message)";
+}

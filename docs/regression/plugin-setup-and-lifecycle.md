@@ -719,6 +719,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
 - A harness below the minimum version (`runtimeOutdated`) reads Needs an update with the warning dot, in the overview and
   on its page, where the setup hint stays. When the bridge reports a `newerRuntimeVersion`, the page's Version row adds
   "‹version› is available." and "Update it the way you installed it." below the label; the row eases to its new height.
+  When Claude Code's automatic update failed and a supported version stays in use, a hint row on that page says why;
+  below the minimum the setup hint stays instead ([rules](plugin-runtime-installation.md)).
   The overview never shows that line, and there is no button, badge or push for it. An older bridge omits the field, so
   nothing shows.
 - Harness names and the separate download target open details without starting installation;

@@ -761,6 +761,31 @@ void main() {
     expect(find.byKey(const Key("harness_management_action_error_peer")), findsNothing);
   });
 
+  testWidgets("a switch refused during a background update says so", (tester) async {
+    phone(tester: tester);
+    publish(plugins: [_ready]);
+    final conflict = PluginLifecycleConflict(
+      pluginId: "ready",
+      reasons: const [PluginLifecycleConflictReason.updating],
+      current: _ready.copyWith.setup(displayName: "Claude Code"),
+    );
+    when(
+      () => service.command(
+        pluginId: "ready",
+        request: any(named: "request"),
+        computer: any(named: "computer"),
+      ),
+    ).thenAnswer((_) async => PluginManagementMutationResult.conflict(conflict: conflict));
+    when(
+      () => service.assessForce(conflict: conflict, action: PluginManagementForceAction.disable),
+    ).thenReturn(const PluginManagementForceAssessment.notForceable());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("harness_management_enabled_ready")));
+    await tester.pumpAndSettle();
+    expect(find.text("Claude Code is being updated. Try again in a few minutes."), findsOneWidget);
+  });
+
   for (final stale in [false, true]) {
     testWidgets("additional force conflict requires Review without stacking; stale=$stale", (tester) async {
       phone(tester: tester);
@@ -2446,6 +2471,35 @@ void main() {
         ).captured.single,
         isA<PluginAuthenticationTargetNewAccount>().having((t) => t.label, "label", "Side"),
       );
+    });
+
+    testWidgets("Add account refused during a background update says so", (tester) async {
+      phone(tester: tester);
+      publish(plugins: [codex]);
+      when(
+        () => service.startAuthentication(
+          pluginId: Harness.codex.name,
+          target: any(named: "target"),
+          computer: any(named: "computer"),
+        ),
+      ).thenAnswer(
+        (_) async => PluginAuthenticationStartResult.failed(
+          failure: PluginAuthenticationFailure.conflict(
+            conflict: PluginAuthenticationConflict(
+              pluginId: Harness.codex.name,
+              reasons: const [PluginAuthenticationConflictReason.updating],
+              current: codex.copyWith.setup(displayName: "Claude Code"),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(app(detailId: Harness.codex.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Add account"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("harness_account_add_sign_in")));
+      await tester.pumpAndSettle();
+      expect(find.text("Claude Code is being updated. Try again in a few minutes."), findsWidgets);
     });
 
     testWidgets("an empty name leaves naming to the bridge, whose declared default the hint names", (tester) async {

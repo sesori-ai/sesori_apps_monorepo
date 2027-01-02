@@ -18,16 +18,19 @@ import "../api/claude_settings_api.dart";
 import "../api/claude_sign_in_browser_api.dart";
 import "../api/claude_sign_in_return_api.dart";
 import "../api/claude_transcript_api.dart";
+import "../api/claude_windows_policy_api.dart";
 import "../api/models/claude_auth_status_dto.dart";
 import "../claude_approval_registry.dart";
 import "../claude_event_dispatcher.dart";
 import "../claude_history_mapper.dart";
 import "../claude_plugin_impl.dart";
 import "../foundation/claude_login_environment.dart";
+import "../foundation/claude_native_launcher.dart";
 import "../foundation/claude_prompt_message_id.dart";
 import "../models/claude_login_command.dart";
 import "../repositories/claude_account_token_repository.dart";
 import "../repositories/claude_authentication_repository.dart";
+import "../repositories/claude_auto_update_repository.dart";
 import "../repositories/claude_backend_catalog_repository.dart";
 import "../repositories/claude_base_url_repository.dart";
 import "../repositories/claude_global_config_repository.dart";
@@ -75,6 +78,7 @@ ClaudeBridgePlugin _defaultBuildBridgePlugin({
 /// Descriptor and composition root for the local Claude Code CLI plugin.
 final class const ClaudePluginDescriptor({
   final Duration _probeTimeout = const Duration(seconds: 20),
+  final Duration _updateTimeout = _installTimeout,
   final Duration _statusDebounce = const Duration(seconds: 5),
   final ClaudeBridgePluginFactory? _buildBridgePlugin,
 }) extends BridgePluginDescriptor
@@ -322,6 +326,131 @@ final class const ClaudePluginDescriptor({
       binaryPath: _binary(config: config, environment: environment),
     );
   }
+
+  /// Whether Anthropic's updater should run: only for the copy its installer
+  /// manages, older than [targetVersion], with automatic updates on.
+  @override
+  Future<bool> needsManagedRuntimeUpgrade({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+  }) async {
+    final launcher = _nativeLauncher(config: config, environment: environment);
+    if (launcher == null) return false;
+    final executor = HostProcessCommandExecutor(
+      includeParentEnvironment: true,
+      processes: processes,
+      runInShell: false,
+      maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+    );
+    final result = await executor.run(
+      executable: launcher,
+      arguments: const ["--version"],
+      workingDirectory: null,
+      environment: environment,
+      timeout: _probeTimeout,
+    );
+    if (result.exitCode != 0) {
+      Log.w("[claude] not updated: `claude --version` exited ${result.exitCode}: ${result.stderr.trim()}");
+      return false;
+    }
+    final version = _parseVersion(result.stdout);
+    if (version == null || version.compareTo(SemanticVersion.parse(value: targetVersion)) >= 0) return false;
+    // There, a failed update before 2.1.217 could leave no claude.exe behind.
+    if (io.Platform.isWindows && version.compareTo(SemanticVersion.parse(value: minVersion)) < 0) return false;
+    final isOn = await ClaudeAutoUpdateRepository(
+      settings: ClaudeSettingsApi(environment: environment),
+      environment: environment,
+      windowsPolicy: io.Platform.isWindows ? ClaudeWindowsPolicyApi(commandExecutor: executor) : null,
+    ).isOn();
+    if (!isOn) Log.i("[claude] $version stays: automatic updates are off in Claude Code");
+    return isOn;
+  }
+
+  /// Runs `claude update`, unmodified. It installs next to the version in use
+  /// and then switches the launcher, so running processes keep theirs.
+  @override
+  Stream<RuntimeProvisionProgress> upgradeRuntime({
+    required PluginConfig config,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+    required String stateDirectory,
+    required StartAbortSignal startAborted,
+    required RuntimeInUseSignal runtimeInUse,
+  }) async* {
+    const retry = "It tries again the next time Sesori starts.";
+    const failed = ProvisionVendorUpdateFailed(
+      message: "Sesori couldn't update Claude Code: Anthropic's updater reported an error. $retry",
+    );
+    yield const ProvisionDownloading(receivedBytes: 0, totalBytes: null);
+    if (startAborted.isAborted) throw const PluginStartAbortedException();
+    final launcher = _nativeLauncher(config: config, environment: environment);
+    if (launcher == null) {
+      Log.w("[claude] the launcher of Anthropic's installer is gone; not updating");
+      yield failed;
+      return;
+    }
+    await io.Directory(stateDirectory).create(recursive: true);
+    // The updater outlives a bridge stop, so none starts after one.
+    if (startAborted.isAborted) throw const PluginStartAbortedException();
+    final log = io.File(p.join(stateDirectory, "claude-update.log"));
+    final executor = HostProcessCommandExecutor(
+      includeParentEnvironment: true,
+      processes: processes,
+      runInShell: false,
+      maxCapturedOutputCharactersPerStream: _setupProbeOutputLimit,
+      // Stopping the updater as it finishes could remove the `claude` command,
+      // so neither a bridge stop nor the timeout ends it. The next start may
+      // find it running: a second updater then ends without doing anything.
+      lifetime: const ProcessLifetime.mayOutliveBridge(),
+    );
+    try {
+      final result = await Future.any([
+        executor.run(
+          executable: io.Platform.isWindows ? launcher : "bash",
+          arguments: io.Platform.isWindows
+              ? const ["update"]
+              // Its own process group and a log file instead of a pipe, so it
+              // also finishes after Ctrl+C in the bridge's terminal.
+              : ["-c", r'set -m; "$0" update >"$1" 2>&1 </dev/null & wait $!', launcher, log.path],
+          workingDirectory: stateDirectory,
+          environment: environment,
+          timeout: _updateTimeout,
+        ),
+        startAborted.whenAborted.then<CommandResult>((_) => throw const PluginStartAbortedException()),
+      ]);
+      if (result.exitCode == 0) {
+        yield ProvisionReady(binaryPath: launcher);
+        return;
+      }
+      final output = io.Platform.isWindows ? "${result.stdout}${result.stderr}" : await log.readAsString();
+      Log.w("[claude] `claude update` exited ${result.exitCode}: ${output.trim()}");
+      yield failed;
+    } on PluginStartAbortedException {
+      rethrow;
+    } on TimeoutException catch (error, stackTrace) {
+      Log.w("[claude] `claude update` did not finish in time", error, stackTrace);
+      yield const ProvisionVendorUpdateFailed(
+        message: "Sesori couldn't update Claude Code: Anthropic's updater took too long. $retry",
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("[claude] `claude update` could not run", error, stackTrace);
+      yield failed;
+    }
+  }
+
+  String? _nativeLauncher({required PluginConfig config, required Map<String, String> environment}) =>
+      _binaryOverride(config) != null
+      ? null
+      : claudeNativeLauncher(
+          executable: _executableLocator.resolve(
+            executable: _binary(config: config, environment: environment),
+            environment: environment,
+            workingDirectory: null,
+          ),
+          environment: environment,
+        );
 
   @override
   bool get setupChecksLogin => true;

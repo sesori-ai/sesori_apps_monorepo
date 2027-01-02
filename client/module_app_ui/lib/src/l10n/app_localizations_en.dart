@@ -1552,6 +1552,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessManagementConflict => 'The bridge rejected the action because the harness state changed.';
 
   @override
+  String harnessBeingUpdated(String harness) {
+    return '$harness is being updated. Try again in a few minutes.';
+  }
+
+  @override
   String get harnessManagementUncertain =>
       'The connection changed before the result could be confirmed. Refresh before trying again.';
 

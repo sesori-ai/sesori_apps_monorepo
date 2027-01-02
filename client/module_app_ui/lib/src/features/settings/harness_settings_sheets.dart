@@ -915,6 +915,9 @@ String _authenticationErrorDescription({
 }) => switch (failure.error) {
   PluginAuthenticationPresentationNotFound() => context.loc.harnessAuthenticationNotFound,
   PluginAuthenticationPresentationUnsupported() => context.loc.harnessAuthenticationUnsupported,
+  PluginAuthenticationPresentationConflict(:final conflict)
+      when conflict.reasons.contains(PluginAuthenticationConflictReason.updating) =>
+    context.loc.harnessBeingUpdated(conflict.current.setup.displayName),
   PluginAuthenticationPresentationConflict() => context.loc.harnessAuthenticationConflict,
   PluginAuthenticationPresentationUncertain() => context.loc.harnessAuthenticationUncertain,
   PluginAuthenticationPresentationInvalidChallenge() => context.loc.harnessAuthenticationInvalidChallenge,
@@ -937,6 +940,9 @@ String _actionErrorDescription({required BuildContext context, required PluginMa
     switch (error) {
       PluginManagementInvalidIdleTimeout() => context.loc.harnessManagementInvalidTimeout,
       PluginManagementActionNotFound() => context.loc.harnessManagementNotFound,
+      PluginManagementActionConflict(:final conflict)
+          when conflict.reasons.contains(PluginLifecycleConflictReason.updating) =>
+        context.loc.harnessBeingUpdated(conflict.current.setup.displayName),
       PluginManagementActionConflict() => context.loc.harnessManagementConflict,
       PluginManagementActionUncertain() => context.loc.harnessManagementUncertain,
       PluginManagementActionRequestError() => context.loc.harnessManagementRequestFailed,
