@@ -313,8 +313,9 @@ client's update steps shown wherever a feature needs a newer bridge.
       restart the bridge. Try again."
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
 - `GET /restart-impact` answers what a restart of the bridge would stop right now, for the two restart sheets above;
-  a bridge older than it answers 404, and it answers 503 when a running harness didn't say what it runs (one that is
-  off, not installed, not signed in or still starting isn't asked). It stops and changes nothing.
+  a bridge older than it answers 404. It answers 503 when a running harness failed to say what it runs or which
+  commands it has; one that is off, not installed, not signed in or still starting isn't asked, and one without a list
+  of its commands (OpenCode 2, an old Codex) hasn't failed. It stops and changes nothing.
   - Background commands are counted, and at most two named in a short form: the program's name, plus a known
     harmless task ("flutter test") or the project script it runs ("npm run dev", "make release"). Nothing after
     that gets into a name, nor do variables, flags, headers, addresses and paths; `docker login` shows as

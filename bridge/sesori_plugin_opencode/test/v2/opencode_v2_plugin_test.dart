@@ -59,6 +59,13 @@ void main() {
     await server.close();
   });
 
+  test("says it can't list its commands, which is no failed read", () async {
+    await expectLater(
+      plugin.restartImpact(),
+      throwsA(isA<PluginOperationException>().having((error) => error.isUnsupported, "isUnsupported", isTrue)),
+    );
+  });
+
   test("shares initialization and buffers the hydrated baseline for the first listener", () async {
     final snapshotGate = Completer<void>();
     server.snapshotGate = snapshotGate;

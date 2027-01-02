@@ -1,7 +1,11 @@
+import "plugin_operation_exception.dart";
+
 /// Optional support for a plugin that knows which of its shell commands a
 /// restart of the bridge ends. For any other plugin the bridge can't tell.
 abstract interface class RestartImpactPluginApi() {
-  /// Throws when the harness can't tell, such as a version that has no list.
+  /// Throws a [PluginOperationException] that [PluginOperationException.isUnsupported]
+  /// when the harness can't tell, such as a version that has no list. Any other
+  /// failure means the answer is missing, so the user is asked before a restart.
   Future<PluginRestartImpact> restartImpact();
 }
 

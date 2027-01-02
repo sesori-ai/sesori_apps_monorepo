@@ -17,6 +17,14 @@ class _UnreadablePlugin() extends FakeBridgePlugin {
   List<PluginProjectActivitySummary> getActiveSessionsSummary() => throw StateError("no answer");
 }
 
+/// A harness that reads its activity and answers [_answer] about its commands.
+class _CommandsPlugin({required final Future<PluginRestartImpact> Function() _answer})
+    extends FakeBridgePlugin
+    implements RestartImpactPluginApi {
+  @override
+  Future<PluginRestartImpact> restartImpact() => _answer();
+}
+
 void main() {
   Future<List<bool>> readsFailed({required PluginRuntime runtime, required FakeBridgePlugin plugin}) async {
     final db = createTestDatabase();
@@ -42,7 +50,9 @@ void main() {
       final runtime = createUncheckedTestPluginRuntime(api: plugin, checks: [check]);
       addTearDown(runtime.dispose);
       await runtime.inspectSetup(pluginIds: {plugin.id}, markUnselectedNotInspected: false);
-      runtime.applyAccess(entries: [PluginRuntimeAccess(pluginId: plugin.id, gate: gate, startAllowed: false)]);
+      runtime.applyAccess(
+        entries: [PluginRuntimeAccess(pluginId: plugin.id, gate: gate, startAllowed: false)],
+      );
 
       expect(await readsFailed(runtime: runtime, plugin: plugin), isEmpty);
     });
@@ -77,4 +87,31 @@ void main() {
     await use;
     expect(await readsFailed(runtime: runtime, plugin: plugin), [true]);
   });
+
+  for (final (what, answer, failed) in <(String, Future<PluginRestartImpact> Function(), bool)>[
+    ("lists its commands", () async => const PluginRestartStops(backgroundCommands: []), false),
+    (
+      "has no list of its commands",
+      () async => throw const PluginOperationException(operation: "restartImpact", statusCode: 501),
+      false,
+    ),
+    (
+      "fails to list its commands",
+      () async => throw const PluginOperationException(operation: "restartImpact", statusCode: 502),
+      true,
+    ),
+    ("breaks while it lists its commands", () async => throw StateError("no answer"), true),
+  ]) {
+    test("a harness that $what counts as unread: $failed", () async {
+      final plugin = _CommandsPlugin(answer: answer);
+      addTearDown(plugin.close);
+      expect(
+        await readsFailed(
+          runtime: createTestPluginRuntime(plugins: [plugin]),
+          plugin: plugin,
+        ),
+        [failed],
+      );
+    });
+  }
 }
