@@ -513,16 +513,18 @@ provided" instead of the fields. The key field, on phone and desktop:
   secret", values up to 2,560 bytes). The scope is derived from the bridge's data dir with symlinks resolved, so two
   data dirs never share or sweep each other's items. On Linux, desktops included, each value is a file of its own in
   `<data dir>/secrets/agents` (`secrets/mcp-servers` for added MCP servers), not encrypted, mode 0600 in a 0700 folder
-  and replaced in one step. A damaged or unreadable file is logged without its contents and kept: that secret stays
-  locked and the others work. A folder that doesn't keep those modes, such as a Windows drive under WSL, counts as a
-  store that doesn't open. A persistent secret survives restarts and updates until the user removes it in Settings ›
-  Secrets, which deletes both. A removal that reports success never comes back after a restart; a failed one leaves the
-  secret listed so it can be retried. Agents can't `forget_secret` it. The bridge never shows a store prompt: when the
-  store doesn't open on a start (a locked keychain, a macOS build that isn't a signed release, or a Linux folder that is
-  refused), those secrets are missing from Settings but kept, nothing is deleted, and an agent using or asking again for
-  one gets "is saved, but this computer's secret store wasn't available when Sesori started; it becomes usable after
-  Sesori restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error log and kept;
-  the start goes on.
+  and replaced in one step. A damaged or unreadable file is logged without its contents and kept, and the others work.
+  An unreadable one stays locked until a later start. A damaged one counts as gone: agents can ask for it again, and a
+  new secret of the same title for the same session deletes the damaged file. The check at start writes no file, so a
+  full disk doesn't lock the saved secrets. A folder that doesn't keep those modes, such as a Windows drive under WSL,
+  counts as a store that doesn't open. A persistent secret survives restarts and updates until the user removes it in
+  Settings › Secrets, which deletes both. A removal that reports success never comes back after a restart; a failed one
+  leaves the secret listed so it can be retried. Agents can't `forget_secret` it. The bridge never shows a store prompt:
+  when the store doesn't open on a start (a locked keychain, a macOS build that isn't a signed release, or a Linux
+  folder that is refused), those secrets are missing from Settings but kept, nothing is deleted, and an agent using or
+  asking again for one gets "is saved, but this computer's secret store wasn't available when Sesori started; it becomes
+  usable after Sesori restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error
+  log and kept; the start goes on.
 - Submitting a page with a persistent secret while the store is closed for this start, or when it refuses the write,
   stores and sends nothing: the page stays open with "Couldn't save the secret. Restart Sesori on your computer."
   (`secretNotKept`). A value longer than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password

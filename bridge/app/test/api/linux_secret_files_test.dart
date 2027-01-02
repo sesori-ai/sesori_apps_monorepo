@@ -40,8 +40,8 @@ void main() {
   OsSecretStorageApi store() =>
       OsSecretStorageApi.forPlatform(platform: PlatformOs.linux, scope: "test", filesDirectory: folder);
 
-  Matcher throwsFileException() => throwsA(
-    isA<SecretFileException>().having((error) => error.toString(), "text", isNot(contains(_value))),
+  Matcher throwsDamaged() => throwsA(
+    isA<SecretFileDamagedException>().having((error) => error.toString(), "text", isNot(contains(_value))),
   );
 
   setUp(() {
@@ -89,6 +89,16 @@ void main() {
     expect(await store().ids(), isEmpty);
   });
 
+  test("the check writes no file, so stored values stay readable on a full disk", () async {
+    await store().write(id: "a", value: _bytes(_value));
+    final check = await IOOverrides.runZoned(
+      () => store().check(),
+      createFile: (path) => throw FileSystemException("No space left on device", path),
+    );
+    expect(check, isA<OsSecretStorageAvailable>());
+    expect(await store().read(id: "a"), _bytes(_value));
+  });
+
   test("a folder that can't be made is refused", () async {
     File(p.join(root.path, "secrets")).writeAsStringSync("");
     expect(await store().check(), isA<OsSecretStorageUnavailable>());
@@ -100,50 +110,75 @@ void main() {
     final file = File(p.join(folder, "a"));
     final whole = file.readAsStringSync();
 
-    for (final contents in ["", whole.substring(0, 8), "$_value!\n"]) {
-      file.writeAsStringSync(contents);
-      await expectLater(storage.read(id: "a"), throwsFileException());
-      expect(file.readAsStringSync(), contents);
+    for (final contents in [
+      <int>[],
+      utf8.encode(whole.substring(0, 8)),
+      utf8.encode("$_value!\n"),
+      [0xff, 0xfe, 0x0a],
+    ]) {
+      file.writeAsBytesSync(contents);
+      await expectLater(storage.read(id: "a"), throwsDamaged());
+      expect(file.readAsBytesSync(), contents);
     }
 
     file.deleteSync();
     Directory(file.path).createSync();
-    await expectLater(storage.read(id: "a"), throwsFileException());
-    await expectLater(storage.write(id: "a", value: _bytes(_value)), throwsFileException());
+    await expectLater(
+      storage.read(id: "a"),
+      throwsA(isA<SecretFileException>().having((error) => error.cause, "cause", isA<FileSystemException>())),
+    );
+    await expectLater(
+      storage.write(id: "a", value: _bytes(_value)),
+      throwsA(isA<SecretFileException>().having((error) => error.cause, "cause", isA<FileSystemException>())),
+    );
   });
 
-  test("a saved secret comes back on the next start, and a damaged one stays listed as locked", () async {
+  test("a damaged secret is kept until a new one of its title replaces it, and the others work", () async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    Future<PersistentSecretRepository> start() => PersistentSecretRepository.load(
-      storage: store(),
-      dao: PersistentSecretDao(database: database),
+    final dao = PersistentSecretDao(database: database);
+    Future<PersistentSecretRepository> start() => PersistentSecretRepository.load(storage: store(), dao: dao);
+    StoredSecret secret({required String id, required String title, String receiver = "ses-a"}) => StoredSecret(
+      id: id,
+      value: const SecretKeyValue(key: _value),
+      title: title,
+      note: null,
+      retention: PageSecretRetention.persistent,
+      receiverSessionIds: {receiver},
+      receivedAt: DateTime.utc(2027),
+      permission: const SecretAsks(times: {}),
+      formerNames: const {},
+      lastUsedAt: null,
     );
     final first = await start();
-    for (final id in ["a", "b"]) {
-      await first.save(
-        secret: StoredSecret(
-          id: id,
-          value: const SecretKeyValue(key: _value),
-          title: id,
-          note: null,
-          retention: PageSecretRetention.persistent,
-          receiverSessionIds: {"ses-a"},
-          receivedAt: DateTime.utc(2027),
-          permission: const SecretAsks(times: {}),
-          formerNames: const {},
-          lastUsedAt: null,
-        ),
-      );
-    }
+    await first.save(
+      secret: secret(id: "a", title: "A"),
+    );
+    await first.save(
+      secret: secret(id: "b", title: "B"),
+    );
     final damaged = File(p.join(folder, "b"))..writeAsStringSync("");
     // What a crash in the middle of a write leaves.
     final interrupted = File(p.join(folder, "c.1.2.tmp"))..writeAsStringSync("half");
 
     final second = await start();
     expect(second.all().map((secret) => secret.id), ["a"]);
-    expect(second.locked().map((secret) => secret.id), ["b"]);
-    expect(damaged.existsSync(), isTrue);
+    expect(second.locked(), isEmpty);
     expect(interrupted.existsSync(), isFalse);
+
+    await second.save(
+      secret: secret(id: "other-title", title: "C"),
+    );
+    await second.save(
+      secret: secret(id: "other-receiver", title: "B", receiver: "ses-b"),
+    );
+    expect(damaged.existsSync(), isTrue);
+
+    await second.save(
+      secret: secret(id: "new", title: "B"),
+    );
+    expect(damaged.existsSync(), isFalse);
+    expect((await dao.getSecrets()).map((row) => row.id), isNot(contains("b")));
+    expect((await start()).all().map((secret) => secret.id), {"a", "other-title", "other-receiver", "new"});
   });
 }

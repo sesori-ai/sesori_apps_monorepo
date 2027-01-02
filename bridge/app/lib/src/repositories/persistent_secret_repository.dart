@@ -25,6 +25,10 @@ class PersistentSecretRepository._({
   required final bool available,
   required final Map<String, StoredSecret> _secrets,
   required final Map<String, LockedSecret> _locked,
+
+  /// The secrets whose stored value is damaged. They count as gone, so agents
+  /// can ask for them again; the next one of the same title replaces them.
+  required final Set<String> _damaged,
 }) {
   /// The values written as a username, this separator and a password.
   static const int _loginSeparator = 0;
@@ -43,16 +47,22 @@ class PersistentSecretRepository._({
           available: false,
           secrets: {},
           locked: {for (final row in rows) row.id: _lockedOf(row: row)},
+          damaged: {},
         );
       case OsSecretStorageAvailable():
     }
     await _dropUnnamedValues(storage: storage, ids: {for (final row in rows) row.id});
     final secrets = <String, StoredSecret>{};
     final locked = <String, LockedSecret>{};
+    final damaged = <String>{};
     for (final row in rows) {
       final Uint8List? bytes;
       try {
         bytes = await storage.read(id: row.id);
+      } on SecretFileDamagedException catch (error, stackTrace) {
+        Log.e("Persistent secret ${row.id} is damaged; it stays until a new one replaces it", error, stackTrace);
+        damaged.add(row.id);
+        continue;
       } on OsSecretStorageException catch (error, stackTrace) {
         Log.w("Persistent secret ${row.id} could not be read; it stays until a later start", error, stackTrace);
         locked[row.id] = _lockedOf(row: row);
@@ -84,6 +94,7 @@ class PersistentSecretRepository._({
       available: true,
       secrets: secrets,
       locked: locked,
+      damaged: damaged,
     );
   }
 
@@ -118,6 +129,24 @@ class PersistentSecretRepository._({
       rethrow;
     }
     _secrets[secret.id] = secret;
+    await _dropDamaged(replacement: secret);
+  }
+
+  /// Deletes the damaged secrets of the title and a receiver of [replacement].
+  /// That one is kept already, so a failure only leaves them for later.
+  Future<void> _dropDamaged({required StoredSecret replacement}) async {
+    if (_damaged.isEmpty) return;
+    try {
+      for (final row in await _dao.getSecrets()) {
+        if (!_damaged.contains(row.id) || row.title != replacement.title) continue;
+        if (!row.receiverSessionIds.any(replacement.receiverSessionIds.contains)) continue;
+        await _storage.delete(id: row.id);
+        await _dao.deleteSecret(id: row.id);
+        _damaged.remove(row.id);
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("A damaged secret that ${replacement.id} replaces could not be deleted", error, stackTrace);
+    }
   }
 
   StoredSecret? find({required String id}) => _secrets[id];

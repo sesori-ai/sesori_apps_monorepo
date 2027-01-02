@@ -60,18 +60,24 @@ final class const OsSecretStorageException({required final int status}) implemen
 /// The file of a secret could not be read, written or deleted. [status] is the
 /// system's error number.
 final class const SecretFileException({
-  /// Why, for the log; never any of the file's contents.
-  required final String reason,
+  /// A [FileSystemException] or [ProcessException]; neither quotes the file.
+  required final IOException cause,
   required super.status,
 }) extends OsSecretStorageException {
-  /// EPERM, for a failed chmod, which has no error number of its own.
-  static const int notPermitted = 1;
+  @override
+  String toString() => "SecretFileException: $cause";
+}
+
+/// The file at [path] was read, but is not one the store wrote whole. Its value
+/// is lost. The decoding error is left out, as it quotes the contents.
+final class const SecretFileDamagedException({required final String path}) extends OsSecretStorageException {
+  this : super(status: _badMessage);
 
   /// EBADMSG.
-  static const int damaged = 74;
+  static const int _badMessage = 74;
 
   @override
-  String toString() => "SecretFileException: $reason";
+  String toString() => "SecretFileDamagedException: $path";
 }
 
 /// The operating system's secret store, holding the values of persistent
@@ -176,7 +182,8 @@ class ReleaseProbeKeychainApi({required String keychainPath}) {
 /// not encrypted. Each value is written on its own, so writes at the same time
 /// can't undo each other.
 final class const _SecretFilesApi({required final String _directory}) implements OsSecretStorageApi {
-  static const String _checkId = "check";
+  /// EPERM, for a failed chmod, which has no error number of its own.
+  static const int _notPermitted = 1;
 
   /// Ends every file, so a cut off one is noticed.
   static const String _end = "\n";
@@ -185,25 +192,22 @@ final class const _SecretFilesApi({required final String _directory}) implements
   int? get maxValueBytes => null;
 
   /// Refuses a folder that doesn't keep the permissions it is given, such as a
-  /// Windows drive under WSL.
+  /// Windows drive under WSL. It writes no file, so a full disk doesn't keep
+  /// the stored values from being read.
   @override
   Future<OsSecretStorageCheck> check() async {
     try {
-      await write(id: _checkId, value: Uint8List.fromList(utf8.encode(_checkId)));
-      final isPrivate =
-          await _hasMode(path: _directory, mode: ownerOnlyDirectoryMode) &&
-          await _hasMode(
-            path: _path(id: _checkId),
-            mode: ownerOnlyFileMode,
-          );
-      await delete(id: _checkId);
-      if (isPrivate) return const OsSecretStorageAvailable();
+      final mode = await _failing(() async {
+        createHardenedDirectory(directoryPath: _directory);
+        return (await FileStat.stat(_directory)).mode;
+      });
+      if (mode & 0x1ff == int.parse(ownerOnlyDirectoryMode, radix: 8)) return const OsSecretStorageAvailable();
       return OsSecretStorageUnavailable(
         reason: "$_directory can't be limited to the user's account",
         isLocked: false,
       );
     } on SecretFileException catch (error) {
-      return OsSecretStorageUnavailable(reason: error.reason, isLocked: false);
+      return OsSecretStorageUnavailable(reason: error.toString(), isLocked: false);
     }
   }
 
@@ -217,21 +221,18 @@ final class const _SecretFilesApi({required final String _directory}) implements
 
   @override
   Future<Uint8List?> read({required String id}) => _failing(() async {
-    final String contents;
+    final Uint8List bytes;
     try {
-      contents = await File(_path(id: id)).readAsString();
+      bytes = await File(_path(id: id)).readAsBytes();
     } on PathNotFoundException {
       return null;
     }
     try {
+      final contents = utf8.decode(bytes);
       if (!contents.endsWith(_end)) throw const FormatException("The end is missing");
       return base64.decode(contents.substring(0, contents.length - _end.length));
     } on FormatException {
-      // Its error is left out: it quotes the contents.
-      throw SecretFileException(
-        reason: "${_path(id: id)} is damaged",
-        status: SecretFileException.damaged,
-      );
+      throw SecretFileDamagedException(path: _path(id: id));
     }
   });
 
@@ -252,19 +253,13 @@ final class const _SecretFilesApi({required final String _directory}) implements
 
   String _path({required String id}) => p.join(_directory, id);
 
-  static Future<bool> _hasMode({required String path, required String mode}) async =>
-      (await FileStat.stat(path)).mode & 0x1ff == int.parse(mode, radix: 8);
-
   static Future<T> _failing<T>(Future<T> Function() call) async {
     try {
       return await call();
     } on FileSystemException catch (error) {
-      throw SecretFileException(
-        reason: error.toString(),
-        status: error.osError?.errorCode ?? SecretFileException.notPermitted,
-      );
+      throw SecretFileException(cause: error, status: error.osError?.errorCode ?? _notPermitted);
     } on ProcessException catch (error) {
-      throw SecretFileException(reason: error.toString(), status: error.errorCode);
+      throw SecretFileException(cause: error, status: error.errorCode);
     }
   }
 }
