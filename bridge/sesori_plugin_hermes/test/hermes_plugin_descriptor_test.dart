@@ -52,7 +52,7 @@ void main() {
         reason: "Hermes has no MCP management, so a dormant Hermes must not read as merely inactive",
       );
       expect(_descriptor.mcpScopes, isEmpty);
-      expect(HermesPluginDescriptor.minVersion, "0.20.0");
+      expect(HermesPluginDescriptor.minVersion, "0.21.4");
       expect(HermesPluginDescriptor.targetVersion, "1.1.2");
     });
 
@@ -73,7 +73,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("hermes-acp v0.20.4\n"),
+            stdoutBytes: utf8.encode("hermes-acp v0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -108,7 +108,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -146,7 +146,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -170,7 +170,7 @@ void main() {
       expect(
         result,
         const PluginSetupReady.versioned(
-          runtimeVersion: "0.20.4",
+          runtimeVersion: "0.21.5",
           newerRuntimeVersion: HermesPluginDescriptor.targetVersion,
         ),
       );
@@ -182,7 +182,7 @@ void main() {
     });
 
     for (final (version, newer) in const [
-      ("0.20.0", HermesPluginDescriptor.targetVersion),
+      ("0.21.4", HermesPluginDescriptor.targetVersion),
       (HermesPluginDescriptor.targetVersion, null),
       ("99.0.0", null),
       ("unreadable", null),
@@ -483,7 +483,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -505,7 +505,7 @@ void main() {
       );
 
       expect(result, isA<PluginSetupAuthenticationRequired>());
-      expect(result.runtimeVersion, "0.20.4");
+      expect(result.runtimeVersion, "0.21.5");
     });
 
     test("reports authentication required when a model has no provider", () async {
@@ -514,7 +514,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -536,7 +536,7 @@ void main() {
       );
 
       expect(result, isA<PluginSetupAuthenticationRequired>());
-      expect(result.runtimeVersion, "0.20.4");
+      expect(result.runtimeVersion, "0.21.5");
     });
 
     test("reports unknown when the status command exits nonzero", () async {
@@ -545,7 +545,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -567,7 +567,7 @@ void main() {
       );
 
       expect(result, isA<PluginSetupUnknown>());
-      expect(result.runtimeVersion, "0.20.4");
+      expect(result.runtimeVersion, "0.21.5");
     });
 
     test("uses an explicit --hermes-bin override for every probe", () async {
@@ -576,7 +576,7 @@ void main() {
         processSequence: [
           _ProbeProcess(
             pid: 1,
-            stdoutBytes: utf8.encode("0.20.4\n"),
+            stdoutBytes: utf8.encode("0.21.5\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
           ),
@@ -600,7 +600,7 @@ void main() {
       expect(
         result,
         const PluginSetupReady.versioned(
-          runtimeVersion: "0.20.4",
+          runtimeVersion: "0.21.5",
           newerRuntimeVersion: HermesPluginDescriptor.targetVersion,
         ),
       );

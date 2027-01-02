@@ -288,7 +288,7 @@ Sesori and its agents run on any of these, and several can run at once on the sa
 <details>
 <summary><strong>Hermes Agent notes</strong></summary>
 
-- **Version:** requires Hermes Agent 0.20.0 or later.
+- **Version:** requires Hermes Agent 0.21.4 or later.
 - **Install:** Sesori never installs or updates Hermes. It uses the `hermes`
   CLI from your PATH; point `--hermes-bin <path>` at a specific binary to make
   it authoritative.
