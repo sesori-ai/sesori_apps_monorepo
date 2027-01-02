@@ -885,7 +885,7 @@ session without an import (see "Opening a session").
 
 | Harness | Status |
 |---|---|
-| Claude Code | ✅ The newest timestamped record in the transcript's last 64 KiB, re-read on every scan; the modification time only when that window has none. The transcript's modification time alone is not activity: the CLI appends untimestamped metadata such as `cost-state` when its process exits (observed in real CLI `2.1.319` transcripts on 2026-11-09) (#2462). |
+| Claude Code | ✅ The newest timestamped record the chat shows (`user`, `assistant` or a `queued_command` attachment) in the transcript's last 64 KiB, or 1 MiB when that holds none, re-read on every scan; the modification time only when neither has one. The transcript's modification time alone is not activity: the CLI appends untimestamped metadata such as `cost-state` when its process exits (observed in real CLI `2.1.319` transcripts on 2026-11-09) (#2462). Timestamped bookkeeping after a reply (`stop_hook_summary`, `turn_duration`, `queue-operation`, `pr-link`, other attachments) does not count either. |
 | Codex | ✅ Newest of rollout modification time, session-index activity and creation time, so terminal and desktop work counts even when the session index is stale or absent. Verified live on `0.167.0` (2026-11-09): a `codex exec resume` turn moved its session to the top after one pull. |
 | OpenCode | ✅ The session's `time_updated`, from the read-only database snapshot or the running server. |
 | Pi | ✅ Session file modification time, re-read on every scan. |

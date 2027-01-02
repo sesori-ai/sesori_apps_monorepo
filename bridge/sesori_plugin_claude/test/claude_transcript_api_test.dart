@@ -252,6 +252,39 @@ void main() {
       expect(newest.timestamp, DateTime.utc(2026, 8, 4, 11, 30));
     });
 
+    test("dates the root by the newest record the chat shows, not by bookkeeping after it", () {
+      Map<String, Object?> at(String time, Map<String, Object?> record) => {
+        "sessionId": _sessionA,
+        "timestamp": "2026-08-04T${time}Z",
+        ...record,
+      };
+      final path = _writeTranscript(
+        claudeHome,
+        project: "-work-alpha",
+        name: "$_sessionA.jsonl",
+        records: [
+          _userRecord(_sessionA),
+          at("11:30:00.000", {
+            "type": "attachment",
+            "attachment": {"type": "queued_command", "prompt": "And then?"},
+          }),
+          at("11:30:00.070", {"type": "system", "subtype": "stop_hook_summary"}),
+          at("11:30:00.080", {"type": "system", "subtype": "turn_duration"}),
+          at("11:30:00.090", {"type": "queue-operation", "operation": "enqueue"}),
+          at("11:30:00.100", {"type": "pr-link", "prNumber": 12}),
+          at("11:30:00.110", {
+            "type": "attachment",
+            "attachment": {"type": "prompt_snapshot"},
+          }),
+        ],
+      );
+
+      final newest = api.readTailRecords(transcriptPath: path, sessionId: _sessionA).single;
+
+      expect(newest.attachment?.type, "queued_command");
+      expect(newest.timestamp, DateTime.utc(2026, 8, 4, 11, 30));
+    });
+
     test("dates the root by its own newest turn, not a later sidechain or foreign record", () {
       final path = _writeTranscript(
         claudeHome,

@@ -168,10 +168,10 @@ class ClaudeTranscriptApi({required Map<String, String> environment}) {
     return (lines: start > 0 ? lines.skip(1).toList(growable: false) : lines, truncated: start > 0);
   }
 
-  /// [sessionId]'s last own turn in [lines]: the newest record with a
-  /// timestamp that is neither a sub-agent's nor another session's. The
-  /// metadata the CLI appends without a turn, such as `cost-state` when its
-  /// process exits, carries no timestamp, so this dates the last real activity.
+  /// [sessionId]'s last own turn in [lines]: the newest timestamped record the
+  /// chat shows that is neither a sub-agent's nor another session's. What the
+  /// CLI appends around a turn, such as a `stop_hook_summary`, carries a later
+  /// timestamp but must not make an unchanged chat look changed.
   ClaudeTranscriptRecordDto? _newestTurn({required List<String> lines, required String sessionId}) {
     for (var i = lines.length - 1; i >= 0; i--) {
       final line = lines[i];
@@ -179,10 +179,20 @@ class ClaudeTranscriptApi({required Map<String, String> environment}) {
       // Only the final line can be a half-written append.
       final record = _decodeRecords([line], ignoreMalformedLastLine: i == lines.length - 1).firstOrNull;
       if (record == null || record.timestamp == null || (record.isSidechain ?? false)) continue;
+      if (!_isChatRecord(record)) continue;
       if (record.sessionId == null || record.sessionId == sessionId) return record;
     }
     return null;
   }
+
+  /// Whether [record] is of a type history turns into messages. Every other
+  /// type, also one the CLI adds later, is not shown in the chat. A
+  /// `compact_boundary` shows only through the `user` summary after it.
+  static bool _isChatRecord(ClaudeTranscriptRecordDto record) => switch (record.type) {
+    "user" || "assistant" => true,
+    "attachment" => record.attachment?.type == "queued_command",
+    _ => false,
+  };
 
   /// Decodes every record in a transcript.
   List<ClaudeTranscriptRecordDto> readTranscript({required String transcriptPath}) =>
