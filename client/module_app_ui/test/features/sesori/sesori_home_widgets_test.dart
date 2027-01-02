@@ -402,7 +402,6 @@ void main() {
           runningSessionCount: 0,
           busy: false,
           notRestarted: false,
-          lossAware: true,
         ),
       );
       await tester.pumpAndSettle();

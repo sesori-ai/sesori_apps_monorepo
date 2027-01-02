@@ -9,6 +9,7 @@ import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../capabilities/server_connection/request_computer.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
+import "../../foundation/models/when_idle_restart.dart";
 import "../../foundation/platform/active_bridge_locality.dart";
 import "../../foundation/platform/bridge_capabilities.dart";
 import "../../logging/logging.dart";
@@ -117,6 +118,16 @@ class DesktopRestartOfferCubit({
       _emitState();
     }
     return impact;
+  }
+
+  /// What the connected bridge waits for when it restarts Desktop once idle,
+  /// with [impact] what a restart stops. A bridge that couldn't say that can't
+  /// be asked to wait either.
+  WhenIdleRestart whenIdleFor({required RestartImpact? impact}) {
+    if (impact == null) return const WhenIdleRestart.notOffered();
+    return _bridgeLossAware
+        ? WhenIdleRestart.untilNothingIsLost(quietPluginIds: impact.unseenPluginIds)
+        : const WhenIdleRestart.afterQuietWindow();
   }
 
   /// Asks the bridge to restart Desktop into its update at [timing].
@@ -385,7 +396,6 @@ class DesktopRestartOfferCubit({
           runningSessionCount: _runningSessionCount,
           busy: _busy,
           notRestarted: _notRestarted == update,
-          lossAware: _bridgeLossAware,
         ),
         DesktopUpdateOfferRestartWhenIdle(:final update, :final waitingFor) => DesktopRestartOfferState.scheduled(
           update: update,

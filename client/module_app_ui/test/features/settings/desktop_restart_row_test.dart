@@ -39,14 +39,12 @@ const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42)
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 
-DesktopRestartOfferState _ready({required int running, required bool busy, bool lossAware = true}) =>
-    DesktopRestartOfferState.ready(
-      update: _update,
-      runningSessionCount: running,
-      busy: busy,
-      notRestarted: false,
-      lossAware: lossAware,
-    );
+DesktopRestartOfferState _ready({required int running, required bool busy}) => DesktopRestartOfferState.ready(
+  update: _update,
+  runningSessionCount: running,
+  busy: busy,
+  notRestarted: false,
+);
 
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
     DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
@@ -93,6 +91,10 @@ void main() {
     states = StreamController<DesktopRestartOfferState>.broadcast();
     addTearDown(states.close);
     when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => null);
+    when(
+      () => cubit.whenIdleFor(impact: any(named: "impact")),
+    ).thenReturn(const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []));
+    when(() => cubit.whenIdleFor(impact: null)).thenReturn(const WhenIdleRestart.notOffered());
   });
 
   void stubState(DesktopRestartOfferState state) => whenListen(cubit, states.stream, initialState: state);
@@ -146,7 +148,6 @@ void main() {
         runningSessionCount: 0,
         busy: false,
         notRestarted: true,
-        lossAware: true,
       ),
     );
     await pumpRow(tester, offline: false);
@@ -194,36 +195,25 @@ void main() {
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
 
-  for (final (bridge, lossAware, impact, rule) in [
+  for (final (whenIdle, rule) in [
     (
-      "a loss-aware bridge",
-      true,
-      _nothing.copyWith(requestCount: 1),
+      const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
       "Restart when idle waits until nothing would be lost.",
     ),
     (
-      "a loss-aware bridge with a tool it can't see into",
-      true,
-      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"]),
+      const WhenIdleRestart.untilNothingIsLost(quietPluginIds: ["cursor"]),
       "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor.",
     ),
     (
-      "an older bridge",
-      false,
-      _nothing.copyWith(requestCount: 1, scheduledJobCount: 1, scheduledJobNames: ["Nightly backup"]),
+      const WhenIdleRestart.afterQuietWindow(),
       "Restart when idle waits until no session has run for 15 minutes.",
     ),
-    (
-      "an older bridge with a tool it can't see into and a secret",
-      false,
-      _nothing.copyWith(unseenPluginIds: ["cursor"], secretCount: 1),
-      "Restart when idle waits until no session has run for 15 minutes. "
-          "It doesn't wait for secrets kept only until a restart.",
-    ),
   ]) {
-    testWidgets("$bridge is said to wait for what it really waits for", (tester) async {
-      stubState(_ready(running: 1, busy: false, lossAware: lossAware));
+    testWidgets("the sheet says: $rule", (tester) async {
+      final impact = _nothing.copyWith(requestCount: 1);
+      stubState(_ready(running: 1, busy: false));
       when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
+      when(() => cubit.whenIdleFor(impact: impact)).thenReturn(whenIdle);
       await pumpRow(tester, offline: false);
 
       await tester.tap(find.byKey(const Key("desktop_restart_setting")));
@@ -292,7 +282,6 @@ void main() {
         runningSessionCount: 0,
         busy: false,
         notRestarted: true,
-        lossAware: true,
       ),
     );
     expectTitle("Restart to update", not: "Restarting to update");
