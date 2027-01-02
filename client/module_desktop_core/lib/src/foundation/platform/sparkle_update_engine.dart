@@ -20,6 +20,9 @@ final class const SparkleUpdatePreparing({required super.version, required super
 /// The user closed the password prompt an update needs.
 class const SparkleUpdateCancelledException({required final Exception cause}) implements Exception;
 
+/// Sparkle found an update but couldn't download, verify or unpack it.
+class const SparkleUpdateDownloadException({required final Exception cause}) implements Exception;
+
 /// Layer-0 seam over Sparkle in the macOS runner. Sparkle schedules its own
 /// background checks, downloads silently and verifies each update's EdDSA
 /// signature against the runner's `SUPublicEDKey`; normal updates show no
@@ -31,7 +34,9 @@ abstract interface class SparkleUpdateEngine() {
   Future<void> setAutomaticChecks({required bool enabled});
 
   /// Checks once and completes when Sparkle's update cycle ends; throws when it
-  /// failed, and [SparkleUpdateCancelledException] when the user called it off.
+  /// failed, [SparkleUpdateDownloadException] when only the found update did, and
+  /// [SparkleUpdateCancelledException] when the user called it off or Sparkle's
+  /// own window asks them about the update.
   /// A newer update downloads silently and appears on [downloadedUpdates]
   /// before this completes. A check the user started downloads at normal
   /// priority, tells its bytes and may ask for a password; otherwise it runs in

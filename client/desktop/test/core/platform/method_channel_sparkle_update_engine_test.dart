@@ -100,4 +100,16 @@ void main() {
     expect(seen, ["1.8.5 1066 null/null", "1.8.5 1066 12/47", "1.8.5 1066 preparing", "ended", "check requested"]);
     await expectLater(engine.checkNow(userStarted: true), throwsA(isA<SparkleUpdateCancelledException>()));
   });
+
+  test("tells a failed download from a failed check by the runner's answer", () async {
+    final engine = MethodChannelSparkleUpdateEngine.forTesting(channel: channel);
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    messenger.setMockMethodCallHandler(channel, (_) async => throw PlatformException(code: "download-failed"));
+    await expectLater(engine.checkNow(userStarted: true), throwsA(isA<SparkleUpdateDownloadException>()));
+
+    messenger.setMockMethodCallHandler(channel, (_) async => throw PlatformException(code: "check-failed"));
+    await expectLater(engine.checkNow(userStarted: true), throwsA(isA<PlatformException>()));
+  });
 }
