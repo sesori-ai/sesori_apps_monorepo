@@ -361,6 +361,66 @@ Future<void> _seedManagedRuntime({
   }
 }
 
+/// Files the npm package knows nothing about, as the bridge keeps them in the
+/// install root, plus one it might add later.
+const Map<String, String> _bridgeData = {
+  'token.json': 'sign-in',
+  'sesori.db': 'database',
+  'added-later/nested/file.bin': 'unknown',
+};
+
+Future<void> _seedBridgeData({required String homePath}) async {
+  for (final MapEntry(key: name, value: content) in _bridgeData.entries) {
+    final file = File(p.join(_managedInstallRoot(homePath: homePath), name));
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content);
+  }
+}
+
+/// The data is unchanged and the install left nothing else behind.
+void _expectOnlyRuntimeAndBridgeData({required String homePath}) {
+  final root = _managedInstallRoot(homePath: homePath);
+  for (final MapEntry(key: name, value: content) in _bridgeData.entries) {
+    final file = File(p.join(root, name));
+    expect(file.existsSync(), isTrue, reason: '$name was deleted');
+    expect(file.readAsStringSync(), equals(content));
+  }
+  expect(
+    Directory(root).listSync().map((entry) => p.basename(entry.path)),
+    unorderedEquals(['.managed-runtime.json', 'bin', 'lib', 'token.json', 'sesori.db', 'added-later']),
+  );
+}
+
+Map<String, String?> _readRuntime({required String homePath}) {
+  final root = _managedInstallRoot(homePath: homePath);
+  String? read(String path) => File(path).existsSync() ? File(path).readAsStringSync() : null;
+  return {
+    'binary': read(_managedBinaryPath(homePath: homePath)),
+    'lib': read(p.join(root, 'lib', 'runtime-marker.txt')),
+    'manifest': read(p.join(root, '.managed-runtime.json')),
+  };
+}
+
+/// Runs [action] instead of moving the new `lib` into place, when `bin` has
+/// already been replaced.
+Future<Map<String, String>> _interruptSwap({required Directory directory, required String action}) async {
+  final hook = File(p.join(directory.path, 'interrupt.js'));
+  await hook.writeAsString('''
+const fs = require("fs");
+const path = require("path");
+const rename = fs.renameSync;
+let done = false;
+fs.renameSync = function (from, to) {
+  if (!done && path.basename(from) === "lib" && from.includes(".sesori-stage")) {
+    done = true;
+    $action
+  }
+  return rename.apply(fs, arguments);
+};
+''');
+  return {'NODE_OPTIONS': '--require ${hook.path.replaceAll(r'\', '/')}'};
+}
+
 Future<Map<String, dynamic>> _readRecordedInvocation({required String recordPath}) async {
   return jsonDecode(await File(recordPath).readAsString()) as Map<String, dynamic>;
 }
@@ -1145,6 +1205,127 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       expect(File(_managedBinaryPath(homePath: homeDir.path)).existsSync(), isFalse);
     });
 
+    group("the bridge's data in the install root", () {
+      late Directory wrapperRoot;
+      late Directory homeDir;
+
+      setUp(() async {
+        wrapperRoot = await _createWrapperFixture();
+        homeDir = await Directory.systemTemp.createTemp('npm-wrapper-home-');
+        addTearDown(() => homeDir.delete(recursive: true));
+        await _createPlatformPayload(
+          wrapperRoot: wrapperRoot,
+          version: '1.2.3',
+          binaryMarker: 'payload-runtime',
+          libMarker: 'payload-lib',
+        );
+        await _seedBridgeData(homePath: homeDir.path);
+      });
+
+      Future<void> seedRuntime({required String version}) => _seedManagedRuntime(
+        homePath: homeDir.path,
+        version: version,
+        binaryMarker: 'older-managed',
+        libMarker: 'older-lib',
+        includeBinary: true,
+        includeLib: true,
+      );
+
+      void expectNewRuntime() {
+        final runtime = _readRuntime(homePath: homeDir.path);
+        expect(runtime['binary'], contains('payload-runtime'));
+        expect(runtime['lib'], equals('payload-lib'));
+        expect(runtime['manifest'], contains('1.2.3'));
+      }
+
+      for (final (:name, :installedVersion, :args) in const [
+        (name: 'a first install', installedVersion: null, args: <String>[]),
+        (name: 'an update', installedVersion: '1.0.0', args: <String>[]),
+        (name: '--force', installedVersion: '9.9.9', args: ['--force']),
+      ]) {
+        test('survives $name', () async {
+          if (installedVersion != null) await seedRuntime(version: installedVersion);
+
+          final result = await _runWrapperProcess(packageRoot: wrapperRoot, homePath: homeDir.path, args: args);
+
+          expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+          expectNewRuntime();
+          _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
+        });
+      }
+
+      test('survives a swap that fails halfway, which restores the old runtime', () async {
+        await seedRuntime(version: '1.0.0');
+        final before = _readRuntime(homePath: homeDir.path);
+
+        final result = await _runWrapperProcess(
+          packageRoot: wrapperRoot,
+          homePath: homeDir.path,
+          environment: await _interruptSwap(directory: wrapperRoot, action: 'throw new Error("rename refused");'),
+        );
+
+        expect(result.exitCode, equals(1));
+        expect(result.stderr, contains('rename refused'));
+        expect(_readRuntime(homePath: homeDir.path), equals(before));
+        _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
+      });
+
+      for (final (:installedVersion, :args) in const [
+        (installedVersion: '1.0.0', args: <String>[]),
+        (installedVersion: '9.9.9', args: ['--force']),
+      ]) {
+        test('survives a swap over $installedVersion killed halfway, which the next run repairs', () async {
+          await seedRuntime(version: installedVersion);
+          final killed = await _runWrapperProcess(
+            packageRoot: wrapperRoot,
+            homePath: homeDir.path,
+            args: args,
+            environment: await _interruptSwap(directory: wrapperRoot, action: 'process.kill(process.pid, "SIGKILL");'),
+          );
+          expect(killed.exitCode, isNot(0));
+          expect(_readRuntime(homePath: homeDir.path)['binary'], contains('payload-runtime'));
+          expect(_readRuntime(homePath: homeDir.path)['lib'], isNull);
+          // As after a kill between the two renames of `lib`, when only the old one is there.
+          await Directory(
+            p.join(_managedInstallRoot(homePath: homeDir.path), '.sesori-backup', 'lib'),
+          ).rename(p.join(_managedInstallRoot(homePath: homeDir.path), 'lib'));
+
+          final result = await _runWrapperProcess(
+            packageRoot: wrapperRoot,
+            homePath: homeDir.path,
+            // The killed install leaves its lock behind.
+            environment: const {'SESORI_BRIDGE_TEST_BOOTSTRAP_LOCK_STALE_MS': '200'},
+          );
+
+          expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+          expectNewRuntime();
+          _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
+        });
+      }
+
+      test('reports a finished install as finished when its leftovers cannot be deleted', () async {
+        await seedRuntime(version: '1.0.0');
+        final hook = File(p.join(wrapperRoot.path, 'refuse.js'));
+        await hook.writeAsString('''
+const fs = require("fs");
+const remove = fs.rmSync;
+fs.rmSync = function (target) {
+  if (String(target).endsWith(".sesori-backup") && fs.existsSync(target)) throw new Error("delete refused");
+  return remove.apply(fs, arguments);
+};
+''');
+
+        final result = await _runWrapperProcess(
+          packageRoot: wrapperRoot,
+          homePath: homeDir.path,
+          environment: {'NODE_OPTIONS': '--require ${hook.path.replaceAll(r'\', '/')}'},
+        );
+
+        expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+        expectNewRuntime();
+      });
+    });
+
     test('fails closed on managed install write failure', () async {
       final wrapperRoot = await _createWrapperFixture();
       final homeDir = await Directory.systemTemp.createTemp('npm-wrapper-home-');
@@ -1169,7 +1350,7 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
       expect(result.exitCode, equals(1));
       expect(result.stderr, contains('Failed to install the managed runtime'));
       expect(result.stderr, contains('Refusing to run runtime binaries from npm-owned paths'));
-      expect(result.stderr, contains('Delete the managed install directory and rerun npx @sesori/bridge'));
+      expect(result.stderr, contains('Run `npx @sesori/bridge --force` to replace the managed runtime'));
       expect(Directory(_bootstrapLockPath(homePath: homeDir.path)).existsSync(), isFalse);
       expect(File(recordPath).existsSync(), isFalse);
     });

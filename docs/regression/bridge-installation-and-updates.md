@@ -112,6 +112,10 @@ client's update steps shown wherever a feature needs a newer bridge.
   Startup reconciliation is local and network-free, reports the
   prior attempt, and never fails startup. Residue sweeping is best-effort: lock
   contention skips it, deletion failure is observable, and a later launch retries.
+- `npx @sesori/bridge` replaces only the runtime's own entries in the install root (`bin`, `lib` and the manifest):
+  on a first install, an update and `--force`. Everything else there stays untouched, also files the installer doesn't
+  know, because the bridge keeps its sign-in and database in the same folder. A failed swap puts the old runtime back,
+  and the next run repairs one that was killed halfway.
 - The update command moves to the newest release on the track and exits, with force
   reinstalling the current version and able to return an internal build to stable.
   A transient or real manual failure returns immediately with reinstall guidance.
