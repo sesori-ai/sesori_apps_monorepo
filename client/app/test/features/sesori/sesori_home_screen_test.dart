@@ -1414,6 +1414,20 @@ void main() {
       );
     });
 
+    testWidgets("that names no item opens the Inbox alone", (tester) async {
+      final inboxOnly = InboxItemOpenRequest(item: null);
+      when(() => home.takeInboxItem(request: inboxOnly)).thenReturn(true);
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(tabOf(tester), SesoriTab.chat);
+
+      inboxItemRequests.add(inboxOnly);
+      await tester.pumpAndSettle();
+      expect(tabOf(tester), SesoriTab.inbox);
+      expect(find.byType(SesoriTodoDetail), findsNothing);
+      verify(() => home.takeInboxItem(request: inboxOnly)).called(1);
+    });
+
     for (final (name, found, note, opens) in [
       (
         "a settled To-do",

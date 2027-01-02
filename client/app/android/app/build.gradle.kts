@@ -162,6 +162,11 @@ dependencies {
     implementation("com.google.mlkit:genai-speech-recognition:1.0.0-beta1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
+    // GroupingMessagingService extends FlutterFire's service, which ships Google's library without exposing it.
+    // FlutterFire's own version of it, so the two can't drift apart.
+    val firebaseVersion = rootProject.project(":firebase_core").property("FirebaseSDKVersion")
+    compileOnly(platform("com.google.firebase:firebase-bom:$firebaseVersion"))
+    compileOnly("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
 }
 

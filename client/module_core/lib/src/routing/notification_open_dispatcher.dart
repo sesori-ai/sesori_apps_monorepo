@@ -147,23 +147,23 @@ class NotificationOpenDispatcher({
       return;
     }
     final computerId = await _selectedComputerService.targetBridgeId();
-    if (request.target case final NotificationOpenInboxItem item) {
-      if (dispatch != _dispatches) return;
-      // Already in front: opening it again would cut off what the user does there.
-      if (_routeSource.inboxItemInFront == item.itemId) return;
-      // The home opens it once Sesori there and its Inbox have loaded.
-      _inboxItemOpenService.request(item: item, bridgeId: computerId);
-      _routeDispatcher.dismissPopups();
-      _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
-      return;
-    }
     final String? profileId;
     switch (request.target) {
+      case final NotificationOpenInboxItem item:
+        if (dispatch != _dispatches) return;
+        // Already in front: opening it again would cut off what the user does there.
+        if (_routeSource.inboxItemInFront == item.itemId) return;
+        _openInbox(profileId: item.profileId, item: item, bridgeId: computerId);
+        return;
+      case NotificationOpenInbox(:final profileId):
+        if (dispatch != _dispatches) return;
+        _openInbox(profileId: profileId, item: null, bridgeId: computerId);
+        return;
       case NotificationOpenAgent(:final agentId):
         profileId = await _profileOfAgent(agentId: agentId, bridgeId: computerId);
       case NotificationOpenSession(:final sessionId):
         profileId = await _chatService.profileOfChat(sessionId: sessionId, bridgeId: computerId);
-      case NotificationOpenInboxItem() || NotificationOpenHome():
+      case NotificationOpenHome():
         profileId = null;
     }
     // With no computer chosen yet, connecting chooses one.
@@ -195,6 +195,14 @@ class NotificationOpenDispatcher({
       routeSource: _routeSource,
       keepIfAlreadyShown: !switchedComputer,
     );
+  }
+
+  /// Shows the home, which opens the Inbox, and [item] in it, once Sesori on
+  /// that computer has loaded.
+  void _openInbox({required String? profileId, required NotificationOpenInboxItem? item, required String? bridgeId}) {
+    _inboxItemOpenService.request(profileId: profileId, item: item, bridgeId: bridgeId);
+    _routeDispatcher.dismissPopups();
+    _routeDispatcher.replaceStack(stack: RouteStack(paths: [_routeDispatcher.homePath]));
   }
 
   /// The profile to open on computer [bridgeId] (any, when null) for

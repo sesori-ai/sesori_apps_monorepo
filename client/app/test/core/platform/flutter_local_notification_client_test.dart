@@ -5,10 +5,13 @@ import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_mobile/core/platform/android_notification_group_client.dart";
 import "package:sesori_mobile/core/platform/flutter_local_notification_client.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 class MockFlutterLocalNotificationsPlugin() extends Mock implements FlutterLocalNotificationsPlugin;
+
+class MockAndroidNotificationGroupClient() extends Mock implements AndroidNotificationGroupClient;
 
 void main() {
   setUpAll(() {
@@ -21,11 +24,13 @@ void main() {
   });
 
   late MockFlutterLocalNotificationsPlugin mockPlugin;
+  late MockAndroidNotificationGroupClient androidGroup;
   late FlutterLocalNotificationClient client;
 
   setUp(() {
     mockPlugin = MockFlutterLocalNotificationsPlugin();
-    client = FlutterLocalNotificationClient(plugin: mockPlugin);
+    androidGroup = MockAndroidNotificationGroupClient();
+    client = FlutterLocalNotificationClient(plugin: mockPlugin, androidGroup: androidGroup);
     when(mockPlugin.getNotificationAppLaunchDetails).thenAnswer((_) async => null);
     when(
       () => mockPlugin.initialize(
@@ -100,6 +105,43 @@ void main() {
           onDidReceiveNotificationResponse: any(named: "onDidReceiveNotificationResponse"),
         ),
       ).called(2);
+    });
+  });
+
+  group("a tap on the entry Android folds several notifications into", () {
+    const tap = NotificationResponse(
+      id: AndroidNotificationGroupClient.summaryId,
+      notificationResponseType: NotificationResponseType.selectedNotification,
+    );
+
+    test("opens the Inbox of the newest one's profile", () async {
+      when(androidGroup.newest).thenAnswer((_) async => (bridgeId: "br_1", profileId: "work"));
+      final opened = client.notificationOpenedStream.first;
+      await client.handleNotificationResponseForTesting(tap);
+
+      final request = await opened;
+      expect(request.target, const NotificationOpenTarget.inbox(profileId: "work"));
+      expect(request.bridgeId, "br_1");
+    });
+
+    test("does so with the app closed", () async {
+      when(androidGroup.newest).thenAnswer((_) async => (bridgeId: "br_1", profileId: "work"));
+      when(mockPlugin.getNotificationAppLaunchDetails).thenAnswer(
+        (_) async => const NotificationAppLaunchDetails(true, notificationResponse: tap),
+      );
+      await client.initialize();
+
+      final request = await client.getInitialNotificationOpen();
+      expect(request?.target, const NotificationOpenTarget.inbox(profileId: "work"));
+      expect(request?.bridgeId, "br_1");
+    });
+
+    test("still opens an Inbox when the newest one can't be read", () async {
+      when(androidGroup.newest).thenThrow(Exception("channel boom"));
+      final opened = client.notificationOpenedStream.first;
+      await client.handleNotificationResponseForTesting(tap);
+
+      expect((await opened).target, const NotificationOpenTarget.inbox(profileId: null));
     });
   });
 

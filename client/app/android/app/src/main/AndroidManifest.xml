@@ -38,6 +38,18 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
+        <!-- Takes the place of FlutterFire's own service, which it extends. -->
+        <service
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".GroupingMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- ML Kit would start with the app. AdvancedSpeechModel starts it, behind a remote switch. -->
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"

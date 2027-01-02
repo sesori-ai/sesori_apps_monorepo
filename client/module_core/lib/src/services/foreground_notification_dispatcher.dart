@@ -130,7 +130,7 @@ class ForegroundNotificationDispatcher({
       NotificationOpenAgent(:final agentId) =>
         location.path == Uri.parse(AppRouteSesoriAgent(agentId: agentId, name: null).buildPath()).path,
       // An open item covers the home, so it never gets here.
-      NotificationOpenInboxItem() || NotificationOpenHome() => false,
+      NotificationOpenInboxItem() || NotificationOpenInbox() || NotificationOpenHome() => false,
     };
   }
 

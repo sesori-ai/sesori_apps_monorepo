@@ -8,8 +8,8 @@ import "models/sesori_computer_state.dart";
 import "sesori_profile_service.dart";
 
 /// One tap on an Inbox notification. Two taps are never equal, also on the
-/// same item.
-final class InboxItemOpenRequest({required final NotificationOpenInboxItem item});
+/// same item. [item] is null for a tap that opens the Inbox alone.
+final class InboxItemOpenRequest({required final NotificationOpenInboxItem? item});
 
 /// Keeps the Inbox item a tapped notification names until the home can open
 /// it: Sesori on its computer has to load first, which takes a while after a
@@ -26,10 +26,15 @@ class InboxItemOpenService({required final SesoriProfileService _profileService}
   /// stays until [take] or [drop], so a home that mounts later still gets it.
   ValueStream<InboxItemOpenRequest?> get ready => _ready.stream;
 
-  /// Has the home open [item] on computer [bridgeId] (any, when null), in place
-  /// of an earlier one. The user moving to another computer or profile before
-  /// that drops it.
-  void request({required NotificationOpenInboxItem item, required String? bridgeId}) {
+  /// Has the home open the Inbox of [profileId] (the open one, when null), and
+  /// [item] in it, on computer [bridgeId] (any, when null), in place of an
+  /// earlier request. The user moving to another computer or profile before that
+  /// drops it.
+  void request({
+    required String? profileId,
+    required NotificationOpenInboxItem? item,
+    required String? bridgeId,
+  }) {
     drop();
     final request = InboxItemOpenRequest(item: item);
     var isCurrentState = true;
@@ -44,30 +49,38 @@ class InboxItemOpenService({required final SesoriProfileService _profileService}
         if (!mayBeOutdated) drop();
         return;
       }
-      if (!_hasProfile(computer: computer, profileId: item.profileId)) {
+      final openId = computer.openProfile.id;
+      final wantedId = profileId ?? openId;
+      if (!_hasProfile(computer: computer, profileId: wantedId)) {
         // Perhaps added while the app was away, so the list is loaded once more.
         // An item whose profile is gone then too is looked for in the open one,
         // which says that the item is gone. A failed load leaves it waiting.
         if (_loads == null) {
-          _loads = _profileService.loads.listen((_) => _openWithoutProfile(request: request, bridgeId: bridgeId));
+          _loads = _profileService.loads.listen(
+            (_) => _openWithoutProfile(request: request, profileId: wantedId, bridgeId: bridgeId),
+          );
           unawaited(_profileService.refresh());
         }
-      } else if (computer.openProfile.id == item.profileId) {
+      } else if (openId == wantedId) {
         profileOpened = true;
         if (_ready.value != request) _ready.add(request);
       } else if (profileOpened) {
         drop();
       } else {
         profileOpened = true;
-        unawaited(_profileService.select(profileId: item.profileId));
+        unawaited(_profileService.select(profileId: wantedId));
       }
     });
   }
 
-  void _openWithoutProfile({required InboxItemOpenRequest request, required String? bridgeId}) {
+  void _openWithoutProfile({
+    required InboxItemOpenRequest request,
+    required String profileId,
+    required String? bridgeId,
+  }) {
     final computer = _profileService.computer.value;
     if (computer is! SesoriComputerReady || (bridgeId != null && computer.bridgeId != bridgeId)) return;
-    if (_ready.value != request && !_hasProfile(computer: computer, profileId: request.item.profileId)) {
+    if (_ready.value != request && !_hasProfile(computer: computer, profileId: profileId)) {
       _ready.add(request);
     }
   }

@@ -22,7 +22,7 @@ void openNotificationTarget({
   final home = routeDispatcher.homePath;
   final AppRouteSessionDetail sessionDetail;
   switch (request.target) {
-    case NotificationOpenInboxItem() || NotificationOpenHome():
+    case NotificationOpenInboxItem() || NotificationOpenInbox() || NotificationOpenHome():
       routeDispatcher.replaceStack(stack: RouteStack(paths: [home]));
       return;
     case NotificationOpenAgent(:final agentId):

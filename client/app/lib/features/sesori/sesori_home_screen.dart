@@ -844,12 +844,17 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     _reportFront();
   }
 
-  /// Opens the item of a tapped notification over the Inbox, which shows its
-  /// spinner or Retry until it has loaded. Leaving the Inbox or opening
-  /// something else meanwhile, or a newer tap, drops it.
+  /// Opens the Inbox a tapped notification asks for, and the item it names, if
+  /// any, over it. The Inbox shows its spinner or Retry until it has loaded.
+  /// Leaving the Inbox or opening something else meanwhile, or a newer tap,
+  /// drops the item.
   Future<void> _openRequestedItem({required InboxItemOpenRequest request}) async {
     _select(tab: SesoriTab.inbox);
     final item = request.item;
+    if (item == null) {
+      _home.takeInboxItem(request: request);
+      return;
+    }
     final lookup = await context.read<InboxCubit>().findItem(kind: item.kind, id: item.itemId);
     // A home that goes away leaves the item for the next one.
     if (!mounted || lookup == null || !_home.takeInboxItem(request: request)) return;

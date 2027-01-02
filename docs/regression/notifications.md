@@ -188,6 +188,13 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   under. iOS doesn't tell the app that number, so there it uses the filing's: with the app open, a late silent push for
   the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load.
   The banner of a `notify_user` notification stays.
+- Android folds several of the app's notifications into one entry, across profiles. A tap on the folded entry opens the
+  Inbox of the profile of the newest one that names a profile, or of the open profile when none does, and removes none
+  of them; a tap on a single row opens its own item.
+  Dealt-with items leave the fold, the others stay, and the fold goes with the last one. This holds with the app open,
+  in the background and closed. Before Android 12, a tap or swipe on the last notification can leave an empty Sesori
+  entry, which goes when the app opens. Regrouping never rings again. Failure signal: the tap only opens the app or
+  clears all notifications, a cleared one comes back, or an empty Sesori entry stays once the app is open.
 - When something waits for Sesori itself for 10 minutes and its harness is ready, the phone gets one `agent_urgent` push,
   "Sesori isn't answering on <computer>", without a sender's name. The body says whether the harness doesn't start, an
   old process of it still runs, or it isn't responding, and never what waits. One per blocked stretch, also across a
@@ -253,7 +260,7 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 | L1 Smoke | Not included because external notification delivery is not a product heartbeat. |
 | L2 Routine | Bridge-push and desktop attention coverage detailed below. |
 | L3 Release | Mobile client end to end on the release-target platform with a fake messaging source: FID registration including the device ID, a changed FID, logout, preference-gated foreground rendering, per-account persistence, notification-open routing including deferral and a switch to another computer, cancellation on open. Desktop automated coverage: hidden/unfocused local alert, click-to-focus/session navigation, resolve cancellation, toggle silence, logout isolation, and no push registration. |
-| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session, a tap on an Inbox push opening its item from the closed, background and open app. |
+| L4 Extended | Packaged or external on the release-target client platform: real background or terminated-app delivery, disabling a category on one device suppressing its remote delivery there while another device still receives it, a question from another production plugin, account switch and logout isolation, a child prompt opening its root, a tap on another computer's push opening that computer and its session, a tap on an Inbox push opening its item from the closed, background and open app, on Android the folded entry and its rows across two profiles, and on Android 11 no empty entry once the app is open. |
 | L5 Full | Both mobile platforms end to end: OS permission denied then granted, collapse and replace across repeated notifications for one session, and long-run maintenance pruning under many sessions. |
 
 L2 bridge-push coverage uses automated and headless bridge tests, a representative plugin, and a fake push client:

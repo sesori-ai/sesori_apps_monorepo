@@ -8,6 +8,8 @@ import "package:injectable/injectable.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "android_notification_group_client.dart";
+
 extension on NotificationImportance {
   Importance toLocalNotificationImportance() {
     return switch (this) {
@@ -23,8 +25,10 @@ extension on NotificationImportance {
 }
 
 @LazySingleton(as: LocalNotificationClient)
-class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPlugin _plugin})
-    implements LocalNotificationClient {
+class FlutterLocalNotificationClient({
+  required final FlutterLocalNotificationsPlugin _plugin,
+  required final AndroidNotificationGroupClient _androidGroup,
+}) implements LocalNotificationClient {
   final StreamController<NotificationOpenRequest> _notificationOpenedController =
       StreamController<NotificationOpenRequest>.broadcast();
 
@@ -56,9 +60,10 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
 
   Future<void> _initialize() async {
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
-    _initialNotificationOpen = _notificationOpenFromPayload(
-      payload: launchDetails?.didNotificationLaunchApp ?? false ? launchDetails?.notificationResponse?.payload : null,
-    );
+    final launchResponse = launchDetails?.didNotificationLaunchApp ?? false
+        ? launchDetails?.notificationResponse
+        : null;
+    _initialNotificationOpen = launchResponse == null ? null : await _notificationOpenOf(response: launchResponse);
 
     if (Platform.isAndroid) {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -101,7 +106,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
   }
 
   @visibleForTesting
-  void handleNotificationResponseForTesting(NotificationResponse response) => _onNotificationResponse(response);
+  Future<void> handleNotificationResponseForTesting(NotificationResponse response) => _onNotificationResponse(response);
 
   @visibleForTesting
   NotificationOpenRequest? notificationOpenFromPayloadForTesting({
@@ -136,11 +141,31 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     }
   }
 
-  void _onNotificationResponse(NotificationResponse response) {
-    final openRequest = _notificationOpenFromPayload(payload: response.payload);
+  Future<void> _onNotificationResponse(NotificationResponse response) async {
+    final openRequest = await _notificationOpenOf(response: response);
     if (openRequest != null) {
       _notificationOpenedController.add(openRequest);
     }
+  }
+
+  /// The folded entry of several Android notifications opens the Inbox of the
+  /// newest one, every other notification what its payload names.
+  Future<NotificationOpenRequest?> _notificationOpenOf({required NotificationResponse response}) async {
+    if (response.id != AndroidNotificationGroupClient.summaryId) {
+      return _notificationOpenFromPayload(payload: response.payload);
+    }
+    ({String? bridgeId, String? profileId}) newest;
+    try {
+      newest = await _androidGroup.newest();
+    } on Object catch (error, stackTrace) {
+      loge("Failed to read the newest grouped notification; opening the open profile's Inbox", error, stackTrace);
+      newest = (bridgeId: null, profileId: null);
+    }
+    return NotificationOpenRequest(
+      target: NotificationOpenTarget.inbox(profileId: newest.profileId),
+      accountId: null,
+      bridgeId: newest.bridgeId,
+    );
   }
 
   @override
@@ -204,6 +229,13 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
       ),
       payload: payload,
     );
+    if (!Platform.isAndroid) return;
+    try {
+      await _androidGroup.add(id: id, bridgeId: bridgeId, profileId: inboxItem?.profileId);
+    } on Object catch (error, stackTrace) {
+      // It is on screen already, only outside the group.
+      loge("Failed to group a notification just shown", error, stackTrace);
+    }
   }
 
   Future<void> cancel({required int id, required String? tag}) async {
@@ -220,22 +252,15 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
   @override
   Future<void> cancelForInboxItem({required int notificationId}) => _cancelNumber(notificationId);
 
-  /// Dismisses the notification of a session or Inbox item, across the surfaces that may
-  /// have rendered it:
-  ///  - the local plugin (foreground) plus iOS delivered notifications,
-  ///    keyed by the integer id: `cancel(id)`.
-  ///  - the Android OS notification rendered from an FCM background message,
-  ///    posted as `(tag, 0)`: `cancel(0, tag: id)`.
-  ///
-  /// Each surface is cancelled independently and best-effort, so a failure on
-  /// one is logged and never blocks the other or escapes this operation.
+  /// Dismisses the notification of a session or Inbox item, whether the app or
+  /// the system showed it. On Android the group does, so that one it is just
+  /// adding doesn't come back. Best-effort: failures are logged, never thrown.
   Future<void> _cancelNumber(int id) async {
     try {
-      await cancel(id: id, tag: null);
+      await (Platform.isAndroid ? _androidGroup.clear(number: id) : cancel(id: id, tag: null));
     } on Object catch (error, stackTrace) {
-      logw("Failed to cancel foreground notification", error, stackTrace);
+      logw("Failed to cancel a notification", error, stackTrace);
     }
-    await _cancelAndroidBackgroundNotification(id);
   }
 
   /// Android renders background FCM notifications via `notify(tag, 0)`, where the
