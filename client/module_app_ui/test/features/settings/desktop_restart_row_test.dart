@@ -195,34 +195,6 @@ void main() {
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
 
-  for (final (whenIdle, rule) in [
-    (
-      const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
-      "Restart when idle waits until nothing would be lost.",
-    ),
-    (
-      const WhenIdleRestart.untilNothingIsLost(quietPluginIds: ["cursor"]),
-      "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor.",
-    ),
-    (
-      const WhenIdleRestart.afterQuietWindow(),
-      "Restart when idle waits until no session has run for 15 minutes.",
-    ),
-  ]) {
-    testWidgets("the sheet says: $rule", (tester) async {
-      final impact = _nothing.copyWith(requestCount: 1);
-      stubState(_ready(running: 1, busy: false));
-      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
-      when(() => cubit.whenIdleFor(impact: impact)).thenReturn(whenIdle);
-      await pumpRow(tester, offline: false);
-
-      await tester.tap(find.byKey(const Key("desktop_restart_setting")));
-      await tester.pumpAndSettle();
-      expect(find.text(rule), findsOneWidget);
-      expect(find.byKey(const Key("desktop_restart_when_idle")), findsOneWidget);
-    });
-  }
-
   testWidgets("a bridge that can't say what a restart stops does not offer Restart when idle", (tester) async {
     stubState(_ready(running: 2, busy: false));
     // restartImpact stays null (the setUp default): the bridge couldn't answer.
@@ -512,18 +484,34 @@ void main() {
     stubState(_ready(running: 0, busy: false));
     await pumpRow(tester, offline: false);
     final command = _waitsForCommand.impact;
-    for (final (impact, rule) in [
-      (command, "Restart when idle waits until nothing would be lost."),
+    const untilNothingIsLost = WhenIdleRestart.untilNothingIsLost(quietPluginIds: []);
+    const noSecret = "It doesn't wait for secrets kept only until a restart.";
+    for (final (impact, whenIdle, rule) in [
+      (command, untilNothingIsLost, "Restart when idle waits until nothing would be lost."),
       (
-        command.copyWith(unseenPluginIds: ["cursor", "grok"]),
+        command,
+        const WhenIdleRestart.untilNothingIsLost(quietPluginIds: ["cursor", "grok"]),
         "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor and Grok Build.",
       ),
       (
         command.copyWith(secretCount: 1),
-        "Restart when idle waits until nothing would be lost. It doesn't wait for secrets kept only until a restart.",
+        untilNothingIsLost,
+        "Restart when idle waits until nothing would be lost. $noSecret",
+      ),
+      // An older bridge waits a fixed time, whatever a restart stops.
+      (
+        command,
+        const WhenIdleRestart.afterQuietWindow(),
+        "Restart when idle waits until no session has run for 15 minutes.",
+      ),
+      (
+        command.copyWith(secretCount: 1),
+        const WhenIdleRestart.afterQuietWindow(),
+        "Restart when idle waits until no session has run for 15 minutes. $noSecret",
       ),
     ]) {
       when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
+      when(() => cubit.whenIdleFor(impact: impact)).thenReturn(whenIdle);
       await tester.tap(find.byKey(const Key("desktop_restart_setting")));
       await tester.pumpAndSettle();
       expect(find.text(rule), findsOneWidget);
