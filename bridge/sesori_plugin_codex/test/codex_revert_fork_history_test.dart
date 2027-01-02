@@ -51,7 +51,7 @@ void main() {
   Future<List<PluginMessageWithParts>> readMessages({required String sessionId}) async {
     final path = await catalogRepository.findRolloutPath(sessionId: sessionId);
     if (path == null) fail("no rollout for $sessionId");
-    final read = messageRepository.prepareMessageRead(rolloutPath: path, sessionId: sessionId);
+    final read = await messageRepository.prepareMessageRead(rolloutPath: path, sessionId: sessionId);
     return messageRepository.projectMessages(
       read: read,
       sessionId: sessionId,

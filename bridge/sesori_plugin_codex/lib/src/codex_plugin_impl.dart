@@ -2279,8 +2279,8 @@ class CodexPlugin._({
       sessionId: sessionId,
     );
     if (read == null) return const [];
-    // Let queued app-server activity update after the synchronous rollout
-    // snapshot before deciding whether interrupted tools are truly idle.
+    // Let queued app-server activity update after the rollout snapshot
+    // before deciding whether interrupted tools are truly idle.
     await Future<void>.delayed(Duration.zero);
     return _sessionService.getSessionMessages(
       sessionId: sessionId,

@@ -771,7 +771,7 @@ class CodexSessionService({
     final rolloutPath = await _catalogRepository.findRolloutPath(sessionId: threadId);
     if (rolloutPath == null) throw CodexRewindRefusal.unknownMessage.toException(cause: null);
     return _messageRepository.rewindTurnId(
-      read: _messageRepository.prepareMessageRead(rolloutPath: rolloutPath, sessionId: threadId),
+      read: await _messageRepository.prepareMessageRead(rolloutPath: rolloutPath, sessionId: threadId),
       messageId: beforeMessageId,
     );
   }
@@ -814,7 +814,7 @@ class CodexSessionService({
     final source = await _catalogRepository.findSessionById(sessionId: threadId);
     if (source == null) throw CodexForkRefusal.missingSession.toException(cause: null);
     final lastTurnId = _messageRepository.forkTurnId(
-      read: _messageRepository.prepareMessageRead(rolloutPath: source.rolloutPath, sessionId: threadId),
+      read: await _messageRepository.prepareMessageRead(rolloutPath: source.rolloutPath, sessionId: threadId),
       messageId: throughMessageId,
     );
     final sesoriMcp = _sesoriMcp.mint();
@@ -1278,7 +1278,7 @@ class CodexSessionService({
   }) async {
     final path = await _catalogRepository.findRolloutPath(sessionId: sessionId);
     if (path == null) return null;
-    final messages = _messageRepository.prepareMessageRead(rolloutPath: path, sessionId: sessionId);
+    final messages = await _messageRepository.prepareMessageRead(rolloutPath: path, sessionId: sessionId);
     final childReplayDataById = <String, CodexSubAgentReplayData>{};
     final children = <CodexThreadRecord>[];
     if (messages.hasSubtasks) {
@@ -1286,7 +1286,7 @@ class CodexSessionService({
         if (record.parentId != sessionId) continue;
         children.add(_sessionMapper.mapPersistedThread(record: record));
         try {
-          final childRead = _messageRepository.prepareMessageRead(
+          final childRead = await _messageRepository.prepareMessageRead(
             rolloutPath: record.rolloutPath,
             sessionId: record.id,
           );

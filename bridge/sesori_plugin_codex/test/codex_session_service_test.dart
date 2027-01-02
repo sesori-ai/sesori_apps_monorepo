@@ -1116,10 +1116,10 @@ class _RecordingMessageRepository() extends CodexMessageRepository {
   int prepareCount = 0;
 
   @override
-  CodexPreparedMessageRead prepareMessageRead({
+  Future<CodexPreparedMessageRead> prepareMessageRead({
     required String rolloutPath,
     required String sessionId,
-  }) {
+  }) async {
     prepareCount += 1;
     return CodexPreparedMessageRead(lines: const []);
   }

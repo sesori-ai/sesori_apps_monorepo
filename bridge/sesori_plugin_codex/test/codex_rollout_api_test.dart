@@ -136,13 +136,13 @@ void main() {
       "payload": {"type": "thread_rolled_back", "num_turns": numTurns},
     });
 
-    List<PluginMessageWithParts> projectRootMessagesWithoutChildReplay({
+    Future<List<PluginMessageWithParts>> projectRootMessagesWithoutChildReplay({
       required String rolloutPath,
       required String sessionId,
       required CodexReplayToolDisposition replayToolDisposition,
       required Map<String, PluginToolStatus> structuredToolStatusByCallId,
-    }) {
-      final read = messageRepository.prepareMessageRead(
+    }) async {
+      final read = await messageRepository.prepareMessageRead(
         rolloutPath: rolloutPath,
         sessionId: sessionId,
       );
@@ -471,6 +471,91 @@ void main() {
       expect(output, contains("schema=unparseable-json"));
       expect(output, contains("error=FormatException(offset=0)"));
       expect(output, isNot(contains("secret-source-content")));
+    });
+
+    group("reading across its 64 KiB buffer", () {
+      const bufferSize = 64 * 1024;
+
+      /// A record of exactly [length] UTF-8 bytes whose JSON ends in a rune.
+      String recordOf({required int length}) {
+        const head = '{"type":"session_meta","payload":{"id":"';
+        const tail = '🧁"}}';
+        return "$head${"x" * (length - utf8.encode("$head$tail").length)}$tail";
+      }
+
+      String write({required List<int> bytes}) {
+        final path = p.join(codexHome.path, "buffered.jsonl");
+        File(path).writeAsBytesSync(bytes);
+        return path;
+      }
+
+      List<String?> idsOf({required List<CodexRolloutLineDto> lines}) => [
+        for (final line in lines) _sessionMetadataPayload(line: line).id,
+      ];
+
+      test("decodes the same records wherever the border falls", () {
+        const next = '{"type":"session_meta","payload":{"id":"é"}}';
+        // The border falls on every byte of the rune, the JSON end, the CR LF
+        // and the start of the next record, which has no newline of its own.
+        for (var length = bufferSize - 5; length <= bufferSize + 8; length++) {
+          final bytes = utf8.encode("${recordOf(length: length)}\r\n$next");
+          final path = write(bytes: bytes);
+
+          late List<CodexRolloutLineDto> whole;
+          late List<CodexRolloutLineDto> prefix;
+          final output = _captureWarnings(() {
+            whole = rolloutApi.readTranscript(rolloutPath: path);
+            prefix = rolloutApi.readTranscriptPrefix(rolloutPath: path, endByteOffset: length + 2);
+          }, level: LogLevel.verbose);
+
+          expect(output, isEmpty, reason: "first record of $length bytes");
+          expect(idsOf(lines: whole), [endsWith("x🧁"), "é"], reason: "$length bytes");
+          expect(idsOf(lines: prefix), [endsWith("x🧁")], reason: "$length bytes");
+        }
+      });
+
+      test("joins a record longer than several buffers", () {
+        final long = recordOf(length: bufferSize * 3 + 17);
+        final path = write(bytes: utf8.encode("$long\n${recordOf(length: 100)}\n"));
+
+        final ids = idsOf(lines: rolloutApi.readTranscript(rolloutPath: path));
+
+        expect(ids, hasLength(2));
+        expect(long, contains('"${ids.first}"'));
+      });
+
+      test("ignores only the real last line when it is half-written", () {
+        // The first broken record ends the first buffer, so it is the last line
+        // that buffer completes, but not the last of the file.
+        final broken = "{${recordOf(length: bufferSize - 2)}";
+        final half = recordOf(length: bufferSize * 2).substring(0, bufferSize + 9);
+        final path = write(bytes: utf8.encode("$broken\n${recordOf(length: 100)}\n$half"));
+
+        late List<CodexRolloutLineDto> lines;
+        final output = _captureWarnings(
+          () => lines = rolloutApi.readTranscript(rolloutPath: path),
+          level: LogLevel.verbose,
+        );
+
+        expect(lines, hasLength(1));
+        expect("malformed rollout transcript record".allMatches(output), hasLength(1));
+        expect(output, contains("recordIndex=1,"));
+      });
+
+      test("fails on malformed UTF-8 past the first buffer and on a cut rune at the end", () {
+        final valid = utf8.encode("${recordOf(length: bufferSize + 10)}\n");
+        for (final tail in [
+          [0xFF, 0x0A],
+          utf8.encode("🧁").sublist(0, 2),
+        ]) {
+          final path = write(bytes: [...valid, ...tail]);
+
+          expect(
+            () => rolloutApi.readTranscript(rolloutPath: path),
+            throwsA(isA<FileSystemException>().having((error) => error.path, "path", path)),
+          );
+        }
+      });
     });
 
     test("readTranscript describes malformed record schema without values", () {
@@ -1161,7 +1246,7 @@ void main() {
       expect(heartbeatCount, greaterThan(1));
     });
 
-    test("message projection maps user/assistant text turns into PluginMessages", () {
+    test("message projection maps user/assistant text turns into PluginMessages", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/04/17/rollout-2026-04-17T10-00-00-019a0000-1111-2222-3333-aaaaaaaaaaaa.jsonl",
@@ -1214,7 +1299,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-aaaaaaaaaaaa",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1240,7 +1325,7 @@ void main() {
       expect(messages[1].parts.single.id, "assistant-1-text");
     });
 
-    test("message projection removes a rolled-back turn and keeps surrounding history", () {
+    test("message projection removes a rolled-back turn and keeps surrounding history", () async {
       const sessionId = "rollback-surrounding-history";
       final path = _writeRollout(
         codexHome,
@@ -1255,7 +1340,7 @@ void main() {
           ...rolloutTurn(id: "appended", includeShellTool: false, includeSpawnTool: true),
         ],
       );
-      final read = messageRepository.prepareMessageRead(
+      final read = await messageRepository.prepareMessageRead(
         rolloutPath: path,
         sessionId: sessionId,
       );
@@ -1311,7 +1396,7 @@ void main() {
       expect(spawn, isA<PluginMessagePartTool>(), reason: "missing activity must keep the generic spawn card");
     });
 
-    test("message projection applies repeated rollback counts to surviving user turns", () {
+    test("message projection applies repeated rollback counts to surviving user turns", () async {
       const sessionId = "rollback-cumulative-history";
       final path = _writeRollout(
         codexHome,
@@ -1329,7 +1414,7 @@ void main() {
           ...rolloutTurn(id: "5", includeShellTool: false, includeSpawnTool: false),
         ],
       );
-      final read = messageRepository.prepareMessageRead(
+      final read = await messageRepository.prepareMessageRead(
         rolloutPath: path,
         sessionId: sessionId,
       );
@@ -1355,7 +1440,7 @@ void main() {
       ]);
     });
 
-    test("message projection preserves a terminal Codex failure as an error message", () {
+    test("message projection preserves a terminal Codex failure as an error message", () async {
       const sessionId = "019a0000-1111-2222-3333-eeeeeeeeeeee";
       final path = _writeRollout(
         codexHome,
@@ -1382,7 +1467,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: sessionId,
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1400,7 +1485,7 @@ void main() {
       expect(messages.single.parts, isEmpty);
     });
 
-    test("an interrupted turn that stores Codex's own error replays as that failure", () {
+    test("an interrupted turn that stores Codex's own error replays as that failure", () async {
       // Codex writes it when the user's config sets `circuit_break_action`.
       const sessionId = "019a0000-1111-2222-3333-fffffffffffe";
       final path = _writeRollout(
@@ -1422,7 +1507,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: sessionId,
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1435,7 +1520,7 @@ void main() {
       expect(failed.errorMessage, "Too many refusals");
     });
 
-    test("message projection replays only an interrupted turn as a stopped row", () {
+    test("message projection replays only an interrupted turn as a stopped row", () async {
       const sessionId = "019a0000-1111-2222-3333-ffffffffffff";
       String aborted({required String turnId, required String reason}) => jsonEncode({
         "timestamp": "2026-11-15T08:00:09Z",
@@ -1458,7 +1543,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: sessionId,
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1474,7 +1559,7 @@ void main() {
       expect(messages, hasLength(1));
     });
 
-    test("message projection excludes only generated Codex user context envelopes", () {
+    test("message projection excludes only generated Codex user context envelopes", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/08/03/rollout-generated-context.jsonl",
@@ -1602,7 +1687,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccc1",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1624,7 +1709,7 @@ void main() {
       expect(messages.last.parts.single.text, "Visible answer");
     });
 
-    test("message projection excludes only complete generated repository instructions", () {
+    test("message projection excludes only complete generated repository instructions", () async {
       const generatedWithPath =
           "# AGENTS.md instructions for /sanitized/project\n\n"
           "<INSTRUCTIONS>\nrepository marker\n</INSTRUCTIONS>";
@@ -1678,7 +1763,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccc2",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1694,7 +1779,7 @@ void main() {
       expect(messages.first.parts.single.text, generatedWithPath);
     });
 
-    test("message projection maps compacted rollout records to compaction rows", () {
+    test("message projection maps compacted rollout records to compaction rows", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/07/23/rollout-compacted.jsonl",
@@ -1723,7 +1808,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-cccccccccccc",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1753,7 +1838,7 @@ void main() {
       );
     });
 
-    test("message projection keys a compaction row by its ContextCompaction item, like the live row", () {
+    test("message projection keys a compaction row by its ContextCompaction item, like the live row", () async {
       // Codex's real record order: the `compacted` line, then other records,
       // then the completed item that the live `contextCompaction` row came from.
       String compactionItemLine({required String id, required Map<String, Object?> times}) => jsonEncode({
@@ -1804,7 +1889,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-cccccccccccd",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1834,7 +1919,7 @@ void main() {
       );
     });
 
-    test("message projection keys a user message by its UserMessage item, like the live row", () {
+    test("message projection keys a user message by its UserMessage item, like the live row", () async {
       // Codex's real record order: generated context and the prompt as
       // response items, then the completed item the live `userMessage` row
       // came from.
@@ -1881,7 +1966,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-cccccccccccf",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1898,7 +1983,7 @@ void main() {
       expect(message.parts.single.text, "first prompt");
     });
 
-    test("message projection shows a picked skill as typed and hides its injected body", () {
+    test("message projection shows a picked skill as typed and hides its injected body", () async {
       // Codex 0.167.2's records for `$fixture-greeter hello` sent with a
       // structured `skill` input.
       const skillBody =
@@ -1951,7 +2036,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccd2",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -1971,7 +2056,7 @@ void main() {
       );
     });
 
-    test("message projection keeps a user message's text items a blank line apart", () {
+    test("message projection keeps a user message's text items a blank line apart", () async {
       // A prompt sent before the plugin joined its text parts: the typed text
       // and a saved file's note are separate items.
       const note = 'Attached file "a.txt": `/u/a.txt`';
@@ -2007,7 +2092,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccd0",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2017,7 +2102,7 @@ void main() {
       expect(messages.single.parts.single.text, "Read this exactly.\n\n$note");
     });
 
-    test("message projection hides the tags Codex writes around a local image", () {
+    test("message projection hides the tags Codex writes around a local image", () async {
       // Codex 0.167 records a `localImage` input between these two text items;
       // the live `userMessage` row carries only the image and the typed text.
       final path = _writeRollout(
@@ -2054,7 +2139,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccd1",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2066,7 +2151,7 @@ void main() {
       expect(parts.first.text, "Describe it.");
     });
 
-    test("message projection restores image generations with stable persisted and fallback ids", () {
+    test("message projection restores image generations with stable persisted and fallback ids", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/07/31/rollout-image-history.jsonl",
@@ -2096,13 +2181,13 @@ void main() {
         ],
       );
 
-      final firstRead = projectRootMessagesWithoutChildReplay(
+      final firstRead = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiiiii",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
         structuredToolStatusByCallId: const {},
       );
-      final secondRead = projectRootMessagesWithoutChildReplay(
+      final secondRead = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiiiii",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2125,7 +2210,7 @@ void main() {
       }
     });
 
-    test("idle replay settles interrupted stable and legacy image generations", () {
+    test("idle replay settles interrupted stable and legacy image generations", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/08/04/rollout-interrupted-images.jsonl",
@@ -2159,13 +2244,13 @@ void main() {
         ],
       );
 
-      final busyMessages = projectRootMessagesWithoutChildReplay(
+      final busyMessages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiii99",
         replayToolDisposition: CodexReplayToolDisposition.preserveRunning,
         structuredToolStatusByCallId: const {},
       );
-      final idleMessages = projectRootMessagesWithoutChildReplay(
+      final idleMessages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiii99",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2186,7 +2271,7 @@ void main() {
       );
     });
 
-    test("message projection prefers durable image events over duplicate response items", () {
+    test("message projection prefers durable image events over duplicate response items", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/08/03/rollout-durable-image-history.jsonl",
@@ -2216,7 +2301,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiiii2",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2233,7 +2318,7 @@ void main() {
       expect(attachment.filename, "final.png");
     });
 
-    test("message projection correlates id-less image records by durable result", () {
+    test("message projection correlates id-less image records by durable result", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/08/03/rollout-idless-durable-image.jsonl",
@@ -2262,7 +2347,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiiii3",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2273,7 +2358,7 @@ void main() {
       expect(messages.single.info.id, "image-durable");
     });
 
-    test("blank durable image ids do not shift legacy message ids", () {
+    test("blank durable image ids do not shift legacy message ids", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/08/03/rollout-blank-durable-image.jsonl",
@@ -2302,7 +2387,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-iiiiiiiiiii4",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2341,7 +2426,7 @@ void main() {
       );
     });
 
-    test("message projection surfaces tool calls (function_call + output) as tool parts", () {
+    test("message projection surfaces tool calls (function_call + output) as tool parts", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/04/17/rollout-2026-04-17T11-00-00-019a0000-1111-2222-3333-bbbbbbbbbbbb.jsonl",
@@ -2386,7 +2471,7 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-bbbbbbbbbbbb",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2417,7 +2502,7 @@ void main() {
       expect(patch.state.status, equals(PluginToolStatus.error));
     });
 
-    test("message projection closes calls from terminal or idle evidence", () {
+    test("message projection closes calls from terminal or idle evidence", () async {
       Map<String, Object?> call({
         required String callId,
         required String command,
@@ -2618,13 +2703,13 @@ void main() {
         ],
       );
 
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccc2",
         replayToolDisposition: CodexReplayToolDisposition.preserveRunning,
         structuredToolStatusByCallId: const {},
       );
-      final idleMessages = projectRootMessagesWithoutChildReplay(
+      final idleMessages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-ccccccccccc2",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2661,7 +2746,7 @@ void main() {
       expect(idleActiveCall.parts.single.state.status, PluginToolStatus.error);
     });
 
-    test("async question acknowledgements do not become completed tool cards", () {
+    test("async question acknowledgements do not become completed tool cards", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/09/07/rollout-async-question.jsonl",
@@ -2702,7 +2787,7 @@ void main() {
           }),
         ],
       );
-      final messages = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "async-question-thread",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
@@ -2711,7 +2796,7 @@ void main() {
       expect(messages.single.parts.single.text, "I will keep investigating.");
     });
 
-    test("message projection restores current calls around malformed content items", () {
+    test("message projection restores current calls around malformed content items", () async {
       final path = _writeRollout(
         codexHome,
         path: "sessions/2026/07/22/rollout-current-messages.jsonl",
@@ -2781,15 +2866,14 @@ void main() {
         ],
       );
 
-      late List<PluginMessageWithParts> messages;
-      final output = _captureWarnings(() {
-        messages = projectRootMessagesWithoutChildReplay(
-          rolloutPath: path,
-          sessionId: "019a0000-1111-2222-3333-bbbbbbbbbbbb",
-          replayToolDisposition: CodexReplayToolDisposition.terminalize,
-          structuredToolStatusByCallId: const {},
-        );
-      }, level: LogLevel.verbose);
+      // The projection's own read warns from its isolate, out of this capture.
+      final output = _captureWarnings(() => rolloutApi.readTranscript(rolloutPath: path));
+      final messages = await projectRootMessagesWithoutChildReplay(
+        rolloutPath: path,
+        sessionId: "019a0000-1111-2222-3333-bbbbbbbbbbbb",
+        replayToolDisposition: CodexReplayToolDisposition.terminalize,
+        structuredToolStatusByCallId: const {},
+      );
 
       expect(output, contains("skipping malformed rollout content item"));
       expect(output, isNot(contains("malformed rollout transcript record")));
@@ -2814,7 +2898,7 @@ void main() {
       expect((assistant.info as PluginMessageAssistant).modelID, "gpt-5.4");
     });
 
-    test("message projection clips tool output by complete Unicode code points", () {
+    test("message projection clips tool output by complete Unicode code points", () async {
       final emoji = String.fromCharCode(0x1F600);
       final path = _writeRollout(
         codexHome,
@@ -2842,12 +2926,13 @@ void main() {
         ],
       );
 
-      final output = projectRootMessagesWithoutChildReplay(
+      final messages = await projectRootMessagesWithoutChildReplay(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-cccccccccccc",
         replayToolDisposition: CodexReplayToolDisposition.terminalize,
         structuredToolStatusByCallId: const {},
-      ).single.parts.single.state.output;
+      );
+      final output = messages.single.parts.single.state.output;
 
       expect(output?.runes, hasLength(maxToolOutputLength));
       expect(output, endsWith(emoji));
@@ -3085,7 +3170,7 @@ void main() {
       expect(record.model, equals("gpt-5.2-codex"));
     });
 
-    test("message projection stamps assistant model from the active turn_context", () {
+    test("message projection stamps assistant model from the active turn_context", () async {
       final repository = CodexMessageRepository(
         rolloutApi: CodexRolloutApi(
           environment: {"CODEX_HOME": codexHome.path},
@@ -3133,7 +3218,7 @@ void main() {
         ],
       );
 
-      final read = repository.prepareMessageRead(
+      final read = await repository.prepareMessageRead(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-dddddddddddd",
       );
@@ -3157,7 +3242,7 @@ void main() {
       expect(second.variant, equals("xhigh"));
     });
 
-    test("message projection falls back to config model when no turn_context", () {
+    test("message projection falls back to config model when no turn_context", () async {
       final repository = CodexMessageRepository(
         rolloutApi: CodexRolloutApi(
           environment: {"CODEX_HOME": codexHome.path},
@@ -3186,7 +3271,7 @@ void main() {
         ],
       );
 
-      final read = repository.prepareMessageRead(
+      final read = await repository.prepareMessageRead(
         rolloutPath: path,
         sessionId: "019a0000-1111-2222-3333-eeeeeeeeeeee",
       );

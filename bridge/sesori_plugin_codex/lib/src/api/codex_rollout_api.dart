@@ -1,5 +1,6 @@
 import "dart:convert";
 import "dart:io";
+import "dart:math" as math;
 import "dart:typed_data";
 
 import "package:path/path.dart" as p;
@@ -263,7 +264,7 @@ class CodexRolloutApi({required final Map<String, String> _environment}) {
     final file = File(rolloutPath);
     if (!file.existsSync()) return const [];
     return _decodeRolloutLines(
-      lines: file.readAsLinesSync(),
+      lines: _readLines(rolloutPath: rolloutPath, endByteOffset: null),
       malformedWarning: "[codex] skipping malformed rollout transcript record",
       ignoreMalformedLastLine: true,
     );
@@ -273,17 +274,49 @@ class CodexRolloutApi({required final Map<String, String> _environment}) {
   /// prefix a later rollout's `history_base` names. Codex never rewrites
   /// those bytes, so the prefix ends on a record boundary.
   List<CodexRolloutLineDto> readTranscriptPrefix({required String rolloutPath, required int endByteOffset}) {
+    return _decodeRolloutLines(
+      lines: _readLines(rolloutPath: rolloutPath, endByteOffset: endByteOffset),
+      malformedWarning: "[codex] skipping malformed rollout history base record",
+    );
+  }
+
+  /// The lines of a rollout, up to [endByteOffset] when it is given, read
+  /// [_readBufferSize] bytes at a time so neither its bytes, its text nor its
+  /// list of lines is ever held whole. Malformed UTF-8 fails the read.
+  Iterable<String> _readLines({required String rolloutPath, required int? endByteOffset}) sync* {
+    final lines = <String>[];
+    // The converters carry a rune, a CR LF pair or a line split between two
+    // reads over to the next one.
+    final decoder = const Utf8Decoder().startChunkedConversion(
+      const LineSplitter().startChunkedConversion(_LineSink(lines: lines)),
+    );
+    final buffer = Uint8List(_readBufferSize);
     final handle = File(rolloutPath).openSync();
     try {
-      final bytes = handle.readSync(endByteOffset);
-      return _decodeRolloutLines(
-        lines: const LineSplitter().convert(utf8.decode(bytes)),
-        malformedWarning: "[codex] skipping malformed rollout history base record",
+      var offset = 0;
+      while (true) {
+        final end = endByteOffset == null ? buffer.length : math.min(buffer.length, endByteOffset - offset);
+        final count = handle.readIntoSync(buffer, 0, end);
+        if (count == 0) break;
+        offset += count;
+        decoder.addSlice(buffer, 0, count, false);
+        yield* lines;
+        lines.clear();
+      }
+      decoder.close();
+      yield* lines;
+    } on FormatException catch (error, stackTrace) {
+      // As `File.readAsLinesSync` reports it; FormatException has no path.
+      Error.throwWithStackTrace(
+        FileSystemException("Failed to decode data using encoding 'utf-8': ${error.message}", rolloutPath),
+        stackTrace,
       );
     } finally {
       handle.closeSync();
     }
   }
+
+  static const int _readBufferSize = 64 * 1024;
 
   CodexRolloutTailPosition rolloutTailPosition({
     required String rolloutPath,
@@ -425,22 +458,24 @@ class CodexRolloutApi({required final Map<String, String> _environment}) {
     required String malformedWarning,
     bool ignoreMalformedLastLine = false,
   }) {
-    final source = lines.toList(growable: false);
     final decoded = <CodexRolloutLineDto>[];
-    for (var i = 0; i < source.length; i++) {
-      final line = source[i];
+    final source = lines.iterator;
+    var hasLine = source.moveNext();
+    for (var recordIndex = 1; hasLine; recordIndex++) {
+      final line = source.current;
+      hasLine = source.moveNext();
       if (line.trim().isEmpty) continue;
       Map<String, dynamic>? json;
       try {
         json = jsonDecodeMap(line);
         decoded.add(CodexRolloutLineDto.fromJson(json));
       } on Object catch (error) {
-        final isExpectedPartialLine = ignoreMalformedLastLine && i == source.length - 1;
+        final isExpectedPartialLine = ignoreMalformedLastLine && !hasLine;
         if (!isExpectedPartialLine) {
           final schema = json != null ? _rolloutSchemaForLog(value: json) : "unparseable-json";
           Log.w(
             "$malformedWarning "
-            "(recordIndex=${i + 1}, schema=$schema, "
+            "(recordIndex=$recordIndex, schema=$schema, "
             "error=${_decodeErrorForLog(error: error)})",
           );
         }
@@ -476,6 +511,14 @@ class CodexRolloutApi({required final Map<String, String> _environment}) {
       isComplete: lineCount == maxLines,
     );
   }
+}
+
+final class _LineSink({required final List<String> _lines}) implements Sink<String> {
+  @override
+  void add(String line) => _lines.add(line);
+
+  @override
+  void close() {}
 }
 
 const _rolloutSchemaKeyNames = {

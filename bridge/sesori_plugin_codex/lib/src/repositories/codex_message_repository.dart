@@ -42,15 +42,34 @@ class CodexMessageRepository({
   required final CodexRolloutToolMapper _rolloutToolMapper,
   required final CodexUserContentMapper _userContentMapper,
 }) {
-  CodexPreparedMessageRead prepareMessageRead({
+  /// Reads and decodes a rollout with the history it builds on. Rollouts can
+  /// reach gigabytes, so this runs in an isolate, off the bridge event loop.
+  Future<CodexPreparedMessageRead> prepareMessageRead({
+    required String rolloutPath,
+    required String sessionId,
+  }) {
+    // A local only: the isolate must not copy this repository.
+    final rolloutApi = _rolloutApi;
+    return Log.runInIsolate(
+      () => _prepareMessageRead(rolloutApi: rolloutApi, rolloutPath: rolloutPath, sessionId: sessionId),
+    );
+  }
+
+  static CodexPreparedMessageRead _prepareMessageRead({
+    required CodexRolloutApi rolloutApi,
     required String rolloutPath,
     required String sessionId,
   }) {
     final List<CodexRolloutLineDto> history;
     try {
-      final ownHistory = trimForkedParentHistory(lines: _rolloutApi.readTranscript(rolloutPath: rolloutPath));
+      final ownHistory = trimForkedParentHistory(lines: rolloutApi.readTranscript(rolloutPath: rolloutPath));
       history = [
-        ..._readInheritedHistory(lines: ownHistory, rolloutPath: rolloutPath, sessionId: sessionId),
+        ..._readInheritedHistory(
+          rolloutApi: rolloutApi,
+          lines: ownHistory,
+          rolloutPath: rolloutPath,
+          sessionId: sessionId,
+        ),
         ...ownHistory,
       ];
     } on Object catch (error, stackTrace) {
@@ -73,7 +92,8 @@ class CodexMessageRepository({
   /// byte length of its kept prefix, instead of copying it. That prefix can
   /// itself start with a base, e.g. a fork of a reverted thread. A base that
   /// is missing (deleted with its own thread) leaves only the later history.
-  List<CodexRolloutLineDto> _readInheritedHistory({
+  static List<CodexRolloutLineDto> _readInheritedHistory({
+    required CodexRolloutApi rolloutApi,
     required List<CodexRolloutLineDto> lines,
     required String rolloutPath,
     required String sessionId,
@@ -82,7 +102,7 @@ class CodexMessageRepository({
     final visitedPaths = {rolloutPath};
     var base = _historyBase(lines: lines);
     while (base != null) {
-      final basePath = _rolloutApi.findRolloutPathByRolloutId(rolloutId: base.rolloutId);
+      final basePath = rolloutApi.findRolloutPathByRolloutId(rolloutId: base.rolloutId);
       if (basePath == null) {
         Log.w("[codex] history base rollout ${base.rolloutId} for $sessionId not found; ignoring older history");
         break;
@@ -91,7 +111,7 @@ class CodexMessageRepository({
         Log.w("[codex] history base cycle at rollout ${base.rolloutId} for $sessionId; ignoring older history");
         break;
       }
-      final prefix = _rolloutApi.readTranscriptPrefix(rolloutPath: basePath, endByteOffset: base.endByteOffset);
+      final prefix = rolloutApi.readTranscriptPrefix(rolloutPath: basePath, endByteOffset: base.endByteOffset);
       prefixes.add(prefix);
       base = _historyBase(lines: prefix);
     }
