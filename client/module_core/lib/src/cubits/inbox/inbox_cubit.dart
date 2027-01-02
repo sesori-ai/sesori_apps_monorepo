@@ -105,7 +105,9 @@ class InboxCubit({
         _clearedNotifications = {};
         unawaited(_load());
       case ConnectionReconnecting():
-        break;
+        // A first load can fail just before the reconnect starts, such as when
+        // a notification tap opens another profile before the app resumes.
+        if (_profile != null && state is InboxLoadFailed) emit(const InboxState.loading());
       case ConnectionLost() || ConnectionBridgeOffline() || ConnectionDisconnected():
         // No connect is on its way to end a first load that waits for one.
         if (_profile != null && state is InboxLoading) emit(const InboxState.loadFailed());

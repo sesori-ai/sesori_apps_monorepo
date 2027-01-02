@@ -830,6 +830,46 @@ void main() {
         expect(cubit.state, const InboxState.loadFailed());
       });
     }
+
+    test("one that failed just before the reconnect loads again, and fails again once that is lost", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      status.add(const ConnectionStatus.connectionLost(config: config));
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loadFailed());
+
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loading());
+
+      status.add(const ConnectionStatus.connectionLost(config: config));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loadFailed());
+
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>());
+    });
+
+    test("leaves lists already shown in place", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final shown = cubit.state;
+      expect(shown, isA<InboxLoaded>());
+
+      for (final next in const [
+        ConnectionStatus.reconnecting(config: config),
+        ConnectionStatus.connectionLost(config: config),
+        ConnectionStatus.reconnecting(config: config),
+      ]) {
+        status.add(next);
+        await pumpEventQueue();
+        expect(cubit.state, shown);
+      }
+    });
   });
 
   group("To-dos", () {
