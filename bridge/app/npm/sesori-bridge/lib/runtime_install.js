@@ -194,6 +194,12 @@ function stripMacOSAttributes(installRoot) {
   });
 }
 
+// Leftovers harm nothing, and the next install clears them. So failing to delete
+// them, as a virus scanner can cause on Windows, must not change the outcome.
+function tryRemoveRecursive(filePath) {
+  try { removeRecursive(filePath); } catch (_) {}
+}
+
 // The install root is also the bridge's data directory: its sign-in and database
 // live beside the runtime. Only the payload's own entries may be replaced there.
 function installManagedRuntime(payload, installRoot, options) {
@@ -201,10 +207,12 @@ function installManagedRuntime(payload, installRoot, options) {
   // one clears what a killed install left here.
   var stageRoot = path.join(installRoot, ".sesori-stage");
   var backupRoot = path.join(installRoot, ".sesori-backup");
+  var manifestPath = managedManifestPath(installRoot);
+  var manifestBackupPath = managedManifestPath(backupRoot);
   var started = [];
+  removeRecursive(stageRoot);
+  removeRecursive(backupRoot);
   try {
-    removeRecursive(stageRoot);
-    removeRecursive(backupRoot);
     copyRecursive(payload.runtimeBundlePath, stageRoot);
     writeManagedManifest(stageRoot, payload.version);
     if (!isManagedRuntimeReady(stageRoot)) {
@@ -214,10 +222,13 @@ function installManagedRuntime(payload, installRoot, options) {
       options.beforeInstallSwap();
     }
     fs.mkdirSync(backupRoot);
-    // The manifest goes last, so an interrupted swap never claims the new version.
-    var manifestName = path.basename(managedManifestPath(stageRoot));
-    var entries = fs.readdirSync(stageRoot).filter(function(entry) { return entry !== manifestName; });
-    entries.concat(manifestName).forEach(function(entry) {
+    // The manifest leaves first and arrives last, so a killed swap claims no
+    // version and the next run installs again.
+    if (exists(manifestPath)) {
+      fs.renameSync(manifestPath, manifestBackupPath);
+    }
+    fs.readdirSync(stageRoot).forEach(function(entry) {
+      if (entry === path.basename(manifestPath)) { return; }
       var target = path.join(installRoot, entry);
       if (exists(target)) {
         fs.renameSync(target, path.join(backupRoot, entry));
@@ -225,6 +236,7 @@ function installManagedRuntime(payload, installRoot, options) {
       started.push(entry);
       fs.renameSync(path.join(stageRoot, entry), target);
     });
+    fs.renameSync(managedManifestPath(stageRoot), manifestPath);
   } catch (error) {
     started.forEach(function(entry) {
       var target = path.join(installRoot, entry);
@@ -234,12 +246,15 @@ function installManagedRuntime(payload, installRoot, options) {
         fs.renameSync(backup, target);
       }
     });
-    removeRecursive(stageRoot);
-    removeRecursive(backupRoot);
+    if (exists(manifestBackupPath)) {
+      fs.renameSync(manifestBackupPath, manifestPath);
+    }
+    tryRemoveRecursive(stageRoot);
+    tryRemoveRecursive(backupRoot);
     throw error;
   }
-  removeRecursive(stageRoot);
-  removeRecursive(backupRoot);
+  tryRemoveRecursive(stageRoot);
+  tryRemoveRecursive(backupRoot);
   stripMacOSAttributes(installRoot);
 }
 

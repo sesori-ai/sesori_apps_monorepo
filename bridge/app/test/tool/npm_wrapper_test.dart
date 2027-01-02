@@ -1270,26 +1270,59 @@ console.log(JSON.stringify({ exitCode, stderr: stderr.join('') }));
         _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
       });
 
-      test('survives a swap killed halfway, which the next run repairs', () async {
+      for (final (:installedVersion, :args) in const [
+        (installedVersion: '1.0.0', args: <String>[]),
+        (installedVersion: '9.9.9', args: ['--force']),
+      ]) {
+        test('survives a swap over $installedVersion killed halfway, which the next run repairs', () async {
+          await seedRuntime(version: installedVersion);
+          final killed = await _runWrapperProcess(
+            packageRoot: wrapperRoot,
+            homePath: homeDir.path,
+            args: args,
+            environment: await _interruptSwap(directory: wrapperRoot, action: 'process.kill(process.pid, "SIGKILL");'),
+          );
+          expect(killed.exitCode, isNot(0));
+          expect(_readRuntime(homePath: homeDir.path)['binary'], contains('payload-runtime'));
+          expect(_readRuntime(homePath: homeDir.path)['lib'], isNull);
+          // As after a kill between the two renames of `lib`, when only the old one is there.
+          await Directory(
+            p.join(_managedInstallRoot(homePath: homeDir.path), '.sesori-backup', 'lib'),
+          ).rename(p.join(_managedInstallRoot(homePath: homeDir.path), 'lib'));
+
+          final result = await _runWrapperProcess(
+            packageRoot: wrapperRoot,
+            homePath: homeDir.path,
+            // The killed install leaves its lock behind.
+            environment: const {'SESORI_BRIDGE_TEST_BOOTSTRAP_LOCK_STALE_MS': '200'},
+          );
+
+          expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
+          expectNewRuntime();
+          _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
+        });
+      }
+
+      test('reports a finished install as finished when its leftovers cannot be deleted', () async {
         await seedRuntime(version: '1.0.0');
-        final killed = await _runWrapperProcess(
-          packageRoot: wrapperRoot,
-          homePath: homeDir.path,
-          environment: await _interruptSwap(directory: wrapperRoot, action: 'process.kill(process.pid, "SIGKILL");'),
-        );
-        expect(killed.exitCode, isNot(0));
-        expect(_readRuntime(homePath: homeDir.path)['lib'], isNull);
+        final hook = File(p.join(wrapperRoot.path, 'refuse.js'));
+        await hook.writeAsString('''
+const fs = require("fs");
+const remove = fs.rmSync;
+fs.rmSync = function (target) {
+  if (String(target).endsWith(".sesori-backup") && fs.existsSync(target)) throw new Error("delete refused");
+  return remove.apply(fs, arguments);
+};
+''');
 
         final result = await _runWrapperProcess(
           packageRoot: wrapperRoot,
           homePath: homeDir.path,
-          // The killed install leaves its lock behind.
-          environment: const {'SESORI_BRIDGE_TEST_BOOTSTRAP_LOCK_STALE_MS': '200'},
+          environment: {'NODE_OPTIONS': '--require ${hook.path.replaceAll(r'\', '/')}'},
         );
 
         expect(result.exitCode, equals(0), reason: '${result.stdout}\n${result.stderr}');
         expectNewRuntime();
-        _expectOnlyRuntimeAndBridgeData(homePath: homeDir.path);
       });
     });
 
