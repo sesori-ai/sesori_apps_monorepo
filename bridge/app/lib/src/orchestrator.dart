@@ -1615,22 +1615,15 @@ class Orchestrator({
       dispatcher: pushDispatcher,
     );
     final inboxPushListener = InboxPushListener(
-      source: Rx.merge([
-        for (final (kind, items) in [
-          (InboxPushKind.filed, inboxService.filedItems),
-          (InboxPushKind.reminder, inboxService.remindedItems),
-        ])
-          items.map(
-            (item) => (
-              kind: kind,
-              profileName: item.profileName,
-              item: (kind: item.kind, itemId: item.itemId, profileId: item.profileId),
-              announcedAt: item.announcedAt,
-              title: item.title,
-              priority: item.priority,
-            ),
-          ),
-      ]),
+      source: inboxService.filedItems.map(
+        (item) => (
+          profileName: item.profileName,
+          item: (kind: item.kind, itemId: item.itemId, profileId: item.profileId),
+          announcedAt: item.announcedAt,
+          title: item.title,
+          priority: item.priority,
+        ),
+      ),
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );

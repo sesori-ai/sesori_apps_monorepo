@@ -126,7 +126,7 @@ class SesoriTodosTable() extends Table {
   IntColumn get returnedAt => integer().nullable()();
 
   /// When the To-do was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the To-do from the next.
   IntColumn get announcedAt => integer().nullable()();
 

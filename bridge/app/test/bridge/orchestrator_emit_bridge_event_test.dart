@@ -7,8 +7,10 @@ import "package:clock/clock.dart";
 import "package:cryptography/cryptography.dart";
 import "package:drift/native.dart";
 import "package:http/http.dart" as http;
+import "package:http/testing.dart";
 import "package:sesori_bridge/src/api/database/daos/accepted_prompts_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/foundation/relay_client.dart";
@@ -18,8 +20,10 @@ import "package:sesori_bridge/src/orchestrator.dart";
 import "package:sesori_bridge/src/repositories/mappers/session_continuation_mapper.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/models/session_continuation_record.dart";
+import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/routing/routed_request_dispatcher.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" as runtime show PluginRuntimeDegraded;
@@ -79,6 +83,53 @@ void main() {
     final event = await eventFuture.timeout(const Duration(seconds: 2));
     expect(event.snapshotToken, hasLength(22));
     expect(harness.lifecycleService.managementSnapshot.snapshotToken, event.snapshotToken);
+  });
+
+  test("a snooze that ends sends the new counts and no push", () async {
+    final database = createTestDatabase();
+    final profile = await (await loadTestSesoriProfiles(database: database)).createProfile(
+      name: "Work",
+      orchestratorPluginId: "one",
+      orchestratorAccountId: null,
+    );
+    final todos = TodoRepository(
+      dao: SesoriTodoDao(database: database),
+      clock: const Clock(),
+    );
+    final todo = await todos.add(
+      id: null,
+      profileId: profile.id,
+      title: "Renew the domain",
+      details: "",
+      summary: null,
+      priority: SesoriInboxPriority.urgent,
+      forAgentId: null,
+      kind: const TodoOrdinary(),
+    );
+    await todos.snooze(id: todo.id, until: DateTime.utc(2026));
+    final pushed = <String>[];
+    final harness = await _OrchestratorHarness.createWithDatabase(
+      pluginIds: const ["one"],
+      relayUrl: "ws://127.0.0.1:1",
+      database: database,
+      client: MockClient((request) async {
+        if (request.url.path == "/notifications/send") pushed.add(request.body);
+        return http.Response("{}", 200);
+      }),
+    );
+    addTearDown(harness.close);
+    final session = harness.composition.session;
+    final counts = session.localWireEvents
+        .where((event) => event is SesoriInboxCounts)
+        .cast<SesoriInboxCounts>()
+        .firstWhere((event) => event.unread == 1);
+
+    session.start().ignore();
+    expect((await counts.timeout(const Duration(seconds: 5))).todos, 1);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    expect((await todos.find(id: todo.id))?.returnedAt, isNotNull);
+    expect(pushed, isEmpty);
   });
 
   test("orchestrator routes live plugin idle timeout updates", () async {
@@ -2324,6 +2375,7 @@ class const _OrchestratorHarness({
     required List<String> pluginIds,
     required String relayUrl,
     required AppDatabase database,
+    http.Client? client,
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
     DesktopUpdateRestartService? desktopUpdateRestartService,
@@ -2332,7 +2384,7 @@ class const _OrchestratorHarness({
   }) async {
     final plugins = [for (final id in pluginIds) _SourcedPlugin(id)];
     final lifecycleService = await createPluginLifecycleService(plugins: plugins);
-    final httpClient = http.Client();
+    final httpClient = client ?? http.Client();
     final failureReporter = FakeFailureReporter();
     final testChatHistory = createTestChatHistory();
     final composition = Orchestrator(

@@ -1805,17 +1805,6 @@ void main() {
     expect(seen.toSet(), hasLength(5));
   });
 
-  /// Snoozes [todo] until its time came; answers what its return pushes.
-  Future<List<InboxItemPush>> snoozedBack({required Todo todo}) async {
-    final reminders = <InboxItemPush>[];
-    final subscription = service.remindedItems.listen(reminders.add);
-    addTearDown(subscription.cancel);
-    await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: DateTime.utc(2026, 12, 8, 8));
-    await service.resolveDueSnoozes();
-    await pumpEventQueue();
-    return reminders;
-  }
-
   for (final (kind, approval, wants) in [
     (
       "a secret run",
@@ -1852,7 +1841,7 @@ void main() {
     ),
     ("an unknown request", const SesoriInboxApproval.unknown(), "needs your approval"),
   ]) {
-    test("$kind pushes who asks and for what kind of thing, new and back from a snooze", () async {
+    test("$kind pushes who asks and for what kind of thing", () async {
       final todo = await service.fileApproval(
         asker: seo,
         title: "Shop key for the shop",
@@ -1863,15 +1852,14 @@ void main() {
       expect(pushes, isEmpty, reason: "filing announces nothing");
 
       await service.announceApproval(todo: todo);
-      final reminders = await snoozedBack(todo: todo);
+      await pumpEventQueue();
 
       expect(pushes.single.title, "${seo.name} $wants");
-      expect(reminders.single.title, "${seo.name} $wants");
       expect((await todos.find(id: todo.id))?.title, "Shop key for the shop", reason: "the To-do keeps its title");
     });
   }
 
-  test("a request to set up an MCP server pushes Sesori and no server name, new and back from a snooze", () async {
+  test("a request to set up an MCP server pushes Sesori and no server name", () async {
     final orchestrator = await agents.orchestratorOf(profileId: seo.profileId) ?? fail("the profile has one");
     final (:todo, replacedIds: _) = await service.fileSetup(
       orchestrator: orchestrator,
@@ -1889,10 +1877,9 @@ void main() {
     );
 
     await service.announceApproval(todo: todo);
-    final reminders = await snoozedBack(todo: todo);
+    await pumpEventQueue();
 
     expect(pushes.single.title, "${orchestrator.name} wants to set up an MCP server");
-    expect(reminders.single.title, "${orchestrator.name} wants to set up an MCP server");
   });
 
   test("a Deny during the announcement is published, and a failed count still pushes", () async {
@@ -3594,14 +3581,11 @@ void main() {
       expect((wire.todos.single.id, wire.unread), (id, 0));
       expect(wire.handedOverTodos?.map((todo) => todo.id), [id]);
 
-      // One sent back while snoozed by an older app never reminds.
+      // One sent back while snoozed by an older app never comes back unread.
       await service.snooze(kind: SesoriInboxItemKind.todo, id: id, until: DateTime.utc(2026, 12, 8, 9));
-      final reminded = <InboxItemPush>[];
-      final subscription = service.remindedItems.listen(reminded.add);
-      addTearDown(subscription.cancel);
       await service.resolveDueSnoozes();
-      await pumpEventQueue();
-      expect(reminded, isEmpty);
+      final resolved = await todos.find(id: id);
+      expect((resolved?.snoozedUntil, resolved?.returnedAt), (null, null));
     });
 
     test("its agent answering the request gives it back, once, with one push", () async {
@@ -4518,22 +4502,16 @@ void main() {
       expect(await unreadAfterEvents(), 0, reason: "a snoozed page is not counted as unread");
       expect(await service.snooze(kind: SesoriInboxItemKind.todo, id: "todo-missing", until: future), isFalse);
 
-      final reminders = <InboxItemPush>[];
-      final reminded = service.remindedItems.listen(reminders.add);
-      addTearDown(reminded.cancel);
+      pushes.clear();
       final countsBefore = counts.length;
       await service.resolveDueSnoozes();
       await pumpEventQueue();
-      expect(
-        [for (final reminder in reminders) (reminder.profileName, reminder.itemId, reminder.title, reminder.priority)],
-        [("Work", todo.id, "Sign", SesoriInboxPriority.normal)],
-      );
+      expect(pushes, isEmpty, reason: "the end of a snooze pushes nothing");
       final woken = await todos.find(id: todo.id);
       expect((woken?.snoozedUntil, woken?.readAt), (null, null));
       expect(woken?.returnedAt, isNotNull);
       expect([for (final item in handled) item.itemId], [todo.id, pageId], reason: "both were snoozed");
-      expect(reminders.single.announcedAt, woken?.announcedAt);
-      expect(woken?.announcedAt, isNotNull);
+      expect(woken?.announcedAt, isNull, reason: "its filing stays the only announcement");
       final waiting = await pages.find(id: pageId);
       expect((waiting?.snoozedUntil, waiting?.returnedAt), (future, null));
       expect(
@@ -4542,7 +4520,7 @@ void main() {
           waiting?.toInboxPage(forAgent: null).notificationId,
         ),
         (
-          inboxNotificationId(itemId: todo.id, announcedAt: reminders.single.announcedAt),
+          inboxNotificationId(itemId: todo.id, announcedAt: null),
           inboxNotificationId(itemId: pageId, announcedAt: null),
         ),
         reason: "the app gets the number each was last pushed under",
@@ -4553,7 +4531,6 @@ void main() {
       await service.resolveDueSnoozes();
       await pumpEventQueue();
       expect(counts.length, countsBefore + 1, reason: "nothing else was due");
-      expect(reminders, hasLength(1), reason: "an item is reminded once");
 
       await service.snooze(kind: SesoriInboxItemKind.todo, id: todo.id, until: past);
       await service.resolveDueSnoozes();
@@ -4571,7 +4548,7 @@ void main() {
       expect(await unreadAfterEvents(), 1, reason: "the counts go out as for any change");
     });
 
-    test("an item settled during its snooze loses the snooze without a reminder or turning unread", () async {
+    test("an item settled during its snooze loses the snooze without turning unread", () async {
       final pageId = await filePage(questions: [_question(id: "q1", isRequired: false)]);
       final todo = await fileTodo();
       await service.openPage(pageId: pageId);
@@ -4582,15 +4559,11 @@ void main() {
       await service.rejectPage(pageId: pageId, note: null);
       await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
 
-      final reminders = <InboxItemPush>[];
-      final reminded = service.remindedItems.listen(reminders.add);
-      addTearDown(reminded.cancel);
       await pumpEventQueue();
       final countsBefore = counts.length;
       await service.resolveDueSnoozes();
       await pumpEventQueue();
 
-      expect(reminders, isEmpty);
       expect(counts.length, countsBefore, reason: "no waiting item woke");
       final page = await pages.find(id: pageId);
       final settled = await todos.find(id: todo.id);

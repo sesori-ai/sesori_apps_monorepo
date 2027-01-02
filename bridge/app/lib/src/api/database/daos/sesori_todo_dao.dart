@@ -213,7 +213,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   /// for the user unread, returned at [now]. Returns those woken rows.
   Future<List<SesoriTodoDto>> wakeSnoozed({required int now}) => transaction(() async {
     final waiting = _waitsForUser(row: sesoriTodosTable);
-    // A To-do the user acted on during its snooze only loses it: it is neither unread nor reminded.
+    // A To-do the user acted on during its snooze only loses it: it does not turn unread.
     await (update(sesoriTodosTable)..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not())).write(
       const SesoriTodosTableCompanion(snoozedUntil: Value(null)),
     );
@@ -224,7 +224,6 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         snoozedUntil: const Value(null),
         readAt: const Value(null),
         returnedAt: Value(now),
-        announcedAt: Value(now),
       ),
     );
   });

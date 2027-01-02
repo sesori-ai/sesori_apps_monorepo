@@ -86,7 +86,7 @@ class SesoriQuestionPagesTable() extends Table {
   IntColumn get returnedAt => integer().nullable()();
 
   /// When the page was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the page from the next.
   IntColumn get announcedAt => integer().nullable()();
 

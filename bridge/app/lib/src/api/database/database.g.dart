@@ -10835,7 +10835,7 @@ mixin $SesoriQuestionPagesTableTableToColumns implements Insertable<SesoriQuesti
   int? get returnedAt;
 
   /// When the page was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the page from the next.
   int? get announcedAt;
 
@@ -11612,7 +11612,7 @@ class SesoriQuestionPageDto extends DataClass with $SesoriQuestionPagesTableTabl
   final int? returnedAt;
 
   /// When the page was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the page from the next.
   @override
   final int? announcedAt;
@@ -12354,7 +12354,7 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   int? get returnedAt;
 
   /// When the To-do was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the To-do from the next.
   int? get announcedAt;
 
@@ -13373,7 +13373,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   final int? returnedAt;
 
   /// When the To-do was last announced to the user again, in UTC milliseconds:
-  /// it came back from a snooze or Sesori gave it back. Null while its filing
+  /// Sesori gave it back. Null while its filing
   /// is the only announcement. Tells one announcement of the To-do from the next.
   @override
   final int? announcedAt;

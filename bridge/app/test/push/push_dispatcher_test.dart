@@ -293,7 +293,6 @@ void main() {
       const pageId = "question-page-a";
       items
         ..add((
-          kind: InboxPushKind.filed,
           profileName: "Work",
           item: (kind: SesoriInboxItemKind.page, itemId: pageId, profileId: "profile-work"),
           announcedAt: null,
@@ -301,7 +300,6 @@ void main() {
           priority: SesoriInboxPriority.urgent,
         ))
         ..add((
-          kind: InboxPushKind.filed,
           profileName: "Home",
           item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-home"),
           announcedAt: null,
@@ -347,40 +345,6 @@ void main() {
       expect(payloads.first.data?.taskId, isNull);
     });
 
-    test("a reminder says so and goes out as urgent whatever the item's priority", () async {
-      final harness = _newHarness(now: () => DateTime.utc(2026, 12, 8, 9));
-      final items = StreamController<InboxPushItem>();
-      final listener = InboxPushListener(
-        source: items.stream,
-        contentBuilder: const PushNotificationContentBuilder(),
-        dispatcher: harness.dispatcher,
-      )..start();
-      addTearDown(listener.dispose);
-
-      items.add((
-        kind: InboxPushKind.reminder,
-        profileName: "Home",
-        item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-home"),
-        announcedAt: DateTime.utc(2026, 12, 8, 9),
-        title: "Renew the domain",
-        priority: SesoriInboxPriority.whenever,
-      ));
-      await pumpEventQueue();
-
-      final payload = harness.client.sentPayloads.single;
-      expect(
-        (payload.title, payload.body, payload.category, payload.priority, payload.collapseKey),
-        (
-          "Sesori · Home",
-          "Reminder: Renew the domain",
-          NotificationCategory.sesoriInbox,
-          SesoriInboxPriority.urgent,
-          "${inboxNotificationId(itemId: "todo-b", announcedAt: DateTime.utc(2026, 12, 8, 9))}",
-        ),
-      );
-      expect(payload.data?.eventType, NotificationEventType.inboxItem);
-    });
-
     test("an item announced twice has two keys, and dealing with it takes back exactly the last one", () async {
       final harness = _newHarness();
       final items = StreamController<InboxPushItem>();
@@ -397,7 +361,6 @@ void main() {
 
       for (final announcedAt in [null, again]) {
         items.add((
-          kind: InboxPushKind.filed,
           profileName: "Work",
           item: (kind: SesoriInboxItemKind.todo, itemId: "todo-b", profileId: "profile-work"),
           announcedAt: announcedAt,

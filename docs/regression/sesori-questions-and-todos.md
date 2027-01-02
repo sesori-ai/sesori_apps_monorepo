@@ -33,7 +33,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   reads an item or marks it unread without touching that lock. Sesori replacing or adding to a page, or changing a
   To-do, makes it unread again, and `lastReadAt` keeps when the user last read it (schema v62; null before the first
   time, and from an older bridge). `POST /inbox/item/snooze` puts an item away until a UTC time the app chose; the
-  bridge's 30-second check-in pass brings it back unread once that time came, with that moment as `returnedAt` (schema v68; null when it never came back, and from an older bridge; a second snooze replaces it) (an item settled meanwhile only loses its snooze), and pushes "Reminder: <title>" once, as urgent under the Questions and To-dos notification setting, so only a device set to Off misses it. Every such change sends
+  bridge's 30-second check-in pass brings it back unread once that time came, with that moment as `returnedAt` (schema v68; null when it never came back, and from an older bridge; a second snooze replaces it) (an item settled meanwhile only loses its snooze), and nothing else tells the user: no push, no banner in the open app and no alert on the computer. Every such change sends
   `sesori.inbox.counts`; it and `GET /inbox` carry `unread`, the waiting items that are unread and not snoozed. Items from before
   read state (schema v56) read as read, except open approvals.
 - The app shows an unread waiting page or To-do with a red dot on its glyph and its title and second line bold in the
