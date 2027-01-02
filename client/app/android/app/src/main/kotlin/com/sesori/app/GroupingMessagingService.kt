@@ -1,6 +1,7 @@
 package com.sesori.app
 
 import android.content.Intent
+import android.util.Log
 import com.google.firebase.messaging.RemoteMessage
 import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
 
@@ -10,6 +11,8 @@ import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
  */
 class GroupingMessagingService : FlutterFirebaseMessagingService() {
     private companion object {
+        const val TAG = "GroupingMessagingService"
+
         /** `NotificationEventType.notificationDismissed` in sesori_shared. */
         const val DISMISSED_EVENT = "notification_dismissed"
     }
@@ -17,6 +20,15 @@ class GroupingMessagingService : FlutterFirebaseMessagingService() {
     /** The only hook there is after the library posted one: `onMessageReceived` is not called for those. */
     override fun handleIntent(intent: Intent) {
         super.handleIntent(intent)
+        try {
+            updateGroup(intent = intent)
+        } catch (e: RuntimeException) {
+            // The push itself is handled; uncaught, this would close the app. Only its type, as in NotificationGroupService.
+            Log.e(TAG, "Failed to group a push: ${e.javaClass.name}")
+        }
+    }
+
+    private fun updateGroup(intent: Intent) {
         val message = RemoteMessage(intent.extras ?: return)
         val group = NotificationGroup(context = this)
         if (message.data["eventType"] == DISMISSED_EVENT) {
