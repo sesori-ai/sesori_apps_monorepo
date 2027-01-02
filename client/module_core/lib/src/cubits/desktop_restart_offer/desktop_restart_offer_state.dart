@@ -14,12 +14,14 @@ sealed class DesktopRestartOfferState with _$DesktopRestartOfferState {
   /// [update] is ready. [runningSessionCount] is how many sessions a restart
   /// now would interrupt; [busy] while a request from here is on its way.
   /// [notRestarted] after an accepted restart into [update] never happened,
-  /// until the next try or until the bridge goes offline.
+  /// until the next try or until the bridge goes offline. [lossAware] as in
+  /// [DesktopRestartOfferState.scheduled].
   const factory ready({
     required DesktopUpdateVersion update,
     required int runningSessionCount,
     required bool busy,
     required bool notRestarted,
+    required bool lossAware,
   }) = DesktopRestartOfferReady;
 
   /// A restart into [update] waits until it loses nothing. [waitingFor] is null

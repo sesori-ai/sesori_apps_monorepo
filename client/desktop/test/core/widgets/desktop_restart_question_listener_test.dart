@@ -6,6 +6,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/widgets/desktop_restart_question_listener.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -27,6 +28,10 @@ const _impact = RestartImpact(
   unseenPluginIds: [],
   agentTurnRunning: false,
 );
+
+final _nothing = _impact.copyWith(commandCount: 0, commandNames: const []);
+
+const _untilNothingIsLost = WhenIdleRestart.untilNothingIsLost(quietPluginIds: []);
 
 void main() {
   late _MockBridgeControlCubit cubit;
@@ -75,9 +80,9 @@ void main() {
 
   testWidgets("names what stops and restarts only on Restart now", (tester) async {
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     // The tray can ask again meanwhile.
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(
       find.text("Restarting stops 1 command: npm run dev. It doesn't start again by itself."),
@@ -89,7 +94,7 @@ void main() {
     verifyNever(() => cubit.restartToUpdate());
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
 
-    questions.add((impact: null, unsentFileCount: 0));
+    questions.add((impact: null, unsentFileCount: 0, whenIdle: const WhenIdleRestart.notOffered()));
     await tester.pumpAndSettle();
     expect(find.text("Commands that are still running may stop."), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
@@ -102,7 +107,7 @@ void main() {
     await pump(tester);
     const files = "2 files you attached but haven't sent are removed. The text stays.";
 
-    questions.add((impact: _impact.copyWith(commandCount: 0, commandNames: const []), unsentFileCount: 2));
+    questions.add((impact: _nothing, unsentFileCount: 2, whenIdle: const WhenIdleRestart.notOffered()));
     await tester.pumpAndSettle();
     expect(find.text(files), findsOneWidget);
     // It would restart at once.
@@ -111,6 +116,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final (what, quietPluginIds, rule) in [
+    ("a running session", const <String>[], "Restart when idle waits until nothing would be lost."),
+    (
+      "a tool that must be quiet first",
+      const ["cursor"],
+      "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor.",
+    ),
+  ]) {
+    testWidgets("offers to wait beside unsent files for $what", (tester) async {
+      await pump(tester);
+      questions.add((
+        impact: _nothing,
+        unsentFileCount: 2,
+        whenIdle: WhenIdleRestart.untilNothingIsLost(quietPluginIds: quietPluginIds),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text("$rule It doesn't wait for files you haven't sent."), findsOneWidget);
+      await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
+      await tester.pumpAndSettle();
+      verify(() => cubit.restartWhenIdle()).called(1);
+    });
+  }
+
   for (final (what, secrets, files, rule) in [
     ("a secret", 1, 0, "It doesn't wait for secrets kept only until a restart."),
     ("files", 0, 2, "It doesn't wait for files you haven't sent."),
@@ -118,7 +146,11 @@ void main() {
   ]) {
     testWidgets("says in one sentence that no waiting restart waits for $what", (tester) async {
       await pump(tester);
-      final question = (impact: _impact.copyWith(secretCount: secrets), unsentFileCount: files);
+      final question = (
+        impact: _impact.copyWith(secretCount: secrets),
+        unsentFileCount: files,
+        whenIdle: _untilNothingIsLost,
+      );
       questions.add(question);
       await tester.pumpAndSettle();
       expect(find.text("Restart when idle waits until nothing would be lost. $rule"), findsOneWidget);
@@ -137,7 +169,7 @@ void main() {
 
   testWidgets("restarts when idle, and a waiting restart can be cancelled", (tester) async {
     await pump(tester);
-    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0));
+    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -153,7 +185,7 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0));
+    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(find.text("Version 2.1.0 is waiting for npm run dev."), findsOneWidget);
     expect(find.text("It doesn't wait for secrets kept only until a restart."), findsOneWidget);
@@ -168,7 +200,7 @@ void main() {
     // update (updateState, from setUp) remains, so a local restart still works.
     updateOffer = const DesktopUpdateOffer.none();
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
 
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
@@ -198,7 +230,7 @@ void main() {
     whenListen(cubit, controller.stream, initialState: ready);
 
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
 
@@ -218,7 +250,7 @@ void main() {
     when(() => cubit.cancelScheduledRestart()).thenReturn(false);
     await pump(tester);
 
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
     await tester.pump(const Duration(milliseconds: 500));
@@ -230,7 +262,7 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add((impact: _impact, unsentFileCount: 0));
+    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
     await tester.pump(const Duration(milliseconds: 500));

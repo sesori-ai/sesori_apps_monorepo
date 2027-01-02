@@ -39,8 +39,14 @@ const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42)
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 
-DesktopRestartOfferState _ready({required int running, required bool busy}) =>
-    DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy, notRestarted: false);
+DesktopRestartOfferState _ready({required int running, required bool busy, bool lossAware = true}) =>
+    DesktopRestartOfferState.ready(
+      update: _update,
+      runningSessionCount: running,
+      busy: busy,
+      notRestarted: false,
+      lossAware: lossAware,
+    );
 
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
     DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
@@ -135,7 +141,13 @@ void main() {
 
   testWidgets("a restart that never happened says so until the next try", (tester) async {
     stubState(
-      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+      const DesktopRestartOfferState.ready(
+        update: _update,
+        runningSessionCount: 0,
+        busy: false,
+        notRestarted: true,
+        lossAware: true,
+      ),
     );
     await pumpRow(tester, offline: false);
     expect(shown("Sesori Desktop didn't restart. Try again, or restart it on Studio Mac."), findsOneWidget);
@@ -181,6 +193,45 @@ void main() {
     ).called(1);
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
   });
+
+  for (final (bridge, lossAware, impact, rule) in [
+    (
+      "a loss-aware bridge",
+      true,
+      _nothing.copyWith(requestCount: 1),
+      "Restart when idle waits until nothing would be lost.",
+    ),
+    (
+      "a loss-aware bridge with a tool it can't see into",
+      true,
+      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"]),
+      "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor.",
+    ),
+    (
+      "an older bridge",
+      false,
+      _nothing.copyWith(requestCount: 1, scheduledJobCount: 1, scheduledJobNames: ["Nightly backup"]),
+      "Restart when idle waits until no session has run for 15 minutes.",
+    ),
+    (
+      "an older bridge with a tool it can't see into and a secret",
+      false,
+      _nothing.copyWith(unseenPluginIds: ["cursor"], secretCount: 1),
+      "Restart when idle waits until no session has run for 15 minutes. "
+          "It doesn't wait for secrets kept only until a restart.",
+    ),
+  ]) {
+    testWidgets("$bridge is said to wait for what it really waits for", (tester) async {
+      stubState(_ready(running: 1, busy: false, lossAware: lossAware));
+      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
+      await pumpRow(tester, offline: false);
+
+      await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+      await tester.pumpAndSettle();
+      expect(find.text(rule), findsOneWidget);
+      expect(find.byKey(const Key("desktop_restart_when_idle")), findsOneWidget);
+    });
+  }
 
   testWidgets("a bridge that can't say what a restart stops does not offer Restart when idle", (tester) async {
     stubState(_ready(running: 2, busy: false));
@@ -236,7 +287,13 @@ void main() {
 
     await emit(
       tester,
-      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+      const DesktopRestartOfferState.ready(
+        update: _update,
+        runningSessionCount: 0,
+        busy: false,
+        notRestarted: true,
+        lossAware: true,
+      ),
     );
     expectTitle("Restart to update", not: "Restarting to update");
     semantics.dispose();

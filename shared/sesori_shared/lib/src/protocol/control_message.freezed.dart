@@ -1077,11 +1077,11 @@ as String,
 @JsonSerializable()
 
 class ControlRestartImpactResponse implements ControlMessage {
-  const ControlRestartImpactResponse({required this.id, required this.impact,  String? $type}): $type = $type ?? 'restart_impact_response';
+  const ControlRestartImpactResponse({required this.id, required this.wait,  String? $type}): $type = $type ?? 'restart_impact_response';
   factory ControlRestartImpactResponse.fromJson(Map<String, dynamic> json) => _$ControlRestartImpactResponseFromJson(json);
 
  final  String id;
- final  RestartImpact? impact;
+ final  RestartWait? wait;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -1100,18 +1100,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRestartImpactResponse&&(identical(other.id, id) || other.id == id)&&(identical(other.impact, impact) || other.impact == impact));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRestartImpactResponse&&(identical(other.id, id) || other.id == id)&&(identical(other.wait, wait) || other.wait == wait));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,impact);
+    return Object.hash(runtimeType,id,wait);
 }
 
 @override
 String toString() {
-    return 'ControlMessage.restartImpactResponse(id: $id, impact: $impact)';
+    return 'ControlMessage.restartImpactResponse(id: $id, wait: $wait)';
 }
 
 
@@ -1122,11 +1122,11 @@ abstract mixin class $ControlRestartImpactResponseCopyWith<$Res> implements $Con
   factory $ControlRestartImpactResponseCopyWith(ControlRestartImpactResponse value, $Res Function(ControlRestartImpactResponse) _then) = _$ControlRestartImpactResponseCopyWithImpl;
 @useResult
 $Res call({
- String id, RestartImpact? impact
+ String id, RestartWait? wait
 });
 
 
-$RestartImpactCopyWith<$Res>? get impact;
+$RestartWaitCopyWith<$Res>? get wait;
 
 }
 /// @nodoc
@@ -1139,11 +1139,11 @@ class _$ControlRestartImpactResponseCopyWithImpl<$Res>
 
 /// Create a copy of ControlMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? impact = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? wait = freezed,}) {
   return _then(ControlRestartImpactResponse(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,impact: freezed == impact ? _self.impact : impact // ignore: cast_nullable_to_non_nullable
-as RestartImpact?,
+as String,wait: freezed == wait ? _self.wait : wait // ignore: cast_nullable_to_non_nullable
+as RestartWait?,
   ));
 }
 
@@ -1151,13 +1151,13 @@ as RestartImpact?,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$RestartImpactCopyWith<$Res>? get impact {
-    if (_self.impact == null) {
+$RestartWaitCopyWith<$Res>? get wait {
+    if (_self.wait == null) {
     return null;
   }
 
-  return $RestartImpactCopyWith<$Res>(_self.impact!, (value) {
-    return _then(_self.copyWith(impact: value));
+  return $RestartWaitCopyWith<$Res>(_self.wait!, (value) {
+    return _then(_self.copyWith(wait: value));
   });
 }
 }

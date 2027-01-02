@@ -385,6 +385,7 @@ class DesktopRestartOfferCubit({
           runningSessionCount: _runningSessionCount,
           busy: _busy,
           notRestarted: _notRestarted == update,
+          lossAware: _bridgeLossAware,
         ),
         DesktopUpdateOfferRestartWhenIdle(:final update, :final waitingFor) => DesktopRestartOfferState.scheduled(
           update: update,

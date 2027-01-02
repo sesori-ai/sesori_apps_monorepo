@@ -69,6 +69,18 @@ sealed class RestartWait with _$RestartWait {
   factory fromJson(Map<String, dynamic> json) => _$RestartWaitFromJson(json);
 }
 
+extension RestartWaitHoldsNothing on RestartWait {
+  /// Whether nothing holds the restart up, so it happens at once. A secret kept
+  /// only until a restart would hold it up for good, so it doesn't count. An
+  /// activity read that couldn't be established may be missing a running turn,
+  /// so it does.
+  bool get holdsNothing =>
+      !activityUnavailable &&
+      impact.copyWith(secretCount: 0).stopsNothing &&
+      sessionCount == 0 &&
+      quietPluginIds.isEmpty;
+}
+
 /// When a [RestartToUpdateRequest] restarts Desktop.
 enum DesktopRestartTiming() {
   @JsonValue("now")

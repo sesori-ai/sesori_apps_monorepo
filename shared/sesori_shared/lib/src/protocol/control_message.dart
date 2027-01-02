@@ -1,7 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../models/sesori/desktop_update.dart";
-import "../models/sesori/restart_impact.dart";
 
 part "control_message.freezed.dart";
 part "control_message.g.dart";
@@ -113,12 +112,13 @@ sealed class ControlMessage with _$ControlMessage {
   @FreezedUnionValue("restart_impact_request")
   const factory restartImpactRequest({required String id}) = ControlRestartImpactRequest;
 
-  /// helper → GUI: reply to a [ControlRestartImpactRequest]. A null [impact]
-  /// means the helper can't tell, such as while it still starts.
+  /// helper → GUI: reply to a [ControlRestartImpactRequest]. [wait] is what a
+  /// [ControlRestartWhenIdle] sent now would wait for, and what a restart stops;
+  /// null means the helper can't tell, such as while it still starts.
   @FreezedUnionValue("restart_impact_response")
   const factory restartImpactResponse({
     required String id,
-    required RestartImpact? impact,
+    required RestartWait? wait,
   }) = ControlRestartImpactResponse;
 
   /// GUI → helper: restart Desktop into its ready update once that loses
