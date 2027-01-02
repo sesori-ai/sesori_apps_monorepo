@@ -16,6 +16,7 @@ dependencies:
   sesori_shared:
     path: ../../shared/sesori_shared
   web_socket_channel: ^3.0.3
+  crypto: ^3.0.8
   http: ^1.7.0
   path: ^1.9.1
   collection: ^1.19.1

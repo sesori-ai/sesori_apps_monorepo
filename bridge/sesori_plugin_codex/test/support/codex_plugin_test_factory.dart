@@ -6,6 +6,7 @@ import "package:codex_plugin/src/repositories/codex_tool_outcome_repository.dart
 import "package:codex_plugin/src/services/codex_account_server_service.dart";
 import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
+import "package:web_socket_channel/web_socket_channel.dart";
 
 import "codex_account_server_test_support.dart";
 import "fake_sesori_mcp_access.dart";
@@ -21,10 +22,12 @@ CodexPlugin createInjectedCodexPlugin({
   required Future<void> runtimeExit,
   SesoriMcpAccess? sesoriMcp,
   Duration? idleThreadTimeout,
+  CodexWebSocketChannelFactory channelFactory = WebSocketChannel.connect,
   CodexAccountServerService? accountServers,
 }) {
   return buildCodexPlugin(
     serverUrl: serverUrl,
+    channelFactory: channelFactory,
     environment: environment,
     clock: const ServerClock(),
     toolOutcomeRepository: toolOutcomeRepository,

@@ -4,6 +4,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:codex_plugin/codex_plugin.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:path/path.dart" as p;
 import "package:test/test.dart";
 
@@ -34,7 +35,11 @@ void main() {
         serverUrl: "ws://127.0.0.1:0",
         environment: {"CODEX_HOME": codexHome.path},
         projectCwd: projectCwd.path,
-        clientFactory: () => CodexAppServerClient(serverUrl: serverUrl, channelFactory: null, onDisconnected: null),
+        clientFactory: () => CodexAppServerClient(
+          serverUrl: serverUrl,
+          channelFactory: codexChannelFactory(connectionKey: "test-key"),
+          onDisconnected: null,
+        ),
         keepaliveInterval: const Duration(seconds: 30),
         toolOutcomeRepository: createMemoryCodexToolOutcomeRepository(),
         runtimeExit: runningCodexRuntime,

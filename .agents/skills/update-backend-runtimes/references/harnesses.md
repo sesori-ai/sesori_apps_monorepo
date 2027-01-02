@@ -257,8 +257,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `CodexInitializeResult` fields **before** sending `initialized` and list.
   Keep this production stdio check free of experimental capabilities.
 
-  WebSocket (`app-server --listen ws://127.0.0.1:<fresh-port>`), separate text
-  frames, not NDJSON:
+  WebSocket (the arguments of `codexAppServerArgs`: `app-server --listen
+  ws://127.0.0.1:<fresh-port> --ws-auth capability-token --ws-token-sha256 <hash>`,
+  then connect with `Authorization: Bearer <key>`), separate text frames, not NDJSON:
 
   ```json
   {"jsonrpc":"2.0","id":"probe-init","method":"initialize","params":{"clientInfo":{"name":"sesori_runtime_probe","title":null,"version":"0.0.0"},"capabilities":{"experimentalApi":true,"requestAttestation":false,"optOutNotificationMethods":null}}}

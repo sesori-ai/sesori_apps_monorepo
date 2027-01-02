@@ -27,6 +27,7 @@ import "package:codex_plugin/src/repositories/models/codex_resumed_thread.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_deletion.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_record.dart";
 import "package:codex_plugin/src/repositories/models/codex_thread_record.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:codex_plugin/src/services/codex_account_server_service.dart";
 import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:codex_plugin/src/services/codex_session_service.dart";
@@ -1171,7 +1172,11 @@ class _StubModelRepository({
   this
     : super(
         appServerApi: CodexAppServerApi(
-          client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+          client: CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
         ),
       );
 
@@ -1195,7 +1200,11 @@ class _StubSkillRepository({
   this
     : super(
         appServerApi: CodexAppServerApi(
-          client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+          client: CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
         ),
       );
 
@@ -1222,7 +1231,11 @@ class _StubThreadRepository() extends CodexThreadRepository {
   this
     : super(
         appServerApi: CodexAppServerApi(
-          client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+          client: CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
         ),
         codexVersion: null,
       );

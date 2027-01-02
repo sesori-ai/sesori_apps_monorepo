@@ -1,9 +1,14 @@
+import "dart:convert";
 import "dart:io" as io;
 import "dart:math";
 
+import "package:crypto/crypto.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show createLoopbackDirectHttpClient;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginHost, ProcessLifetime, SpawnedProcess;
 import "package:sesori_plugin_runtime/sesori_plugin_runtime.dart";
+import "package:web_socket_channel/io.dart";
 
+import "../codex_app_server_client.dart" show CodexWebSocketChannelFactory;
 import "codex_ownership_record.dart";
 
 /// Codex runtime policy: everything that decides *how* `codex app-server` is
@@ -73,13 +78,32 @@ Iterable<int> codexDynamicCandidates({required Iterable<int>? candidates, requir
   );
 }
 
+/// A new random connection key for one `codex app-server`. It stays in memory.
+String generateCodexConnectionKey() {
+  final random = Random.secure();
+  return base64Url.encode(List<int>.generate(32, (_) => random.nextInt(256)));
+}
+
+/// Connects directly, with the [connectionKey] the app-server was started for.
+CodexWebSocketChannelFactory codexChannelFactory({required String connectionKey}) =>
+    (uri) => IOWebSocketChannel.connect(
+      uri,
+      headers: {io.HttpHeaders.authorizationHeader: "Bearer $connectionKey"},
+      customClient: createLoopbackDirectHttpClient(),
+    );
+
 /// The argument vector `codex app-server` is spawned with for a chosen [port].
+/// Codex takes [connectionKey] as its SHA-256 hash.
 /// Kept in one place so the spawn and the ownership record agree byte-for-byte
 /// (the supervisor matches a record to a live process by its command line).
-List<String> codexAppServerArgs({required int port}) => <String>[
+List<String> codexAppServerArgs({required int port, required String connectionKey}) => <String>[
   "app-server",
   "--listen",
   "ws://$codexLoopbackHost:$port",
+  "--ws-auth",
+  "capability-token",
+  "--ws-token-sha256",
+  sha256.convert(utf8.encode(connectionKey)).toString(),
 ];
 
 /// The `ws://` URL the [CodexAppServerClient] connects to for a chosen [port].
@@ -95,11 +119,12 @@ Future<SpawnedProcess> spawnCodexProcess({
   required PluginHost host,
   required String executablePath,
   required int port,
+  required String connectionKey,
 }) async {
   final process = await host.processes.spawn(
     includeParentEnvironment: true,
     executable: executablePath,
-    arguments: codexAppServerArgs(port: port),
+    arguments: codexAppServerArgs(port: port, connectionKey: connectionKey),
     environment: host.environment,
     workingDirectory: null,
     runInShell: io.Platform.isWindows,
@@ -133,7 +158,7 @@ Future<RuntimeHealthProbe> probeCodexHealth({
 /// The host always records the path it spawned, and a record without one
 /// could never match the child again, so the bridge could not stop it. The
 /// supervisor stops the untracked child when this throws.
-CodexOwnershipRecord buildCodexOwnershipRecord({required RuntimeRecordDraft draft}) {
+CodexOwnershipRecord buildCodexOwnershipRecord({required RuntimeRecordDraft draft, required String connectionKey}) {
   final executablePath = draft.runtimeIdentity.executablePath;
   if (executablePath == null) {
     throw StateError("The spawned Codex process ${draft.runtimeIdentity.pid} has no executable path");
@@ -144,7 +169,7 @@ CodexOwnershipRecord buildCodexOwnershipRecord({required RuntimeRecordDraft draf
     codexStartMarker: draft.runtimeIdentity.startMarker,
     codexExecutablePath: executablePath,
     codexCommand: executablePath,
-    codexArgs: codexAppServerArgs(port: draft.port),
+    codexArgs: codexAppServerArgs(port: draft.port, connectionKey: connectionKey),
     port: draft.port,
     bridgePid: draft.bridgeIdentity.pid,
     bridgeStartMarker: draft.bridgeIdentity.startMarker,
@@ -160,12 +185,14 @@ ManagedRuntimeSpec<CodexOwnershipRecord> buildCodexManagedRuntimeSpec({
   required PluginHost host,
   required String executablePath,
   required RuntimePortPolicy portPolicy,
+  required String connectionKey,
 }) {
   return ManagedRuntimeSpec<CodexOwnershipRecord>(
-    spawn: ({required int port}) => spawnCodexProcess(host: host, executablePath: executablePath, port: port),
+    spawn: ({required int port}) =>
+        spawnCodexProcess(host: host, executablePath: executablePath, port: port, connectionKey: connectionKey),
     probeHealth: ({required int port}) => probeCodexHealth(port: port, timeout: codexHealthProbeTimeout),
     probePortBindable: ({required int port}) => host.ports.isBindable(host: codexLoopbackHost, port: port),
-    buildRecord: (draft) => buildCodexOwnershipRecord(draft: draft),
+    buildRecord: (draft) => buildCodexOwnershipRecord(draft: draft, connectionKey: connectionKey),
     portPolicy: portPolicy,
     healthPolicy: RuntimeHealthPolicy(
       deadline: codexHealthDeadline,

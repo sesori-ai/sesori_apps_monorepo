@@ -2,6 +2,7 @@ import "package:codex_plugin/src/api/codex_app_server_api.dart";
 import "package:codex_plugin/src/api/models/codex_model_dto.dart";
 import "package:codex_plugin/src/codex_app_server_client.dart";
 import "package:codex_plugin/src/repositories/codex_model_repository.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -364,7 +365,12 @@ void main() {
 }
 
 class _StubClient({required final Object? response}) extends CodexAppServerClient {
-  this : super(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null);
+  this
+    : super(
+        serverUrl: "ws://127.0.0.1:0",
+        channelFactory: codexChannelFactory(connectionKey: "test-key"),
+        onDisconnected: null,
+      );
 
   String? method;
   Object? params;
@@ -384,7 +390,11 @@ class _StubClient({required final Object? response}) extends CodexAppServerClien
 class _StubAppServerApi({required final CodexModelListResponseDto response}) extends CodexAppServerApi {
   this
     : super(
-        client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+        client: CodexAppServerClient(
+          serverUrl: "ws://127.0.0.1:0",
+          channelFactory: codexChannelFactory(connectionKey: "test-key"),
+          onDisconnected: null,
+        ),
       );
 
   @override

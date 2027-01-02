@@ -19,6 +19,7 @@ import "package:codex_plugin/src/repositories/mappers/codex_user_content_mapper.
 import "package:codex_plugin/src/repositories/models/codex_session_deletion.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_record.dart";
 import "package:codex_plugin/src/repositories/models/codex_thread_record.dart";
+import "package:codex_plugin/src/runtime/codex_runtime_policy.dart";
 import "package:codex_plugin/src/services/codex_session_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Session;
@@ -122,7 +123,11 @@ void main() {
 
   test("CodexThreadRepository keeps ordinary live forks as roots", () {
     final api = CodexAppServerApi(
-      client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+      client: CodexAppServerClient(
+        serverUrl: "ws://127.0.0.1:0",
+        channelFactory: codexChannelFactory(connectionKey: "test-key"),
+        onDisconnected: null,
+      ),
     );
     final repository = CodexThreadRepository(appServerApi: api, codexVersion: null);
 
@@ -828,7 +833,11 @@ CodexSessionService _newService({
     launchDirectory: "/repo/launch",
   );
   final api = CodexAppServerApi(
-    client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+    client: CodexAppServerClient(
+      serverUrl: "ws://127.0.0.1:0",
+      channelFactory: codexChannelFactory(connectionKey: "test-key"),
+      onDisconnected: null,
+    ),
   );
   service.attachAppServerRepositories(
     accountThreadRepository: unusedAccountThreadRepository,
@@ -844,7 +853,11 @@ class _ReadingThreadRepository({required final CodexThreadRecord? read, required
   this
     : super(
         appServerApi: CodexAppServerApi(
-          client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+          client: CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
         ),
         codexVersion: null,
       );
@@ -866,7 +879,11 @@ class _GatedThreadRepository() extends CodexThreadRepository {
   this
     : super(
         appServerApi: CodexAppServerApi(
-          client: CodexAppServerClient(serverUrl: "ws://127.0.0.1:0", channelFactory: null, onDisconnected: null),
+          client: CodexAppServerClient(
+            serverUrl: "ws://127.0.0.1:0",
+            channelFactory: codexChannelFactory(connectionKey: "test-key"),
+            onDisconnected: null,
+          ),
         ),
         codexVersion: null,
       );

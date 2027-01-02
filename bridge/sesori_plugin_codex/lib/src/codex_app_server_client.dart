@@ -1,10 +1,8 @@
 import "dart:async";
 import "dart:convert";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show bridgeVersion, createLoopbackDirectHttpClient;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show bridgeVersion;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:web_socket_channel/io.dart";
 import "package:web_socket_channel/web_socket_channel.dart";
 
 /// Result of a successful `initialize` handshake against codex app-server.
@@ -99,12 +97,8 @@ abstract interface class CodexAppServerTransport() {
   });
 }
 
-/// Factory used by the WebSocket client to open the underlying channel.
-/// Injected for tests so we can swap in an in-memory transport.
+/// Opens the client's WebSocket channel. Tests pass an in-memory one.
 typedef CodexWebSocketChannelFactory = WebSocketChannel Function(Uri uri);
-
-WebSocketChannel _defaultConnect(Uri uri) =>
-    IOWebSocketChannel.connect(uri, customClient: createLoopbackDirectHttpClient());
 
 /// JSON-RPC 2.0 client for `codex app-server` over WebSocket.
 ///
@@ -120,7 +114,7 @@ WebSocketChannel _defaultConnect(Uri uri) =>
 ///   5. Call [dispose] to close the socket and fail any in-flight requests.
 class CodexAppServerClient({
   required final String _serverUrl,
-  required CodexWebSocketChannelFactory? channelFactory,
+  required final CodexWebSocketChannelFactory _channelFactory,
 
   /// Fired at most once when the socket drops unexpectedly (error or close)
   /// while the client is still live — never during a deliberate [dispose].
@@ -128,8 +122,6 @@ class CodexAppServerClient({
   /// drop surfaces as a debounced degraded status.
   required final void Function()? _onDisconnected,
 }) implements CodexAppServerTransport {
-  final CodexWebSocketChannelFactory _channelFactory = channelFactory ?? _defaultConnect;
-
   bool _disconnectedNotified = false;
 
   WebSocketChannel? _channel;
