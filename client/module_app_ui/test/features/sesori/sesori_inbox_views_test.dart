@@ -530,7 +530,7 @@ void main() {
       await tester.longPress(find.text("Read one"));
       await tester.pumpAndSettle();
       expect(markUnread, findsOneWidget);
-      expect(find.text("Remind me".toUpperCase()), findsOneWidget);
+      expect(find.text("Snooze".toUpperCase()), findsOneWidget);
       for (final label in ["In 1 hour", "Tomorrow", "Next week"]) {
         expect(find.text(label), findsOneWidget);
       }

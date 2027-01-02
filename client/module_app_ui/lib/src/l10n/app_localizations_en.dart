@@ -6587,7 +6587,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxMarkUnread => 'Mark as unread';
 
   @override
-  String get sesoriInboxRemindMe => 'Remind me';
+  String get sesoriInboxRemindMe => 'Snooze';
 
   @override
   String get sesoriInboxRemindInAnHour => 'In 1 hour';
