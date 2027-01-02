@@ -281,7 +281,9 @@ void main() {
         sparkleStages.add(
           const SparkleUpdateDownloading(version: "1.8.5", buildNumber: 25, bytes: (received: 12, total: 47)),
         );
-        throw Exception("connection lost");
+        // The runner's "ended" can arrive before its answer to the check.
+        sparkleStages.add(null);
+        throw const SparkleUpdateDownloadException(cause: FormatException("connection lost"));
       });
       expect(await updates.check(userStarted: true), DesktopUpdateCheckOutcome.downloadFailed);
       expect(updates.progress.value, isNull);

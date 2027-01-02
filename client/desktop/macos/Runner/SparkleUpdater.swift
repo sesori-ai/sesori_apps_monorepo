@@ -16,12 +16,14 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
     case downloaded
     case cancelled
     case failed(Error)
+    case downloadFailed(Error)
   }
 
   private var channel: FlutterMethodChannel?
   private var updater: SPUUpdater?
   private var userDriver: SparkleUserDriver?
   private var feedURL: String?
+  /// The update the running cycle found; nil outside one.
   private var foundItem: SUAppcastItem?
   private var installNow: (() -> Void)?
   private var checkCompletions: [(CheckOutcome) -> Void] = []
@@ -65,6 +67,8 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
           result(FlutterError(code: "cancelled", message: "The update was cancelled", details: nil))
         case .failed(let error):
           result(FlutterError(code: "check-failed", message: error.localizedDescription, details: "\(error)"))
+        case .downloadFailed(let error):
+          result(FlutterError(code: "download-failed", message: error.localizedDescription, details: "\(error)"))
         }
       }
     case "installAndRelaunch":
@@ -110,7 +114,8 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
   /// it ended. One the user started downloads at normal priority and tells its
   /// bytes; Sparkle's background check does neither. A downloaded update keeps
   /// Sparkle's session open until it installs, so checks after it report that
-  /// update at once.
+  /// update at once. While Sparkle's own window has the update, a check the user
+  /// started brings that window forward, and any other ends without showing it.
   private func check(userStarted: Bool, completion: @escaping (CheckOutcome) -> Void) {
     guard let updater else {
       completion(.failed(NSError(domain: "com.sesori.desktop.updates", code: 1, userInfo: [
@@ -122,8 +127,20 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
       completion(.downloaded)
       return
     }
+    if let userDriver, userDriver.showsOwnWindow {
+      if userStarted {
+        userDriver.showUpdateInFocus()
+      }
+      completion(.cancelled)
+      return
+    }
     checkCompletions.append(completion)
     if updater.sessionInProgress {
+      // Joining the download of a background check: if it turns out to need the
+      // user's password, they get asked at once, as in a check they started.
+      if userStarted, foundItem != nil {
+        userDriver?.userStarted = true
+      }
       return
     }
     if userStarted {
@@ -203,8 +220,14 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
     channel?.invokeMethod("updateProgress", arguments: arguments.merging(bytes) { _, new in new })
   }
 
+  /// Sparkle's own window takes the found update over, so checks waiting for it end.
+  func handedToSparkleWindow() {
+    completeChecks(outcome: .cancelled)
+    progressEnded()
+  }
+
   /// The found update is ready, failed, or waits for an answer in Sparkle's own window.
-  func progressEnded() {
+  private func progressEnded() {
     channel?.invokeMethod("updateProgressEnded", arguments: nil)
   }
 
@@ -234,6 +257,7 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
 
   func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
     userDriver?.userStarted = false
+    userDriver?.showsOwnWindow = false
     if let error = error as NSError?, error.domain == SUSparkleErrorDomain {
       switch error.code {
       case Int(SUError.noUpdateError.rawValue):
@@ -242,14 +266,21 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
       case Int(SUError.installationCanceledError.rawValue):
         completeChecks(outcome: .cancelled)
       default:
-        completeChecks(outcome: .failed(error))
+        completeChecks(outcome: failure(error))
       }
     } else if let error {
-      completeChecks(outcome: .failed(error))
+      completeChecks(outcome: failure(error))
     } else {
       completeChecks(outcome: .upToDate)
     }
+    foundItem = nil
     progressEnded()
+  }
+
+  /// Sparkle's download error (2001) also stands for a feed it couldn't fetch, so
+  /// the code alone can't tell: what fails after an update was found is that update.
+  private func failure(_ error: Error) -> CheckOutcome {
+    return foundItem == nil ? .failed(error) : .downloadFailed(error)
   }
 
   private func completeChecks(outcome: CheckOutcome) {
@@ -265,6 +296,9 @@ final class SparkleUpdater: NSObject, SPUUpdaterDelegate {
 final class SparkleUserDriver: SPUStandardUserDriver {
   weak var updater: SparkleUpdater?
   var userStarted = false
+  /// Sparkle's own window has the update until the update cycle ends. Sparkle may
+  /// hold that window back until the user returns to the app.
+  var showsOwnWindow = false
 
   private var received: UInt64 = 0
   private var total: UInt64 = 0
@@ -280,7 +314,8 @@ final class SparkleUserDriver: SPUStandardUserDriver {
     reply: @escaping (SPUUserUpdateChoice) -> Void
   ) {
     guard userStarted else {
-      updater?.progressEnded()
+      showsOwnWindow = true
+      updater?.handedToSparkleWindow()
       return super.showUpdateFound(with: appcastItem, state: state, reply: reply)
     }
     switch state.stage {

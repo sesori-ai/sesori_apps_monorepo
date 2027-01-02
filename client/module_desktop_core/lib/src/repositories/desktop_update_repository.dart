@@ -133,14 +133,17 @@ class DesktopUpdateRepository._create({
   Future<void> setSparkleAutomaticChecks({required bool enabled}) =>
       _sparkleEngine.setAutomaticChecks(enabled: enabled);
 
-  /// Completes when Sparkle's check ends, throwing when it failed. Sparkle
-  /// reports a downloaded update on [sparkleDownloads], not here.
+  /// Completes when Sparkle's check ends, throwing when the check itself failed.
+  /// Sparkle reports a downloaded update on [sparkleDownloads], not here.
   Future<DesktopUpdateCheckOutcome> checkSparkle({required bool userStarted}) async {
     try {
       await _sparkleEngine.checkNow(userStarted: userStarted);
       return DesktopUpdateCheckOutcome.finished;
     } on SparkleUpdateCancelledException {
       return DesktopUpdateCheckOutcome.cancelled;
+    } on SparkleUpdateDownloadException catch (error, stackTrace) {
+      logw("Failed to download the update Sparkle found", error.cause, stackTrace);
+      return DesktopUpdateCheckOutcome.downloadFailed;
     }
   }
 

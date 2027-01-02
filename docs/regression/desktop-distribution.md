@@ -46,6 +46,8 @@ line per stage, also for a download the background check started: "Downloading�
 while no size is known, "Downloading 12 / 47 MB" with a ring filling over a pale circle, and
 "Finishing up…" while the updater verifies and unpacks it. A failed download or verification says
 "Couldn't download the update. Try again later." for 4 seconds, after a check the user started.
+On macOS the runner decides which of the two failed by whether Sparkle had found an update, because
+Sparkle's download error (2001) also stands for a feed it couldn't fetch.
 Velopack installs (Windows and AppImage) always report bytes. On macOS a check from the row or the
 app menu reports bytes; the automatic check downloads in the background without a size, and so
 does a check that joins it. When macOS asks for a password first and the user cancels, the row
@@ -153,12 +155,18 @@ meanwhile arrives with the first check after the restart (two restarts). The app
 Sesori updates row and checks there, reusing a Settings window that is already open. Signed out
 there is no Settings, so it shows the window and checks in the background. The item becomes
 **Restart to Update** once an update has downloaded. Sparkle's own window appears only when a
-background update needs the user, such as a password for a folder Sesori can't write to. Restart to update stops the helper,
-then Sparkle installs and relaunches; a plain Quit installs on normal termination.
+background update needs the user, such as a password for a folder Sesori can't write to. Sparkle
+usually holds that window back until the user leaves the app and returns, so it doesn't interrupt
+them, and the row is back at **Check for updates** meanwhile. **Check now** or the app menu's item then brings the
+window forward at once; a check nobody at this computer started ends without showing it. When the
+user joins a background download that turns out to need a password, macOS asks for it directly.
+Restart to update stops the helper, then Sparkle installs and relaunches; a plain Quit installs on
+normal termination.
 Every system quit (Cmd+Q, Dock Quit, logout, Sparkle's own quit request) runs the same exit as
 tray Quit: the helper stops before the app exits. A quit request during a running quit is
 declined at once. A failed helper stop keeps the app running and declines the quit request.
-Failure signals: an unsigned or tampered archive installs, the app menu's check opens an alert or
+Failure signals: an unsigned or tampered archive installs, **Check now** stays on "Checking for
+updates…" while Sparkle's window waits, the app menu's check opens an alert or
 a second Settings window, Cmd+Q leaves the helper running,
 an update prompt appears during a normal writable install, or Restart to update installs without relaunching.
 

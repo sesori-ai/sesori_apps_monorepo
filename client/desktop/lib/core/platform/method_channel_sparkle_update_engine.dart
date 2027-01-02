@@ -53,6 +53,7 @@ class MethodChannelSparkleUpdateEngine.forTesting({required final MethodChannel 
       await _channel.invokeMethod<void>("checkNow", <String, Object>{"userStarted": userStarted});
     } on PlatformException catch (error) {
       if (error.code == "cancelled") throw SparkleUpdateCancelledException(cause: error);
+      if (error.code == "download-failed") throw SparkleUpdateDownloadException(cause: error);
       rethrow;
     }
   }
