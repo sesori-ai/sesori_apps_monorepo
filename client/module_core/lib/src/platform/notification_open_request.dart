@@ -38,6 +38,10 @@ sealed class NotificationOpenTarget with _$NotificationOpenTarget {
     required String profileId,
   }) = NotificationOpenInboxItem;
 
+  /// The Inbox of profile [profileId], or of the open one when null, for the
+  /// entry Android folds several notifications into.
+  const factory inbox({required String? profileId}) = NotificationOpenInbox;
+
   /// Sesori's home, for a notification that names no session, Inbox item or
   /// agent, so its tap still answers.
   const factory home() = NotificationOpenHome;

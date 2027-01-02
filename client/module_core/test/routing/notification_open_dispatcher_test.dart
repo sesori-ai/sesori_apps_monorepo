@@ -461,6 +461,46 @@ void main() {
       }
     });
 
+    group("several folded notifications", () {
+      NotificationOpenRequest request({required String? profileId}) => NotificationOpenRequest(
+        target: NotificationOpenTarget.inbox(profileId: profileId),
+        accountId: null,
+        bridgeId: "br_current",
+      );
+
+      test("open the Inbox of the profile named, without an item", () async {
+        when(() => profileService.select(profileId: "work")).thenAnswer((_) async {
+          computer.add(
+            const SesoriComputerState.ready(
+              bridgeId: "br_current",
+              sesori: SesoriState(profiles: [mainProfile, workProfile], eligibleHarnesses: []),
+              openProfile: workProfile,
+            ),
+          );
+        });
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(profileId: "work"));
+        await pumpEventQueue();
+
+        verify(() => profileService.select(profileId: "work")).called(1);
+        final asked = inboxItems.ready.value;
+        expect(asked, isNotNull);
+        expect(asked?.item, isNull);
+        expect(routeDispatcher.replacedStacks.map((stack) => stack.paths), [
+          [const AppRoute.sesori().buildPath()],
+        ]);
+      });
+
+      test("open the open profile's Inbox when none names a profile", () async {
+        await dispatcher.start();
+        pushMessagingSource.emitOpen(request(profileId: null));
+        await pumpEventQueue();
+
+        verifyNever(() => profileService.select(profileId: any(named: "profileId")));
+        expect(inboxItems.ready.value, isNotNull);
+      });
+    });
+
     test("rebuilds the home -> detail stack through route dispatcher", () async {
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
         target: NotificationOpenTarget.session(

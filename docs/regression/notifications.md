@@ -188,6 +188,11 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
   under. iOS doesn't tell the app that number, so there it uses the filing's: with the app open, a late silent push for
   the filing can clear the banner of an item that came back, and the one for its return leaves it until the next load.
   The banner of a `notify_user` notification stays.
+- Android folds several of the app's notifications into one entry, across profiles. A tap on the folded entry opens the
+  Inbox of the profile of its newest notification and removes none of them; a tap on a single row opens its own item.
+  Dealt-with items leave the fold, the others stay, and the fold goes with the last one. This holds with the app open,
+  in the background and closed. Regrouping never rings again. Failure signal: the tap only opens the app or clears all
+  notifications, a cleared one comes back, or an empty Sesori entry stays.
 - When something waits for Sesori itself for 10 minutes and its harness is ready, the phone gets one `agent_urgent` push,
   "Sesori isn't answering on <computer>", without a sender's name. The body says whether the harness doesn't start, an
   old process of it still runs, or it isn't responding, and never what waits. One per blocked stretch, also across a

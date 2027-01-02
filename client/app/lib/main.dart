@@ -19,6 +19,7 @@ import "core/di/analytics_runtime_bootstrap.dart";
 import "core/di/injection.dart";
 import "core/di/register_module.dart";
 import "core/external_link.dart";
+import "core/platform/android_notification_group_client.dart";
 import "core/platform/firebase/firebase_messaging_static_adapter.dart";
 import "core/platform/firebase_analytics_startup.dart";
 import "core/platform/flutter_local_notification_client.dart";
@@ -42,10 +43,12 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     body: null,
     collapseKey: message.collapseKey,
   );
+  // On Android, GroupingMessagingService.kt has cleared it.
+  if (defaultTargetPlatform == TargetPlatform.android) return;
   if (push.dismissedNotificationId case final notificationId?) {
-    // On Android this runs in an isolate of its own, without the app's services.
     await FlutterLocalNotificationClient(
       plugin: FlutterLocalNotificationsPlugin(),
+      androidGroup: const AndroidNotificationGroupClient(),
     ).cancelForInboxItem(notificationId: notificationId);
   }
 }

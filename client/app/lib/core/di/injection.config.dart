@@ -29,6 +29,8 @@ import 'package:sesori_mobile/capabilities/voice/recorder_prewarm_client.dart'
     as _i361;
 import 'package:sesori_mobile/core/di/firebase_register_module.dart' as _i677;
 import 'package:sesori_mobile/core/di/register_module.dart' as _i124;
+import 'package:sesori_mobile/core/platform/android_notification_group_client.dart'
+    as _i722;
 import 'package:sesori_mobile/core/platform/app_lifecycle_observer.dart'
     as _i875;
 import 'package:sesori_mobile/core/platform/app_settings_client.dart' as _i273;
@@ -161,6 +163,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.LegacyNativeStorage>(
       () => registerModule.legacyNativeStorage(),
     );
+    gh.lazySingleton<_i722.AndroidNotificationGroupClient>(
+      () => const _i722.AndroidNotificationGroupClient(),
+    );
     gh.lazySingleton<_i273.AppSettingsClient>(() => _i273.AppSettingsClient());
     gh.lazySingleton<_i441.ApplicationSupportDirectoryClient>(
       () => _i441.ApplicationSupportDirectoryClient(),
@@ -215,6 +220,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i948.LocalNotificationClient>(
       () => _i636.FlutterLocalNotificationClient(
         plugin: gh<_i163.FlutterLocalNotificationsPlugin>(),
+        androidGroup: gh<_i722.AndroidNotificationGroupClient>(),
       ),
       dispose: (i) => i.dispose(),
     );

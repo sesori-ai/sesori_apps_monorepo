@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
     private var appReviewService: AppReviewService? = null
     private var documentPickerService: DocumentPickerService? = null
     private var diskSpaceService: DiskSpaceService? = null
+    private var notificationGroupService: NotificationGroupService? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -58,6 +59,13 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
                 DiskSpaceService.channelName,
             ),
         )
+        notificationGroupService = NotificationGroupService(
+            group = NotificationGroup(context = applicationContext),
+            channel = MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                NotificationGroupService.channelName,
+            ),
+        )
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -91,6 +99,8 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
         documentPickerService = null
         diskSpaceService?.dispose()
         diskSpaceService = null
+        notificationGroupService?.dispose()
+        notificationGroupService = null
         flutterEngine?.renderer?.removeIsDisplayingFlutterUiListener(this)
         super.onDestroy()
     }

@@ -258,6 +258,74 @@ as String,
 /// @nodoc
 
 
+class NotificationOpenInbox implements NotificationOpenTarget {
+  const NotificationOpenInbox({required this.profileId});
+  
+
+ final  String? profileId;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationOpenInboxCopyWith<NotificationOpenInbox> get copyWith => _$NotificationOpenInboxCopyWithImpl<NotificationOpenInbox>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenInbox&&(identical(other.profileId, profileId) || other.profileId == profileId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,profileId);
+}
+
+@override
+String toString() {
+    return 'NotificationOpenTarget.inbox(profileId: $profileId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NotificationOpenInboxCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
+  factory $NotificationOpenInboxCopyWith(NotificationOpenInbox value, $Res Function(NotificationOpenInbox) _then) = _$NotificationOpenInboxCopyWithImpl;
+@useResult
+$Res call({
+ String? profileId
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationOpenInboxCopyWithImpl<$Res>
+    implements $NotificationOpenInboxCopyWith<$Res> {
+  _$NotificationOpenInboxCopyWithImpl(this._self, this._then);
+
+  final NotificationOpenInbox _self;
+  final $Res Function(NotificationOpenInbox) _then;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? profileId = freezed,}) {
+  return _then(NotificationOpenInbox(
+profileId: freezed == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class NotificationOpenHome implements NotificationOpenTarget {
   const NotificationOpenHome();
   
