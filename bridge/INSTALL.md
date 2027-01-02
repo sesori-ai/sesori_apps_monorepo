@@ -75,13 +75,13 @@ sesori-bridge
   - Windows: `%LOCALAPPDATA%\sesori\`
 - On macOS/Linux, the installer creates a symlink at `~/.local/bin/sesori-bridge` pointing to the managed binary. If `~/.local/bin` is already in your PATH, `sesori-bridge` is available immediately.
 - Shell installers remain supported and install the same managed runtime that `sesori-bridge` runs afterward.
-- `npx @sesori/bridge` is a bootstrap option, not the long-lived runtime. Use it to install or refresh the managed runtime, then run `sesori-bridge` from the managed launcher path.
+- `npx @sesori/bridge` is a bootstrap option, not the long-lived runtime. Use it for a first install, then run `sesori-bridge` from the managed launcher path.
 - The npm bootstrap prefers the published platform payload when npm provides it, and otherwise falls back to the exact tagged GitHub Release asset that matches the wrapper version.
 - To bootstrap with npm instead of the shell installer:
   - macOS / Linux: `npx @sesori/bridge`, then `sesori-bridge`
   - Windows: `npx @sesori/bridge`, then `sesori-bridge`
 - If `~/.local/bin` is not in your PATH on macOS/Linux, the installer adds it to your shell config. Open a new terminal if `sesori-bridge` is not immediately available.
-- Re-running either the shell installer or `npx @sesori/bridge` is the supported manual refresh path if you want to update immediately instead of waiting for automatic updates.
+- To update right away instead of waiting for the automatic update, run `sesori-bridge update`. To repair an installation, run `sesori-bridge update --force`.
 - `npm uninstall @sesori/bridge` does not remove the managed install under `~/.local/share/sesori/` or `%LOCALAPPDATA%\sesori\`. Remove that directory manually if you want a full uninstall.
 - Installers resolve the newest non-prerelease GitHub release tagged `v*` that contains both the platform archive and `checksums.txt`
 - Release checksum manifests use archive basenames such as `sesori-bridge-macos-arm64.tar.gz`; installers match that basename instead of a temp download path
