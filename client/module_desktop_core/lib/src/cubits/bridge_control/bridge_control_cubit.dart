@@ -26,8 +26,9 @@ import "../../trackers/desktop_logout_tracker.dart";
 import "bridge_control_state.dart";
 
 /// What a restart into the update loses: in the bridge, null when it couldn't
-/// say, and the files in unsent messages of this app.
-typedef DesktopRestartQuestion = ({RestartImpact? impact, int unsentFileCount});
+/// say, and the files in unsent messages of this app. [whenIdle] is whether it
+/// can wait instead, which the bridge has to do.
+typedef DesktopRestartQuestion = ({RestartImpact? impact, int unsentFileCount, WhenIdleRestart whenIdle});
 
 /// A stopped bridge has nothing a restart could stop.
 const _nothingStops = RestartImpact(
@@ -534,10 +535,13 @@ class BridgeControlCubit._create({
   Future<void> askToRestartToUpdate() async {
     if (_controlsLocked || _activity == BridgeControlActivity.checkingRestart) return;
     RestartImpact? impact = _nothingStops;
+    WhenIdleRestart whenIdle = const WhenIdleRestart.notOffered();
     if (_processService.state is BridgeProcessRunning) {
       _activity = BridgeControlActivity.checkingRestart;
       _rebuildMenu();
-      impact = await _restartImpactService.read();
+      final wait = await _restartImpactService.read();
+      impact = wait?.impact;
+      whenIdle = _whenIdleOf(wait: wait);
       // Another action, such as Quit, went first.
       if (isClosed || _activity != BridgeControlActivity.checkingRestart) return;
       _activity = BridgeControlActivity.idle;
@@ -551,11 +555,18 @@ class BridgeControlCubit._create({
       await showWindow();
       // The count travels with the question, so the answer binds it even if a
       // later ask changes what the next restart would stop.
-      if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount));
+      if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount, whenIdle: whenIdle));
       return;
     }
     await restartToUpdate(stoppingCommandCount: impact?.commandCount ?? 0);
   }
+
+  /// A restart that waits for nothing would happen at once, and a bridge that
+  /// can't say what it waits for can't be asked to wait. The supervised bridge
+  /// ships with this app, so it always waits for what would be lost.
+  static WhenIdleRestart _whenIdleOf({required RestartWait? wait}) => wait == null || wait.holdsNothing
+      ? const WhenIdleRestart.notOffered()
+      : WhenIdleRestart.untilNothingIsLost(quietPluginIds: wait.quietPluginIds);
 
   /// Restarts once nothing would be lost; the state's update offer then says
   /// what it waits for. False when controls are locked or the bridge isn't

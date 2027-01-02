@@ -225,11 +225,11 @@ void main() {
     helper.listen((frame) {
       if (frame is! String) return;
       if (ControlMessage.fromJson(jsonDecodeMap(frame)) case ControlRestartImpactRequest(:final id)) {
-        sendFromHelper(helper, const ControlMessage.restartImpactResponse(id: "stale", impact: null));
-        sendFromHelper(helper, ControlMessage.restartImpactResponse(id: id, impact: _impact));
+        sendFromHelper(helper, const ControlMessage.restartImpactResponse(id: "stale", wait: null));
+        sendFromHelper(helper, ControlMessage.restartImpactResponse(id: id, wait: _wait));
       }
     });
-    expect(await restartImpactService.read(), _impact);
+    expect(await restartImpactService.read(), _wait);
   });
 
   test("restart_to_update asks the update service for a remote restart", () async {
@@ -339,6 +339,8 @@ void main() {
     expect(promptTracker.prompts, isEmpty);
   });
 }
+
+const _wait = RestartWait(impact: _impact, sessionCount: 1, quietPluginIds: [], activityUnavailable: false);
 
 const _impact = RestartImpact(
   commandCount: 1,

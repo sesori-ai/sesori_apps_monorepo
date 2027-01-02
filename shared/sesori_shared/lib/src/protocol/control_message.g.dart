@@ -207,10 +207,10 @@ Map<String, dynamic> _$ControlRestartImpactRequestToJson(
 ControlRestartImpactResponse _$ControlRestartImpactResponseFromJson(Map json) =>
     ControlRestartImpactResponse(
       id: json['id'] as String,
-      impact: json['impact'] == null
+      wait: json['wait'] == null
           ? null
-          : RestartImpact.fromJson(
-              Map<String, dynamic>.from(json['impact'] as Map),
+          : RestartWait.fromJson(
+              Map<String, dynamic>.from(json['wait'] as Map),
             ),
       $type: json['type'] as String?,
     );
@@ -219,7 +219,7 @@ Map<String, dynamic> _$ControlRestartImpactResponseToJson(
   ControlRestartImpactResponse instance,
 ) => <String, dynamic>{
   'id': instance.id,
-  'impact': ?instance.impact?.toJson(),
+  'wait': ?instance.wait?.toJson(),
   'type': instance.$type,
 };
 

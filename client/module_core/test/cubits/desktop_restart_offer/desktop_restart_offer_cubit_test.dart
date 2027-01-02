@@ -122,17 +122,19 @@ void main() {
     ),
   );
 
-  const readyState = DesktopRestartOfferState.ready(
+  const readyState = DesktopRestartOfferReady(
     update: _update,
     runningSessionCount: 0,
     busy: false,
     notRestarted: false,
+    lossAware: true,
   );
   const notRestartedState = DesktopRestartOfferState.ready(
     update: _update,
     runningSessionCount: 0,
     busy: false,
     notRestarted: true,
+    lossAware: true,
   );
   const scheduledState = DesktopRestartOfferState.scheduled(
     update: _update,
@@ -345,7 +347,13 @@ void main() {
       );
       expect(
         cubit.state,
-        const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: true, notRestarted: false),
+        const DesktopRestartOfferState.ready(
+          update: _update,
+          runningSessionCount: 0,
+          busy: true,
+          notRestarted: false,
+          lossAware: true,
+        ),
       );
 
       expect(await pending, DesktopRestartRequestOutcome.accepted);
@@ -416,7 +424,13 @@ void main() {
       await pumpEventQueue();
       expect(
         cubit.state,
-        const DesktopRestartOfferState.ready(update: newer, runningSessionCount: 0, busy: false, notRestarted: false),
+        const DesktopRestartOfferState.ready(
+          update: newer,
+          runningSessionCount: 0,
+          busy: false,
+          notRestarted: false,
+          lossAware: true,
+        ),
       );
     });
 
@@ -648,6 +662,7 @@ void main() {
               runningSessionCount: 0,
               busy: false,
               notRestarted: false,
+              lossAware: true,
             ),
           );
         });
@@ -676,6 +691,7 @@ void main() {
               runningSessionCount: 0,
               busy: false,
               notRestarted: false,
+              lossAware: true,
             ),
           );
           expect(restartService.restart.value, isNull);
@@ -908,6 +924,15 @@ void main() {
       await pumpEventQueue();
       expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isFalse));
     });
+
+    for (final (version, lossAware) in [("2.0.4", true), ("2.0.2", false)]) {
+      test("a ready update on a $version bridge says whether it waits for what would be lost", () async {
+        statuses.add(_connected(version: version));
+        final cubit = create();
+        await pumpEventQueue();
+        expect(cubit.state, readyState.copyWith(lossAware: lossAware));
+      });
+    }
 
     test("cancelling a scheduled restart returns to ready without reporting", () async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));

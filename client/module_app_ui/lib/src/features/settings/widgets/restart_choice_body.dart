@@ -1,4 +1,5 @@
 import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
@@ -31,7 +32,7 @@ class const RestartChoiceBody({
 
   /// A request is on its way, so no other can start.
   required final bool busy,
-  required final bool offersWhenIdle,
+  required final WhenIdleRestart whenIdle,
 }) extends StatelessWidget {
   /// The [lead] while a restart into [version] waits. A null [waitingFor] is a
   /// bridge that doesn't say what for.
@@ -48,6 +49,7 @@ class const RestartChoiceBody({
     final loc = context.loc;
     final prego = context.prego;
     void choose(RestartChoice choice) => context.popModal(choice);
+    final idleRule = scheduled ? null : _idleRule(loc: loc);
     final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
@@ -62,10 +64,10 @@ class const RestartChoiceBody({
           ],
           const SizedBox(height: PregoSpacing.lg),
           RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
-          if (!scheduled && offersWhenIdle) ...[
+          if (idleRule != null) ...[
             const SizedBox(height: PregoSpacing.lg),
             Text(
-              [_idleRule(loc: loc), ?_notWaitedFor(loc: loc)].join(" "),
+              [idleRule, ?_notWaitedFor(loc: loc)].join(" "),
               style: bodyStyle,
             ),
           ],
@@ -91,7 +93,7 @@ class const RestartChoiceBody({
                   fullWidth: true,
                   onPressed: busy ? null : () => choose(RestartChoice.cancelScheduled),
                 )
-              else if (offersWhenIdle && impact != null)
+              else if (idleRule != null)
                 PregoButtonsSolid(
                   key: const Key("desktop_restart_when_idle"),
                   label: loc.settingsDesktopRestartWhenIdle,
@@ -115,16 +117,17 @@ class const RestartChoiceBody({
     );
   }
 
-  /// What "Restart when idle" waits for.
-  String _idleRule({required AppLocalizations loc}) {
-    final impact = this.impact;
-    if (impact == null) return loc.settingsDesktopRestartSheetIdleRule;
-    return impact.unseenPluginIds.isEmpty
-        ? loc.settingsDesktopRestartSheetLossRule
-        : loc.settingsDesktopRestartSheetLossAndQuietRule(
-            RestartImpactLines.harnesses(loc: loc, pluginIds: impact.unseenPluginIds),
-          );
-  }
+  /// What "Restart when idle" waits for, or null when it isn't offered.
+  String? _idleRule({required AppLocalizations loc}) => switch (whenIdle) {
+    WhenIdleRestartNotOffered() => null,
+    WhenIdleRestartAfterQuietWindow() => loc.settingsDesktopRestartSheetIdleRule,
+    WhenIdleRestartUntilNothingIsLost(:final quietPluginIds) =>
+      quietPluginIds.isEmpty
+          ? loc.settingsDesktopRestartSheetLossRule
+          : loc.settingsDesktopRestartSheetLossAndQuietRule(
+              RestartImpactLines.harnesses(loc: loc, pluginIds: quietPluginIds),
+            ),
+  };
 
   /// What goes although "Restart when idle" waits, or null for nothing.
   String? _notWaitedFor({required AppLocalizations loc}) => switch ((

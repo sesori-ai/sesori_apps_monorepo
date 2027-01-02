@@ -115,10 +115,41 @@ void main() {
       await service.handleRestartImpactRequest(id: "failed");
 
       expect(client.sentMessages, const [
-        ControlMessage.restartImpactResponse(id: "early", impact: null),
-        ControlMessage.restartImpactResponse(id: "ready", impact: _impact),
-        ControlMessage.restartImpactResponse(id: "failed", impact: null),
+        ControlMessage.restartImpactResponse(id: "early", wait: null),
+        ControlMessage.restartImpactResponse(
+          id: "ready",
+          wait: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
+        ),
+        ControlMessage.restartImpactResponse(id: "failed", wait: null),
       ]);
+    });
+
+    test("tells Desktop what a when idle request would wait for, without starting its quiet window", () {
+      fakeAsync((async) {
+        RestartWait? answered() {
+          service.handleRestartImpactRequest(id: "ask");
+          async.flushMicrotasks();
+          return client.sentMessages.whereType<ControlRestartImpactResponse>().last.wait;
+        }
+
+        hold = _holds(sessionCount: 1);
+        expect(answered()?.sessionCount, 1);
+        expect(answered()?.holdsNothing, isFalse);
+
+        // A secret doesn't hold it up.
+        hold = _holds(impact: _nothing.copyWith(secretCount: 1));
+        expect(answered()?.holdsNothing, isTrue);
+
+        hold = _cursorOpen;
+        expect(answered(), _waitsForCursor);
+        // Nobody watched Cursor since that answer, so the request starts over.
+        async.elapse(_idleWindow);
+        expect(answered(), _waitsForCursor);
+        service.handleUpdateAvailability(ready: _update);
+        service.requestRestart(timing: DesktopRestartTiming.whenIdle);
+        async.flushMicrotasks();
+        expect(restartsSent(), 0);
+      });
     });
 
     test("a restart without a ready update is refused", () {

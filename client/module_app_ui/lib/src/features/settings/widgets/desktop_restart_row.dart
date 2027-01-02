@@ -324,11 +324,12 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<DesktopRestartOfferCubit>().state;
-    final (String? lead, bool scheduled, bool busy) = switch (state) {
-      DesktopRestartOfferReady(:final update, :final busy) => (
+    final (String? lead, bool scheduled, bool busy, WhenIdleRestart whenIdle) = switch (state) {
+      DesktopRestartOfferReady(:final update, :final busy, :final lossAware) => (
         loc.settingsDesktopRestartSheetReady(_versionLabel(loc: loc, update: update)),
         false,
         busy,
+        _whenIdleOf(impact: impact, lossAware: lossAware),
       ),
       DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
         RestartChoiceBody.waitingLead(
@@ -338,11 +339,13 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         ),
         true,
         busy,
+        const WhenIdleRestart.notOffered(),
       ),
       DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => (
         null,
         false,
         true,
+        const WhenIdleRestart.notOffered(),
       ),
     };
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
@@ -361,9 +364,17 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
         unsentFileCount: 0,
         scheduled: scheduled,
         busy: busy,
-        // A bridge that couldn't say what a restart stops can't be asked to wait either.
-        offersWhenIdle: impact != null,
+        whenIdle: whenIdle,
       ),
     );
+  }
+
+  /// A bridge that couldn't say what a restart stops can't be asked to wait
+  /// either.
+  static WhenIdleRestart _whenIdleOf({required RestartImpact? impact, required bool lossAware}) {
+    if (impact == null) return const WhenIdleRestart.notOffered();
+    return lossAware
+        ? WhenIdleRestart.untilNothingIsLost(quietPluginIds: impact.unseenPluginIds)
+        : const WhenIdleRestart.afterQuietWindow();
   }
 }

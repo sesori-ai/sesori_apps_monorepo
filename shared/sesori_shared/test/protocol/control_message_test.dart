@@ -29,7 +29,7 @@ void main() {
         identityKey: "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
       ),
       "restart_impact_request": const ControlMessage.restartImpactRequest(id: "ri-1"),
-      "restart_impact_response": const ControlMessage.restartImpactResponse(id: "ri-1", impact: null),
+      "restart_impact_response": const ControlMessage.restartImpactResponse(id: "ri-1", wait: null),
       "restart_when_idle": const ControlMessage.restartWhenIdle(),
       "cancel_scheduled_restart": const ControlMessage.cancelScheduledRestart(),
       "update_offer": const ControlMessage.updateOffer(

@@ -186,8 +186,9 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
         // Activity changed while reading, so this snapshot is stale: read again
         // before it can restart into a turn that started during the read.
         if (_recheckWanted) continue;
+        _trackQuiet(hold: hold);
         final wait = _waitFor(hold: hold);
-        if (wait == null) {
+        if (wait.holdsNothing) {
           _onIdle();
         } else if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
           _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait));
@@ -201,36 +202,35 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     }
   }
 
-  /// What still holds the restart up; null when nothing does.
-  RestartWait? _waitFor({required RestartHold hold}) {
+  /// Keeps since when each harness that can't tell about its commands is quiet,
+  /// for the request that waits.
+  void _trackQuiet({required RestartHold hold}) {
+    final now = clock.now();
+    _quietSince.removeWhere(
+      (pluginId, _) => !hold.silentPluginIds.contains(pluginId) || hold.impact.unseenPluginIds.contains(pluginId),
+    );
+    for (final pluginId in hold.silentPluginIds) {
+      if (!hold.impact.unseenPluginIds.contains(pluginId)) _quietSince.putIfAbsent(pluginId, () => now);
+    }
+  }
+
+  /// What a waiting restart waits for, or would if it was asked for now.
+  RestartWait _waitFor({required RestartHold hold}) {
     final (:impact, :sessionCount, :silentPluginIds, :activityIncomplete) = hold;
     final now = clock.now();
-    final workingPluginIds = impact.unseenPluginIds;
-    _quietSince.removeWhere(
-      (pluginId, _) => !silentPluginIds.contains(pluginId) || workingPluginIds.contains(pluginId),
+    bool wasQuiet({required String pluginId}) => switch (_quietSince[pluginId]) {
+      final since? => !impact.unseenPluginIds.contains(pluginId) && now.difference(since) >= idleWindow,
+      null => false,
+    };
+    return RestartWait(
+      impact: impact,
+      sessionCount: sessionCount,
+      quietPluginIds: [
+        for (final pluginId in silentPluginIds)
+          if (!wasQuiet(pluginId: pluginId)) pluginId,
+      ],
+      activityUnavailable: activityIncomplete,
     );
-    final quietPluginIds = [
-      for (final pluginId in silentPluginIds)
-        if (workingPluginIds.contains(pluginId) ||
-            now.difference(_quietSince.putIfAbsent(pluginId, () => now)) < idleWindow)
-          pluginId,
-    ];
-    // A secret kept until a restart would hold it up for good, so it doesn't.
-    // An activity read that couldn't be established keeps waiting: the snapshot
-    // may be missing a running turn, so it is never treated as "loses nothing".
-    final losesNothing =
-        !activityIncomplete &&
-        impact.copyWith(secretCount: 0).stopsNothing &&
-        sessionCount == 0 &&
-        quietPluginIds.isEmpty;
-    return losesNothing
-        ? null
-        : RestartWait(
-            impact: impact,
-            sessionCount: sessionCount,
-            quietPluginIds: quietPluginIds,
-            activityUnavailable: activityIncomplete,
-          );
   }
 
   /// Always returns to "ready", so a restart Desktop drops or never receives
@@ -254,15 +254,18 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// Answers Desktop, which asks before it restarts into its update.
   Future<void> handleRestartImpactRequest({required String id}) async {
-    RestartImpact? impact;
+    RestartWait? wait;
     try {
-      impact = (await _restartHold?.call())?.impact;
+      wait = switch (await _restartHold?.call()) {
+        final hold? => _waitFor(hold: hold),
+        null => null,
+      };
     } on Object catch (error, stackTrace) {
       Log.w("Could not work out what a restart stops", error, stackTrace);
     }
     try {
       _client.send(
-        frame: jsonEncode(ControlMessage.restartImpactResponse(id: id, impact: impact).toJson()),
+        frame: jsonEncode(ControlMessage.restartImpactResponse(id: id, wait: wait).toJson()),
       );
     } on ControlChannelNotConnectedException catch (error, stackTrace) {
       Log.w("Sesori Desktop is gone before it heard what a restart stops", error, stackTrace);
