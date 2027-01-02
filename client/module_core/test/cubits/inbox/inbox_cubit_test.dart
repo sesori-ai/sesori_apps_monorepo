@@ -780,6 +780,98 @@ void main() {
     expect(cubit.state, isA<InboxLoaded>());
   });
 
+  group("a first load that fails while the connection reconnects", () {
+    const config = ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a");
+    late bool online;
+
+    setUp(() {
+      online = false;
+      when(() => inboxRepository.loadInbox(profileId: "work")).thenAnswer(
+        (_) async =>
+            online ? ApiResponse.success(completeInbox(pages: [], todos: [])) : ApiResponse.error(ApiError.generic()),
+      );
+    });
+
+    /// Opens Work while the app, back from the background, reconnects.
+    Future<(InboxCubit, List<InboxState>)> openWorkReconnecting() async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final states = <InboxState>[];
+      final subscription = cubit.stream.listen(states.add);
+      addTearDown(subscription.cancel);
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      return (cubit, states);
+    }
+
+    test("keeps loading, and the connect brings the lists", () async {
+      final (cubit, states) = await openWorkReconnecting();
+      expect(states, [const InboxState.loading()]);
+
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>());
+      expect(states, isNot(contains(const InboxState.loadFailed())));
+    });
+
+    for (final ended in const [
+      ConnectionStatus.connectionLost(config: config),
+      ConnectionStatus.bridgeOffline(config: config),
+      ConnectionStatus.disconnected(),
+    ]) {
+      test("fails once the reconnect ends in ${ended.runtimeType}", () async {
+        final (cubit, states) = await openWorkReconnecting();
+        expect(states, [const InboxState.loading()]);
+
+        status.add(ended);
+        await pumpEventQueue();
+        expect(cubit.state, const InboxState.loadFailed());
+      });
+    }
+
+    test("one that failed just before the reconnect loads again, and fails again once that is lost", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      status.add(const ConnectionStatus.connectionLost(config: config));
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loadFailed());
+
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loading());
+
+      status.add(const ConnectionStatus.connectionLost(config: config));
+      await pumpEventQueue();
+      expect(cubit.state, const InboxState.loadFailed());
+
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>());
+    });
+
+    test("leaves lists already shown in place", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final shown = cubit.state;
+      expect(shown, isA<InboxLoaded>());
+
+      for (final next in const [
+        ConnectionStatus.reconnecting(config: config),
+        ConnectionStatus.connectionLost(config: config),
+        ConnectionStatus.reconnecting(config: config),
+      ]) {
+        status.add(next);
+        await pumpEventQueue();
+        expect(cubit.state, shown);
+      }
+    });
+  });
+
   group("To-dos", () {
     test("Done moves the To-do to history once the bridge takes it", () async {
       final reload = Completer<ApiResponse<SesoriInbox>>();
