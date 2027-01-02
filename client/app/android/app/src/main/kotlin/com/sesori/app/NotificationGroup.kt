@@ -69,6 +69,19 @@ internal class NotificationGroup(private val context: Context) {
         if (manager.activeNotifications.none { it.id != SUMMARY_ID && !isCleared(it) }) manager.cancel(SUMMARY_ID)
     }
 
+    /**
+     * Removes the folded entry when a tap or swipe took the last notification: before Android 12 it can stay behind.
+     *
+     * Android opens the app before it removes the one tapped, so this blocks until that is gone, as [add] does.
+     */
+    fun removeWhenEmpty() {
+        fun isEmpty() = manager.activeNotifications.none { it.id != SUMMARY_ID }
+        awaitListed { isEmpty().takeIf { it } } ?: return
+        synchronized(lock) {
+            if (isEmpty()) manager.cancel(SUMMARY_ID)
+        }
+    }
+
     /** The newest notification that names a profile, or the newest one when none does. */
     fun newest(): Map<String, String?> {
         val members = manager.activeNotifications.filter { it.id != SUMMARY_ID && it.notification.group == KEY }

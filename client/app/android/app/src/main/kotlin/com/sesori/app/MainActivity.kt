@@ -88,6 +88,11 @@ class MainActivity : FlutterActivity(), FlutterUiDisplayListener {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        notificationGroupService?.removeWhenEmpty()
+    }
+
     override fun onDestroy() {
         recorderPrewarmService?.dispose()
         recorderPrewarmService = null

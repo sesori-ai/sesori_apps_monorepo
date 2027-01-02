@@ -191,8 +191,9 @@ explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payl
 - Android folds several of the app's notifications into one entry, across profiles. A tap on the folded entry opens the
   Inbox of the profile of its newest notification and removes none of them; a tap on a single row opens its own item.
   Dealt-with items leave the fold, the others stay, and the fold goes with the last one. This holds with the app open,
-  in the background and closed. Regrouping never rings again. Failure signal: the tap only opens the app or clears all
-  notifications, a cleared one comes back, or an empty Sesori entry stays.
+  in the background and closed. Before Android 12, a tap or swipe on the last notification can leave an empty Sesori
+  entry, which goes when the app opens. Regrouping never rings again. Failure signal: the tap only opens the app or
+  clears all notifications, a cleared one comes back, or an empty Sesori entry stays once the app is open.
 - When something waits for Sesori itself for 10 minutes and its harness is ready, the phone gets one `agent_urgent` push,
   "Sesori isn't answering on <computer>", without a sender's name. The body says whether the harness doesn't start, an
   old process of it still runs, or it isn't responding, and never what waits. One per blocked stretch, also across a

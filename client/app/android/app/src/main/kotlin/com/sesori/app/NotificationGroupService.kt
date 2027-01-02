@@ -50,6 +50,8 @@ internal class NotificationGroupService(
         }
     }
 
+    fun removeWhenEmpty() = worker.execute { group.removeWhenEmpty() }
+
     fun dispose() {
         channel.setMethodCallHandler(null)
         worker.shutdown()
