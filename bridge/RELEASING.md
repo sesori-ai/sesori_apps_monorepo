@@ -187,10 +187,11 @@ Keep these settings together; the workflows rely on all of them.
 | Setting | Value |
 |---|---|
 | Environment `release-approval` | Required reviewers, only `main`, no administrator bypass, no secrets. The approve jobs stop when the reviewers are missing. |
-| Environment `store-production` | Only `main`, no reviewers. The only place for the App Store and Google Play keys, also for internal builds, so all of these run from `main`. Also part of npm's trust. |
+| Environment `store-production` | Only `main`, no reviewers. The only place for the App Store and Google Play keys that can release. Also part of npm's trust. |
+| Environment `store-beta` | Only `main`, no reviewers. The keys for internal builds, under the same names: an App Store Connect key with the Developer role, and a Google service account that may only release to testing tracks. Apple may refuse that role the TestFlight test notes; the build then succeeds without them. |
 | Ruleset `Protect GitHub Actions files` on `main` | Changes under `.github/` need a code owner (`.github/CODEOWNERS`). Repository admins can bypass it. |
 
-`store-production` has no reviewers, so a job that uses it must depend on an approve job. The exceptions are the internal build jobs and the APK download, which publish nothing to users. `.github/scripts/test_release_approval.rb` lists them and fails CI when another job could use the keys without an approval.
+`store-production` has no reviewers, so a job that uses it must depend on an approve job. The exception is the APK download, which publishes nothing to users. Internal builds use `store-beta` and need no approval. `.github/scripts/test_release_approval.rb` lists these jobs and fails CI when another job could use the keys without an approval.
 
 ### Release tagger App
 

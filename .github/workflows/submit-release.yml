@@ -11,7 +11,7 @@ name: Submit Release
 # Each desktop platform attaches to the same release only after its own verification;
 # it never changes the bridge/mobile finalizer.
 #
-# Production asks for ONE approval (`approve`), right after the read-only `resolve`.
+# Every run asks for ONE approval (`approve`), right after the read-only `resolve`.
 # Every other job depends on it, and test_release_approval.rb fails when one could
 # run without it. Rerunning failed jobs keeps the approval; rerunning all jobs, or
 # `resolve` alone, asks again.
@@ -178,20 +178,19 @@ jobs:
             echo "- **Version**: \`${VERSION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The one production approval, for exactly the version and commit in its name. bridge-npm-publish.yml
+  # The one approval, for exactly the version and commit in its name. bridge-npm-publish.yml
   # looks this job up by that name.
   approve:
     name: Approve release · v${{ needs.resolve.outputs.version }} · ${{ needs.resolve.outputs.commit_sha }}
     needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: ${{ inputs.track == 'production' && 'release-approval' || 'store-beta' }}
+    environment: release-approval
     permissions:
       actions: read
     steps:
       # GitHub creates a missing environment without any protection, so make sure this one really asked.
       - name: Require the reviewer rule
-        if: ${{ inputs.track == 'production' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -25,7 +25,7 @@ client's update steps shown wherever a feature needs a newer bridge.
   the resolved source/build, but their failure does not alter core finalization.
   Desktop assets attach afterward without replacing bridge archives,
   `checksums.txt`, tags, prerelease status or Latest. Explicit `bridge-only` remains CLI-only.
-- A production `submit-release.yml` run waits for one `release-approval` before anything is
+- A `submit-release.yml` run waits for one `release-approval` before anything is
   sent, tagged or published, and asks nothing after it, also when failed jobs are rerun. The
   release goes live only with verified files and is then published to npm exactly once. A
   hand-started npm publish waits for its own approval; naming another run, version or commit
