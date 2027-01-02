@@ -94,14 +94,22 @@ class InboxCubit({
     _countsSubscription = _inboxRepository.countChanges
         .where((counts) => counts.profileId == _profile?.profileId)
         .listen((_) => unawaited(_load()));
-    // Changes made while the app was away are not replayed.
-    _statusSubscription = _connectionService.status.skip(1).where((status) => status is ConnectionConnected).listen((
-      _,
-    ) {
-      // One may have arrived meanwhile for an item cleared before.
-      _clearedNotifications = {};
-      unawaited(_load());
-    });
+    _statusSubscription = _connectionService.status.skip(1).listen(_onStatus);
+  }
+
+  void _onStatus(ConnectionStatus status) {
+    switch (status) {
+      case ConnectionConnected():
+        // Changes made while the app was away are not replayed, and a
+        // notification may have arrived meanwhile for an item cleared before.
+        _clearedNotifications = {};
+        unawaited(_load());
+      case ConnectionReconnecting():
+        break;
+      case ConnectionLost() || ConnectionBridgeOffline() || ConnectionDisconnected():
+        // No connect is on its way to end a first load that waits for one.
+        if (_profile != null && state is InboxLoading) emit(const InboxState.loadFailed());
+    }
   }
 
   /// Loads the lists again, such as after a failed first load or once a page
@@ -595,9 +603,20 @@ class InboxCubit({
         _clearNotifications(inbox: data);
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);
-        if (state is! InboxLoaded) return emit(const InboxState.loadFailed());
-        // Offline, the connect brings the next load.
-        if (_connectionService.status.value is ConnectionConnected) _landed.add(null);
+        final showsLists = state is InboxLoaded;
+        switch (_connectionService.status.value) {
+          case ConnectionConnected():
+            if (showsLists) {
+              _landed.add(null);
+            } else {
+              emit(const InboxState.loadFailed());
+            }
+          case ConnectionReconnecting():
+            // The connect brings the next load, so a first one keeps loading.
+            break;
+          case ConnectionLost() || ConnectionBridgeOffline() || ConnectionDisconnected():
+            if (!showsLists) emit(const InboxState.loadFailed());
+        }
     }
   }
 

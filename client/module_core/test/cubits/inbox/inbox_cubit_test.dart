@@ -780,6 +780,58 @@ void main() {
     expect(cubit.state, isA<InboxLoaded>());
   });
 
+  group("a first load that fails while the connection reconnects", () {
+    const config = ServerConnectionConfig(relayUrl: "relay.test", authToken: "token", bridgeId: "computer-a");
+    late bool online;
+
+    setUp(() {
+      online = false;
+      when(() => inboxRepository.loadInbox(profileId: "work")).thenAnswer(
+        (_) async =>
+            online ? ApiResponse.success(completeInbox(pages: [], todos: [])) : ApiResponse.error(ApiError.generic()),
+      );
+    });
+
+    /// Opens Work while the app, back from the background, reconnects.
+    Future<(InboxCubit, List<InboxState>)> openWorkReconnecting() async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final states = <InboxState>[];
+      final subscription = cubit.stream.listen(states.add);
+      addTearDown(subscription.cancel);
+      status.add(const ConnectionStatus.reconnecting(config: config));
+      computer.add(_ready(profile: _work));
+      await pumpEventQueue();
+      return (cubit, states);
+    }
+
+    test("keeps loading, and the connect brings the lists", () async {
+      final (cubit, states) = await openWorkReconnecting();
+      expect(states, [const InboxState.loading()]);
+
+      online = true;
+      status.add(_connected());
+      await pumpEventQueue();
+      expect(cubit.state, isA<InboxLoaded>());
+      expect(states, isNot(contains(const InboxState.loadFailed())));
+    });
+
+    for (final ended in const [
+      ConnectionStatus.connectionLost(config: config),
+      ConnectionStatus.bridgeOffline(config: config),
+      ConnectionStatus.disconnected(),
+    ]) {
+      test("fails once the reconnect ends in ${ended.runtimeType}", () async {
+        final (cubit, states) = await openWorkReconnecting();
+        expect(states, [const InboxState.loading()]);
+
+        status.add(ended);
+        await pumpEventQueue();
+        expect(cubit.state, const InboxState.loadFailed());
+      });
+    }
+  });
+
   group("To-dos", () {
     test("Done moves the To-do to history once the bridge takes it", () async {
       final reload = Completer<ApiResponse<SesoriInbox>>();

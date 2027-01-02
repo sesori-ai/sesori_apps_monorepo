@@ -260,6 +260,9 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   the chat opens, on each profile switch and on every connect (count events are not replayed), and follow the
   `sesori.inbox.counts` events for the open profile. A count event that lands while a load is in flight wins. A failed
   load leaves the tabs without badges until the next event or connect.
+- An Inbox whose first load fails while the connection reconnects, such as after a return to the app, keeps its spinner,
+  and the connect loads it. It shows "Couldn't load them from your computer." once the reconnect ends without the
+  computer, and at once when a load fails while connected.
 - Chat is the orchestrator's session detail without its own header, full width. Every tab stays built, so the chat
   keeps its scroll and draft across tabs; the chat counts as seen only while its tab shows. The composer does not take
   the keyboard on open or when text lands in it, and its options pill has no slash-command action: Sesori takes
