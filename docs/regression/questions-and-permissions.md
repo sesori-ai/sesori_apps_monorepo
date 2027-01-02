@@ -118,8 +118,11 @@ reaches the backend so the turn continues.
   signal: an internal method name on the card.
 - A Codex approval for an added server's tool is labelled `server: tool`. It shows
   Codex's question, then the tool and every argument, whole, with secret-named ones
-  as `[REDACTED]`. Failure signal: `mcpServer/elicitation/request` on the card, or a
-  question without the arguments.
+  as `[REDACTED]`. When Codex offers to remember the tool for good (`persist` has
+  `always`), the card also says: "Always approve lets Codex use this tool in every
+  chat without asking, until you remove it in Codex's settings (config.toml)." No other
+  Codex card says so, a tool of Codex's own apps (`codex_apps`) included. Failure signal:
+  `mcpServer/elicitation/request` on the card, or a question without the arguments.
 - MCP typed form requests use one shared overlay on both shells. Numeric typing
   remains raw until submission; optional omission stays distinct from false, zero
   and empty text. Validation retains drafts and focus, while closing sends no reply.
