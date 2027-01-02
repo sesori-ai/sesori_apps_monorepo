@@ -341,6 +341,71 @@ void main() {
       expect(api.readTranscript(transcriptPath: path), hasLength(1));
     });
 
+    group("reading across its 64 KiB buffer", () {
+      const bufferSize = 64 * 1024;
+
+      /// A record of exactly [length] UTF-8 bytes whose JSON ends in a rune.
+      String recordOf({required int length}) {
+        const head = '{"type":"user","cwd":"';
+        const tail = '🧁"}';
+        return "$head${"x" * (length - utf8.encode("$head$tail").length)}$tail";
+      }
+
+      String write(List<int> bytes) {
+        final path = p.join(claudeHome.path, "projects", "-work-alpha", "$_sessionA.jsonl");
+        Directory(p.dirname(path)).createSync(recursive: true);
+        File(path).writeAsBytesSync(bytes);
+        return path;
+      }
+
+      test("decodes the same records wherever the border falls", () {
+        final next = jsonEncode(_userRecord(_sessionA, cwd: "/work/é"));
+        // The border falls on every byte of the rune, the JSON end, the CR LF
+        // and the start of the next record.
+        for (var length = bufferSize - 4; length <= bufferSize + 8; length++) {
+          final first = recordOf(length: length);
+          final path = write(utf8.encode("$first\r\n$next"));
+
+          late List<ClaudeTranscriptRecordDto> records;
+          final output = _captureWarnings(() => records = api.readTranscript(transcriptPath: path));
+
+          expect(output, isEmpty, reason: "first record of $length bytes");
+          expect(records.map((record) => record.cwd), [endsWith("x🧁"), "/work/é"], reason: "$length bytes");
+          expect(
+            api.readTranscriptEntries(transcriptPath: path).map((entry) => entry.json),
+            [jsonDecode(first), jsonDecode(next)],
+            reason: "$length bytes",
+          );
+        }
+      });
+
+      test("joins a record longer than several buffers", () {
+        final long = recordOf(length: bufferSize * 3 + 17);
+        final next = jsonEncode(_userRecord(_sessionA));
+        final path = write(utf8.encode("$long\n$next\n"));
+
+        expect(
+          api.readTranscriptEntries(transcriptPath: path).map((entry) => entry.json),
+          [jsonDecode(long), jsonDecode(next)],
+        );
+      });
+
+      test("ignores only the real last line when it is half-written", () {
+        // The first broken record ends the first buffer, so it is the last line
+        // that buffer completes, but not the last of the file.
+        final broken = "{${recordOf(length: bufferSize - 2)}";
+        final half = utf8.encode(recordOf(length: bufferSize * 2)).sublist(0, bufferSize * 2 - 4);
+        final path = write([...utf8.encode("$broken\n${jsonEncode(_userRecord(_sessionA))}\n"), ...half]);
+
+        late List<ClaudeTranscriptRecordDto> records;
+        final output = _captureWarnings(() => records = api.readTranscript(transcriptPath: path));
+
+        expect(records.single.cwd, "/work/alpha");
+        expect("skipping malformed transcript record".allMatches(output), hasLength(1));
+        expect(output, contains("recordIndex=1"));
+      });
+    });
+
     test("warns once per malformed interior record without quoting it", () {
       final path = p.join(claudeHome.path, "projects", "-work-alpha", "$_sessionA.jsonl");
       Directory(p.dirname(path)).createSync(recursive: true);
