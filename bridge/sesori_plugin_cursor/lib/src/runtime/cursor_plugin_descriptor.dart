@@ -20,6 +20,7 @@ import "../api/cursor_acp_api.dart";
 import "../api/cursor_session_storage_api.dart";
 import "../cursor_binary.dart";
 import "../cursor_plugin_impl.dart";
+import "../repositories/cursor_sesori_server_name_repository.dart";
 import "../repositories/cursor_session_storage_repository.dart";
 import "../repositories/cursor_workspace_trust_repository.dart";
 import "../services/cursor_session_cleanup_service.dart";
@@ -45,6 +46,7 @@ typedef CursorPluginFactory = CursorPlugin Function({
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
   required CursorWorkspaceTrustService workspaceTrust,
+  required CursorSesoriServerNameRepository sesoriServerNames,
   required SesoriMcpAccess? sesoriMcp,
 });
 
@@ -55,6 +57,7 @@ CursorPlugin _defaultBuildPlugin({
   required AcpProcessFactory processFactory,
   required CursorSessionCleanupService sessionCleanupService,
   required CursorWorkspaceTrustService workspaceTrust,
+  required CursorSesoriServerNameRepository sesoriServerNames,
   required SesoriMcpAccess? sesoriMcp,
 }) {
   return CursorPlugin(
@@ -64,6 +67,7 @@ CursorPlugin _defaultBuildPlugin({
     processFactory: processFactory,
     sessionCleanupService: sessionCleanupService,
     workspaceTrust: workspaceTrust,
+    sesoriServerNames: sesoriServerNames,
     sesoriMcp: sesoriMcp,
   );
 }
@@ -598,7 +602,8 @@ class const CursorPluginDescriptor({
 
     // The bridge seeds the launch directory as an always-present project;
     // the bridge itself owns all project/session persistence for this
-    // derive-style plugin, so the plugin needs no store of its own.
+    // derive-style plugin, so the plugin stores only its
+    // Sesori server names.
     final launchDirectory = io.Directory.current.path;
     // Pin the binary to an absolute path while the launch folder is the cwd:
     // the trust process runs in project folders, and on Windows cmd.exe looks
@@ -628,6 +633,7 @@ class const CursorPluginDescriptor({
         homeDirectory: resolveUserHomeDirectory(environment: host.environment),
         pluginId: CursorPlugin.pluginId,
       ),
+      sesoriServerNames: await CursorSesoriServerNameRepository.load(store: host.store),
       sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
     );
     // Eagerly spawns the agent and runs the ACP handshake (bounded), so the

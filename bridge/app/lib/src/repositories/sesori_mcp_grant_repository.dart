@@ -67,16 +67,29 @@ class SesoriMcpGrantRepository({required final Random _random}) {
 
   SesoriMcpGrant? lookup({required String token}) => _grants[token];
 
-  /// Tokens whose harness opened an MCP session since they were minted or
-  /// last reset.
+  /// Tokens whose harness sent `initialize` since they were minted or last
+  /// reset.
+  final Set<String> _initialized = <String>{};
+
+  /// The [_initialized] tokens whose harness then asked for the tools.
   final Set<String> _connected = <String>{};
 
-  /// Records that a harness opened an MCP session with [token].
-  void markConnected({required String token}) {
-    if (_grants.containsKey(token)) _connected.add(token);
+  /// Records that a harness sent `initialize` with [token].
+  void markInitialized({required String token}) {
+    if (_grants.containsKey(token)) _initialized.add(token);
+  }
+
+  /// Records that a harness sent `tools/list` with [token]. After an
+  /// `initialize` it completes the connection: a harness asks for the tools
+  /// only once its side of the connection is up.
+  void markToolsListed({required String token}) {
+    if (_initialized.contains(token)) _connected.add(token);
   }
 
   bool isConnected({required String token}) => _connected.contains(token);
 
-  void resetConnection({required String token}) => _connected.remove(token);
+  void resetConnection({required String token}) {
+    _initialized.remove(token);
+    _connected.remove(token);
+  }
 }

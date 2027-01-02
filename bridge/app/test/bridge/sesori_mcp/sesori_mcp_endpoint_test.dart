@@ -457,15 +457,23 @@ void main() {
       });
     });
 
-    test("initialize marks the token connected until it is reset; other requests do not", () async {
+    test("initialize then tools/list marks the token connected until it is reset; less than that does not", () async {
       await rpc(method: "ping", params: {});
-      expect(grants.isConnected(token: token), isFalse);
+      await rpc(method: "tools/list", params: {});
+      expect(grants.isConnected(token: token), isFalse, reason: "no initialize");
 
+      // Answered, but the harness never got its side of the connection up.
       await rpc(method: "initialize", params: {"protocolVersion": "2025-06-18"});
+      await rpc(method: "ping", params: {});
+      expect(grants.isConnected(token: token), isFalse, reason: "no tools/list after the initialize");
+
+      await rpc(method: "tools/list", params: {});
       expect(grants.isConnected(token: token), isTrue);
 
       grants.resetConnection(token: token);
       expect(grants.isConnected(token: token), isFalse);
+      await rpc(method: "tools/list", params: {});
+      expect(grants.isConnected(token: token), isFalse, reason: "the reset forgets the initialize too");
     });
 
     test("initialize offers its newest version for an unknown one", () async {
@@ -2291,7 +2299,10 @@ class _UnreadableAccess() implements SesoriMcpAccessService {
   Future<SesoriToolCaller?> resolve({required String token}) async => null;
 
   @override
-  void recordConnected({required String token}) {}
+  void recordInitialized({required String token}) {}
+
+  @override
+  void recordToolsListed({required String token}) {}
 }
 
 class _UnusedAgentWorktreeService() implements AgentWorktreeService {

@@ -1310,7 +1310,7 @@ abstract class AcpPlugin({
     final canonicalDirectory = normalizeProjectDirectory(directory: directory);
     await prepareSessionDirectory(directory: directory);
     final sesoriMcp = _sesoriMcpAccess;
-    final launch = _harnessLaunch(minted: sesoriMcp?.mint());
+    final launch = _harnessLaunch(minted: sesoriMcp?.mint(), sessionId: null);
     final session = await AcpAgentApi(client: client).newSession(
       cwd: directory,
       sesoriMcp: launch,
@@ -1319,6 +1319,7 @@ abstract class AcpPlugin({
     );
     if (sesoriMcp != null && launch != null) {
       sesoriMcp.bind(launch: launch, backendSessionId: session.sessionId);
+      onSesoriLaunchBound(launch: launch, sessionId: session.sessionId);
       _sesoriMcpLaunches[session.sessionId] = launch;
     }
     final createdAt = DateTime.now().millisecondsSinceEpoch;
@@ -2271,21 +2272,26 @@ abstract class AcpPlugin({
   /// takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _mintLaunch({required String sessionId}) {
     final sesoriMcp = _sesoriMcpAccess;
-    final launch = _harnessLaunch(minted: sesoriMcp?.mint());
+    final launch = _harnessLaunch(minted: sesoriMcp?.mint(), sessionId: sessionId);
     if (sesoriMcp == null || launch == null) return null;
     sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
+    onSesoriLaunchBound(launch: launch, sessionId: sessionId);
     return launch;
   }
 
-  SesoriMcpLaunch? _harnessLaunch({required SesoriMcpLaunch? minted}) =>
-      minted == null ? null : harnessSesoriLaunch(launch: minted);
+  SesoriMcpLaunch? _harnessLaunch({required SesoriMcpLaunch? minted, required String? sessionId}) =>
+      minted == null ? null : harnessSesoriLaunch(launch: minted, sessionId: sessionId);
 
   /// The launch handed to the harness for a freshly minted [launch]; the base
   /// hands it over as is. A harness whose permission request names the server
-  /// only in text overrides this to give each launch a server name of its own,
-  /// which no server the user or a repository configured can share. Keep the
-  /// token.
-  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => launch;
+  /// only in text overrides this to give each session a server name of its
+  /// own, which no server the user or a repository configured can share.
+  /// [sessionId] is null for a session not created yet. Keep the token.
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch, required String? sessionId}) => launch;
+
+  /// Called once [launch], as [harnessSesoriLaunch] answered it, belongs to
+  /// [sessionId], so a harness can keep the server name for the next launch.
+  void onSesoriLaunchBound({required SesoriMcpLaunch launch, required String sessionId}) {}
 
   /// Whether a session activated now may get Sesori's server, including the
   /// launch it already holds; the base always may. A harness whose

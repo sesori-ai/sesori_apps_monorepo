@@ -853,15 +853,16 @@ class _SesoriMcpTestPlugin({
   @override required final Duration releaseReloadWait,
 }) extends TestAcpPlugin {
   @override
-  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => switch (launchServerName) {
-    final name? => SesoriMcpLaunch(
-      serverName: name,
-      url: launch.url,
-      token: launch.token,
-      carriesAgentTools: launch.carriesAgentTools,
-    ),
-    null => launch,
-  };
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch, required String? sessionId}) =>
+      switch (launchServerName) {
+        final name? => SesoriMcpLaunch(
+          serverName: name,
+          url: launch.url,
+          token: launch.token,
+          carriesAgentTools: launch.carriesAgentTools,
+        ),
+        null => launch,
+      };
 
   /// Sessions whose load or resume result was captured, in order.
   final List<String?> captured = [];

@@ -363,13 +363,15 @@ concrete problem can justify a documented temporary hold with a resolution path.
   (verified on `2026.12.04-3564be9` and `2026.09.23-86fc751`, 2026-12-10). On each
   bump, check that Cursor's own MCP permission request is still titled
   `<server>-<tool>: <tool>` with the server name Sesori sent (the plugin names
-  each launch `sesori_bridge_<12 hex>` and pre-allows only that title, once the
-  harness connected), and that MCP tool updates still carry
+  each session's server `sesori_bridge_<12 hex>`, keeps the name across
+  restarts, and pre-allows only that title, once Cursor sent `initialize` and
+  then `tools/list`), and that MCP tool updates still carry
   `rawInput.providerIdentifier` and `toolName` (the transcript mark). A changed
   title makes every Sesori call ask twice; a changed `rawInput` drops the mark.
   Live, call `list_tasks` in a new session and again after the session is
   loaded or resumed (the re-sent launch must connect again): both run without
-  Cursor's prompt. Failed loads and unconnected launches asking are covered by
+  Cursor's prompt. Then restart the bridge and call it once more in that session:
+  same server name, no prompt. Failed loads and unconnected launches asking are covered by
   the plugin tests, not live.
   Live recipe: Cursor needs a signed-in account and has no custom endpoint.
   Under `env -i` with an isolated HOME, pass the access token

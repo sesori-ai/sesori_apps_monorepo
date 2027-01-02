@@ -11,9 +11,9 @@ part "cursor_mcp_tool_dto.g.dart";
 abstract final class CursorMcpProtocol() {
   static const int _launchSuffixBytes = 6;
 
-  /// Sesori's server as Cursor sees it in one launch: `sesori_bridge_` and 12
+  /// Sesori's server as Cursor sees it in one session: `sesori_bridge_` and 12
   /// random hex digits. Cursor's permission request names the server only in
-  /// its title, so a name of its own per launch is what keeps a server the
+  /// its title, so a name of its own per session is what keeps a server the
   /// user or a repository configured from ever matching it.
   static String launchServerName({required Random random}) {
     final suffix = [
@@ -26,15 +26,18 @@ abstract final class CursorMcpProtocol() {
     "^${sesoriMcpServerName}_[0-9a-f]{${_launchSuffixBytes * 2}}\$",
   );
 
+  /// Whether [name] is one [launchServerName] draws.
+  static bool isLaunchServerName({required String name}) => _launchServerNamePattern.hasMatch(name);
+
   /// The bare Sesori tool a tool update calls, from the `rawInput` Cursor
   /// sends once it resolved the call: `{providerIdentifier, toolName, args}`.
-  /// Only labels the transcript, so it accepts any launch's server name, and
-  /// the plain `sesori_bridge` that sessions before per-launch names used.
+  /// Only labels the transcript, so it accepts any session's server name, and
+  /// the plain `sesori_bridge` that sessions before those names used.
   static String? sesoriToolOfInput({required CursorMcpToolInputDto input}) {
     final toolName = input.toolName;
     final server = input.providerIdentifier;
     if (server == null || toolName == null) return null;
-    if (server != sesoriMcpServerName && !_launchServerNamePattern.hasMatch(server)) return null;
+    if (server != sesoriMcpServerName && !isLaunchServerName(name: server)) return null;
     return sesoriToolNameAfter(prefix: "", qualifiedName: toolName);
   }
 

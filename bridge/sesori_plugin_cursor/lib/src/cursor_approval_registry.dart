@@ -23,12 +23,13 @@ import "api/models/cursor_mcp_tool_dto.dart";
 ///
 /// Cursor's request carries no structured server field: the match is on its
 /// generated title `<server>-<tool>: <tool>`, re-checked on each runtime bump.
-/// The plugin gives Sesori's server a random name per launch
+/// The plugin gives Sesori's server a random name per session
 /// (`CursorMcpProtocol.launchServerName`), so only a call to the session's
 /// own server can carry it; a `sesori_bridge` server from a user or project
-/// `mcp.json` never matches. The harness must also have connected with that
-/// launch (`AcpPlugin.connectedSesoriServerName`); otherwise the user is
-/// asked.
+/// `mcp.json` never matches. Cursor must also have completed its connection
+/// with the current launch (`AcpPlugin.connectedSesoriServerName`): it keeps a
+/// configured server of the same name when that connection fails, so until
+/// then the user is asked.
 class CursorApprovalRegistry({
   required AcpStdioClient client,
   required super.emit,

@@ -30,8 +30,8 @@ class RecordingSesoriMcpAccess({
     binds.add((launch.token, backendSessionId));
   }
 
-  /// Tokens a harness opened an MCP session with; tests add to it to stand in
-  /// for the bridge serving `initialize`.
+  /// Tokens a harness completed an MCP connection with; tests add to it to
+  /// stand in for the bridge serving `initialize` and `tools/list`.
   final Set<String> connectedTokens = {};
 
   /// Every token passed to [resetConnection], in order.

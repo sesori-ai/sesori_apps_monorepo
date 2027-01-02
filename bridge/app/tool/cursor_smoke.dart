@@ -9,11 +9,23 @@
 import "dart:io";
 
 import "package:cursor_plugin/cursor_plugin.dart";
+import "package:sesori_bridge/src/server/api/runtime_file_api.dart";
+import "package:sesori_bridge/src/server/host/bridge_host_json_store.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show IoHostExecutableLocator, resolveUserHomeDirectory;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 Future<void> main(List<String> args) async {
+  final stateDirectory = Directory.systemTemp.createTempSync("cursor-smoke");
+  try {
+    await _smoke(args: args, stateDirectory: stateDirectory);
+  } finally {
+    stateDirectory.deleteSync(recursive: true);
+  }
+  exit(0);
+}
+
+Future<void> _smoke({required List<String> args, required Directory stateDirectory}) async {
   final prompt = args.isEmpty ? "Reply with exactly: hello world" : args.first;
   final cwd = Directory.current.path;
   final binary =
@@ -45,6 +57,11 @@ Future<void> main(List<String> args) async {
         api: const CursorSessionStorageApi(),
       ),
       environment: Platform.environment,
+    ),
+    sesoriServerNames: await CursorSesoriServerNameRepository.load(
+      store: BridgeHostJsonStore(
+        fileApi: RuntimeFileApi(runtimeDirectory: stateDirectory.path),
+      ),
     ),
   );
   final assistant = StringBuffer();
@@ -89,7 +106,6 @@ Future<void> main(List<String> args) async {
   );
 
   await plugin.dispose();
-  exit(0);
 }
 
 Future<String> _waitIdle(BridgePluginApi plugin, {required String sessionId, required Duration timeout}) async {
