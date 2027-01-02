@@ -39,8 +39,8 @@ sealed class CodexDeviceLoginStartResponseDto with _$CodexDeviceLoginStartRespon
   ) => _$CodexDeviceLoginStartResponseDtoFromJson(json);
 }
 
-/// Without [useHostedLoginSuccessPage] Codex ends on its own local page, as
-/// 0.140.0 and older always do.
+/// When [useHostedLoginSuccessPage] is false, Codex ends on its own local page.
+/// Codex before 0.144.0 doesn't know the field and always does.
 @Freezed(fromJson: false, toJson: true)
 sealed class CodexBrowserLoginStartParamsDto with _$CodexBrowserLoginStartParamsDto {
   const factory({

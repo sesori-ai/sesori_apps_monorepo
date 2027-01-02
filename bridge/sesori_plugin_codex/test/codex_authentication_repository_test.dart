@@ -150,7 +150,7 @@ void main() {
           ..headers.set("location", to);
       }
 
-      test("asks Codex for its hosted success page", () {
+      test("asks Codex to end on its own local page", () {
         expect(transport.startParams.last, {"type": "chatgpt", "useHostedLoginSuccessPage": false});
       });
 

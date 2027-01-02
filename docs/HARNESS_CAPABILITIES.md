@@ -1486,7 +1486,8 @@ Codex signs in through the browser when the app passes the return on, and with a
 when the browser way can't start, and after "Use a code instead". The bridge asks its app-server for the sign-in page
 (`account/login/start` with `chatgpt`) and hands the page's return to the listener Codex opens on the computer. It ends
 on Codex's own local page, which the bridge opens when the sign-in ran on another device. It doesn't ask for the hosted
-success page, because that one opens the ChatGPT app. Antigravity uses the same pasted-code UI as Claude: the bridge runs
+success page, because that one opens the ChatGPT app. Codex's source and our automated tests
+confirm this ending; it has not been seen in a live sign-in yet. Antigravity uses the same pasted-code UI as Claude: the bridge runs
 `antigravity acp --login --gemini-dir <profile>`, sends the `accounts.google.com` URL it prints as the challenge, and
 writes the code the user pastes to the CLI's stdin; exit 0 completes the login. See
 [Antigravity personal authentication](regression/antigravity-personal-authentication.md). It permits personal Google
