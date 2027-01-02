@@ -37,12 +37,14 @@ void main() {
     expect(await repository.read(computer: _computer), _impact);
   });
 
-  test("an older bridge doesn't know", () async {
-    when(() => api.getImpact(computer: _computer)).thenAnswer(
-      (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: null)),
-    );
-    expect(await repository.read(computer: _computer), isNull);
-  });
+  for (final (bridge, status) in [("an older bridge", 404), ("a bridge with a harness that didn't answer", 503)]) {
+    test("$bridge doesn't know", () async {
+      when(() => api.getImpact(computer: _computer)).thenAnswer(
+        (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: status, rawErrorString: null)),
+      );
+      expect(await repository.read(computer: _computer), isNull);
+    });
+  }
 
   test("a bridge that takes too long counts as not knowing", () {
     fakeAsync((async) {

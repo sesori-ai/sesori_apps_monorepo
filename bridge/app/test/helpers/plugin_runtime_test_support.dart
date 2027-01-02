@@ -47,10 +47,12 @@ PluginRuntime createRegisteredTestPluginRuntime({
 }
 
 /// A runtime whose only harness, [api], is enabled and not checked yet. Each
-/// check of its setup takes the next of [checks].
+/// check of its setup takes the next of [checks]. Its start waits for
+/// [startGate].
 PluginRuntime createUncheckedTestPluginRuntime({
   required NativeProjectsPluginApi api,
   required List<PluginSetupStatus> checks,
+  Future<void>? startGate,
 }) =>
     PluginRuntime(
       registrations: [
@@ -61,7 +63,7 @@ PluginRuntime createUncheckedTestPluginRuntime({
           store: const _UnusedHostJsonStore(),
         ),
       ],
-      generationFactory: _ApiGenerationFactory(api: api),
+      generationFactory: _ApiGenerationFactory(api: api, startGate: startGate),
       setupProcesses: const _UnusedHostProcessService(),
       environment: const {},
       clock: const ServerClock(),
@@ -91,7 +93,8 @@ class const _CheckedDescriptor({
   }) async => _checks.removeAt(0);
 }
 
-class const _ApiGenerationFactory({required final BridgePluginApi _api}) implements PluginGenerationFactory {
+class const _ApiGenerationFactory({required final BridgePluginApi _api, required final Future<void>? _startGate})
+    implements PluginGenerationFactory {
   @override
   Future<void> enforceBridgeOwnership() async {}
 
@@ -100,7 +103,10 @@ class const _ApiGenerationFactory({required final BridgePluginApi _api}) impleme
     required PluginRuntimeRegistration registration,
     required StartAbortSignal startAborted,
     required PluginGenerationResidencyController residency,
-  }) => Stream.value(PluginGenerationStarted(plugin: _ApiPlugin(api: _api)));
+  }) async* {
+    await _startGate;
+    yield PluginGenerationStarted(plugin: _ApiPlugin(api: _api));
+  }
 }
 
 class _ApiPlugin({@override required final BridgePluginApi api}) implements BridgePlugin {

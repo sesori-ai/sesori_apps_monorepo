@@ -21,17 +21,18 @@ class DesktopRestartImpactService({
   /// How long the restart question waits for the answer before it does without.
   static const Duration timeout = Duration(seconds: 5);
 
-  final Map<String, Completer<RestartImpact?>> _pending = {};
+  final Map<String, Completer<RestartWait?>> _pending = {};
   int _requests = 0;
 
   /// The files in unsent messages a restart of this app drops. The bridge
   /// doesn't know of them, and its waiting restart doesn't wait for them.
   int get unsentFileCount => _drafts.unsentFileCount;
 
-  /// Null when the bridge can't say or doesn't answer in time.
-  Future<RestartImpact?> read() async {
+  /// What a restart stops, and what [restartWhenIdle] would wait for. Null when
+  /// the bridge can't say or doesn't answer in time.
+  Future<RestartWait?> read() async {
     final id = "restart-impact-${++_requests}";
-    final answer = Completer<RestartImpact?>();
+    final answer = Completer<RestartWait?>();
     _pending[id] = answer;
     try {
       _controlCommands.requestRestartImpact(id: id);
@@ -65,5 +66,5 @@ class DesktopRestartImpactService({
     }
   }
 
-  void handleAnswer({required String id, required RestartImpact? impact}) => _pending.remove(id)?.complete(impact);
+  void handleAnswer({required String id, required RestartWait? wait}) => _pending.remove(id)?.complete(wait);
 }

@@ -909,6 +909,27 @@ void main() {
       expect(cubit.state, isA<DesktopRestartOfferScheduled>().having((state) => state.lossAware, "lossAware", isFalse));
     });
 
+    for (final (version, bridge) in [("2.0.4", "loss-aware"), ("2.0.2", "older"), ("latest", "unreadable")]) {
+      test("a restart when idle on a $bridge bridge is said to wait for what it really waits for", () async {
+        statuses.add(_connected(version: version));
+        final cubit = create();
+        await pumpEventQueue();
+
+        expect(cubit.whenIdleFor(impact: null), const WhenIdleRestart.notOffered());
+        for (final unseen in [
+          const <String>[],
+          const ["cursor"],
+        ]) {
+          expect(
+            cubit.whenIdleFor(impact: _wait.impact.copyWith(requestCount: 1, unseenPluginIds: unseen)),
+            bridge == "loss-aware"
+                ? WhenIdleRestart.untilNothingIsLost(quietPluginIds: unseen)
+                : const WhenIdleRestart.afterQuietWindow(),
+          );
+        }
+      });
+    }
+
     test("cancelling a scheduled restart returns to ready without reporting", () async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
       when(() => repository.cancelPendingRestart(computer: any(named: "computer")))

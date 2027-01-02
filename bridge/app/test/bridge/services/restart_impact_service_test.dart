@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/repositories/permission_repository.dart";
 import "package:sesori_bridge/src/repositories/question_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/routing/restart_impact_handler.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
 import "package:sesori_bridge/src/services/restart_impact_service.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
@@ -14,6 +15,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show PluginRestartGoesOn, PluginRestartImpact, PluginRestartStops;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../routing/routing_test_helpers.dart";
 
 void main() {
   test("nothing runs, so nothing stops", () async {
@@ -68,7 +71,7 @@ void main() {
           other(children: const []),
         ],
       ),
-      _nothing.copyWith(subAgentCount: 2),
+      _nothing.copyWith(subAgentCount: 2, cutOffChatCount: 2),
     );
     expect(
       await _impact(
@@ -77,7 +80,7 @@ void main() {
           other(children: const ["b1"]),
         ],
       ),
-      _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false),
+      _nothing.copyWith(subAgentCount: 3, subAgentsResumable: false, cutOffChatCount: 2),
     );
   });
 
@@ -116,7 +119,7 @@ void main() {
     expect(await _impact(works: [unseen(running: false)]), _nothing.copyWith(requestCount: 1));
     expect(
       await _impact(works: [unseen(running: true)]),
-      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"]),
+      _nothing.copyWith(requestCount: 1, unseenPluginIds: ["cursor"], cutOffChatCount: 1),
     );
   });
 
@@ -152,12 +155,13 @@ void main() {
     expect(impact, _nothing);
   });
 
-  test("a turn counts only for Sesori and its agents", () async {
+  test("a running turn goes on for Sesori and its agents, and is cut off in any other chat", () async {
     const stops = PluginRestartStops(backgroundCommands: []);
     for (final (id, running, expected) in [
-      ("member", true, true),
-      ("member", false, false),
-      ("leftover", true, false),
+      ("member", true, _nothing.copyWith(agentTurnRunning: true)),
+      ("member", false, _nothing),
+      ("leftover", true, _nothing.copyWith(cutOffChatCount: 1)),
+      ("leftover", false, _nothing),
     ]) {
       final impact = await _impact(
         works: [
@@ -167,7 +171,9 @@ void main() {
           ),
         ],
       );
-      expect(impact, _nothing.copyWith(agentTurnRunning: expected), reason: "$id $running");
+      expect(impact, expected, reason: "$id $running");
+      // Only the chat nobody goes on with is worth asking about.
+      expect(impact.stopsNothing, expected.cutOffChatCount == 0, reason: "$id $running");
     }
   });
 
@@ -201,6 +207,7 @@ void main() {
     );
 
     expect(hold.sessionCount, 2);
+    expect(hold.impact.cutOffChatCount, 2);
     expect(hold.silentPluginIds, ["cursor", "grok"]);
     expect(hold.impact.unseenPluginIds, ["cursor"]);
   });
@@ -215,6 +222,22 @@ void main() {
       works: [_work(impact: const PluginRestartStops(backgroundCommands: []), activityReadFailed: true)],
     );
     expect(incomplete.activityIncomplete, isTrue);
+  });
+
+  test("the request fails when a harness didn't say what it runs, and answers otherwise", () async {
+    for (final (failed, status) in [(true, 503), (false, 200)]) {
+      final response = await GetRestartImpactHandler(
+        service: _service(
+          works: [
+            _work(
+              impact: const PluginRestartStops(backgroundCommands: []),
+              activityReadFailed: failed,
+            ),
+          ],
+        ),
+      ).routeForTest(makeRequest("GET", "/restart-impact"));
+      expect(response.status, status);
+    }
   });
 
   test("counts the bridge's own approvals, secrets and scripts", () async {
@@ -294,6 +317,20 @@ Future<RestartHold> _hold({
   int approvals = 0,
   int secrets = 0,
   List<String> scripts = const [],
+}) => _service(
+  works: works,
+  secretRun: secretRun,
+  approvals: approvals,
+  secrets: secrets,
+  scripts: scripts,
+).hold();
+
+RestartImpactService _service({
+  required List<PluginRestartWork> works,
+  String? secretRun,
+  int approvals = 0,
+  int secrets = 0,
+  List<String> scripts = const [],
 }) => RestartImpactService(
   sessions: _Sessions(works: works),
   agents: _Agents(),
@@ -304,7 +341,7 @@ Future<RestartHold> _hold({
   secrets: _Secrets(memoryOnlyCount: secrets),
   secretRuns: _SecretRuns(runningCommands: [?secretRun]),
   dutyScripts: _Scripts(runningNames: scripts),
-).hold();
+);
 
 class _Fake() {
   @override

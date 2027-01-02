@@ -100,8 +100,8 @@ class ControlMessageDispatcher({
         _updateService.requestRemoteRestart();
       case ControlCheckForUpdates():
         unawaited(_answerUpdateCheck());
-      case ControlRestartImpactResponse(:final id, :final impact):
-        _restartImpactService.handleAnswer(id: id, impact: impact);
+      case ControlRestartImpactResponse(:final id, :final wait):
+        _restartImpactService.handleAnswer(id: id, wait: wait);
       case ControlUpdateOffer(:final offer):
         _statusTracker.applyUpdateOffer(offer: offer);
       case ControlRestartImpactRequest() ||

@@ -3,6 +3,7 @@ import "dart:async";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -83,7 +84,7 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final (:impact, :unsentFileCount) = question;
+    final (:impact, :impactIncomplete, :unsentFileCount, :whenIdle) = question;
     final version = switch (update.internalBuildNumber) {
       final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
       null => update.version,
@@ -99,7 +100,8 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
     );
     final (String? lead, bool scheduled, bool busy) = switch (offer) {
       DesktopUpdateOfferRestartWhenIdle(:final waitingFor) => (
-        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor),
+        // Desktop's own bridge comes with it, so it always waits this way.
+        RestartChoiceBody.waitingLead(loc: loc, version: version, waitingFor: waitingFor, lossAware: true),
         true,
         false,
       ),
@@ -114,13 +116,12 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
     return RestartChoiceBody(
       lead: lead,
       impact: impact,
+      impactIncomplete: impactIncomplete,
       unsentFileCount: unsentFileCount,
       scheduled: scheduled,
       busy: busy,
-      // When-idle needs the connected helper to watch for idle: don't offer it
-      // once the offer has cleared, when we don't know the impact, or when a
-      // restart would lose nothing (it would just restart at once).
-      offersWhenIdle: impact != null && !impact.stopsNothing && offer is! DesktopUpdateOfferNone,
+      // A cleared offer has no connected helper to watch for idle.
+      whenIdle: offer is DesktopUpdateOfferNone ? const WhenIdleRestart.notOffered() : whenIdle,
     );
   }
 }

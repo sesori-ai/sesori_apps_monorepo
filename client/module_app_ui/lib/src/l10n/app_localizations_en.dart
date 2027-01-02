@@ -1008,6 +1008,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String settingsDesktopRestartSheetScheduledLossAware(String version) {
+    return 'Sesori Desktop restarts into $version once nothing would be lost.';
+  }
+
+  @override
   String settingsDesktopRestartSheetWaiting(String version, String what) {
     return 'Version $version is waiting for $what.';
   }
@@ -1055,6 +1060,17 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count sub-agents stop. Their agents may have to start them again.',
       one: '1 sub-agent stops. Its agent may have to start it again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restartImpactCutOffChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count older chats stop before they have finished.',
+      one: '1 older chat stops before it has finished.',
     );
     return '$_temp0';
   }

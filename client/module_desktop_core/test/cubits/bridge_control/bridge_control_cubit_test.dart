@@ -1192,18 +1192,27 @@ void main() {
         addTearDown(asked.cancel);
       });
 
-      for (final (what, impact) in [
-        ("a command runs", _nothingLost.copyWith(commandCount: 1)),
-        ("the bridge can't say", null),
+      for (final (what, impact, whenIdle) in [
+        (
+          "a command runs",
+          _nothingLost.copyWith(commandCount: 1),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+        ),
+        (
+          "a chat nobody goes on with is mid-turn",
+          _nothingLost.copyWith(cutOffChatCount: 1),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+        ),
+        ("the bridge can't say", null, const WhenIdleRestart.notOffered()),
       ]) {
         test("the tray's restart asks in the window when $what", () async {
-          restartImpact.impact = Future.value(impact);
+          restartImpact.wait = Future.value(impact == null ? null : _wait(impact: impact));
           final shown = windowHost.showCalls;
 
           systemTray.emit(command: SystemTrayCommand.restartToUpdate);
           await pumpEventQueue();
 
-          expect(questions, [(impact: impact, unsentFileCount: 0)]);
+          expect(questions, [(impact: impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: whenIdle)]);
           expect(windowHost.showCalls, shown + 1);
           expect(relaunchApi.relaunches, 0);
           expect(cubit.state.activity, BridgeControlActivity.idle);
@@ -1219,7 +1228,7 @@ void main() {
 
       test("the helper going offline drops the stopping command count", () async {
         statusTracker.markHelperConnected();
-        restartImpact.impact = Future.value(_nothingLost.copyWith(commandCount: 3));
+        restartImpact.wait = Future.value(_wait(impact: _nothingLost.copyWith(commandCount: 3)));
 
         systemTray.emit(command: SystemTrayCommand.restartToUpdate);
         await pumpEventQueue();
@@ -1229,6 +1238,24 @@ void main() {
         statusTracker.markHelperDisconnected();
         await pumpEventQueue();
         expect(cubit.state.stoppingCommandCount, 0);
+      });
+
+      test("a harness that didn't say what it runs is asked about, with what is known", () async {
+        for (final impact in [_nothingLost, _nothingLost.copyWith(commandCount: 1)]) {
+          questions.clear();
+          restartImpact.wait = Future.value(_wait(impact: impact, activityUnavailable: true));
+          await cubit.askToRestartToUpdate();
+          await pumpEventQueue();
+          expect(questions, [
+            (
+              impact: impact,
+              impactIncomplete: true,
+              unsentFileCount: 0,
+              whenIdle: const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+            ),
+          ]);
+        }
+        expect(relaunchApi.relaunches, 0);
       });
 
       test("nothing lost restarts without a question", () async {
@@ -1246,7 +1273,44 @@ void main() {
           await pumpEventQueue();
           expect(questions.map((question) => question.unsentFileCount), [2]);
           expect(questions.single.impact?.stopsNothing, isTrue);
+          // It would restart at once, or has no bridge to wait.
+          expect(questions.single.whenIdle, const WhenIdleRestart.notOffered());
           expect(relaunchApi.relaunches, 0);
+        });
+      }
+
+      for (final (what, wait, whenIdle) in [
+        (
+          "a running session",
+          _wait(sessionCount: 1),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+        ),
+        (
+          "a tool that must be quiet first",
+          _wait(quietPluginIds: ["cursor"]),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: ["cursor"]),
+        ),
+        (
+          "an activity read that failed",
+          _wait(activityUnavailable: true),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+        ),
+        // It would restart at once and lose the secret.
+        (
+          "only a secret",
+          _wait(impact: _nothingLost.copyWith(secretCount: 1)),
+          const WhenIdleRestart.notOffered(),
+        ),
+      ]) {
+        test("unsent files beside $what offer to wait only when the bridge would", () async {
+          restartImpact
+            ..unsentFileCount = 1
+            ..wait = Future.value(wait);
+          await cubit.askToRestartToUpdate();
+          await pumpEventQueue();
+          expect(questions, [
+            (impact: wait.impact, impactIncomplete: wait.activityUnavailable, unsentFileCount: 1, whenIdle: whenIdle),
+          ]);
         });
       }
 
@@ -1263,7 +1327,14 @@ void main() {
 
         await cubit.askToRestartToUpdate();
         await pumpEventQueue();
-        expect(questions, [(impact: _nothingLost, unsentFileCount: 0)]);
+        expect(questions, [
+          (
+            impact: _nothingLost,
+            impactIncomplete: false,
+            unsentFileCount: 0,
+            whenIdle: const WhenIdleRestart.notOffered(),
+          ),
+        ]);
         expect(relaunchApi.relaunches, 0);
 
         statusTracker.markHelperDisconnected();
@@ -1278,7 +1349,7 @@ void main() {
       });
 
       test("a remote restart was confirmed on its own device", () async {
-        restartImpact.impact = Future.value(null);
+        restartImpact.wait = Future.value(null);
         updateService.requestRemoteRestart();
         await pumpEventQueue();
         expect(questions, isEmpty);
@@ -1286,8 +1357,8 @@ void main() {
       });
 
       test("Quit goes first while the bridge still answers", () async {
-        final answer = Completer<RestartImpact?>();
-        restartImpact.impact = answer.future;
+        final answer = Completer<RestartWait?>();
+        restartImpact.wait = answer.future;
         final asked = cubit.askToRestartToUpdate();
         expect(cubit.state.activity, BridgeControlActivity.checkingRestart);
         // A second click asks nothing new.
@@ -1858,17 +1929,29 @@ const _nothingLost = RestartImpact(
   agentTurnRunning: true,
 );
 
+RestartWait _wait({
+  RestartImpact impact = _nothingLost,
+  int sessionCount = 0,
+  List<String> quietPluginIds = const [],
+  bool activityUnavailable = false,
+}) => RestartWait(
+  impact: impact,
+  sessionCount: sessionCount,
+  quietPluginIds: quietPluginIds,
+  activityUnavailable: activityUnavailable,
+);
+
 class _FakeRestartImpactService() implements DesktopRestartImpactService {
-  Future<RestartImpact?> impact = Future.value(_nothingLost);
+  Future<RestartWait?> wait = Future.value(_wait());
   int reads = 0;
 
   @override
   int unsentFileCount = 0;
 
   @override
-  Future<RestartImpact?> read() {
+  Future<RestartWait?> read() {
     reads++;
-    return impact;
+    return wait;
   }
 
   @override
@@ -1878,5 +1961,5 @@ class _FakeRestartImpactService() implements DesktopRestartImpactService {
   bool cancelScheduledRestart() => throw UnimplementedError();
 
   @override
-  void handleAnswer({required String id, required RestartImpact? impact}) => throw UnimplementedError();
+  void handleAnswer({required String id, required RestartWait? wait}) => throw UnimplementedError();
 }

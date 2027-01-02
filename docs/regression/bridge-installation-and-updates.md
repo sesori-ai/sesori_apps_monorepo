@@ -153,12 +153,13 @@ client's update steps shown wherever a feature needs a newer bridge.
     lists what stops as it was at the tap, with **Restart now**, **Restart when idle**
     and **Cancel**. With a restart already scheduled the sheet always opens.
     - One line each, only for what there is, in this order: background commands (at most two
-      by name, then "and 3 more"), sub-agents and whether their agents may resume them,
+      by name, then "and 3 more"), sub-agents and whether their agents may resume them, chats in the
+      middle of a turn that aren't Sesori's agents ("1 older chat stops before it has finished."),
       requests waiting for an answer, secrets kept only until a restart, running scheduled jobs,
       and the working tools whose commands Sesori can't see. The last line says Sesori's agents
       go on by themselves, or repeat the step they were in while one is mid-turn.
-    - A computer too old to say, or that doesn't answer in time, gets the sheet with "Commands
-      that are still running may stop."
+    - A computer too old to say, that doesn't answer in time, or with a running harness that
+      didn't say what it runs, gets the sheet with "Commands that are still running may stop."
     - Failure signal: a restart without a sheet while a background command runs; an answer that
       arrives after switching computers opening a sheet or restarting anything.
     - **Restart now** asks Desktop to restart at once. The row's title then eases from
@@ -202,6 +203,10 @@ client's update steps shown wherever a feature needs a newer bridge.
       With nothing in the way it restarts at once. The bridge looks at the request, whenever a
       session starts or stops working, and every 15 seconds. A look that fails keeps waiting.
       It never stops a command by itself and never restarts after a maximum wait.
+      The sheet promises only what the connected bridge does: "Restart when idle waits until nothing
+      would be lost." A bridge before 2.0.4 waits for a fixed time instead, whatever is open, so its
+      sheet says "Restart when idle waits until no session has run for 15 minutes." Failure signal:
+      an older computer's sheet promises to wait for an open question or a scheduled job.
       Once nothing is in the way and the restart reaches Desktop, the bridge sends
       `desktopUpdate.restartStarted` before the offer reads ready again. Every client then
       walks the same stages as **Restart now** and shows the same banner, whichever client
@@ -212,6 +217,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     first of commands, sub-agents, requests, scheduled jobs, chats and quiet tools. A bridge that
     doesn't say gets "Restarts when idle". **Restart now** on the row, or a tap on it, opens the
     sheet with what stops, **Restart now**, **Cancel scheduled restart** and **Keep waiting**.
+    Until the bridge has said what it waits for, the sheet says "Sesori Desktop restarts into 2.0.5
+    once nothing would be lost."; for a bridge before 2.0.4, "once no session has run for 15 minutes."
     While a secret is kept only until a restart, that sheet and the one that offers **Restart when
     idle** say "It doesn't wait for secrets kept only until a restart."
     Above 1.5 times the text size the row shows a chevron instead of the button. Every client of
@@ -219,7 +226,10 @@ client's update steps shown wherever a feature needs a newer bridge.
   - On the computer itself, the question also counts the files attached to unsent messages in
     its open chats, those of messages still on their way included: "2 files you attached but
     haven't sent are removed. The text stays." Files alone are enough to ask, also when the
-    bridge is off; **Restart when idle** isn't offered then, as it would restart at once.
+    bridge is off. **Restart when idle** is offered whenever the bridge would wait for something,
+    a running chat or a tool that must be quiet first included, and that tool is named. With only
+    files or secrets in the way, or the bridge off, it isn't offered, as it would restart at once.
+    Failure signal: a chat runs beside the unsent files and the sheet offers only **Restart now**.
     Where it is offered or waits, the sheet says "It doesn't wait for files you haven't sent.",
     or with secrets too "It doesn't wait for secrets kept only until a restart or files you
     haven't sent."
@@ -303,7 +313,9 @@ client's update steps shown wherever a feature needs a newer bridge.
       restart the bridge. Try again."
     - macOS (launchd), Windows and terminal bridges keep the restart-only sheet.
 - `GET /restart-impact` answers what a restart of the bridge would stop right now, for the two restart sheets above;
-  a bridge older than it answers 404. It stops and changes nothing.
+  a bridge older than it answers 404. It answers 503 when a running harness failed to say what it runs or which
+  commands it has; one that is off, not installed, not signed in or still starting isn't asked, and one without a list
+  of its commands (OpenCode 2, an old Codex) hasn't failed. It stops and changes nothing.
   - Background commands are counted, and at most two named in a short form: the program's name, plus a known
     harmless task ("flutter test") or the project script it runs ("npm run dev", "make release"). Nothing after
     that gets into a name, nor do variables, flags, headers, addresses and paths; `docker login` shows as
@@ -311,7 +323,8 @@ client's update steps shown wherever a feature needs a newer bridge.
   - Claude Code's come from its running tasks, also while its main agent works; Codex's from its own list of
     background commands, which can include one a working turn still polls. Pi and OpenCode 1 have none.
   - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex; a
-    working one-off task counts as one that can't), open approvals and questions, secrets kept only until a
+    working one-off task counts as one that can't), the other chats in the middle of a turn that aren't Sesori's or an
+    agent's (nobody goes on with those; a side question isn't a turn and doesn't count), open approvals and questions, secrets kept only until a
     restart, and running duty scripts, at most two by name.
   - It says whether Sesori or one of its agents is mid-turn.
   - An OpenCode server the bridge attached to and OpenCode 2's shared one run on, so nothing of them is
@@ -345,7 +358,7 @@ client's update steps shown wherever a feature needs a newer bridge.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. Distribution work is expensive and is not a per-run heartbeat. |
-| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. Desktop remote restart: automated bridge coverage of a restart when idle (each thing it waits for, at once with nothing to lose, the quiet window of a tool that can't tell, a failed look, cancel), a version change or clearing while pending, a sent restart returning to ready, and 409/503 mapping; automated client coverage of the hiding rules, the row kept while reconnecting, row and sheet states with the live running count, the gear dot, the error toast and the analytics event. Host updates: automated bridge coverage of every cycle outcome's status, the pending install answered without running, joining a running check, fresh resolution, the CI/opt-out override, the reconciliation gate, the Desktop result mapping and its timeout, and the systemd decision for every `Restart=` value, `RemainAfterExit`, `MainPID`, `RestartPreventExitStatus`, a failing `systemctl` and doubtful cgroups, plus the restart route's 202/409; automated client coverage of every row state and tap, the stale-`GET` ordering, the load-failure retry, the restart-only and restartable sheets and their toasts, and reduced-motion sizing; the systemd restart service's stages, its fresh-health check on both the target and the old version, a failed read, the abandon timeout and a switch; and both restart rows' sizing lines kept out of semantics and selection. Restart impact: automated bridge coverage of the counts, the short names with made-up keys left out, a harness that runs on, and one that can't answer. Unsent files: automated client coverage of the count over an open chat's composer and its in-flight messages with host files the bridge already holds left out, the files-only question that still asks while the bridge is off and does not offer **Restart when idle** then, and the sheet's wait line for files alone and for secrets and files together. |
+| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. Desktop remote restart: automated bridge coverage of a restart when idle (each thing it waits for, at once with nothing to lose, the quiet window of a tool that can't tell, a failed look, cancel), a version change or clearing while pending, a sent restart returning to ready, and 409/503 mapping; automated client coverage of the hiding rules, the row kept while reconnecting, row and sheet states with the live running count, the gear dot, the error toast and the analytics event. Host updates: automated bridge coverage of every cycle outcome's status, the pending install answered without running, joining a running check, fresh resolution, the CI/opt-out override, the reconciliation gate, the Desktop result mapping and its timeout, and the systemd decision for every `Restart=` value, `RemainAfterExit`, `MainPID`, `RestartPreventExitStatus`, a failing `systemctl` and doubtful cgroups, plus the restart route's 202/409; automated client coverage of every row state and tap, the stale-`GET` ordering, the load-failure retry, the restart-only and restartable sheets and their toasts, and reduced-motion sizing; the systemd restart service's stages, its fresh-health check on both the target and the old version, a failed read, the abandon timeout and a switch; and both restart rows' sizing lines kept out of semantics and selection. Restart impact: automated bridge coverage of the counts, the short names with made-up keys left out, a harness that runs on, and one that can't answer. Unsent files: automated client coverage of the count over an open chat's composer and its in-flight messages with host files the bridge already holds left out, the files-only question that still asks while the bridge is off and does not offer **Restart when idle** then, that offer beside files for a running chat, a tool that must be quiet and a failed activity read, the older bridge's fixed-time sentence, and the sheet's wait line for files alone and for secrets and files together. |
 | L3 Release | Release gates, artifacts, managed startup and automatic macOS signing. Packaged/external. Desktop remote restart: client end to end on the release-target iOS simulator against a source bridge supervised by a fake Desktop control peer: the ready row and gear dot, the sheet's running count, scheduling then cancelling, and Restart now reaching Desktop as `restart_to_update`. Host updates: on the release-target iOS simulator against a sandboxed bridge, a check from the row reaching up to date or installed, the restart-only sheet, the busy and offline toasts, and an older bridge's manual sheet. The installed, up-to-date and restart-only checks need the built CLI binary, its `lib/` and the managed manifest in the managed layout under the sandbox HOME (`.local/share/sesori/bin/sesori-bridge`, `.local/share/sesori/lib/`, `.local/share/sesori/.managed-runtime.json`), with the HOME given as its real path (`/private/tmp/...`, not `/tmp/...`, on macOS). A source run fails `managedInstallBlocker`, so it only reaches cannot-update and the manual steps sheet. `client/app/integration_test/host_update_sim_test.dart` drives each scenario; the Desktop ready and failed answers come from `bridge/app/tool/fake_desktop_control_peer.dart`, which refuses to run unless HOME is an `l3-sandbox.sh` HOME and its `--data-dir` and `--token-file` sit inside it. Give the test bridge a synthetic nickname so screenshots show no real computer name. Linux systemd restart: in a systemd container, the managed bridge under `Restart=always` and `Restart=on-success` reports restartable, and `POST /host-update/restart` brings it back on the new version; `RemainAfterExit=yes`, `RestartPreventExitStatus=0`, `Restart=no` and a bridge started by a shell (MainPID mismatch) report not restartable and answer 409. |
 | L4 Extended | Interrupted or failed apply reconciled at a later start, including lock-contended and deletion-failed residue retained observably for another retry; rollback; refused checksum mismatch; unavailable release service staying quiet; track switch; periodic cycle applying in place and reporting pending activation; and an alternate bridge host. Packaged or external for the install; headless bridge for policy. |
 | L5 Full | Both installers and the npm bootstrap on every supported platform and architecture, the npm fallback to the tagged release asset, an end-to-end upgrade from a prior release on both tracks, the update command including force, and the documented uninstall contract. Packaged or external. |

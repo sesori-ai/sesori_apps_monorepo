@@ -323,26 +323,30 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final state = context.watch<DesktopRestartOfferCubit>().state;
-    final (String? lead, bool scheduled, bool busy) = switch (state) {
+    final cubit = context.watch<DesktopRestartOfferCubit>();
+    final (String? lead, bool scheduled, bool busy, WhenIdleRestart whenIdle) = switch (cubit.state) {
       DesktopRestartOfferReady(:final update, :final busy) => (
         loc.settingsDesktopRestartSheetReady(_versionLabel(loc: loc, update: update)),
         false,
         busy,
+        cubit.whenIdleFor(impact: impact),
       ),
-      DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy) => (
+      DesktopRestartOfferScheduled(:final update, :final waitingFor, :final busy, :final lossAware) => (
         RestartChoiceBody.waitingLead(
           loc: loc,
           version: _versionLabel(loc: loc, update: update),
           waitingFor: waitingFor,
+          lossAware: lossAware,
         ),
         true,
         busy,
+        const WhenIdleRestart.notOffered(),
       ),
       DesktopRestartOfferRestarting() || DesktopRestartOfferUpdated() || DesktopRestartOfferHidden() => (
         null,
         false,
         true,
+        const WhenIdleRestart.notOffered(),
       ),
     };
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
@@ -358,11 +362,12 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
       child: RestartChoiceBody(
         lead: lead,
         impact: impact,
+        // A computer that can't say everything sends no impact.
+        impactIncomplete: false,
         unsentFileCount: 0,
         scheduled: scheduled,
         busy: busy,
-        // A bridge that couldn't say what a restart stops can't be asked to wait either.
-        offersWhenIdle: impact != null,
+        whenIdle: whenIdle,
       ),
     );
   }

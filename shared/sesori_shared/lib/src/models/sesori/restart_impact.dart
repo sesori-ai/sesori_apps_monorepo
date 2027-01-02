@@ -42,6 +42,12 @@ sealed class RestartImpact with _$RestartImpact {
     /// Whether Sesori or one of its agents is in the middle of a turn, which
     /// goes on after the restart and repeats the step it was in.
     required bool agentTurnRunning,
+
+    /// The chats in the middle of a turn that aren't Sesori's, an agent's or a
+    /// one-off task's, so nobody goes on with them after the restart.
+    // COMPATIBILITY 2027-01-02 (v2.0.4): Older bridges don't count them. Make
+    // it required once v2.0.3 bridges are unsupported.
+    @Default(0) int cutOffChatCount,
   }) = _RestartImpact;
 
   factory fromJson(Map<String, dynamic> json) => _$RestartImpactFromJson(json);
@@ -56,5 +62,6 @@ extension RestartImpactStopsNothing on RestartImpact {
       requestCount == 0 &&
       secretCount == 0 &&
       scheduledJobCount == 0 &&
+      cutOffChatCount == 0 &&
       unseenPluginIds.isEmpty;
 }

@@ -35,6 +35,9 @@ class PluginOperationException implements Exception {
   /// call cannot succeed until the plugin becomes routable again.
   bool get isUnavailable => statusCode == 503;
 
+  /// `true` when the backend has no such operation, rather than having failed it.
+  bool get isUnsupported => statusCode == 501;
+
   @override
   String toString() {
     final status = statusCode == null ? "" : " with status $statusCode";

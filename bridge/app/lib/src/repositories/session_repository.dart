@@ -139,8 +139,9 @@ typedef SessionFamilyScope = ({String rootSessionId, String pluginId});
 
 /// What a restart does to a running plugin's work: [impact] is null where the
 /// plugin can't tell. [sessions] are its sessions with anything going on.
-/// [activityReadFailed] is true when this plugin's activity read failed, so
-/// [sessions] may be missing running work and the restart must keep waiting.
+/// [activityReadFailed] is true when this plugin failed to say what it runs, so
+/// [sessions] or the commands in [impact] may be missing running work and the
+/// restart must keep waiting. A plugin that can't tell has not failed.
 typedef PluginRestartWork = ({
   String pluginId,
   PluginRestartImpact? impact,
@@ -1154,6 +1155,7 @@ class SessionRepository({
     required bool activityReadFailed,
   }) async {
     ({PluginRestartImpact? impact, bool subAgentsResumable})? answer;
+    var commandsReadFailed = false;
     try {
       answer = await _runtime.useIfActive(
         pluginId: pluginId,
@@ -1168,13 +1170,14 @@ class SessionRepository({
       );
     } on Object catch (error, stackTrace) {
       Log.w("Plugin $pluginId can't tell what a restart stops", error, stackTrace);
+      commandsReadFailed = error is! PluginOperationException || !error.isUnsupported;
     }
     return (
       pluginId: pluginId,
       impact: answer?.impact,
       subAgentsResumable: answer?.subAgentsResumable ?? false,
       sessions: sessions,
-      activityReadFailed: activityReadFailed,
+      activityReadFailed: activityReadFailed || commandsReadFailed,
     );
   }
 

@@ -318,6 +318,7 @@ export "src/foundation/models/voice/voice_live.dart";
 export "src/foundation/models/voice/voice_mode.dart";
 export "src/foundation/models/voice/voice_realtime.dart";
 export "src/foundation/models/voice/voice_transcription_error.dart";
+export "src/foundation/models/when_idle_restart.dart";
 export "src/foundation/persistence/persistence_keys.dart";
 export "src/foundation/platform/active_bridge_locality.dart";
 export "src/foundation/platform/analytics_client.dart";

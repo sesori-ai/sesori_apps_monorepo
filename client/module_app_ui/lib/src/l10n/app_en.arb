@@ -954,6 +954,11 @@
     "description": "First sentence of the restart sheet while a restart waits for the computer to be idle.",
     "placeholders": {"version": {"type": "String"}}
   },
+  "settingsDesktopRestartSheetScheduledLossAware": "Sesori Desktop restarts into {version} once nothing would be lost.",
+  "@settingsDesktopRestartSheetScheduledLossAware": {
+    "description": "Like settingsDesktopRestartSheetScheduled, for a computer whose restart waits until it loses nothing, while it hasn't said yet what it waits for.",
+    "placeholders": {"version": {"type": "String"}}
+  },
   "settingsDesktopRestartSheetWaiting": "Version {version} is waiting for {what}.",
   "@settingsDesktopRestartSheetWaiting": {
     "description": "First sentence of the restart sheet while a restart waits until it loses nothing. what is built like in settingsDesktopRestartWaiting.",
@@ -981,6 +986,11 @@
   "restartImpactSubAgents": "{count, plural, =1{1 sub-agent stops. Its agent may have to start it again.} other{{count} sub-agents stop. Their agents may have to start them again.}}",
   "@restartImpactSubAgents": {
     "description": "Restart sheet line: the sub-agents a restart stops, when some can't be resumed.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "restartImpactCutOffChats": "{count, plural, =1{1 older chat stops before it has finished.} other{{count} older chats stop before they have finished.}}",
+  "@restartImpactCutOffChats": {
+    "description": "Restart sheet line: the chats in the middle of a turn that aren't Sesori's agents, so nobody goes on with them after the restart.",
     "placeholders": {"count": {"type": "int"}}
   },
   "restartImpactRequests": "{count, plural, =1{1 request waiting for your answer goes away. The agent has to ask again.} other{{count} requests waiting for your answer go away. The agents have to ask again.}}",

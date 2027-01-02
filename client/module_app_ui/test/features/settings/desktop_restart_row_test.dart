@@ -39,8 +39,12 @@ const _update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 42)
 
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 
-DesktopRestartOfferState _ready({required int running, required bool busy}) =>
-    DesktopRestartOfferState.ready(update: _update, runningSessionCount: running, busy: busy, notRestarted: false);
+DesktopRestartOfferState _ready({required int running, required bool busy}) => DesktopRestartOfferState.ready(
+  update: _update,
+  runningSessionCount: running,
+  busy: busy,
+  notRestarted: false,
+);
 
 DesktopRestartOfferState _restarting({required DesktopRestartStage stage}) =>
     DesktopRestartOfferState.restarting(slow: false, update: _update, stage: stage);
@@ -87,6 +91,10 @@ void main() {
     states = StreamController<DesktopRestartOfferState>.broadcast();
     addTearDown(states.close);
     when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => null);
+    when(
+      () => cubit.whenIdleFor(impact: any(named: "impact")),
+    ).thenReturn(const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []));
+    when(() => cubit.whenIdleFor(impact: null)).thenReturn(const WhenIdleRestart.notOffered());
   });
 
   void stubState(DesktopRestartOfferState state) => whenListen(cubit, states.stream, initialState: state);
@@ -135,7 +143,12 @@ void main() {
 
   testWidgets("a restart that never happened says so until the next try", (tester) async {
     stubState(
-      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+      const DesktopRestartOfferState.ready(
+        update: _update,
+        runningSessionCount: 0,
+        busy: false,
+        notRestarted: true,
+      ),
     );
     await pumpRow(tester, offline: false);
     expect(shown("Sesori Desktop didn't restart. Try again, or restart it on Studio Mac."), findsOneWidget);
@@ -236,7 +249,12 @@ void main() {
 
     await emit(
       tester,
-      const DesktopRestartOfferState.ready(update: _update, runningSessionCount: 0, busy: false, notRestarted: true),
+      const DesktopRestartOfferState.ready(
+        update: _update,
+        runningSessionCount: 0,
+        busy: false,
+        notRestarted: true,
+      ),
     );
     expectTitle("Restart to update", not: "Restarting to update");
     semantics.dispose();
@@ -434,6 +452,40 @@ void main() {
     verify(cubit.cancelScheduled).called(1);
   });
 
+  for (final (lossAware, lead) in [
+    (true, "Sesori Desktop restarts into 1.11.0 (build 42) once nothing would be lost."),
+    (false, "Sesori Desktop restarts into 1.11.0 (build 42) once no session has run for 15 minutes."),
+  ]) {
+    testWidgets("the sheet says how a restart waits before the bridge has looked, loss-aware $lossAware", (
+      tester,
+    ) async {
+      stubState(_scheduled(busy: false, waitingFor: null, lossAware: lossAware));
+      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => _nothing);
+      await pumpRow(tester, offline: false);
+      await tester.tap(find.text(lossAware ? "Restarts when idle" : "Restarts after 15 quiet minutes"));
+      await tester.pumpAndSettle();
+      expect(find.text(lead), findsOneWidget);
+    });
+  }
+
+  testWidgets("a chat that would be cut off is asked about first", (tester) async {
+    stubState(_ready(running: 1, busy: false));
+    when(
+      () => cubit.restartImpact(computer: any(named: "computer")),
+    ).thenAnswer((_) async => _nothing.copyWith(cutOffChatCount: 1));
+    await pumpRow(tester, offline: false);
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pumpAndSettle();
+    expect(find.text("1 older chat stops before it has finished."), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsOneWidget);
+    verifyNever(
+      () => cubit.restart(
+        computer: any(named: "computer"),
+        timing: any(named: "timing"),
+      ),
+    );
+  });
+
   testWidgets("a waiting restart shows what stops before it restarts now, and can be canceled", (tester) async {
     stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     when(cubit.cancelScheduled).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);
@@ -466,18 +518,34 @@ void main() {
     stubState(_ready(running: 0, busy: false));
     await pumpRow(tester, offline: false);
     final command = _waitsForCommand.impact;
-    for (final (impact, rule) in [
-      (command, "Restart when idle waits until nothing would be lost."),
+    const untilNothingIsLost = WhenIdleRestart.untilNothingIsLost(quietPluginIds: []);
+    const noSecret = "It doesn't wait for secrets kept only until a restart.";
+    for (final (impact, whenIdle, rule) in [
+      (command, untilNothingIsLost, "Restart when idle waits until nothing would be lost."),
       (
-        command.copyWith(unseenPluginIds: ["cursor", "grok"]),
+        command,
+        const WhenIdleRestart.untilNothingIsLost(quietPluginIds: ["cursor", "grok"]),
         "Restart when idle waits until nothing would be lost, and for 15 quiet minutes in Cursor and Grok Build.",
       ),
       (
         command.copyWith(secretCount: 1),
-        "Restart when idle waits until nothing would be lost. It doesn't wait for secrets kept only until a restart.",
+        untilNothingIsLost,
+        "Restart when idle waits until nothing would be lost. $noSecret",
+      ),
+      // An older bridge waits a fixed time, whatever a restart stops.
+      (
+        command,
+        const WhenIdleRestart.afterQuietWindow(),
+        "Restart when idle waits until no session has run for 15 minutes.",
+      ),
+      (
+        command.copyWith(secretCount: 1),
+        const WhenIdleRestart.afterQuietWindow(),
+        "Restart when idle waits until no session has run for 15 minutes. $noSecret",
       ),
     ]) {
       when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => impact);
+      when(() => cubit.whenIdleFor(impact: impact)).thenReturn(whenIdle);
       await tester.tap(find.byKey(const Key("desktop_restart_setting")));
       await tester.pumpAndSettle();
       expect(find.text(rule), findsOneWidget);

@@ -74,8 +74,10 @@ computer's own bridge what a restart stops (`restart_impact_request` over the co
 most 5 seconds; the Settings row is busy meanwhile). When that is nothing, or the bridge is off,
 Sesori restarts at once. Otherwise the window comes up with **Restart to update?**, which lists what
 stops as the phone's sheet does (see `bridge-installation-and-updates.md`), with **Restart now**,
-**Restart when idle** and **Cancel**; a bridge that can't say gets "Commands that are still running
-may stop." and no **Restart when idle**. While a restart waits, asked for here or on another device,
+**Restart when idle** and **Cancel**; the bridge's answer also says what a waiting restart would wait
+for, and with nothing to wait for **Restart when idle** is left out. A bridge that can't say gets
+"Commands that are still running may stop." and no **Restart when idle**. When only one of its harnesses didn't
+say what it runs, that line joins the ones that are known, and **Restart when idle** stays. While a restart waits, asked for here or on another device,
 the Settings row names what it waits for, or just that it waits when the bridge couldn't say, and every
 way above opens the sheet with **Cancel scheduled restart** and **Keep waiting**, also when nothing
 would be lost. When the bridge drops before the click,
