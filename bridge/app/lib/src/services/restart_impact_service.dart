@@ -7,6 +7,7 @@ import "../repositories/one_off_task_repository.dart";
 import "../repositories/permission_repository.dart";
 import "../repositories/question_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_interruption_repository.dart";
 import "../repositories/session_repository.dart";
 import "duty_script_service.dart";
 import "secret_run_service.dart";
@@ -17,11 +18,14 @@ import "secret_service.dart";
 /// harnesses that can't tell about their commands, at work or not.
 /// [activityIncomplete] is true when a plugin's activity read failed, so the
 /// snapshot may be missing running work and a restart must keep waiting.
+/// [turnEndUnrecorded] is true while a session whose turn ended still has its
+/// running row, which the next bridge run would take for a cut-off turn.
 typedef RestartHold = ({
   RestartImpact impact,
   int sessionCount,
   List<String> silentPluginIds,
   bool activityIncomplete,
+  bool turnEndUnrecorded,
 });
 
 /// Works out what a restart of the bridge would stop right now.
@@ -35,6 +39,7 @@ class RestartImpactService({
   required final SecretService _secrets,
   required final SecretRunService _secretRuns,
   required final DutyScriptService _dutyScripts,
+  required final SessionInterruptionRepository _interruptions,
 }) {
   static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
   static const CommandShortNamer _commandNames = CommandShortNamer();
@@ -45,7 +50,7 @@ class RestartImpactService({
   /// What a restart would stop, or null when a harness didn't say what it runs,
   /// as the restart might stop more than is known.
   Future<RestartImpact?> impact() async {
-    final (:impact, sessionCount: _, silentPluginIds: _, :activityIncomplete) = await hold();
+    final (:impact, sessionCount: _, silentPluginIds: _, :activityIncomplete, turnEndUnrecorded: _) = await hold();
     return activityIncomplete ? null : impact;
   }
 
@@ -63,8 +68,13 @@ class RestartImpactService({
     var cutOffChatCount = 0;
     var agentTurnRunning = false;
     var activityIncomplete = false;
+    final workingSessionIds = <String>{};
     for (final work in await _sessions.restartImpacts()) {
       if (work.activityReadFailed) activityIncomplete = true;
+      for (final session in work.sessions) {
+        if (_runningCalculator.hasWork(session: session)) workingSessionIds.add(session.id);
+        workingSessionIds.addAll(session.childSessionIds);
+      }
       final running = work.sessions.where((session) => _runningCalculator.isRunning(session: session));
       switch (work.impact) {
         case PluginRestartGoesOn():
@@ -116,6 +126,7 @@ class RestartImpactService({
       sessionCount: sessionCount,
       silentPluginIds: silentPluginIds,
       activityIncomplete: activityIncomplete,
+      turnEndUnrecorded: (await _interruptions.runningSessionIds()).difference(workingSessionIds).isNotEmpty,
     );
   }
 

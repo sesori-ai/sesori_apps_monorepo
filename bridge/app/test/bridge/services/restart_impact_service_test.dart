@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/repositories/one_off_task_repository.dart";
 import "package:sesori_bridge/src/repositories/permission_repository.dart";
 import "package:sesori_bridge/src/repositories/question_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/routing/restart_impact_handler.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
@@ -253,6 +254,26 @@ void main() {
       ),
     );
   });
+
+  test("a running row counts as an unrecorded end only when its session doesn't work", () async {
+    Future<bool> unrecorded({required Set<String> rows}) async => (await _service(
+      works: [
+        _work(
+          impact: const PluginRestartGoesOn(),
+          sessions: [
+            _session(id: "member", running: true),
+            _session(id: "parent", children: ["child"]),
+            _session(id: "ended", awaiting: true),
+          ],
+        ),
+      ],
+      runningRows: rows,
+    ).hold()).turnEndUnrecorded;
+
+    expect(await unrecorded(rows: {"member", "parent", "child"}), isFalse);
+    expect(await unrecorded(rows: {"member", "ended"}), isTrue);
+    expect(await unrecorded(rows: {"gone"}), isTrue);
+  });
 }
 
 const _nothing = RestartImpact(
@@ -331,6 +352,7 @@ RestartImpactService _service({
   int approvals = 0,
   int secrets = 0,
   List<String> scripts = const [],
+  Set<String> runningRows = const {},
 }) => RestartImpactService(
   sessions: _Sessions(works: works),
   agents: _Agents(),
@@ -341,6 +363,7 @@ RestartImpactService _service({
   secrets: _Secrets(memoryOnlyCount: secrets),
   secretRuns: _SecretRuns(runningCommands: [?secretRun]),
   dutyScripts: _Scripts(runningNames: scripts),
+  interruptions: _Interruptions(running: runningRows),
 );
 
 class _Fake() {
@@ -351,6 +374,11 @@ class _Fake() {
 class _Sessions({required final List<PluginRestartWork> works}) extends _Fake implements SessionRepository {
   @override
   Future<List<PluginRestartWork>> restartImpacts() async => works;
+}
+
+class _Interruptions({required final Set<String> running}) extends _Fake implements SessionInterruptionRepository {
+  @override
+  Future<Set<String>> runningSessionIds() async => running;
 }
 
 class _Agents() extends _Fake implements SesoriAgentRepository {

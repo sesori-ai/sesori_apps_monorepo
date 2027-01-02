@@ -23,8 +23,13 @@ const _nothing = RestartImpact(
   agentTurnRunning: false,
 );
 
-RestartHold _holds({int sessionCount = 0}) =>
-    (impact: _nothing, sessionCount: sessionCount, silentPluginIds: const [], activityIncomplete: false);
+RestartHold _holds({int sessionCount = 0}) => (
+  impact: _nothing,
+  sessionCount: sessionCount,
+  silentPluginIds: const [],
+  activityIncomplete: false,
+  turnEndUnrecorded: false,
+);
 
 void main() {
   group("DesktopUpdateRestartPollListener", () {

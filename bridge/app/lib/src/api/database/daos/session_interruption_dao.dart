@@ -27,6 +27,8 @@ class SessionInterruptionDao({required AppDatabase database})
   Future<SessionRunningTurnDto?> readRunning({required String sessionId}) =>
       (select(sessionRunningTurnsTable)..where((row) => row.sessionId.equals(sessionId))).getSingleOrNull();
 
+  Future<List<SessionRunningTurnDto>> readAllRunning() => select(sessionRunningTurnsTable).get();
+
   /// The running rows of [pluginId]'s sessions written before [startedBefore].
   Future<List<SessionRunningTurnDto>> readRunningOfPluginBefore({
     required String pluginId,

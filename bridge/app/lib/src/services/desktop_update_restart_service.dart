@@ -37,6 +37,12 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   /// session.
   static const Duration checkInterval = Duration(seconds: 15);
 
+  /// How long a restart waits at most for the record that a turn ended. A
+  /// harness goes quiet before its idle event is stored, and a record that was
+  /// lost must not hold the restart for good.
+  static const Duration turnEndLimit = Duration(seconds: 5);
+  static const Duration _turnEndInterval = Duration(milliseconds: 100);
+
   final BehaviorSubject<DesktopUpdateOffer> _offer = BehaviorSubject.seeded(const DesktopUpdateOffer.none());
   final PublishSubject<DesktopUpdateVersion> _idleRestarts = PublishSubject();
   // Seeded so a late subscriber (e.g. the control-layer notifier attaching
@@ -177,6 +183,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
   Future<void> _check() async {
     if (_checking) return;
     _checking = true;
+    final turnEndWait = clock.stopwatch();
     try {
       while (true) {
         _recheckWanted = false;
@@ -189,6 +196,14 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
         _trackQuiet(hold: hold);
         final wait = _waitFor(hold: hold);
         if (wait.holdsNothing) {
+          if (hold.turnEndUnrecorded) {
+            if (turnEndWait.elapsed < turnEndLimit) {
+              turnEndWait.start();
+              await Future<void>.delayed(_turnEndInterval);
+              continue;
+            }
+            Log.w("[desktop-update] restarting although the end of a turn was never recorded");
+          }
           _onIdle();
         } else if (_offer.value case DesktopUpdateOfferRestartWhenIdle(:final update)) {
           _emit(DesktopUpdateOffer.restartWhenIdle(update: update, waitingFor: wait));
@@ -216,7 +231,7 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
 
   /// What a waiting restart waits for, or would if it was asked for now.
   RestartWait _waitFor({required RestartHold hold}) {
-    final (:impact, :sessionCount, :silentPluginIds, :activityIncomplete) = hold;
+    final (:impact, :sessionCount, :silentPluginIds, :activityIncomplete, turnEndUnrecorded: _) = hold;
     final now = clock.now();
     bool wasQuiet({required String pluginId}) => switch (_quietSince[pluginId]) {
       final since? => !impact.unseenPluginIds.contains(pluginId) && now.difference(since) >= idleWindow,
