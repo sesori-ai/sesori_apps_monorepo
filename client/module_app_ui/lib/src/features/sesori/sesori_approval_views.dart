@@ -458,7 +458,12 @@ class const _ApprovalDetail({
           ),
           (loc.sesoriApprovalFolder, _homeRelative(folder: folder)),
         ],
-        [loc.sesoriApprovalSecretSaveRunsAsYou],
+        [
+          loc.sesoriApprovalSecretSaveRunsAsYou,
+          if (retention == PageSecretRetention.persistent &&
+              watchComputerPlatform(context: context) == BridgePlatform.linux)
+            loc.secretStorageLinux,
+        ],
       ),
       SesoriApprovalReplyTokenCommand() => (
         [(loc.sesoriApprovalUsedFor, loc.sesoriApprovalReplyTokenUse)],

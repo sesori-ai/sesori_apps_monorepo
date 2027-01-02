@@ -250,9 +250,12 @@ BridgePlatform watchComputerPlatform({required BuildContext context}) =>
       BridgeIdentityPending() || BridgeIdentityUnnamed() => BridgePlatform.unknown,
     };
 
-/// [text], which says that the computer keeps a secret, and on Linux also how.
-String secretStorageText({required BuildContext context, required String text}) =>
+/// Where the computer keeps a secret. [safe] says it is kept safely or
+/// encrypted, which holds on macOS and Windows; [plain] says neither. On Linux
+/// how it is kept follows [plain].
+String secretStorageText({required BuildContext context, required String safe, required String plain}) =>
     switch (watchComputerPlatform(context: context)) {
-      BridgePlatform.linux => "$text ${context.loc.secretStorageLinux}",
-      BridgePlatform.macos || BridgePlatform.windows || BridgePlatform.unknown => text,
+      BridgePlatform.macos || BridgePlatform.windows => safe,
+      BridgePlatform.linux => "$plain ${context.loc.secretStorageLinux}",
+      BridgePlatform.unknown => plain,
     };

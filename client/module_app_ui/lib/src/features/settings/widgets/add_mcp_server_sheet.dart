@@ -349,7 +349,11 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           Text(
             withKey
                 ? loc.settingsMcpServersPrivacyKey
-                : secretStorageText(context: context, text: loc.settingsMcpServersPrivacyBrowser),
+                : secretStorageText(
+                    context: context,
+                    safe: loc.settingsMcpServersPrivacyBrowser,
+                    plain: loc.settingsMcpServersPrivacyBrowserOnComputer,
+                  ),
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
           _part(part: _Part.wholeSheet, child: null),

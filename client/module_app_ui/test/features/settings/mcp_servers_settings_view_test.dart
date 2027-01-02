@@ -295,17 +295,25 @@ void main() {
       );
     });
 
-    testWidgets("says on Linux that the sign-in or key is kept unencrypted", (tester) async {
-      await openSheet(tester, platform: BridgePlatform.linux);
-      const inFile = "Kept in a file only your account can read. Not encrypted.";
-      expect(find.textContaining("If you sign in, "), findsOneWidget);
-      expect(find.textContaining(inFile), findsOneWidget);
+    for (final (platform, how) in [
+      (BridgePlatform.linux, " Kept in a file only your account can read. Not encrypted."),
+      (BridgePlatform.unknown, ""),
+    ]) {
+      testWidgets("doesn't call a sign-in or key safe on a computer on ${platform.name}", (tester) async {
+        await openSheet(tester, platform: platform);
+        expect(
+          find.text(
+            "Agents send this server what they need for their work. "
+            "If you sign in, your sign\u2011in stays on your computer.$how",
+          ),
+          findsOneWidget,
+        );
 
-      await tapVisible(tester, key: _useKey);
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(find.byKey(const Key("mcp-server-key-helper"))).data, endsWith(inFile));
-      expect(find.textContaining(inFile), findsOneWidget);
-    });
+        await tapVisible(tester, key: _useKey);
+        await tester.pumpAndSettle();
+        expect(find.text("The key goes only to your computer.$how"), findsOneWidget);
+      });
+    }
 
     testWidgets("sends the hidden key, and none once the user tries without it", (tester) async {
       await openSheet(tester);

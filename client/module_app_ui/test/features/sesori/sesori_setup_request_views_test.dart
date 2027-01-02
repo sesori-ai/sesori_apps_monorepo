@@ -292,11 +292,30 @@ void main() {
     expect(text, isNot(contains("for apps that can't show it")));
   });
 
-  testWidgets("on Linux the key of a request is said to be kept unencrypted", (tester) async {
-    await pumpInbox(tester, todo: _setup(), platform: BridgePlatform.linux);
-    await tester.tap(find.byKey(const Key("sesori-todo-setup")));
-    await tester.pumpAndSettle();
-    expect(shown(tester), contains("Kept in a file only your account can read. Not encrypted."));
+  testWidgets("on Linux a request says that its key or sign-in is not encrypted", (tester) async {
+    for (final (signIn, line) in [
+      (AddedMcpServerSignIn.key, "The key goes only to your computer."),
+      (
+        AddedMcpServerSignIn.browser,
+        "Next, Typefully opens in your browser. Your sign\u2011in stays on your computer.",
+      ),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pumpInbox(
+        tester,
+        todo: _setup(
+          connection: McpServerSetupConnection.web(address: "https://mcp.typefully.com/mcp", signIn: signIn),
+        ),
+        platform: BridgePlatform.linux,
+      );
+      await tester.tap(find.byKey(const Key("sesori-todo-setup")));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("$line Kept in a file only your account can read. Not encrypted."),
+        findsOneWidget,
+        reason: signIn.name,
+      );
+    }
   });
 
   testWidgets("a server for all agents without a key, on a port of its own", (tester) async {

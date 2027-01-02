@@ -481,7 +481,8 @@ provided" instead of the fields. The key field, on phone and desktop:
   left" to its end), for each agent by name when it doesn't count for all of them the same;
   the mark, the details and the ends to pick from follow the clock, and for a day the details say when a time ended.
 - On a Linux computer, "Kept in a file only your account can read. Not encrypted." stands below the secrets kept until
-  the user removes them, and not below the day-long ones.
+  the user removes them, and not below the day-long ones. It also stands on the approval that saves a command's output
+  as such a secret.
 - At large text (over 1.3x) a mark such as "Asks each time" takes a second line instead of ending in "…".
 - Allow for a time asks how long, names every agent it will count for before the tap, and also takes a picked day and
   time, up to 30 days and never past the secret's end. A tap on the chosen time picks another. Setting Ask each time ends a time early.
