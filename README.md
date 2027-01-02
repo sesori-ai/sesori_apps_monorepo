@@ -70,7 +70,7 @@ irm https://sesori.com/install.ps1 | iex
 curl -fsSL https://sesori.com/install.sh | bash
 ```
 
-Prefer npm or bun? `npx @sesori/bridge` or `bunx @sesori/bridge` installs the same managed runtime.
+Prefer npm or bun? `npx @sesori/bridge@latest` or `bunx @sesori/bridge@latest` installs the same managed runtime.
 
 ### 2. Get the phone app
 
@@ -226,8 +226,8 @@ Sesori and its agents run on any of these, and several can run at once on the sa
   Grok Build 2.0 and 1.x (`1.0.5` or newer) both work. Sesori uses `grok` from your PATH by
   default. Point `--grok-bin <path>` at a specific binary to make it
   authoritative. Sesori does not install or update Grok.
-- **Authentication:** sign in locally with `grok login` or configure a supported
-  API key, enterprise account, or custom model. Credentials stay on the bridge
+- **Authentication:** sign in from the Sesori app or with `grok login`, or
+  configure a supported API key, enterprise account, or custom model. Credentials stay on the bridge
   machine and are never sent to phone clients.
 - **Permissions:** Sesori runs a dedicated no-leader ACP process with in-process
   update checks disabled and Grok's normal ask mode. It never enables
