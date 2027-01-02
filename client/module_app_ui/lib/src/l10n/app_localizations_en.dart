@@ -5341,6 +5341,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSecretHelper => 'Goes only to your computer. Never shown in the chat.';
 
   @override
+  String get secretStorageLinux => 'Kept in a file only your account can read. Not encrypted.';
+
+  @override
   String get questionPageSecretProvided => 'Secret provided';
 
   @override
@@ -6843,6 +6846,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSetupKeyPrivacy => 'The key is kept safely on your computer. Agents never see it.';
 
   @override
+  String get sesoriSetupKeyOnComputer => 'The key goes only to your computer.';
+
+  @override
   String sesoriSetupSignInFirst(String server) {
     return '$server wants you to sign in first. Nothing was added yet.';
   }
@@ -6855,6 +6861,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String sesoriSetupBrowserNext(String server) {
     return 'Next, $server opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.';
+  }
+
+  @override
+  String sesoriSetupBrowserNextOnComputer(String server) {
+    return 'Next, $server opens in your browser. Your sign‑in stays on your computer.';
   }
 
   @override
@@ -7696,6 +7707,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.';
 
   @override
+  String get settingsMcpServersPrivacyBrowserOnComputer =>
+      'Agents send this server what they need for their work. If you sign in, your sign‑in stays on your computer.';
+
+  @override
   String get settingsMcpServersPrivacyKey => 'Agents send this server what they need for their work.';
 
   @override
@@ -7738,7 +7753,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersNoSecretStore =>
-      'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.';
+      'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. Restart Sesori there and try again.';
 
   @override
   String settingsMcpServersKeyNotAccepted(String server) {

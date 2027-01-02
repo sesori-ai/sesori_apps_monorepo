@@ -160,7 +160,11 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
           textKey: Key("question-page-secret-helper-$id"),
           text: switch (widget.retention) {
             PageSecretRetention.ephemeral => loc.questionPageSecretEphemeralHelper,
-            PageSecretRetention.persistent => loc.questionPageSecretPersistentHelper,
+            PageSecretRetention.persistent => secretStorageText(
+              context: context,
+              safe: loc.questionPageSecretPersistentHelper,
+              plain: loc.questionPageSecretHelper,
+            ),
             PageSecretRetention.unknown => loc.questionPageSecretHelper,
           },
         ),

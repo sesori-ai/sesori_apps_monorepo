@@ -142,6 +142,7 @@ Future<void> _showDesktopSettings({
   required VoidCallback onLogoutCompleted,
 }) async {
   final authGate = context.read<AuthGateCubit>();
+  final bridgeIdentity = context.read<BridgeIdentityCubit>();
   // A shortcut is answered at once; only a click gets the entrance.
   final instant =
       prefersReducedMotion(context) || GlassAccessibilityData.of(context).reduceMotion || pregoActivatedByKeyboard;
@@ -169,8 +170,11 @@ Future<void> _showDesktopSettings({
           navigator.pop();
         }
 
-        return BlocProvider<AuthGateCubit>.value(
-          value: authGate,
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: authGate),
+            BlocProvider.value(value: bridgeIdentity),
+          ],
           child: BlocListener<AuthGateCubit, AuthGateState>(
             // A definitive token-refresh rejection can sign out while this root
             // overlay is above the gated cockpit; dismiss its owned UI as well.

@@ -16,6 +16,7 @@ import "../../l10n/app_localizations.dart";
 import "../../widgets/choice_row.dart";
 import "../../widgets/facts_box.dart";
 import "../../widgets/minute_builder.dart";
+import "../../widgets/secret_input.dart";
 import "../sesori/secret_time_sheet.dart";
 import "widgets/sesori_settings_rows.dart";
 import "widgets/settings_remove_confirmation.dart";
@@ -28,7 +29,8 @@ const double _contentTopPadding = 10.0;
 /// Settings › Secrets: the keys and logins the computer keeps for agents,
 /// grouped by how long it keeps them. A row tags whether its runs ask, and a
 /// tap opens the secret in full, where the user changes that, edits its name
-/// and note or removes it. Values never reach the app. Needs a [SecretsCubit] above it.
+/// and note or removes it. Values never reach the app. Needs a
+/// [SecretsCubit] and a [BridgeIdentityCubit] above it.
 class const SecretsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -87,13 +89,21 @@ class const SecretsSettingsView({super.key, required final SettingsPageChrome ch
                             case final group when group.isNotEmpty)
                           SettingsSection(
                             title: title,
-                            child: PregoGroupedRows(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: PregoSpacing.md,
                               children: [
-                                for (final (index, secret) in group.indexed)
-                                  PregoGroupedRowPosition(
-                                    isLast: index == group.length - 1,
-                                    child: _SecretRow(secret: secret, pending: pending[secret.id]),
-                                  ),
+                                PregoGroupedRows(
+                                  children: [
+                                    for (final (index, secret) in group.indexed)
+                                      PregoGroupedRowPosition(
+                                        isLast: index == group.length - 1,
+                                        child: _SecretRow(secret: secret, pending: pending[secret.id]),
+                                      ),
+                                  ],
+                                ),
+                                if (persistent && watchComputerPlatform(context: context) == BridgePlatform.linux)
+                                  Text(loc.secretStorageLinux, style: secondary),
                               ],
                             ),
                           ),

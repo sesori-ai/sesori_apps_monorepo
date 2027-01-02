@@ -1,7 +1,10 @@
 import "dart:async";
 
 import "package:flutter/services.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -238,3 +241,21 @@ class const SecretHelperLine({super.key, required final Key textKey, required fi
     );
   }
 }
+
+/// The system of the computer the app works on. Needs a [BridgeIdentityCubit]
+/// above [context].
+BridgePlatform watchComputerPlatform({required BuildContext context}) =>
+    switch (context.watch<BridgeIdentityCubit>().state) {
+      BridgeIdentityNamed(:final bridge) => bridge.platform,
+      BridgeIdentityPending() || BridgeIdentityUnnamed() => BridgePlatform.unknown,
+    };
+
+/// Where the computer keeps a secret. [safe] says it is kept safely or
+/// encrypted, which holds on macOS and Windows; [plain] says neither. On Linux
+/// how it is kept follows [plain].
+String secretStorageText({required BuildContext context, required String safe, required String plain}) =>
+    switch (watchComputerPlatform(context: context)) {
+      BridgePlatform.macos || BridgePlatform.windows => safe,
+      BridgePlatform.linux => "$plain ${context.loc.secretStorageLinux}",
+      BridgePlatform.unknown => plain,
+    };

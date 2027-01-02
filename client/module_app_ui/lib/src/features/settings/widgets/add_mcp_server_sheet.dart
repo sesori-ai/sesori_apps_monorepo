@@ -347,7 +347,13 @@ class _AddMcpServerSheetState() extends State<AddMcpServerSheet> {
           ),
           const SizedBox(height: PregoSpacing.xl),
           Text(
-            withKey ? loc.settingsMcpServersPrivacyKey : loc.settingsMcpServersPrivacyBrowser,
+            withKey
+                ? loc.settingsMcpServersPrivacyKey
+                : secretStorageText(
+                    context: context,
+                    safe: loc.settingsMcpServersPrivacyBrowser,
+                    plain: loc.settingsMcpServersPrivacyBrowserOnComputer,
+                  ),
             style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
           ),
           _part(part: _Part.wholeSheet, child: null),

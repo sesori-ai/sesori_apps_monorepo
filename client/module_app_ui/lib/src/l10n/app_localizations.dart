@@ -8860,6 +8860,12 @@ abstract class AppLocalizations {
   /// **'Goes only to your computer. Never shown in the chat.'**
   String get questionPageSecretHelper;
 
+  /// How a Linux computer keeps a secret until the user removes it. Shown alone under such secrets, and after a sentence about where a secret goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in a file only your account can read. Not encrypted.'**
+  String get secretStorageLinux;
+
   /// No description provided for @questionPageSecretProvided.
   ///
   /// In en, this message translates to:
@@ -11134,6 +11140,12 @@ abstract class AppLocalizations {
   /// **'The key is kept safely on your computer. Agents never see it.'**
   String get sesoriSetupKeyPrivacy;
 
+  /// Under the key field for a Linux computer, followed by secretStorageLinux, or alone for a computer whose system is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The key goes only to your computer.'**
+  String get sesoriSetupKeyOnComputer;
+
   /// On a setup request, after Allow, when the new MCP server refused without a sign-in.
   ///
   /// In en, this message translates to:
@@ -11151,6 +11163,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next, {server} opens in your browser. Your sign‑in is kept safely on your computer. Agents never see it.'**
   String sesoriSetupBrowserNext(String server);
+
+  /// As sesoriSetupBrowserNext, for a Linux computer, followed by secretStorageLinux, or alone for a computer whose system is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, {server} opens in your browser. Your sign‑in stays on your computer.'**
+  String sesoriSetupBrowserNextOnComputer(String server);
 
   /// Label of the note sent with either answer.
   ///
@@ -12538,6 +12556,12 @@ abstract class AppLocalizations {
   /// **'Agents send this server what they need for their work. If you sign in, your sign‑in is kept safely on your computer. Agents never see it.'**
   String get settingsMcpServersPrivacyBrowser;
 
+  /// As settingsMcpServersPrivacyBrowser, for a Linux computer, followed by secretStorageLinux, or alone for a computer whose system is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents send this server what they need for their work. If you sign in, your sign‑in stays on your computer.'**
+  String get settingsMcpServersPrivacyBrowserOnComputer;
+
   /// Note above the button that adds an MCP server with a key.
   ///
   /// In en, this message translates to:
@@ -12610,10 +12634,10 @@ abstract class AppLocalizations {
   /// **'This key is too long to save on your computer.'**
   String get settingsMcpServersKeyTooLong;
 
-  /// Error under the key of a new MCP server on a computer whose secret store does not exist, as on Linux, or did not open.
+  /// Error under the key of a new MCP server on a computer whose secret store did not open.
   ///
   /// In en, this message translates to:
-  /// **'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.'**
+  /// **'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. Restart Sesori there and try again.'**
   String get settingsMcpServersNoSecretStore;
 
   /// Error under the key of a new MCP server.

@@ -14,6 +14,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
+
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
 
 class _MockInbox() extends Mock implements InboxRepository;
@@ -158,6 +160,7 @@ void main() {
     double textScale = 1,
     PregoDesignSystem? theme,
     bool settled = false,
+    BridgePlatform platform = BridgePlatform.macos,
   }) async {
     tester.view
       ..physicalSize = size
@@ -178,8 +181,11 @@ void main() {
           child: child ?? const SizedBox(),
         ),
         home: Scaffold(
-          body: BlocProvider<InboxCubit>.value(
-            value: inboxCubit,
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<InboxCubit>.value(value: inboxCubit),
+              computerRunning(platform: platform),
+            ],
             child: Builder(
               builder: (context) => SesoriInboxView(
                 onOpenPage: ({required page}) {},
@@ -284,6 +290,32 @@ void main() {
     }
     expect(text, isNot(contains("this computer")));
     expect(text, isNot(contains("for apps that can't show it")));
+  });
+
+  testWidgets("on Linux a request says that its key or sign-in is not encrypted", (tester) async {
+    for (final (signIn, line) in [
+      (AddedMcpServerSignIn.key, "The key goes only to your computer."),
+      (
+        AddedMcpServerSignIn.browser,
+        "Next, Typefully opens in your browser. Your sign\u2011in stays on your computer.",
+      ),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pumpInbox(
+        tester,
+        todo: _setup(
+          connection: McpServerSetupConnection.web(address: "https://mcp.typefully.com/mcp", signIn: signIn),
+        ),
+        platform: BridgePlatform.linux,
+      );
+      await tester.tap(find.byKey(const Key("sesori-todo-setup")));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("$line Kept in a file only your account can read. Not encrypted."),
+        findsOneWidget,
+        reason: signIn.name,
+      );
+    }
   });
 
   testWidgets("a server for all agents without a key, on a port of its own", (tester) async {

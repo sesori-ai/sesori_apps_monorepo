@@ -17,6 +17,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
+
 class _MockAuthentication() extends Mock implements McpAuthenticationCubit;
 
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
@@ -218,6 +220,7 @@ void main() {
               connectionService: computers.connection,
             ),
           ),
+          computerRunning(platform: BridgePlatform.macos),
         ],
         child: SecretsSettingsView(chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null)),
       );

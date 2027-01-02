@@ -13,6 +13,8 @@ import "package:sesori_dart_core/src/testing/test_helpers.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../helpers/computer_platform_fixture.dart";
+
 class _MockSelectedComputerService() extends Mock implements SelectedComputerService;
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit {
@@ -68,8 +70,11 @@ void main() {
           routes: [
             GoRoute(
               path: AppRouteDef.sesori.path,
-              builder: (_, _) => BlocProvider<InboxCubit>.value(
-                value: inbox,
+              builder: (_, _) => MultiBlocProvider(
+                providers: [
+                  BlocProvider<InboxCubit>.value(value: inbox),
+                  computerRunning(platform: BridgePlatform.macos),
+                ],
                 child: const Scaffold(body: Text("home")),
               ),
             ),

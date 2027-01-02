@@ -22,6 +22,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
 import "../../support/image_actions_fixture.dart";
 import "../../support/voice_input_fixture.dart";
 
@@ -317,7 +318,13 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BlocProvider<InboxCubit>.value(value: cubit, child: child),
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<InboxCubit>.value(value: cubit),
+              computerRunning(platform: BridgePlatform.macos),
+            ],
+            child: child,
+          ),
         ),
       ),
     );
@@ -338,6 +345,7 @@ void main() {
     ImageSaver? imageSaver,
     String? spoken,
     Future<String>? transcript,
+    BridgePlatform platform = BridgePlatform.macos,
   }) async {
     final inbox = spoken == null ? cubit : _InboxCubit.of(spy: cubit);
     final navigator = GlobalKey<NavigatorState>();
@@ -349,8 +357,11 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (_, child) => imageActionsScope(
           saver: imageSaver ?? RecordingImageSaver(),
-          child: BlocProvider<InboxCubit>.value(
-            value: inbox,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<InboxCubit>.value(value: inbox),
+              computerRunning(platform: platform),
+            ],
             child: spoken == null
                 ? child ?? const SizedBox()
                 : voiceFieldsFixture(spoken: spoken, transcript: transcript, child: child ?? const SizedBox()),
@@ -565,7 +576,13 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: BlocProvider<InboxCubit>.value(value: cubit, child: view),
+              body: MultiBlocProvider(
+                providers: [
+                  BlocProvider<InboxCubit>.value(value: cubit),
+                  computerRunning(platform: BridgePlatform.macos),
+                ],
+                child: view,
+              ),
             ),
           ),
         ),
@@ -3726,6 +3743,34 @@ void main() {
       await tester.pumpAndSettle();
       verify(() => cubit.answerApproval(todoId: "run", decision: SesoriApprovalDecision.deny, allowFor: null))
           .called(1);
+    });
+
+    testWidgets("saving a lasting secret on Linux says it is not encrypted", (tester) async {
+      for (final (platform, retention, says) in [
+        (BridgePlatform.linux, PageSecretRetention.persistent, findsOneWidget),
+        (BridgePlatform.linux, PageSecretRetention.ephemeral, findsNothing),
+        (BridgePlatform.macos, PageSecretRetention.persistent, findsNothing),
+        (BridgePlatform.unknown, PageSecretRetention.persistent, findsNothing),
+      ]) {
+        final save = _approval.copyWith(
+          kind: SesoriInboxApproval.secretSave(
+            command: "print-token",
+            folder: "/Users/ada/work/app",
+            secretTitle: "Prod token",
+            retention: retention,
+            sessionId: "session-1",
+            sessionTitle: "Deploys",
+          ),
+        );
+        when(() => cubit.state).thenReturn(loaded(open: [save]));
+        await tester.pumpWidget(const SizedBox());
+        await pumpDetail(tester, todo: save, platform: platform);
+        expect(
+          find.text("Kept in a file only your account can read. Not encrypted."),
+          says,
+          reason: "${platform.name}, ${retention.name}",
+        );
+      }
     });
 
     testWidgets("an approval answered elsewhere says so and shows how it ended", (tester) async {
