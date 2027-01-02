@@ -49,6 +49,7 @@ class const RestartImpactLines({
               ? loc.restartImpactResumableSubAgents(impact.subAgentCount)
               : loc.restartImpactSubAgents(impact.subAgentCount),
         ),
+      if (impact.cutOffChatCount > 0) (TablerRegular.messages, loc.restartImpactCutOffChats(impact.cutOffChatCount)),
       if (impact.requestCount > 0) (TablerRegular.message_circle, loc.restartImpactRequests(impact.requestCount)),
       if (impact.secretCount > 0) (TablerRegular.key, loc.restartImpactSecrets(impact.secretCount)),
       if (impact.scheduledJobCount > 0)

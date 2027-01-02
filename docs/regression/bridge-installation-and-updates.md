@@ -153,7 +153,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     lists what stops as it was at the tap, with **Restart now**, **Restart when idle**
     and **Cancel**. With a restart already scheduled the sheet always opens.
     - One line each, only for what there is, in this order: background commands (at most two
-      by name, then "and 3 more"), sub-agents and whether their agents may resume them,
+      by name, then "and 3 more"), sub-agents and whether their agents may resume them, chats in the
+      middle of a turn that aren't Sesori's agents ("1 older chat stops before it has finished."),
       requests waiting for an answer, secrets kept only until a restart, running scheduled jobs,
       and the working tools whose commands Sesori can't see. The last line says Sesori's agents
       go on by themselves, or repeat the step they were in while one is mid-turn.
@@ -216,6 +217,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     first of commands, sub-agents, requests, scheduled jobs, chats and quiet tools. A bridge that
     doesn't say gets "Restarts when idle". **Restart now** on the row, or a tap on it, opens the
     sheet with what stops, **Restart now**, **Cancel scheduled restart** and **Keep waiting**.
+    Until the bridge has said what it waits for, the sheet says "Sesori Desktop restarts into 2.0.5
+    once nothing would be lost."; for a bridge before 2.0.4, "once no session has run for 15 minutes."
     While a secret is kept only until a restart, that sheet and the one that offers **Restart when
     idle** say "It doesn't wait for secrets kept only until a restart."
     Above 1.5 times the text size the row shows a chevron instead of the button. Every client of
@@ -318,7 +321,8 @@ client's update steps shown wherever a feature needs a newer bridge.
   - Claude Code's come from its running tasks, also while its main agent works; Codex's from its own list of
     background commands, which can include one a working turn still polls. Pi and OpenCode 1 have none.
   - It counts running sub-agents and says whether all of them can be resumed (Claude Code and Codex; a
-    working one-off task counts as one that can't), open approvals and questions, secrets kept only until a
+    working one-off task counts as one that can't), the other chats in the middle of a turn that aren't Sesori's or an
+    agent's (nobody goes on with those; a side question isn't a turn and doesn't count), open approvals and questions, secrets kept only until a
     restart, and running duty scripts, at most two by name.
   - It says whether Sesori or one of its agents is mid-turn.
   - An OpenCode server the bridge attached to and OpenCode 2's shared one run on, so nothing of them is

@@ -1198,6 +1198,11 @@ void main() {
           _nothingLost.copyWith(commandCount: 1),
           const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
         ),
+        (
+          "a chat nobody goes on with is mid-turn",
+          _nothingLost.copyWith(cutOffChatCount: 1),
+          const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+        ),
         ("the bridge can't say", null, const WhenIdleRestart.notOffered()),
       ]) {
         test("the tray's restart asks in the window when $what", () async {

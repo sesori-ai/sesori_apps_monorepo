@@ -81,11 +81,13 @@ void main() {
           scheduledJobNames: ["Nightly backup"],
           unseenPluginIds: ["cursor", "copilot", "grok"],
           agentTurnRunning: true,
+          cutOffChatCount: 2,
         ),
       ),
       [
         "Restarting stops 1 command: npm run dev. It doesn't start again by itself.",
         "3 sub-agents stop. Their agents may have to start them again.",
+        "2 older chats stop before they have finished.",
         "1 request waiting for your answer goes away. The agent has to ask again.",
         "1 secret kept only until a restart: you'll have to enter it again.",
         "1 scheduled job stops: Nightly backup.",
@@ -107,6 +109,13 @@ void main() {
       (await lines(tester, _none.copyWith(subAgentCount: 1))).first,
       "1 sub-agent stops. Its agent may be able to pick it up again.",
     );
+  });
+
+  testWidgets("a chat nobody goes on with is listed", (tester) async {
+    expect(await lines(tester, _none.copyWith(cutOffChatCount: 1)), [
+      "1 older chat stops before it has finished.",
+      _goOn,
+    ]);
   });
 
   testWidgets("a computer that can't say what stops gets the careful line", (tester) async {

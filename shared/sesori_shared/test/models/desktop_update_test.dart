@@ -60,4 +60,21 @@ void main() {
       expect(ControlMessage.fromJson(message.toJson()), message);
     }
   });
+
+  test("the restart impact of a bridge that doesn't count cut-off chats still reads", () {
+    final json = {
+      "commandCount": 0,
+      "commandNames": <String>[],
+      "subAgentCount": 0,
+      "subAgentsResumable": true,
+      "requestCount": 0,
+      "secretCount": 0,
+      "scheduledJobCount": 0,
+      "scheduledJobNames": <String>[],
+      "unseenPluginIds": <String>[],
+      "agentTurnRunning": false,
+    };
+    expect(RestartImpact.fromJson(json).stopsNothing, isTrue);
+    expect(RestartImpact.fromJson({...json, "cutOffChatCount": 1}).stopsNothing, isFalse);
+  });
 }

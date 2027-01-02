@@ -452,6 +452,40 @@ void main() {
     verify(cubit.cancelScheduled).called(1);
   });
 
+  for (final (lossAware, lead) in [
+    (true, "Sesori Desktop restarts into 1.11.0 (build 42) once nothing would be lost."),
+    (false, "Sesori Desktop restarts into 1.11.0 (build 42) once no session has run for 15 minutes."),
+  ]) {
+    testWidgets("the sheet says how a restart waits before the bridge has looked, loss-aware $lossAware", (
+      tester,
+    ) async {
+      stubState(_scheduled(busy: false, waitingFor: null, lossAware: lossAware));
+      when(() => cubit.restartImpact(computer: any(named: "computer"))).thenAnswer((_) async => _nothing);
+      await pumpRow(tester, offline: false);
+      await tester.tap(find.text(lossAware ? "Restarts when idle" : "Restarts after 15 quiet minutes"));
+      await tester.pumpAndSettle();
+      expect(find.text(lead), findsOneWidget);
+    });
+  }
+
+  testWidgets("a chat that would be cut off is asked about first", (tester) async {
+    stubState(_ready(running: 1, busy: false));
+    when(
+      () => cubit.restartImpact(computer: any(named: "computer")),
+    ).thenAnswer((_) async => _nothing.copyWith(cutOffChatCount: 1));
+    await pumpRow(tester, offline: false);
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")));
+    await tester.pumpAndSettle();
+    expect(find.text("1 older chat stops before it has finished."), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsOneWidget);
+    verifyNever(
+      () => cubit.restart(
+        computer: any(named: "computer"),
+        timing: any(named: "timing"),
+      ),
+    );
+  });
+
   testWidgets("a waiting restart shows what stops before it restarts now, and can be canceled", (tester) async {
     stubState(_scheduled(busy: false, waitingFor: _waitsForCommand));
     when(cubit.cancelScheduled).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);
