@@ -11,6 +11,10 @@ class const RestartImpactLines({
   super.key,
   required final RestartImpact? impact,
 
+  /// A harness didn't say what it runs, so a restart may stop more than
+  /// [impact] lists.
+  required final bool impactIncomplete,
+
   /// The files in unsent messages that go with this app. 0 for another
   /// computer's restart, where nobody can tell.
   required final int unsentFileCount,
@@ -69,10 +73,13 @@ class const RestartImpactLines({
               ? loc.restartImpactUnseenToo(_anyOf(loc: loc, names: harnesses))
               : loc.restartImpactUnseen(_anyOf(loc: loc, names: harnesses)),
         ),
-      (
-        TablerRegular.robot,
-        impact.agentTurnRunning ? loc.restartImpactAgentsRepeatStep : loc.restartImpactAgentsGoOn,
-      ),
+      if (impactIncomplete) (TablerRegular.eye_off, loc.restartImpactUnknown),
+      // Whether an agent is mid-turn is only sure when seen.
+      if (impact.agentTurnRunning || !impactIncomplete)
+        (
+          TablerRegular.robot,
+          impact.agentTurnRunning ? loc.restartImpactAgentsRepeatStep : loc.restartImpactAgentsGoOn,
+        ),
     ];
   }
 

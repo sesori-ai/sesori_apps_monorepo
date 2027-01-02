@@ -27,6 +27,9 @@ class const RestartChoiceBody({
   required final RestartImpact? impact,
 
   /// As in [RestartImpactLines].
+  required final bool impactIncomplete,
+
+  /// As in [RestartImpactLines].
   required final int unsentFileCount,
   required final bool scheduled,
 
@@ -67,7 +70,7 @@ class const RestartChoiceBody({
             Text(rule, style: bodyStyle),
           ],
           const SizedBox(height: PregoSpacing.lg),
-          RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
+          RestartImpactLines(impact: impact, impactIncomplete: impactIncomplete, unsentFileCount: unsentFileCount),
           if (idleRule != null) ...[
             const SizedBox(height: PregoSpacing.lg),
             Text(

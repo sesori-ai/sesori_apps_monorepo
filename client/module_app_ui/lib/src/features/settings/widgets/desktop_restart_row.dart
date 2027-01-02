@@ -362,6 +362,8 @@ class const _DesktopRestartSheetBody({required final RestartImpact? impact}) ext
       child: RestartChoiceBody(
         lead: lead,
         impact: impact,
+        // A computer that can't say everything sends no impact.
+        impactIncomplete: false,
         unsentFileCount: 0,
         scheduled: scheduled,
         busy: busy,

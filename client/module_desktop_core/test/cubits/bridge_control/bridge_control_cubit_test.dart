@@ -1212,7 +1212,7 @@ void main() {
           systemTray.emit(command: SystemTrayCommand.restartToUpdate);
           await pumpEventQueue();
 
-          expect(questions, [(impact: impact, unsentFileCount: 0, whenIdle: whenIdle)]);
+          expect(questions, [(impact: impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: whenIdle)]);
           expect(windowHost.showCalls, shown + 1);
           expect(relaunchApi.relaunches, 0);
           expect(cubit.state.activity, BridgeControlActivity.idle);
@@ -1238,6 +1238,24 @@ void main() {
         statusTracker.markHelperDisconnected();
         await pumpEventQueue();
         expect(cubit.state.stoppingCommandCount, 0);
+      });
+
+      test("a harness that didn't say what it runs is asked about, with what is known", () async {
+        for (final impact in [_nothingLost, _nothingLost.copyWith(commandCount: 1)]) {
+          questions.clear();
+          restartImpact.wait = Future.value(_wait(impact: impact, activityUnavailable: true));
+          await cubit.askToRestartToUpdate();
+          await pumpEventQueue();
+          expect(questions, [
+            (
+              impact: impact,
+              impactIncomplete: true,
+              unsentFileCount: 0,
+              whenIdle: const WhenIdleRestart.untilNothingIsLost(quietPluginIds: []),
+            ),
+          ]);
+        }
+        expect(relaunchApi.relaunches, 0);
       });
 
       test("nothing lost restarts without a question", () async {
@@ -1290,7 +1308,9 @@ void main() {
             ..wait = Future.value(wait);
           await cubit.askToRestartToUpdate();
           await pumpEventQueue();
-          expect(questions, [(impact: wait.impact, unsentFileCount: 1, whenIdle: whenIdle)]);
+          expect(questions, [
+            (impact: wait.impact, impactIncomplete: wait.activityUnavailable, unsentFileCount: 1, whenIdle: whenIdle),
+          ]);
         });
       }
 
@@ -1308,7 +1328,12 @@ void main() {
         await cubit.askToRestartToUpdate();
         await pumpEventQueue();
         expect(questions, [
-          (impact: _nothingLost, unsentFileCount: 0, whenIdle: const WhenIdleRestart.notOffered()),
+          (
+            impact: _nothingLost,
+            impactIncomplete: false,
+            unsentFileCount: 0,
+            whenIdle: const WhenIdleRestart.notOffered(),
+          ),
         ]);
         expect(relaunchApi.relaunches, 0);
 

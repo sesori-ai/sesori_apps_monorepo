@@ -80,9 +80,9 @@ void main() {
 
   testWidgets("names what stops and restarts only on Restart now", (tester) async {
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     // The tray can ask again meanwhile.
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(
       find.text("Restarting stops 1 command: npm run dev. It doesn't start again by itself."),
@@ -94,7 +94,12 @@ void main() {
     verifyNever(() => cubit.restartToUpdate());
     expect(find.byKey(const Key("desktop_restart_now")), findsNothing);
 
-    questions.add((impact: null, unsentFileCount: 0, whenIdle: const WhenIdleRestart.notOffered()));
+    questions.add((
+      impact: null,
+      impactIncomplete: false,
+      unsentFileCount: 0,
+      whenIdle: const WhenIdleRestart.notOffered(),
+    ));
     await tester.pumpAndSettle();
     expect(find.text("Commands that are still running may stop."), findsOneWidget);
     expect(find.byKey(const Key("desktop_restart_when_idle")), findsNothing);
@@ -103,11 +108,24 @@ void main() {
     verify(() => cubit.restartToUpdate()).called(1);
   });
 
+  testWidgets("a harness that didn't say what it runs shows the careful line and can wait", (tester) async {
+    await pump(tester);
+    questions.add((impact: _nothing, impactIncomplete: true, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    await tester.pumpAndSettle();
+    expect(find.text("Commands that are still running may stop."), findsOneWidget);
+    expect(find.byKey(const Key("desktop_restart_when_idle")), findsOneWidget);
+  });
+
   testWidgets("asks about the files of unsent messages alone", (tester) async {
     await pump(tester);
     const files = "2 files you attached but haven't sent are removed. The text stays.";
 
-    questions.add((impact: _nothing, unsentFileCount: 2, whenIdle: const WhenIdleRestart.notOffered()));
+    questions.add((
+      impact: _nothing,
+      impactIncomplete: false,
+      unsentFileCount: 2,
+      whenIdle: const WhenIdleRestart.notOffered(),
+    ));
     await tester.pumpAndSettle();
     expect(find.text(files), findsOneWidget);
     // It would restart at once.
@@ -128,6 +146,7 @@ void main() {
       await pump(tester);
       questions.add((
         impact: _nothing,
+        impactIncomplete: false,
         unsentFileCount: 2,
         whenIdle: WhenIdleRestart.untilNothingIsLost(quietPluginIds: quietPluginIds),
       ));
@@ -148,6 +167,7 @@ void main() {
       await pump(tester);
       final question = (
         impact: _impact.copyWith(secretCount: secrets),
+        impactIncomplete: false,
         unsentFileCount: files,
         whenIdle: _untilNothingIsLost,
       );
@@ -170,7 +190,12 @@ void main() {
 
   testWidgets("restarts when idle, and a waiting restart can be cancelled", (tester) async {
     await pump(tester);
-    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((
+      impact: _impact.copyWith(secretCount: 1),
+      impactIncomplete: false,
+      unsentFileCount: 0,
+      whenIdle: _untilNothingIsLost,
+    ));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -186,7 +211,12 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add((impact: _impact.copyWith(secretCount: 1), unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((
+      impact: _impact.copyWith(secretCount: 1),
+      impactIncomplete: false,
+      unsentFileCount: 0,
+      whenIdle: _untilNothingIsLost,
+    ));
     await tester.pumpAndSettle();
     expect(find.text("Version 2.1.0 is waiting for npm run dev."), findsOneWidget);
     expect(find.text("It doesn't wait for secrets kept only until a restart."), findsOneWidget);
@@ -201,7 +231,7 @@ void main() {
     // update (updateState, from setUp) remains, so a local restart still works.
     updateOffer = const DesktopUpdateOffer.none();
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
 
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
@@ -231,7 +261,7 @@ void main() {
     whenListen(cubit, controller.stream, initialState: ready);
 
     await pump(tester);
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     expect(find.text("Sesori Desktop 2.1.0 is downloaded and ready to install."), findsOneWidget);
 
@@ -251,7 +281,7 @@ void main() {
     when(() => cubit.cancelScheduledRestart()).thenReturn(false);
     await pump(tester);
 
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_when_idle")));
     await tester.pump(const Duration(milliseconds: 500));
@@ -263,7 +293,7 @@ void main() {
       update: DesktopUpdateVersion(version: "2.1.0", internalBuildNumber: null),
       waitingFor: RestartWait(impact: _impact, sessionCount: 0, quietPluginIds: [], activityUnavailable: false),
     );
-    questions.add((impact: _impact, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
+    questions.add((impact: _impact, impactIncomplete: false, unsentFileCount: 0, whenIdle: _untilNothingIsLost));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key("desktop_restart_cancel_scheduled")));
     await tester.pump(const Duration(milliseconds: 500));

@@ -42,7 +42,12 @@ class RestartImpactService({
   /// The most names of one kind the user reads.
   static const int _maxNames = 2;
 
-  Future<RestartImpact> impact() async => (await hold()).impact;
+  /// What a restart would stop, or null when a harness didn't say what it runs,
+  /// as the restart might stop more than is known.
+  Future<RestartImpact?> impact() async {
+    final (:impact, sessionCount: _, silentPluginIds: _, :activityIncomplete) = await hold();
+    return activityIncomplete ? null : impact;
+  }
 
   Future<RestartHold> hold() async {
     final memberSessionIds = {for (final member in await _agents.activeMembers()) member.sessionId};

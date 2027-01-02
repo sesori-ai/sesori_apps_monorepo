@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/repositories/permission_repository.dart";
 import "package:sesori_bridge/src/repositories/question_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/routing/restart_impact_handler.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
 import "package:sesori_bridge/src/services/restart_impact_service.dart";
 import "package:sesori_bridge/src/services/secret_run_service.dart";
@@ -14,6 +15,8 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show PluginRestartGoesOn, PluginRestartImpact, PluginRestartStops;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../routing/routing_test_helpers.dart";
 
 void main() {
   test("nothing runs, so nothing stops", () async {
@@ -221,6 +224,22 @@ void main() {
     expect(incomplete.activityIncomplete, isTrue);
   });
 
+  test("the request fails when a harness didn't say what it runs, and answers otherwise", () async {
+    for (final (failed, status) in [(true, 503), (false, 200)]) {
+      final response = await GetRestartImpactHandler(
+        service: _service(
+          works: [
+            _work(
+              impact: const PluginRestartStops(backgroundCommands: []),
+              activityReadFailed: failed,
+            ),
+          ],
+        ),
+      ).routeForTest(makeRequest("GET", "/restart-impact"));
+      expect(response.status, status);
+    }
+  });
+
   test("counts the bridge's own approvals, secrets and scripts", () async {
     final impact = await _impact(works: const [], approvals: 2, secrets: 1, scripts: ["Nightly backup", "B", "C"]);
 
@@ -298,6 +317,20 @@ Future<RestartHold> _hold({
   int approvals = 0,
   int secrets = 0,
   List<String> scripts = const [],
+}) => _service(
+  works: works,
+  secretRun: secretRun,
+  approvals: approvals,
+  secrets: secrets,
+  scripts: scripts,
+).hold();
+
+RestartImpactService _service({
+  required List<PluginRestartWork> works,
+  String? secretRun,
+  int approvals = 0,
+  int secrets = 0,
+  List<String> scripts = const [],
 }) => RestartImpactService(
   sessions: _Sessions(works: works),
   agents: _Agents(),
@@ -308,7 +341,7 @@ Future<RestartHold> _hold({
   secrets: _Secrets(memoryOnlyCount: secrets),
   secretRuns: _SecretRuns(runningCommands: [?secretRun]),
   dutyScripts: _Scripts(runningNames: scripts),
-).hold();
+);
 
 class _Fake() {
   @override

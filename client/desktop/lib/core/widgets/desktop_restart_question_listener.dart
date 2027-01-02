@@ -84,7 +84,7 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final (:impact, :unsentFileCount, :whenIdle) = question;
+    final (:impact, :impactIncomplete, :unsentFileCount, :whenIdle) = question;
     final version = switch (update.internalBuildNumber) {
       final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
       null => update.version,
@@ -116,6 +116,7 @@ class const _RestartQuestion({required final DesktopRestartQuestion question, re
     return RestartChoiceBody(
       lead: lead,
       impact: impact,
+      impactIncomplete: impactIncomplete,
       unsentFileCount: unsentFileCount,
       scheduled: scheduled,
       busy: busy,

@@ -21,7 +21,12 @@ const _none = RestartImpact(
 const _goOn = "Sesori's agents go on by themselves.";
 
 void main() {
-  Future<List<String>> lines(WidgetTester tester, RestartImpact? impact, {int unsentFileCount = 0}) async {
+  Future<List<String>> lines(
+    WidgetTester tester,
+    RestartImpact? impact, {
+    int unsentFileCount = 0,
+    bool impactIncomplete = false,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildPregoThemeData(brightness: Brightness.light),
@@ -29,7 +34,11 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SingleChildScrollView(
-            child: RestartImpactLines(impact: impact, unsentFileCount: unsentFileCount),
+            child: RestartImpactLines(
+              impact: impact,
+              impactIncomplete: impactIncomplete,
+              unsentFileCount: unsentFileCount,
+            ),
           ),
         ),
       ),
@@ -116,6 +125,24 @@ void main() {
       "1 older chat stops before it has finished.",
       _goOn,
     ]);
+  });
+
+  testWidgets("a harness that didn't say what it runs adds the careful line to what is known", (tester) async {
+    const careful = "Commands that are still running may stop.";
+    expect(await lines(tester, _none, impactIncomplete: true), [careful]);
+    expect(
+      await lines(
+        tester,
+        _none.copyWith(commandCount: 1, commandNames: ["npm run dev"]),
+        unsentFileCount: 1,
+        impactIncomplete: true,
+      ),
+      [
+        "Restarting stops 1 command: npm run dev. It doesn't start again by itself.",
+        "1 file you attached but haven't sent is removed. The text stays.",
+        careful,
+      ],
+    );
   });
 
   testWidgets("a computer that can't say what stops gets the careful line", (tester) async {

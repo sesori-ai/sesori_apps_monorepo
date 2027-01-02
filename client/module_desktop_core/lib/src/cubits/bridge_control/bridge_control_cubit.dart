@@ -28,7 +28,12 @@ import "bridge_control_state.dart";
 /// What a restart into the update loses: in the bridge, null when it couldn't
 /// say, and the files in unsent messages of this app. [whenIdle] is whether it
 /// can wait instead, which the bridge has to do.
-typedef DesktopRestartQuestion = ({RestartImpact? impact, int unsentFileCount, WhenIdleRestart whenIdle});
+typedef DesktopRestartQuestion = ({
+  RestartImpact? impact,
+  bool impactIncomplete,
+  int unsentFileCount,
+  WhenIdleRestart whenIdle,
+});
 
 /// A stopped bridge has nothing a restart could stop.
 const _nothingStops = RestartImpact(
@@ -526,7 +531,8 @@ class BridgeControlCubit._create({
   Future<void> quit() => _exit(intent: DesktopExitIntent.quit);
 
   /// What a restart would stop, each time the user has to confirm one; null
-  /// when the bridge couldn't say. [restartToUpdate] is the yes.
+  /// when the bridge couldn't say, incomplete when one of its harnesses didn't.
+  /// [restartToUpdate] is the yes.
   Stream<DesktopRestartQuestion> get restartQuestions => _restartQuestions.stream;
 
   /// Restarts at once when that loses nothing; otherwise, or when a restart
@@ -535,12 +541,14 @@ class BridgeControlCubit._create({
   Future<void> askToRestartToUpdate() async {
     if (_controlsLocked || _activity == BridgeControlActivity.checkingRestart) return;
     RestartImpact? impact = _nothingStops;
+    bool impactIncomplete = false;
     WhenIdleRestart whenIdle = const WhenIdleRestart.notOffered();
     if (_processService.state is BridgeProcessRunning) {
       _activity = BridgeControlActivity.checkingRestart;
       _rebuildMenu();
       final wait = await _restartImpactService.read();
       impact = wait?.impact;
+      impactIncomplete = wait?.activityUnavailable ?? false;
       whenIdle = _whenIdleOf(wait: wait);
       // Another action, such as Quit, went first.
       if (isClosed || _activity != BridgeControlActivity.checkingRestart) return;
@@ -550,12 +558,20 @@ class BridgeControlCubit._create({
     }
     final unsentFileCount = _restartImpactService.unsentFileCount;
     if (!(impact?.stopsNothing ?? false) ||
+        impactIncomplete ||
         unsentFileCount > 0 ||
         _statusTracker.status.updateOffer is DesktopUpdateOfferRestartWhenIdle) {
       await showWindow();
       // The count travels with the question, so the answer binds it even if a
       // later ask changes what the next restart would stop.
-      if (!isClosed) _restartQuestions.add((impact: impact, unsentFileCount: unsentFileCount, whenIdle: whenIdle));
+      if (!isClosed) {
+        _restartQuestions.add((
+          impact: impact,
+          impactIncomplete: impactIncomplete,
+          unsentFileCount: unsentFileCount,
+          whenIdle: whenIdle,
+        ));
+      }
       return;
     }
     await restartToUpdate(stoppingCommandCount: impact?.commandCount ?? 0);
