@@ -1665,6 +1665,24 @@ void main() {
       expect(app.drafts.unsentFileCount, 0);
     });
 
+    test("keeps the count right as a message moves from the box to the computer or back", () async {
+      final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
+      final app = await openBehindSend();
+      await app.send(text: "kept", attachments: [image]);
+      await app.cubit.editUnsentMessage(promptId: app.waiting.single.promptId);
+      expect(app.drafts.unsentFileCount, 1, reason: "back for the box");
+      app.cubit.acknowledgeRestoredAttachments();
+      expect(app.drafts.unsentFileCount, 0, reason: "the box reports what it staged");
+      app.cubit.trackComposerAttachments(attachments: [image]);
+      expect(app.drafts.unsentFileCount, 1);
+
+      await app.send(text: "again", attachments: [image]);
+      app.cubit.trackComposerAttachments(attachments: const []);
+      expect(app.drafts.unsentFileCount, 1);
+      app.cubit.cancelQueuedMessage(promptId: app.waiting.single.promptId);
+      expect(app.drafts.unsentFileCount, 0);
+    });
+
     test("leaves out the files the bridge already holds", () async {
       final image = ComposerImageAttachment(mime: "image/png", bytes: Uint8List.fromList([1]), filename: null);
       const hostFile = ComposerHostFileAttachment(path: "/on/bridge/a.pdf", filename: "a.pdf");

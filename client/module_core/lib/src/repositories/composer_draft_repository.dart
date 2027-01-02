@@ -24,6 +24,9 @@ typedef StoppedPrompts = ({String sessionId, List<QueuedSessionPrompt> prompts, 
 /// Whether a stop of [sessionId] from outside its chat is [running] or answered.
 typedef StopElsewhere = ({String sessionId, bool running});
 
+/// One open chat, told apart by identity: a const one would be every chat's.
+class OpenChatKey();
+
 /// The words of each session its computer does not have yet: the composer's
 /// draft, and the messages it has not accepted or has lost. A session id is unique across
 /// accounts, profiles and computers, so it alone names them.
@@ -36,7 +39,10 @@ class ComposerDraftRepository({
 }) {
   late final StreamSubscription<void> _accountEnds;
   late final StreamSubscription<AuthState> _authStates;
-  final Set<int Function()> _unsentFileCounts = {};
+
+  /// The files each open chat last said it holds, by that chat's own key: a
+  /// session can open again before its earlier screen closed.
+  final Map<OpenChatKey, int> _openChatFileCounts = {};
   late final StreamSubscription<SseEvent> _events;
   final StreamController<StopElsewhere> _stops = StreamController.broadcast(sync: true);
   final StreamController<StoppedPrompts> _returned = StreamController.broadcast(sync: true);
@@ -79,13 +85,14 @@ class ComposerDraftRepository({
   /// the open ones, and those a session's end closed. Only their words are
   /// stored, so closing the app drops the files.
   int get unsentFileCount =>
-      _unsentFileCounts.fold(0, (total, count) => total + count()) +
+      _openChatFileCounts.values.sum +
       _attachments.values.expand((files) => files).where((file) => file is! ComposerHostFileAttachment).length;
 
-  /// Counts an open chat's files, by [count], until [forgetUnsentFiles].
-  void countUnsentFiles({required int Function() count}) => _unsentFileCounts.add(count);
+  /// Takes over how many files the open chat [chatKey] holds now, until
+  /// [forgetUnsentFiles].
+  void setUnsentFiles({required OpenChatKey chatKey, required int count}) => _openChatFileCounts[chatKey] = count;
 
-  void forgetUnsentFiles({required int Function() count}) => _unsentFileCounts.remove(count);
+  void forgetUnsentFiles({required OpenChatKey chatKey}) => _openChatFileCounts.remove(chatKey);
 
   /// Reads what earlier launches stored, once at launch and before a composer
   /// opens.

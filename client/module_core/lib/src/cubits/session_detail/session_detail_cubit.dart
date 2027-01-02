@@ -430,7 +430,7 @@ class SessionDetailCubit(
       _emitQueueUpdate();
     }
     _restoreQueue();
-    _composerDraftRepository.countUnsentFiles(count: _countUnsentFiles);
+    _reportUnsentFiles();
     _streamingBuffer = StreamingTextBuffer(onFlush: _emitStreamingSnapshot);
     // Seed the connection state so the BehaviorSubject's immediate replay isn't
     // treated as a reconnect transition.
@@ -542,6 +542,7 @@ class SessionDetailCubit(
         ),
       ),
     );
+    _reportUnsentFiles();
   }
 
   static SessionDetailState _withTurnEnd({required SessionDetailState state}) {
@@ -4178,7 +4179,10 @@ class SessionDetailCubit(
   /// stage once; see [acknowledgeLaunchAttachments].
   List<ComposerAttachment> get launchAttachments => _launchAttachments;
 
-  void acknowledgeLaunchAttachments() => _launchAttachments = const [];
+  void acknowledgeLaunchAttachments() {
+    _launchAttachments = const [];
+    _reportUnsentFiles();
+  }
 
   /// The images a restoring composer stages in place of its own: the ones it
   /// already held, then those of the queued messages a stop or a harness block
@@ -4193,11 +4197,20 @@ class SessionDetailCubit(
   void acknowledgeRestoredAttachments() {
     _restoredAttachments = const [];
     _restoredSelection = null;
+    _reportUnsentFiles();
   }
 
   /// The composer's images, those of a return it has not staged yet included.
   List<ComposerAttachment> get _heldAttachments =>
       _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments;
+
+  /// Names this screen's count in [ComposerDraftRepository.setUnsentFiles].
+  final OpenChatKey _unsentFilesKey = OpenChatKey();
+
+  /// Reports the files a restart of this app would drop. [emit] does it for
+  /// whatever a state shows, so only a change that shows in none calls it.
+  void _reportUnsentFiles() =>
+      _composerDraftRepository.setUnsentFiles(chatKey: _unsentFilesKey, count: _countUnsentFiles());
 
   /// Those of the composer, those an edit set aside, and those of messages on
   /// their way. The launch's handed-off files count until the composer reports
@@ -4218,6 +4231,7 @@ class SessionDetailCubit(
   void trackComposerAttachments({required List<ComposerAttachment> attachments}) {
     final removedLast = _composerAttachments.isNotEmpty && attachments.isEmpty;
     _composerAttachments = attachments;
+    _reportUnsentFiles();
     if (attachments.isNotEmpty) leaveSideQuestion();
     if (removedLast) _forgetLeftOutOnceCleared();
   }
@@ -4798,7 +4812,7 @@ class SessionDetailCubit(
     _restoredSelection = null;
     _composerRestorations++;
     final current = state;
-    if (current is! SessionDetailLoaded) return;
+    if (current is! SessionDetailLoaded) return _reportUnsentFiles();
     emit(
       current.copyWith(
         composerMode: _composerMode,
@@ -5860,7 +5874,7 @@ class SessionDetailCubit(
             ),
       attachments: [...?edit?.held.attachments, ..._heldAttachments, ..._launchAttachments],
     );
-    _composerDraftRepository.forgetUnsentFiles(count: _countUnsentFiles);
+    _composerDraftRepository.forgetUnsentFiles(chatKey: _unsentFilesKey);
     _sessionViewingService.clearViewingSession(_sessionId);
     _pendingSessionEvents.clear();
     _pendingGlobalEvents.clear();

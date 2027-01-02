@@ -85,6 +85,19 @@ void main() {
     expect(repository.unsentFileCount, 0);
   });
 
+  test("a screen that closes leaves the files of the same session's next one counted", () async {
+    final repository = await launch(persister: persister);
+    final (earlier, next) = (OpenChatKey(), OpenChatKey());
+    repository
+      ..setUnsentFiles(chatKey: earlier, count: 2)
+      ..setUnsentFiles(chatKey: next, count: 1)
+      ..setUnsentFiles(chatKey: next, count: 3);
+    expect(repository.unsentFileCount, 5);
+
+    repository.forgetUnsentFiles(chatKey: earlier);
+    expect(repository.unsentFileCount, 3);
+  });
+
   test("a message kept again keeps when it was first sent", () async {
     final repository = await launch(persister: persister);
     for (final minute in [1, 9]) {
