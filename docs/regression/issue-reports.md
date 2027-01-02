@@ -25,8 +25,7 @@ covers the user's journey and the send.
     badge and the profile counts (`sesori.inbox.counts`, `GET /inbox` `unread`, the profile summary's open count)
     leave it out.
   - Snoozed, it waits under Snoozed like any item, and its row keeps the chip and Filed by tag beside its return
-    time. Its snooze-expiry reminder push says only "Reminder: An agent bug report for Sesori is ready to review",
-    never the report's title.
+    time.
   - Its detail is titled **Agent bug report for Sesori** and shows the chip and Filed by tag above its title.
   - Once closed, its row under Done says **Sent to Sesori** or **Not sent** (with the user's note).
 - An open report shows **Send report to Sesori** and **Don't send** under its optional note, with "Nothing reaches

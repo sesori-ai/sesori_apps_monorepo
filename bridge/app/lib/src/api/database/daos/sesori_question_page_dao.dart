@@ -145,7 +145,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
   /// wait for the user unread, returned at [now]. Returns those woken rows.
   Future<List<SesoriQuestionPageDto>> wakeSnoozed({required int now}) => transaction(() async {
     final waiting = _waitsForUser(row: sesoriQuestionPagesTable);
-    // A page the user acted on during its snooze only loses it: it is neither unread nor reminded.
+    // A page the user acted on during its snooze only loses it: it does not turn unread.
     await (update(sesoriQuestionPagesTable)
           ..where((row) => row.snoozedUntil.isSmallerOrEqualValue(now) & waiting.not()))
         .write(const SesoriQuestionPagesTableCompanion(snoozedUntil: Value(null)));
@@ -156,7 +156,6 @@ class SesoriQuestionPageDao({required AppDatabase database})
         snoozedUntil: const Value(null),
         readAt: const Value(null),
         returnedAt: Value(now),
-        announcedAt: Value(now),
       ),
     );
   });

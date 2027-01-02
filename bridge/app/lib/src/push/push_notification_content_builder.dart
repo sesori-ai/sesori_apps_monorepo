@@ -195,15 +195,6 @@ class const PushNotificationContentBuilder() {
     );
   }
 
-  /// A snoozed item coming back, as the user asked: named like a new item,
-  /// with "Reminder:" before its title.
-  ({String title, String body}) inboxReminder({required String profileName, required String itemTitle}) {
-    return (
-      title: sesoriTitle(profileName: profileName),
-      body: "Reminder: ${truncateTitle(title: itemTitle, maxChars: 100)}",
-    );
-  }
-
   /// A notify_user notification: its sender, [senderName], before its title,
   /// unless null.
   ({String title, String body}) agentNotification({
