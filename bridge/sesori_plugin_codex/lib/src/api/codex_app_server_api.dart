@@ -123,7 +123,8 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
   }) async {
     const params = CodexBrowserLoginStartParamsDto(
       type: CodexAccountLoginType.chatgpt,
-      useHostedLoginSuccessPage: true,
+      // The hosted page exists to open the ChatGPT app, which takes the user away from Sesori.
+      useHostedLoginSuccessPage: false,
     );
     final result = await _client.request(
       method: "account/login/start",

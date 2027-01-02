@@ -151,7 +151,7 @@ void main() {
       }
 
       test("asks Codex for its hosted success page", () {
-        expect(transport.startParams.last, {"type": "chatgpt", "useHostedLoginSuccessPage": true});
+        expect(transport.startParams.last, {"type": "chatgpt", "useHostedLoginSuccessPage": false});
       });
 
       test("goes to Codex once and never follows the hosted page", () async {
