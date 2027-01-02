@@ -507,18 +507,24 @@ provided" instead of the fields. The key field, on phone and desktop:
   time the bridge saw as over, at a command or in the list, stays over when the computer's clock is set back; a time
   also ends when the clock is more than a minute before its start or the secret's last use. A permission that can't be
   read asks. A change that can't be saved fails and changes nothing.
-- A persistent secret (Windows, and macOS signed releases) keeps its value in the OS secret store and the rest in the
-  bridge database. On macOS that is the login keychain (generic password, service `sesori-secrets:<scope>`, label
+- A persistent secret (Linux, Windows, and macOS signed releases) keeps its value in the secret store and the rest in
+  the bridge database. On macOS that is the login keychain (generic password, service `sesori-secrets:<scope>`, label
   "Sesori secret"); on Windows, Credential Manager (generic credential `sesori-secret:<scope>:<id>`, comment "Sesori
   secret", values up to 2,560 bytes). The scope is derived from the bridge's data dir with symlinks resolved, so two
-  data dirs never share or sweep each other's items. It survives restarts and updates until the user removes it in
+  data dirs never share or sweep each other's items. On Linux, desktops included, each value is a file of its own in
+  `<data dir>/secrets/agents` (`secrets/mcp-servers` for added MCP servers), not encrypted, mode 0600 in a 0700 folder
+  and replaced in one step. A damaged or unreadable file is logged without its contents and kept, and the others work.
+  An unreadable one stays locked until a later start. A damaged one counts as gone: agents can ask for it again, and a
+  new secret of the same title for the same session deletes the damaged file. The check at start writes no file, so a
+  full disk doesn't lock the saved secrets. A folder that doesn't keep those modes, such as a Windows drive under WSL,
+  counts as a store that doesn't open. A persistent secret survives restarts and updates until the user removes it in
   Settings › Secrets, which deletes both. A removal that reports success never comes back after a restart; a failed one
-  leaves the secret listed so it can be retried. Agents can't `forget_secret` it. The bridge never shows a store
-  prompt: when the store doesn't open on a start (a locked keychain, or a macOS build that isn't a signed release),
-  those secrets are missing from Settings but kept, nothing is deleted, and an agent using or asking again for one gets
-  "is saved, but this computer's secret store wasn't available when Sesori started; it becomes usable after Sesori
-  restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error log and kept; the
-  start goes on.
+  leaves the secret listed so it can be retried. Agents can't `forget_secret` it. The bridge never shows a store prompt:
+  when the store doesn't open on a start (a locked keychain, a macOS build that isn't a signed release, or a Linux
+  folder that is refused), those secrets are missing from Settings but kept, nothing is deleted, and an agent using or
+  asking again for one gets "is saved, but this computer's secret store wasn't available when Sesori started; it becomes
+  usable after Sesori restarts with the store unlocked". A stored value the bridge can't parse is skipped with an error
+  log and kept; the start goes on.
 - Submitting a page with a persistent secret while the store is closed for this start, or when it refuses the write,
   stores and sends nothing: the page stays open with "Couldn't save the secret. Restart Sesori on your computer."
   (`secretNotKept`). A value longer than the store keeps (on Windows 2,560 bytes as UTF-8, a username and password
@@ -551,7 +557,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear as rows in the Inbox with its count; answering the page moves it to With Sesori, and to Done once Sesori completes its work item. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, approvals pinned as rows without buttons, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test` (opening markers and reported mismatches), `sesori_opening_card_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `inbox_page_rounds_test`, `question_page_rounds_test`, `question_page_secret_field_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `linux_secret_files_test`, `inbox_service_test`, `sesori_inbox_migration_test` and `sesori_inbox_read_state_migration_test`: read, unread and snooze state, ordering (pages and To-dos together), page row summaries, reload triggers, open-then-reload, revisions and changed pages, partial submit, refine, sending part of the answers, returned and live-updated pages, decision pages and an older bridge's pages, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, the four filters with their counts, empty texts and times, approvals pinned as rows without buttons, the With Sesori rows, opened items, result lines and an older bridge, moves without a jump, the Done merge with uneven ends, its older slices loading on scroll and their failure, and reloads keeping older rows; the secret key field's multi-line paste, masking, blocked copy and cut (menu, shortcut and accessibility), whole-value paste, Clear, and dropped read-only or stale pastes. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from its row, sent in part, returned with a follow-up and then submitted; a half-answered page refined and returned with its answers; a page rejected with a note; a settled page reopened read-only from Done and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; each filter with its count, and Done scrolled past the newest 20; the lists narrowed by kind, agent and priority, and cleared; a secret question answered with a multi-line fixture key, hidden and revealed, Clear and paste over a value, arriving at the bridge with its line breaks. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its row is shown (orange dot and "Updated" once it was read); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a page submit and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
@@ -572,6 +578,7 @@ provided" instead of the fields. The key field, on phone and desktop:
 - An answer sent twice, lost by Refine, or still editable after it was sent; a typed secret in a draft, a request to refine
   or the sent answers.
 - An open page that jumps, or loses typed text or the cursor, when Sesori updates it.
+- A secret's value in a log, or a Linux secret file another account can read.
 - A To-do detail closing a different route, or closing after a refused or failed send.
 - Lists or counts that stay stale after an answer, a reconnect or a profile switch, or another profile's items
   showing.
@@ -619,6 +626,7 @@ provided" instead of the fields. The key field, on phone and desktop:
   `client/module_core/test/repositories/inbox_repository_test.dart`,
   `client/module_app_ui/test/features/sesori/sesori_inbox_views_test.dart`,
   `client/module_app_ui/test/features/session_detail/question_page/question_page_screen_test.dart`,
-  `bridge/app/test/bridge/services/inbox_service_test.dart`
+  `bridge/app/test/bridge/services/inbox_service_test.dart`,
+  `bridge/app/test/api/linux_secret_files_test.dart`
 - Plans: `.plan/completed/sesori-pivot/TRACKER.md` row 21 (21a #3059, 21b #3060);
   `.plan/completed/sesori-pivot-feedback/TRACKER.md` rows 7, 8, 8.c, 8.d, 8.e and 8.f

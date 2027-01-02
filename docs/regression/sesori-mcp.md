@@ -1052,14 +1052,14 @@ own, because there a session given one breaks the profile's own servers
   image, in sections, questions and options. Question ids are unique in the page and option ids in their question.
 - `send_page` refuses `kind: "secret"` (`sections[0].questions[0].kind secret is only for file_question_page, not this
   tool.`) and its schema does not list it. On the question page tools, a secret question without `secret_form` or
-  `secret_retention` is refused naming the field. A persistent one is filed on Windows (Credential Manager) and on
-  a macOS signed release whose login keychain opens; anywhere else (Linux, a dev or unsigned macOS build, a store that
-  doesn't open on this start) it is refused with the "can't keep secrets past a day" text, filing nothing. The `inbox` instructions say which one
-  this computer offers. A secret question whose title matches a persistent secret the asking session already has, but
-  whose store did not open on this start, is refused with the "is saved, but this computer's secret store wasn't
-  available" text, filing nothing, so the user never enters it twice. The `inbox` and `secrets` instructions, the
-  `kind` field and `run_with_secret` tell agents to ask for a key, token or login only with a secret question, never
-  in chat, a text question or a To-do.
+  `secret_retention` is refused naming the field. A persistent one is filed on Windows (Credential Manager), on Linux
+  (private files) and on a macOS signed release whose login keychain opens; anywhere else (a dev or unsigned macOS
+  build, a store that doesn't open on this start) it is refused with the "can't keep secrets past a day" text, filing
+  nothing. The `inbox` instructions say which one this computer offers. A secret question whose title matches a
+  persistent secret the asking session already has, but whose store did not open on this start, is refused with the "is
+  saved, but this computer's secret store wasn't available" text, filing nothing, so the user never enters it twice. The
+  `inbox` and `secrets` instructions, the `kind` field and `run_with_secret` tell agents to ask for a key, token or
+  login only with a secret question, never in chat, a text question or a To-do.
 - Every refusal is an `isError` result that names what failed and stores nothing: a parse error, a cap, a duplicate
   id, a refused image, or a caller whose session row is gone ("This session is no longer known to Sesori.").
 - A page image is an absolute path to a png, jpg, gif or webp file whose content matches its extension; a relative,

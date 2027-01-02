@@ -233,8 +233,8 @@ internal build.
 
 ## Known limits, accepted
 
-- **Linux computers: only servers that need no key and no sign-in,** web or program, because Sesori has no secret store
-  there. Anything else is refused with a sentence that says so. From the code, not run yet.
+- **Linux computers** keep a server's key or sign-in in a file only the user's account can read, not encrypted. Where a
+  folder can't be limited to the account, as on some Windows drives under WSL, only servers without either are possible.
 - **Windows:** `npx` runs through a `.cmd` file, so arguments with `& | < > ^ %` are refused. Programs must be tried on a
   real Windows computer before the release; the trials ran on a Mac only.
 - A web server that insists on compressed answers can't be used.
@@ -256,7 +256,6 @@ internal build.
 ## Later, rough
 
 - **Images** in results.
-- **Linux with keys and sign-in,** once there is a secret store.
 - **Bring over a server** a coding tool already has, with one tap.
 - **Standalone sessions,** if wanted.
 - **A list of well-known servers** to pick from instead of typing an address.

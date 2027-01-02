@@ -364,6 +364,9 @@ class AddedMcpServerRepository._({
     final Uint8List? value;
     try {
       value = await _storage.read(id: id);
+    } on SecretFileDamagedException catch (error, stackTrace) {
+      Log.e("The sign-in of added MCP server ${server.id} is damaged", error, stackTrace);
+      throw _refused(refusal: AddedMcpRefusal.keyMissing);
     } on OsSecretStorageException catch (error, stackTrace) {
       Log.w("The sign-in of added MCP server ${server.id} could not be read", error, stackTrace);
       throw _refused(refusal: AddedMcpRefusal.noSecretStore);

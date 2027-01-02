@@ -30,8 +30,12 @@ are separate: see [MCP management](mcp-management.md).
   server has to be removed and added again. It is never told to have the user sign in again for a server with a key.
 - Each key is in the computer's secret store under an id of its own. At bridge start, keys no server names are deleted
   and those in use stay.
-- Without a secret store that opens (Linux; a macOS build that isn't a signed release; a locked keychain), a key is
-  refused with `noSecretStore` before the server is contacted, and a server without a sign-in can still be added.
+- On Linux the store is a private file for each key; see [Secret
+  questions](sesori-questions-and-todos.md#secret-questions-on-the-page). A damaged file counts as a missing key, so the
+  server needs signing in again or adding again with its key.
+- Without a secret store that opens (a macOS build that isn't a signed release; a locked keychain; a Linux data
+  directory that can't be limited to the user's account), a key is refused with `noSecretStore` before the server is
+  contacted, and a server without a sign-in can still be added.
 - A change to the servers, their state or their number of tools sends `sesori.profiles.changed`.
 - `request_added_server` files an approval To-do, "Set up X" or "Change X", with typed values: name, old
   and new address, sign-in, agents, purpose, and the why line that is Sesori's own. Nothing is contacted before the
@@ -161,10 +165,10 @@ are separate: see [MCP management](mcp-management.md).
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Automated. The bridge suites cover the routes, every problem, Sesori's requests and their answers, stopping a try, removal and state changes against a local stub server; the cubit and widget suites cover the page, the add sheet and the setup request. |
-| L2 Routine | Automated. On macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. On Windows: a new process reads a kept and a replaced key, and nothing is left after removal. |
+| L2 Routine | Automated. On macOS: keys are kept, replaced, removed and cleaned up in a throwaway keychain. On Windows: a new process reads a kept and a replaced key, and nothing is left after removal. For the Linux store: `linux_secret_files_test`, which also runs on macOS and is no live run on Linux. |
 | L3 Release | On a signed release bridge: add a real server with a key and one without a sign-in from a phone, restart the bridge, and both still work. |
 | L4 Extended | A wrong key, a revoked key, an unreachable address and a page that is no MCP server each give their own answer. |
-| L5 Full | The same on Windows; on Linux a key is refused and a server without a sign-in works. |
+| L5 Full | The same on Windows and Linux, also after a reboot of a Linux server nobody logged in to. |
 
 ## Failure Signals
 
@@ -183,6 +187,7 @@ are separate: see [MCP management](mcp-management.md).
 - `bridge/app/test/bridge/services/added_mcp_sign_in_renewal_test.dart`
 - `bridge/app/test/api/macos_keychain_secret_storage_native_test.dart`
 - `bridge/app/test/api/windows_credential_secret_storage_native_test.dart`
+- `bridge/app/test/api/linux_secret_files_test.dart`
 - `bridge/app/test/bridge/sesori_mcp/added_server_setup_test.dart`
 - `client/module_core/test/cubits/add_mcp_server/`
 - `client/module_core/test/cubits/added_mcp_servers/`
