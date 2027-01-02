@@ -22,6 +22,7 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/components/menus/more_below_fade.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
 import "../../support/image_actions_fixture.dart";
 import "../../support/voice_input_fixture.dart";
 
@@ -317,7 +318,13 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BlocProvider<InboxCubit>.value(value: cubit, child: child),
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<InboxCubit>.value(value: cubit),
+              computerRunning(platform: BridgePlatform.macos),
+            ],
+            child: child,
+          ),
         ),
       ),
     );
@@ -349,8 +356,11 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (_, child) => imageActionsScope(
           saver: imageSaver ?? RecordingImageSaver(),
-          child: BlocProvider<InboxCubit>.value(
-            value: inbox,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<InboxCubit>.value(value: inbox),
+              computerRunning(platform: BridgePlatform.macos),
+            ],
             child: spoken == null
                 ? child ?? const SizedBox()
                 : voiceFieldsFixture(spoken: spoken, transcript: transcript, child: child ?? const SizedBox()),
@@ -565,7 +575,13 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: BlocProvider<InboxCubit>.value(value: cubit, child: view),
+              body: MultiBlocProvider(
+                providers: [
+                  BlocProvider<InboxCubit>.value(value: cubit),
+                  computerRunning(platform: BridgePlatform.macos),
+                ],
+                child: view,
+              ),
             ),
           ),
         ),

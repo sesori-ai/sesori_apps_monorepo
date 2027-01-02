@@ -160,7 +160,11 @@ class _QuestionPageSecretFieldState() extends State<QuestionPageSecretField> {
           textKey: Key("question-page-secret-helper-$id"),
           text: switch (widget.retention) {
             PageSecretRetention.ephemeral => loc.questionPageSecretEphemeralHelper,
-            PageSecretRetention.persistent => loc.questionPageSecretPersistentHelper,
+            PageSecretRetention.persistent => switch (watchComputerPlatform(context: context)) {
+              BridgePlatform.linux => "${loc.questionPageSecretHelper} ${loc.secretStorageLinux}",
+              BridgePlatform.macos || BridgePlatform.windows => loc.questionPageSecretPersistentHelper,
+              BridgePlatform.unknown => loc.questionPageSecretHelper,
+            },
             PageSecretRetention.unknown => loc.questionPageSecretHelper,
           },
         ),

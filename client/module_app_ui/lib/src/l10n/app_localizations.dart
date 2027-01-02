@@ -8860,6 +8860,12 @@ abstract class AppLocalizations {
   /// **'Goes only to your computer. Never shown in the chat.'**
   String get questionPageSecretHelper;
 
+  /// How a Linux computer keeps a secret until the user removes it. Shown alone under such secrets, and after a sentence about where a secret goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in a file only your account can read. Not encrypted.'**
+  String get secretStorageLinux;
+
   /// No description provided for @questionPageSecretProvided.
   ///
   /// In en, this message translates to:
@@ -12610,10 +12616,10 @@ abstract class AppLocalizations {
   /// **'This key is too long to save on your computer.'**
   String get settingsMcpServersKeyTooLong;
 
-  /// Error under the key of a new MCP server on a computer whose secret store does not exist, as on Linux, or did not open.
+  /// Error under the key of a new MCP server on a computer whose secret store did not open.
   ///
   /// In en, this message translates to:
-  /// **'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.'**
+  /// **'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. Restart Sesori there and try again.'**
   String get settingsMcpServersNoSecretStore;
 
   /// Error under the key of a new MCP server.

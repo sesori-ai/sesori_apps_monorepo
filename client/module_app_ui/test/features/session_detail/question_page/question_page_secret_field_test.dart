@@ -13,6 +13,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../../helpers/computer_platform_fixture.dart";
+
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit {
   @override
   final VoiceSurface voiceSurface = VoiceSurface(
@@ -22,12 +24,12 @@ class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements Pen
   );
 }
 
-PageQuestion _question({required PageSecretForm form}) => PageQuestion(
+PageQuestion _question({required PageSecretForm form, required PageSecretRetention retention}) => PageQuestion(
   id: "q",
   title: "Sentry token",
   body: null,
   images: const [],
-  kind: PageQuestionKind.secret(name: null, note: null, form: form, retention: PageSecretRetention.ephemeral),
+  kind: PageQuestionKind.secret(name: null, note: null, form: form, retention: retention),
   isRequired: false,
 );
 
@@ -41,6 +43,8 @@ void main() {
     required PageSecretForm form,
     PageAnswer? answer,
     bool enabled = true,
+    PageSecretRetention retention = PageSecretRetention.ephemeral,
+    BridgePlatform platform = BridgePlatform.macos,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -48,12 +52,15 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BlocProvider<PendingPageCubit>.value(
-            value: cubit,
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<PendingPageCubit>.value(value: cubit),
+              computerRunning(platform: platform),
+            ],
             child: QuestionPageSecretField(
-              question: _question(form: form),
+              question: _question(form: form, retention: retention),
               form: form,
-              retention: PageSecretRetention.ephemeral,
+              retention: retention,
               answer: answer,
               enabled: enabled,
               isFlagged: false,
@@ -92,6 +99,21 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     return copied;
+  }
+
+  for (final (platform, text) in [
+    (BridgePlatform.macos, "Goes only to your computer and is stored encrypted there. Never shown in the chat."),
+    (BridgePlatform.windows, "Goes only to your computer and is stored encrypted there. Never shown in the chat."),
+    (
+      BridgePlatform.linux,
+      "Goes only to your computer. Never shown in the chat. Kept in a file only your account can read. Not encrypted.",
+    ),
+    (BridgePlatform.unknown, "Goes only to your computer. Never shown in the chat."),
+  ]) {
+    testWidgets("a lasting secret says how a computer on ${platform.name} keeps it", (tester) async {
+      await pump(tester, form: PageSecretForm.key, retention: PageSecretRetention.persistent, platform: platform);
+      expect(tester.widget<Text>(find.byKey(const Key("question-page-secret-helper-q"))).data, text);
+    });
   }
 
   testWidgets("a key is masked, never corrected or suggested, and the eye shows it", (tester) async {

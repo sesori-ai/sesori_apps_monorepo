@@ -112,6 +112,8 @@ are separate: see [MCP management](mcp-management.md).
 - The key is hidden, never logged or kept as a draft, and is not in analytics.
 - The key field, here and on a setup request, is the one secret questions use: a lock with "Kept until you remove it"
   beside its label, "Paste the key", an eye that shows the key, and a line with a lock on where the key is kept.
+- When the connected computer runs Linux, the line on where a key or sign-in is kept, here and on a setup request, ends
+  with "Kept in a file only your account can read. Not encrypted.".
 - Each problem has a sentence below the field it belongs to, scrolled into sight, and the fields keep their text.
 - The sign-in opens the server's page in the browser of the phone or computer the app runs on, also in the desktop app.
   The sheet says to approve there, can open the page again and offers Cancel, then shows that the computer tries it.

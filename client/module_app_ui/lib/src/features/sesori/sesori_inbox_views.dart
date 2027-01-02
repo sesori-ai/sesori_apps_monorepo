@@ -1066,7 +1066,7 @@ _Outcome? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations
 };
 
 /// Shows [todo] in a sheet on touch and a dialog under a pointer, with the
-/// [InboxCubit] above [context].
+/// [InboxCubit] and the [BridgeIdentityCubit] above [context].
 Future<void> showSesoriTodo({
   required BuildContext context,
   required SesoriInboxTodo todo,
@@ -1081,6 +1081,7 @@ Future<void> showSesoriTodo({
   required SesoriSenderOpener openSender,
 }) {
   final cubit = context.read<InboxCubit>();
+  final bridgeIdentity = context.read<BridgeIdentityCubit>();
   final detail = SesoriTodoDetail(
     todo: todo,
     openExternalLink: openExternalLink,
@@ -1101,8 +1102,11 @@ Future<void> showSesoriTodo({
         ? PregoBottomSheetBodySize.full
         : (isSetup ? PregoBottomSheetBodySize.natural : PregoBottomSheetBodySize.seventyPercent),
     routeSettings: InboxItemRouteSettings(itemId: todo.id),
-    builder: (_) => BlocProvider.value(
-      value: cubit,
+    builder: (_) => MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: cubit),
+        BlocProvider.value(value: bridgeIdentity),
+      ],
       // The surface colour, so the answers' fade matches it.
       child: scrolls
           ? Material(color: context.prego.colors.bgSecondary, child: detail)

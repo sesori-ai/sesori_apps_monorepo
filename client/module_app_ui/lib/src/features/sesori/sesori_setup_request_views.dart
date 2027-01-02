@@ -479,7 +479,7 @@ class _SetupFormState() extends State<_SetupForm> {
                         ],
                       ),
                       AddedMcpServerSignIn.browser when hasPart => Text(
-                        loc.sesoriSetupBrowserNext(request.serverName),
+                        secretStorageText(context: context, text: loc.sesoriSetupBrowserNext(request.serverName)),
                         key: const ValueKey(AddedMcpServerSignIn.browser),
                         style: secondaryStyle,
                       ),

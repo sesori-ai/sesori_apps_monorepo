@@ -58,6 +58,8 @@ class _NoCountsSesoriRepository() extends Fake implements SesoriRepository {
   Future<int?> waitingCountOn({required String bridgeId}) async => null;
 }
 
+class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implements BridgeIdentityCubit;
+
 class _MockAuthGateCubit() extends MockCubit<AuthGateState> implements AuthGateCubit;
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockFileAccessCubit() extends MockCubit<FileAccessState> implements FileAccessCubit;
@@ -201,6 +203,7 @@ void main() {
   });
 
   late _MockAuthGateCubit authGateCubit;
+  late _MockBridgeIdentityCubit bridgeIdentityCubit;
   late _MockAccountDeletionService accountDeletionService;
   late _MockDesktopLogoutOrchestrator desktopLogoutOrchestrator;
   late _MockBridgeControlCubit bridgeControl;
@@ -251,6 +254,8 @@ void main() {
     );
     when(fileAccess.openSystemSettings).thenAnswer((_) async => true);
     authGateCubit = _MockAuthGateCubit();
+    bridgeIdentityCubit = _MockBridgeIdentityCubit();
+    when(() => bridgeIdentityCubit.state).thenReturn(BridgeIdentityState.named(bridge: testBridgeSummary()));
     whenListen(
       authGateCubit,
       const Stream<AuthGateState>.empty(),
@@ -414,8 +419,11 @@ void main() {
       routes: [
         ShellRoute(
           // Below the root navigator, as in the cockpit.
-          builder: (_, state, child) => BlocProvider<AuthGateCubit>.value(
-            value: authGateCubit,
+          builder: (_, state, child) => MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthGateCubit>.value(value: authGateCubit),
+              BlocProvider<BridgeIdentityCubit>.value(value: bridgeIdentityCubit),
+            ],
             child: Builder(
               builder: (context) {
                 // Exercise registered shortcuts without mounting production DI or the cockpit.

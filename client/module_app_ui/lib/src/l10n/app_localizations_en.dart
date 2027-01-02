@@ -5341,6 +5341,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSecretHelper => 'Goes only to your computer. Never shown in the chat.';
 
   @override
+  String get secretStorageLinux => 'Kept in a file only your account can read. Not encrypted.';
+
+  @override
   String get questionPageSecretProvided => 'Secret provided';
 
   @override
@@ -7738,7 +7741,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMcpServersNoSecretStore =>
-      'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. On a Mac or Windows computer, restart Sesori there and try again.';
+      'Your computer has no safe place to keep a key right now, so it can only add servers without a sign-in. Restart Sesori there and try again.';
 
   @override
   String settingsMcpServersKeyNotAccepted(String server) {

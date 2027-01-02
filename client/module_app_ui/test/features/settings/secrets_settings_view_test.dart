@@ -19,6 +19,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
+
 class _MockSecretsCubit() extends MockCubit<SecretsState> implements SecretsCubit {
   this {
     when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
@@ -67,7 +69,11 @@ void main() {
 
   setUp(() => cubit = _MockSecretsCubit());
 
-  Future<void> pump(WidgetTester tester, {required SecretsState state}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required SecretsState state,
+    BridgePlatform platform = BridgePlatform.macos,
+  }) async {
     when(() => cubit.state).thenReturn(state);
     await tester.pumpWidget(
       MaterialApp.router(
@@ -78,8 +84,11 @@ void main() {
           routes: [
             GoRoute(
               path: "/",
-              builder: (_, _) => BlocProvider<SecretsCubit>.value(
-                value: cubit,
+              builder: (_, _) => MultiBlocProvider(
+                providers: [
+                  BlocProvider<SecretsCubit>.value(value: cubit),
+                  computerRunning(platform: platform),
+                ],
                 child: SecretsSettingsView(
                   chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
                 ),
@@ -641,8 +650,11 @@ void main() {
           routes: [
             GoRoute(
               path: "/",
-              builder: (_, _) => BlocProvider<SecretsCubit>.value(
-                value: realCubit,
+              builder: (_, _) => MultiBlocProvider(
+                providers: [
+                  BlocProvider<SecretsCubit>.value(value: realCubit),
+                  computerRunning(platform: BridgePlatform.macos),
+                ],
                 child: SecretsSettingsView(
                   chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
                 ),
@@ -803,6 +815,25 @@ void main() {
     await pump(tester, state: const SecretsNeedBridgeUpdate());
     expect(find.text("Update Sesori on your computer to manage secrets."), findsOneWidget);
   });
+
+  for (final (platform, secrets, says) in [
+    (
+      BridgePlatform.linux,
+      [_login, _login.copyWith(id: "s3", retention: PageSecretRetention.persistent)],
+      findsOneWidget,
+    ),
+    (BridgePlatform.linux, [_login], findsNothing),
+    (BridgePlatform.macos, [_login.copyWith(retention: PageSecretRetention.persistent)], findsNothing),
+  ]) {
+    testWidgets("${platform.name} with ${secrets.length} secrets says how the lasting ones are kept", (tester) async {
+      await pump(
+        tester,
+        state: SecretsReady(secrets: secrets, pending: const {}),
+        platform: platform,
+      );
+      expect(find.text("Kept in a file only your account can read. Not encrypted."), says);
+    });
+  }
 }
 
 /// Pumps once, not to settle, as a spinner never settles.
@@ -812,8 +843,11 @@ Future<void> _pumpBusy({required WidgetTester tester, required SecretsCubit cubi
       theme: ThemeData(extensions: [PregoDesignSystem.light]),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: BlocProvider<SecretsCubit>.value(
-        value: cubit,
+      home: MultiBlocProvider(
+        providers: [
+          BlocProvider<SecretsCubit>.value(value: cubit),
+          computerRunning(platform: BridgePlatform.macos),
+        ],
         child: SecretsSettingsView(
           chrome: SettingsPageOwnBar(title: "Secrets", connectionBanner: null),
         ),

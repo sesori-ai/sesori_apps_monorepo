@@ -239,6 +239,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final calendar = _MockCalendarCubit();
     whenListen(calendar, const Stream<CalendarState>.empty(), initialState: const CalendarState.loadFailed());
+    final identity = _MockBridgeIdentityCubit();
+    whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
     final sesoriWork = _MockSesoriWorkCubit();
     whenListen(
       sesoriWork,
@@ -271,6 +273,7 @@ void main() {
               BlocProvider<PluginManagementCubit>.value(value: management),
               BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
               BlocProvider<InboxCubit>.value(value: inbox),
+              BlocProvider<BridgeIdentityCubit>.value(value: identity),
               BlocProvider<WeeklyAllowanceCubit>.value(value: _noWeeklyAllowance()),
               BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
               BlocProvider<ProjectListCubit>.value(value: projectList),
@@ -431,16 +434,12 @@ void main() {
     expect(tester.getRect(toggle), toggleAt);
   });
 
-  /// The local bridge settled and the computer still unnamed, as a lost
-  /// computer's recovery reads them.
+  /// The local bridge settled, as a lost computer's recovery reads it.
   List<BlocProvider<StateStreamableSource<Object?>>> recoveryProviders() {
     final startup = _MockLocalBridgeStartupCubit();
     whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
-    final identity = _MockBridgeIdentityCubit();
-    whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
     return [
       BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
-      BlocProvider<BridgeIdentityCubit>.value(value: identity),
     ];
   }
 

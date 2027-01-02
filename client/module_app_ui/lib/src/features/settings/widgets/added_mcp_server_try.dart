@@ -106,7 +106,10 @@ class const AddedMcpServerKeyField({
           textInputAction: textInputAction,
           onSubmitted: onSubmitted,
         ),
-        SecretHelperLine(textKey: const Key("mcp-server-key-helper"), text: loc.sesoriSetupKeyPrivacy),
+        SecretHelperLine(
+          textKey: const Key("mcp-server-key-helper"),
+          text: secretStorageText(context: context, text: loc.sesoriSetupKeyPrivacy),
+        ),
       ],
     );
   }

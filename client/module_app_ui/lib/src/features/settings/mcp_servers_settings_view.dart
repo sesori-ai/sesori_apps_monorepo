@@ -19,8 +19,8 @@ import "widgets/settings_window_page.dart";
 const double _contentTopPadding = 10.0;
 
 /// Settings › MCP servers: the servers the user added for the open profile's
-/// agents, and the sheet that adds one. Needs an [AddedMcpServersCubit] above
-/// it.
+/// agents, and the sheet that adds one. Needs an [AddedMcpServersCubit] and a
+/// [BridgeIdentityCubit] above it.
 class const McpServersSettingsView({
   super.key,
   required final SettingsPageChrome chrome,
@@ -87,8 +87,12 @@ class const McpServersSettingsView({
                             showPregoModal<void>(
                               context: context,
                               title: loc.settingsMcpServersAddTitle,
-                              builder: (_) => BlocProvider(
-                                create: (_) => createAddCubit(profileId: profileId),
+                              builder: (_) => MultiBlocProvider(
+                                providers: [
+                                  // A desktop dialog opens above the page's providers.
+                                  BlocProvider.value(value: context.read<BridgeIdentityCubit>()),
+                                  BlocProvider(create: (_) => createAddCubit(profileId: profileId)),
+                                ],
                                 child: AddMcpServerSheet(canSignInInBrowser: canSignInInBrowser),
                               ),
                             ),

@@ -12,6 +12,8 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../../helpers/computer_platform_fixture.dart";
+
 class _MockServersCubit() extends MockCubit<AddedMcpServersState> implements AddedMcpServersCubit {
   this {
     when(() => computer).thenReturn(const OnlyComputer(bridgeId: "bridge"));
@@ -86,7 +88,12 @@ void main() {
     when(servers.refresh).thenAnswer((_) async {});
   });
 
-  Future<void> pump(WidgetTester tester, {required AddedMcpServersState state, bool isDark = false}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required AddedMcpServersState state,
+    bool isDark = false,
+    BridgePlatform platform = BridgePlatform.macos,
+  }) async {
     when(() => servers.state).thenReturn(state);
     await tester.pumpWidget(
       MaterialApp.router(
@@ -100,8 +107,11 @@ void main() {
           routes: [
             GoRoute(
               path: "/",
-              builder: (_, _) => BlocProvider<AddedMcpServersCubit>.value(
-                value: servers,
+              builder: (_, _) => MultiBlocProvider(
+                providers: [
+                  BlocProvider<AddedMcpServersCubit>.value(value: servers),
+                  computerRunning(platform: platform),
+                ],
                 child: McpServersSettingsView(
                   chrome: SettingsPageOwnBar(title: "MCP servers", connectionBanner: null),
                   createAddCubit: ({required profileId}) => adding,
@@ -116,8 +126,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Future<void> openSheet(WidgetTester tester) async {
-    await pump(tester, state: _ready(servers: const []));
+  Future<void> openSheet(WidgetTester tester, {BridgePlatform platform = BridgePlatform.macos}) async {
+    await pump(
+      tester,
+      state: _ready(servers: const []),
+      platform: platform,
+    );
     await tester.tap(find.byKey(const Key("mcp-servers-add")));
     await tester.pumpAndSettle();
   }
@@ -279,6 +293,18 @@ void main() {
           canSignInInBrowser: any(named: "canSignInInBrowser"),
         ),
       );
+    });
+
+    testWidgets("says on Linux that the sign-in or key is kept unencrypted", (tester) async {
+      await openSheet(tester, platform: BridgePlatform.linux);
+      const inFile = "Kept in a file only your account can read. Not encrypted.";
+      expect(find.textContaining("If you sign in, "), findsOneWidget);
+      expect(find.textContaining(inFile), findsOneWidget);
+
+      await tapVisible(tester, key: _useKey);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const Key("mcp-server-key-helper"))).data, endsWith(inFile));
+      expect(find.textContaining(inFile), findsOneWidget);
     });
 
     testWidgets("sends the hidden key, and none once the user tries without it", (tester) async {
